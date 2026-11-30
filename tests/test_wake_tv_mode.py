@@ -117,6 +117,18 @@ def test_one_missed_reply_before_the_wake_is_not_off(tmp_path, monkeypatch):
     assert fake.art_calls == [] and not sent and not fake.keys
 
 
+def test_no_answer_then_standby_before_the_wake_counts_as_off(tmp_path, monkeypatch):
+    device, fake, _, sent = rig(tmp_path, monkeypatch, [None, ("standby", "off"), ("on", "off")])
+    assert scheduled(device) is True
+    assert fake.art_calls == [True] and not fake.keys and len(sent) == 1
+
+
+def test_no_answer_then_an_unknown_state_before_the_wake_is_not_off(tmp_path, monkeypatch):
+    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, ("on", ""), ("on", "off")])
+    assert scheduled(device) is False
+    assert fake.art_calls == [] and not fake.keys
+
+
 def test_a_tv_someone_watches_before_the_wake_is_left_alone(tmp_path, monkeypatch):
     device, fake, _, sent = rig(tmp_path, monkeypatch, [("on", "off")])
     assert scheduled(device) is False
