@@ -7,7 +7,7 @@
 
 **Museum art and your own layouts on Samsung The Frame.**
 
-![A Frame TV in a walnut frame in a bedroom. At 7:00 the TV turns on with the Morning layout, the calendar and the weather over the art. At 9:00 it fades to just the art. Then the view moves to a small presence sensor on the dresser.](docs/images/readme-hero.webp)
+![A Frame TV in a walnut frame in a bedroom, next to a wall clock. At 7:00 AM the TV shows the Morning layout: the weather and today's calendar over Monet's Water Lilies.](docs/images/readme-room-morning.webp)
 
 **[See it on the website](https://brianmuse.github.io/art-frames/)**
 
@@ -47,16 +47,13 @@ A deep frame can cover the Frame's own motion sensor. Art Frames can use a small
 
 Put layouts on a weekly schedule as blocks over the artwork: a morning dashboard before work, photos in the afternoon, news and weather in the evening. Outside the blocks, the TV shows art. Each TV has its own schedule, and one server runs up to eight TVs.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/readme-tv-morning.webp" alt="The Morning dashboard on a Frame TV: the weather and the day's events grouped by calendar, over Monet's Water Lilies"><br><b>Morning dashboard</b>: your calendars and the weather.</td>
-    <td width="50%"><img src="docs/images/readme-tv-weather.webp" alt="The Weather layout on a Frame TV: Boston now, the hours ahead and the next seven days, over Church's Twilight in the Wilderness"><br><b>Weather</b>: today first, then the week.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/readme-tv-news.webp" alt="The News and weather layout on a Frame TV: the weather and seven made-up headlines over a Turner painting"><br><b>News &amp; weather</b>: headlines and the forecast.</td>
-    <td width="50%"><img src="docs/images/readme-tv-photos.webp" alt="The Photos layout on a Frame TV: a public-domain photograph of a tree in a wide valley"><br><b>Photos</b>: a photo and its date. Source install only.</td>
-  </tr>
-</table>
+When a block ends, the TV goes back to the art. Here the Morning block ends at 9:00:
+
+![The same TV at 9:00 AM. The Morning layout is gone, and the TV shows just the art.](docs/images/readme-room-art.webp)
+
+![Four layouts, each on a Frame TV in a walnut frame. Morning dashboard, 6 to 9 AM: your calendars and the weather. Weather, 11 AM to 1 PM: today first, then the week. Photos, 1 to 4 PM: a photo and its date. News and weather, 5 to 8 PM: headlines and the forecast.](docs/images/readme-layouts.webp)
+
+Photos needs a source install.
 
 ![Every TV in the house: three TVs, each with its own painting and its own schedule. Den: Morning 6 to 9 AM. Living room: News 5 to 8 PM. Kitchen: Morning 6 to 9 AM and Weather 11 AM to 1 PM.](docs/images/readme-every-tv.webp)
 
