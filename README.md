@@ -7,7 +7,9 @@
 
 **Museum art and your own layouts on Samsung The Frame.**
 
-![The image Art Frames sends to the TV: The Harvesters by Pieter Bruegel the Elder, in a light mat](docs/images/tv-artwork-mat.webp)
+![A Frame TV in a walnut frame in a bedroom. At 7:00 the TV turns on with the Morning layout, the calendar and the weather over the art. At 9:00 it fades to just the art. Then the view moves to a small presence sensor on the dresser.](docs/images/readme-hero.webp)
+
+**[See it on the website](https://brianmuse.github.io/art-frames/)**
 
 Art Frames is free, open-source software for Samsung The Frame TVs. It runs in Docker on a NAS or any computer that stays on in your home. It does three things:
 
@@ -29,9 +31,11 @@ Art Frames was called Dayframe. You still see that name in two places. When you 
 
 Search the open-access collections of the Cleveland Museum of Art, the Met and the Art Institute of Chicago, or upload your own images. Art Frames picks a new piece each day, in order or shuffled, at the time you set. Give each piece a mat: choose fit or zoom, the focal point, and the mat's width and color. The art is the background on every TV.
 
+<p align="center"><img src="docs/images/readme-mat.webp" width="600" alt="The Harvesters by Pieter Bruegel the Elder on a Frame TV, with an even warm-white mat on all four sides"></p>
+
 ### A room sensor turns the TV on and off
 
-![How the presence sensor works: the sensor, Art Frames and the TV, and what the TV does when someone comes in or leaves](docs/images/sensor-diagram.svg)
+![A small presence sensor on the dresser under the TV, with a note: a frame over the TV hides its own sensors, so Art Frames works with off-the-shelf presence sensors](docs/images/readme-sensor.webp)
 
 A deep frame can cover the Frame's own motion sensor. Art Frames can use a small ESPHome presence sensor instead. Inside the hours you set, someone walking in turns the screen on. When the room is empty, Art Frames dims the screen, blanks it, and then lets the TV turn itself off. When the room is dark (below 5 lux by default), it blanks the screen at once and keeps it off until the light is back. See [Presence sensor](#presence-sensor).
 
@@ -43,9 +47,18 @@ A deep frame can cover the Frame's own motion sensor. Art Frames can use a small
 
 Put layouts on a weekly schedule as blocks over the artwork: a morning dashboard before work, photos in the afternoon, news and weather in the evening. Outside the blocks, the TV shows art. Each TV has its own schedule, and one server runs up to eight TVs.
 
-| Morning dashboard | Weather | News & weather | Photos |
-| --- | --- | --- | --- |
-| ![Morning dashboard on the TV](docs/images/tv-morning-busy.webp) | ![Weather on the TV](docs/images/tv-weather.webp) | ![News and weather on the TV](docs/images/tv-news-busy.webp) | ![Photos on the TV](docs/images/tv-photos.webp) |
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/readme-tv-morning.webp" alt="The Morning dashboard on a Frame TV: the weather and the day's events grouped by calendar, over Monet's Water Lilies"><br><b>Morning dashboard</b>: your calendars and the weather.</td>
+    <td width="50%"><img src="docs/images/readme-tv-weather.webp" alt="The Weather layout on a Frame TV: Boston now, the hours ahead and the next seven days, over Church's Twilight in the Wilderness"><br><b>Weather</b>: today first, then the week.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme-tv-news.webp" alt="The News and weather layout on a Frame TV: the weather and seven made-up headlines over a Turner painting"><br><b>News &amp; weather</b>: headlines and the forecast.</td>
+    <td width="50%"><img src="docs/images/readme-tv-photos.webp" alt="The Photos layout on a Frame TV: a public-domain photograph of a tree in a wide valley"><br><b>Photos</b>: a photo and its date. Source install only.</td>
+  </tr>
+</table>
+
+![Every TV in the house: three TVs, each with its own painting and its own schedule. Den: Morning 6 to 9 AM. Living room: News 5 to 8 PM. Kitchen: Morning 6 to 9 AM and Weather 11 AM to 1 PM.](docs/images/readme-every-tv.webp)
 
 These layouts live in the [art-frames-layouts](https://github.com/brianmuse/art-frames-layouts) repository. Weather, Google Calendar, styling and artwork blur belong to the layouts, not to Art Frames. The install file runs Morning dashboard, News & weather and Weather. To add Photos or your own layout, use a source install: see [Deployment from your computer](docs/cli-deployment.md#layouts) and [the website contract](docs/website.md).
 
@@ -54,6 +67,8 @@ The images use made-up sample data. The museum art is in the public domain; see 
 ## Presence sensor
 
 The Frame turns its screen off when its own motion sensor sees no one. A deep frame or a wall recess can cover that sensor. Then the TV can't tell if anyone is there. An external sensor solves that.
+
+![How the presence sensor works: the sensor, Art Frames and the TV, and what the TV does when someone comes in or leaves](docs/images/sensor-diagram.svg)
 
 - **Hardware:** an ESPHome device with a presence reading, for example one with an LD2410 mmWave radar. Art Frames knows the readings of the Apollo MSR-1, MSR-2 and MTR-1, the Everything Presence One and Lite, SCREEK, Seeed MR60 kits and Akamatis devices. For other devices, it picks the reading by its device class (occupancy, presence or motion), or you choose it.
 - **Discovery:** the Sensor page finds sensors by mDNS (`_esphomelib._tcp`). This needs the host network. In Docker bridge mode, type the sensor's IP address.

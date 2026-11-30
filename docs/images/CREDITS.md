@@ -2,22 +2,22 @@
 
 The README and the project website use these images. The website's `gallery-*.webp` thumbnails are small copies of the museums' open-access images. Every artwork and photograph in them is in the public domain. Each museum shares its image under Creative Commons Zero (CC0).
 
-The screenshots come from Art Frames in demo mode (`art-frames --demo`), with no real TV, sensor or personal data. `crop-find-art.webp` and `crop-sensor.webp` are cropped from those screenshots. The TV images use made-up sample data: the names, events, headlines, news sources and weather are invented. The weather is a made-up forecast for Boston, MA.
+The screenshots come from Art Frames in demo mode (`art-frames --demo`), with no real TV, sensor or personal data. `crop-find-art.webp` and `crop-sensor.webp` are cropped from those screenshots. The `readme-*.webp` images are captures of the project website: the 3D room, the walnut-framed TVs, the mat demo and the house schedule. The TV images use made-up sample data: the names, events, headlines, news sources and weather are invented. The weather is a made-up forecast for Boston, MA.
 
 ## Artwork
 
 | Title | Artist | Date | Museum | License | Where it appears |
 | --- | --- | --- | --- | --- | --- |
-| [The Harvesters](https://www.metmuseum.org/art/collection/search/435809) | Pieter Bruegel the Elder | 1565 | The Metropolitan Museum of Art | Public domain, CC0 | `tv-artwork-mat.webp` (also the website's sensor drawings), `mat-demo.webp`, `gallery-harvesters.webp` |
+| [The Harvesters](https://www.metmuseum.org/art/collection/search/435809) | Pieter Bruegel the Elder | 1565 | The Metropolitan Museum of Art | Public domain, CC0 | `tv-artwork-mat.webp` (also the website's sensor drawings), `mat-demo.webp`, `gallery-harvesters.webp`, `readme-mat.webp` |
 | [View from Mount Holyoke, Northampton, Massachusetts, after a Thunderstorm—The Oxbow](https://www.metmuseum.org/art/collection/search/10497) | Thomas Cole | 1836 | The Metropolitan Museum of Art | Public domain, CC0 | `ui-artwork.webp` |
-| [Flüelen, from the Lake of Lucerne](https://www.clevelandart.org/art/1954.129) | Joseph Mallord William Turner | 1845 | Cleveland Museum of Art | Public domain, CC0 | `tv-news-busy.webp`, `gallery-turner.webp` |
-| [Untitled (Landscape near Watsonville, California)](https://www.clevelandart.org/art/1994.187) | Eadweard J. Muybridge | c. 1879 | Cleveland Museum of Art | Public domain, CC0 | `tv-photos.webp` |
-| [Water Lilies (Agapanthus)](https://www.clevelandart.org/art/1960.81) | Claude Monet | c. 1915–26 | Cleveland Museum of Art | Public domain, CC0 | `tv-morning-busy.webp`, `ui-artwork.webp`, `crop-find-art.webp`, `gallery-monet.webp` |
-| [Under the Wave off Kanagawa (The Great Wave), from Thirty-six Views of Mount Fuji](https://www.metmuseum.org/art/collection/search/45434) | Katsushika Hokusai | ca. 1830–32 | The Metropolitan Museum of Art | Public domain, CC0 | `ui-artwork.webp`, `gallery-wave.webp` |
+| [Flüelen, from the Lake of Lucerne](https://www.clevelandart.org/art/1954.129) | Joseph Mallord William Turner | 1845 | Cleveland Museum of Art | Public domain, CC0 | `tv-news-busy.webp`, `gallery-turner.webp`, `readme-tv-news.webp` |
+| [Untitled (Landscape near Watsonville, California)](https://www.clevelandart.org/art/1994.187) | Eadweard J. Muybridge | c. 1879 | Cleveland Museum of Art | Public domain, CC0 | `tv-photos.webp`, `readme-tv-photos.webp` |
+| [Water Lilies (Agapanthus)](https://www.clevelandart.org/art/1960.81) | Claude Monet | c. 1915–26 | Cleveland Museum of Art | Public domain, CC0 | `tv-morning-busy.webp`, `ui-artwork.webp`, `crop-find-art.webp`, `gallery-monet.webp`, `readme-hero.webp`, `readme-sensor.webp`, `readme-tv-morning.webp`, `readme-every-tv.webp` |
+| [Under the Wave off Kanagawa (The Great Wave), from Thirty-six Views of Mount Fuji](https://www.metmuseum.org/art/collection/search/45434) | Katsushika Hokusai | ca. 1830–32 | The Metropolitan Museum of Art | Public domain, CC0 | `ui-artwork.webp`, `gallery-wave.webp`, `readme-every-tv.webp` |
 | [A Sunday on La Grande Jatte — 1884](https://www.artic.edu/artworks/27992) | Georges Seurat | 1884–86 | The Art Institute of Chicago | Public domain, CC0 | `gallery-seurat.webp` |
 | [The Bedroom](https://www.artic.edu/artworks/28560) | Vincent van Gogh | 1889 | The Art Institute of Chicago | Public domain, CC0 | `gallery-bedroom.webp` |
-| [Young Woman with a Water Pitcher](https://www.metmuseum.org/art/collection/search/437881) | Johannes Vermeer | ca. 1662 | The Metropolitan Museum of Art | Public domain, CC0 | `gallery-vermeer.webp` |
-| [Twilight in the Wilderness](https://www.clevelandart.org/art/1965.233) | Frederic Edwin Church | 1860 | Cleveland Museum of Art | Public domain, CC0 | `tv-weather.webp`, `gallery-church.webp` |
+| [Young Woman with a Water Pitcher](https://www.metmuseum.org/art/collection/search/437881) | Johannes Vermeer | ca. 1662 | The Metropolitan Museum of Art | Public domain, CC0 | `gallery-vermeer.webp`, `readme-every-tv.webp` |
+| [Twilight in the Wilderness](https://www.clevelandart.org/art/1965.233) | Frederic Edwin Church | 1860 | Cleveland Museum of Art | Public domain, CC0 | `tv-weather.webp`, `gallery-church.webp`, `readme-tv-weather.webp` |
 | [The Apple Seller](https://www.clevelandart.org/art/1958.47) | Pierre-Auguste Renoir | c. 1890 | Cleveland Museum of Art | Public domain, CC0 | `gallery-renoir.webp` |
 | [Wheat Field with Cypresses](https://www.metmuseum.org/art/collection/search/436535) | Vincent van Gogh | 1889 | The Metropolitan Museum of Art | Public domain, CC0 | `gallery-cypresses.webp` |
 | [The Dance Class](https://www.metmuseum.org/art/collection/search/438817) | Edgar Degas | 1874 | The Metropolitan Museum of Art | Public domain, CC0 | `gallery-degas.webp` |
