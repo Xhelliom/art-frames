@@ -1,8 +1,9 @@
-"""Art Frames' own wake that lands in TV mode: one Art Mode request, never another power key.
+"""The scheduled wake that lands in TV mode: one Art Mode request, never another power key.
 
-A TV that was in standby, off or not answering before the wake signal or key, and then reads "power on,
-Art Mode off", is the wake landing in TV mode, not someone watching. A TV that was on, or whose state was
-unknown, before the wake is left alone.
+Only the scheduled wake's first try switches. A TV that was in standby, off, or not answering on two
+reads before the wake packet, and then reads "power on, Art Mode off", is the wake landing in TV mode,
+not someone watching. A TV that was on, or whose state was unknown, before the wake is left alone. The
+presence wake and the owner's buttons leave TV mode alone.
 """
 
 import logging
@@ -49,102 +50,113 @@ def rig(tmp_path, monkeypatch, states, **switch):
     return device, fake, clock, sent
 
 
-def wake(device):
-    return Television.wake(device)  # make() replaces wake with a fake; this is the real one
+def wake(device, **options):
+    return Television.wake(device, **options)  # make() replaces wake with a fake; this is the real one
 
 
-# Presence wake.
+def scheduled(device):
+    return wake(device, switch_tv_mode=True)
 
 
-def test_a_key_from_standby_that_lands_in_tv_mode_is_switched_to_art_mode_once(tmp_path, monkeypatch, caplog):
-    caplog.set_level(logging.INFO)
-    device, fake, _, sent = rig(tmp_path, monkeypatch, [("standby", "on"), ("standby", "on"), ("on", "off")])
-    result = device.presence_wake()
-    assert result.result == "confirmed" and result.method == "power key"
-    assert fake.keys == [("click", "KEY_POWER")] and not sent  # the one key, never another
-    assert fake.art_calls == [True]
-    assert "asking it once to switch to Art Mode" in caplog.text
-    assert "The TV switched to Art Mode after Art Frames' wake landed in TV mode" in caplog.text
+# Presence wake and the owner's buttons: hands off.
 
 
-def test_a_wake_signal_that_lands_in_tv_mode_is_switched_to_art_mode_once(tmp_path, monkeypatch):
+def test_a_presence_wake_signal_that_lands_in_tv_mode_is_left_alone(tmp_path, monkeypatch):
     device, fake, _, sent = rig(tmp_path, monkeypatch, [None, ("on", "off")])
-    result = device.presence_wake()
-    assert result.result == "confirmed" and result.method == "wake signal"
-    assert fake.art_calls == [True] and not fake.keys and len(sent) == 1
+    assert device.presence_wake().result == "tv-mode"
+    assert fake.art_calls == [] and not fake.keys and len(sent) == 1
 
 
-def test_a_failed_art_mode_request_is_logged_and_sends_no_power_key(tmp_path, monkeypatch, caplog):
-    caplog.set_level(logging.INFO)
-    device, fake, _, sent = rig(tmp_path, monkeypatch, [None, ("on", "off")], fails=True)
-    result = device.presence_wake()
-    assert result.result == "tv-mode"
-    assert fake.art_calls == [True] and not fake.keys and len(sent) == 1
-    assert "The Art Mode request after Art Frames' wake failed (OSError)" in caplog.text
-    assert "Art Frames' wake left the TV in TV mode: the switch to Art Mode did not take" in caplog.text
-    assert "AA:BB" not in caplog.text and "aabb" not in caplog.text.lower()
+def test_a_presence_key_that_lands_in_tv_mode_is_left_alone(tmp_path, monkeypatch):
+    device, fake, _, sent = rig(tmp_path, monkeypatch, [("standby", "on"), ("standby", "on"), ("on", "off")])
+    assert device.presence_wake().result == "tv-mode"
+    assert fake.keys == [("click", "KEY_POWER")] and fake.art_calls == [] and not sent
 
 
-def test_a_tv_that_reaches_art_mode_by_itself_gets_no_request(tmp_path, monkeypatch):
-    # The boot race: the first reading after the signal is TV mode, the next is Art Mode.
-    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, ("on", "off"), ("on", "on")])
-    assert device.presence_wake().result == "confirmed"
+def test_turn_screen_on_with_the_wake_signal_leaves_tv_mode_alone(tmp_path, monkeypatch):
+    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, None, ("on", "off")])
+    monkeypatch.setattr(device, "wake", lambda **options: Television.wake(device, **options))
+    assert device.screen_on().result == "watching"
     assert fake.art_calls == [] and not fake.keys
 
 
-def test_a_stopped_wake_sends_no_art_mode_request(tmp_path, monkeypatch):
-    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, ("on", "off")])
-    stops = iter([False] + [True] * 10)  # sensor control changes after the burst
-    assert device.presence_wake(stop=lambda: next(stops)).result == "tv-mode"
-    assert fake.art_calls == [] and not fake.keys
+def test_turn_on_now_leaves_tv_mode_alone(tmp_path, monkeypatch):
+    device, fake, _, _ = rig(tmp_path, monkeypatch, [("standby", "off"), ("on", "off")])
+    assert wake(device) is False  # Controller.wake_screen calls wake() with no options
+    assert fake.art_calls == []
 
 
-def test_a_tv_that_turns_back_to_standby_gets_no_request(tmp_path, monkeypatch):
-    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, ("on", "off"), ("standby", "on")])
-    assert device.presence_wake().result == "not-confirmed"
-    assert fake.art_calls == [] and not fake.keys
-
-
-def test_an_unknown_state_after_the_wake_never_forces_art_mode(tmp_path, monkeypatch):
-    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, ("on", "off"), ("on", "")])
-    assert device.presence_wake().result == "not-confirmed"
-    assert fake.art_calls == [] and not fake.keys
-
-
-# Scheduled wake (Television.wake).
+# Scheduled wake: Television.wake(switch_tv_mode=True).
 
 
 def test_a_scheduled_wake_from_standby_that_lands_in_tv_mode_is_switched_once(tmp_path, monkeypatch):
     device, fake, _, sent = rig(tmp_path, monkeypatch, [("standby", "off"), ("on", "off")])
-    assert wake(device) is True
+    assert scheduled(device) is True
     assert fake.art_calls == [True] and not fake.keys and len(sent) == 1
     assert "switched" in device.phases
 
 
-def test_a_scheduled_wake_from_no_answer_that_stays_in_tv_mode_says_so(tmp_path, monkeypatch):
-    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, ("on", "off")], works=False)
+def test_a_failed_art_mode_request_raises_tv_mode_and_sends_no_key(tmp_path, monkeypatch):
+    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, None, ("on", "off")], fails=True)
     with pytest.raises(WakeError, match="tv-mode"):
-        wake(device)
+        scheduled(device)
     assert fake.art_calls == [True] and not fake.keys
+
+
+def test_a_switch_that_does_not_take_raises_tv_mode(tmp_path, monkeypatch):
+    device, fake, _, _ = rig(tmp_path, monkeypatch, [None, None, ("on", "off")], works=False)
+    with pytest.raises(WakeError, match="tv-mode"):
+        scheduled(device)
+    assert fake.art_calls == [True] and not fake.keys
+
+
+def test_one_missed_reply_before_the_wake_is_not_off(tmp_path, monkeypatch):
+    # A watched TV with a network blip: no answer once, then TV mode. No packet and no switch.
+    device, fake, _, sent = rig(tmp_path, monkeypatch, [None, ("on", "off")])
+    assert scheduled(device) is False
+    assert fake.art_calls == [] and not sent and not fake.keys
 
 
 def test_a_tv_someone_watches_before_the_wake_is_left_alone(tmp_path, monkeypatch):
     device, fake, _, sent = rig(tmp_path, monkeypatch, [("on", "off")])
-    assert wake(device) is False
+    assert scheduled(device) is False
     assert fake.art_calls == [] and not sent and not fake.keys
 
 
 def test_an_unknown_state_before_the_wake_is_left_alone(tmp_path, monkeypatch):
     # It answers with power on and no Art Mode reply: unknown, not off. Then TV mode: someone may watch.
     device, fake, _, _ = rig(tmp_path, monkeypatch, [("on", ""), ("on", "off")])
-    assert wake(device) is False
+    assert scheduled(device) is False
     assert fake.art_calls == [] and not fake.keys
 
 
 def test_a_scheduled_wake_that_reaches_art_mode_by_itself_gets_no_request(tmp_path, monkeypatch):
+    # The boot race: the first reading after the packet is TV mode, the next is Art Mode.
     device, fake, _, _ = rig(tmp_path, monkeypatch, [("standby", "off"), ("on", "off"), ("on", "on")])
-    assert wake(device) is True
+    assert scheduled(device) is True
     assert fake.art_calls == [] and "switched" not in device.phases
+
+
+def test_a_slow_start_with_unclear_replies_then_tv_mode_gets_one_request(tmp_path, monkeypatch):
+    # No answer twice, then answers without a clear state through the checks, then TV mode.
+    states = [None, None, *[("on", "")] * 9, ("on", "off")]
+    device, fake, _, _ = rig(tmp_path, monkeypatch, states)
+    assert scheduled(device) is True
+    assert fake.art_calls == [True] and not fake.keys
+
+
+def test_a_tv_that_turns_back_to_standby_gets_no_request(tmp_path, monkeypatch):
+    device, fake, _, _ = rig(tmp_path, monkeypatch, [("standby", "off"), ("on", "off"), ("standby", "on")])
+    with pytest.raises(WakeError, match="not-confirmed"):
+        scheduled(device)
+    assert fake.art_calls == []
+
+
+def test_an_unknown_state_after_the_wake_never_forces_art_mode(tmp_path, monkeypatch):
+    device, fake, _, _ = rig(tmp_path, monkeypatch, [("standby", "off"), ("on", "off"), ("on", "")])
+    with pytest.raises(WakeError, match="not-confirmed"):
+        scheduled(device)
+    assert fake.art_calls == []
 
 
 # The scheduled wake's result text and Health row.
@@ -154,7 +166,7 @@ def test_a_wake_that_ends_in_tv_mode_has_its_own_text_and_no_retry(configs, libr
     caplog.set_level(logging.INFO)
     controller, screen = setup(configs, library, monkeypatch)
 
-    def lands_in_tv_mode(*, checks=6):
+    def lands_in_tv_mode(*, checks=6, switch_tv_mode=False):
         screen.wakes += 1
         screen.playing = True
         raise WakeError("tv-mode")
@@ -173,8 +185,8 @@ def test_the_health_row_tells_tv_mode_from_a_programme():
                                  "wake": {"enabled": True, "at": "07:00"}})
     ours = wake_check("Wake ended in TV mode at 07:00: the TV came on in TV mode and did not switch to Art Mode", cfg)
     theirs = wake_check("Wake skipped because a TV programme was in progress", cfg)
-    assert ours["title"] == "Last turn-on ended in TV mode, not Art Mode"
-    assert "asked it once to switch" in ours["detail"]
+    assert ours["title"] == "Last turn-on at 7:00 AM ended in TV mode, not Art Mode"
+    assert "press the power button on the TV's remote once" in ours["detail"]
     assert theirs["title"] == "Last turn-on was skipped because someone was watching TV"
 
 
@@ -183,10 +195,23 @@ def test_a_switched_wake_says_so(configs, library, monkeypatch):
     screen.phases = {}
     original = screen.wake
 
-    def switched(*, checks=6):
+    def switched(*, checks=6, switch_tv_mode=False):
         screen.phases["switched"] = 1.0
         return original(checks=checks)
     screen.wake = switched
     controller.tick(at("07:00"))
     assert library.state("wake_result") == "Wake confirmed at 07:00 after a switch from TV mode"
 
+
+
+def test_only_the_first_scheduled_try_switches(configs, library, monkeypatch):
+    controller, screen = setup(configs, library, monkeypatch)
+    calls = []
+
+    def missed(*, checks=6, switch_tv_mode=False):
+        calls.append((checks, switch_tv_mode))
+        raise WakeError("not-confirmed")
+    screen.wake = missed
+    controller.wake_if_due(at("07:00"))
+    controller.wake_if_due(at("07:01"))  # the retry: one burst, a short check, no switch
+    assert calls == [(6, True), (1, False)]

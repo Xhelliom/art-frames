@@ -537,13 +537,8 @@ class Controller:
                 self._curve_step(tv, device, cfg, "presence")  # the first look is at the room's level
             return result
         result, _, _ = self._screen_action(run, power=True)
-        name = getattr(self.configs, "id", "main")
-        if result.result == "tv-mode":
-            log.info("TV %s: Art Frames' wake for someone in the room ended in TV mode after %s s (%s); the switch "
-                     "to Art Mode did not take, so Art Frames leaves the TV", name, result.seconds, result.method)
-        else:
-            log.info("TV %s: screen on for someone in the room by %s: %s after %s s", name, result.method,
-                     result.result, result.seconds)
+        log.info("TV %s: screen on for someone in the room by %s: %s after %s s", getattr(self.configs, "id", "main"),
+                 result.method, result.result, result.seconds)
         return result
 
     def blank_record(self, device=None):
@@ -882,8 +877,9 @@ class Controller:
         self.library.delete_state("render_backoff")
         woke = None
         try:
-            # A retry sends one burst and checks briefly, so other TVs and web actions are not held up.
-            woke = tv.wake(checks=1) if retry else tv.wake()
+            # A retry sends one burst and checks briefly, so other TVs and web actions are not held up. Only the
+            # first try switches a TV that the wake turned on in TV mode to Art Mode (Television.wake).
+            woke = tv.wake(checks=1) if retry else tv.wake(switch_tv_mode=True)
             if woke and "switched" in (getattr(tv, "phases", None) or {}):
                 self._wake_result("Wake confirmed at " + now.strftime("%H:%M") + " after a switch from TV mode")
             else:

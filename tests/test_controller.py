@@ -19,7 +19,7 @@ class Screen:
     def status(self):
         return {"awake": self.awake, "playing": self.playing, "paired": True, "known": True}
 
-    def wake(self, *, checks=6):
+    def wake(self, *, checks=6, switch_tv_mode=False):
         self.wakes += 1
         self.awake = True
         return True
@@ -388,7 +388,7 @@ def unreachable(screen):
 
     screen.checks = []
 
-    def wake(*, checks=6):
+    def wake(*, checks=6, switch_tv_mode=False):
         screen.wakes += 1
         screen.checks.append(checks)
         raise ValueError("state-unknown")
@@ -550,7 +550,7 @@ def timed(screen):
         screen.reads += 1
         return status()
 
-    def timed_wake(*, checks=6):
+    def timed_wake(*, checks=6, switch_tv_mode=False):
         screen.phases.update(packet=100.0, answered=106.5, art_mode=108.0)
         return wake(checks=checks)
 
