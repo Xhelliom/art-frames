@@ -51,7 +51,7 @@ CONTENT_ID = re.compile(r"[A-Za-z0-9_.:-]{1,200}")
 SAMPLE_FIELDS = ("ts", "answered", "latency_ms", "power", "art_mode", "playing",
                  "brightness", "sensor", "color_temperature", "content_id")
 WAKE_TEXT = (("Wake confirmed", "confirmed"), ("Wake not confirmed", "late"),
-             ("Wake was attempted", "failed"), ("Wake skipped", "skipped"))
+             ("Wake was attempted", "failed"), ("Wake skipped", "skipped"), ("Wake ended in TV mode", "tv-mode"))
 # The only setting events stored, as "field:outcome".
 SETTING_FIELDS = frozenset(OPTION_SETTERS)
 SETTING_OUTCOMES = frozenset({"done", "not-done", "busy", "failed", "unpaired", "not-art-mode", "rejected",

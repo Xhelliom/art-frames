@@ -546,6 +546,13 @@ def wake_check(text, cfg):
     if text.startswith("Wake was attempted"):
         return {"id": "wake", "tone": PROBLEM, "title": "Last turn-on did not reach Art Mode",
                 "detail": "Check the TV's MAC address, and turn on Power On with Mobile on the TV.", "fixes": ["connection"]}
+    if text.startswith("Wake ended in TV mode"):
+        title = f"Last turn-on at {times[0]} ended in TV mode, not Art Mode" if times else (
+            "Last turn-on ended in TV mode, not Art Mode")
+        return {"id": "wake", "tone": INFO, "title": title,
+                "detail": "Art Frames turned the TV on, but it came on in TV mode and stayed there after one request "
+                          "to switch. To show art, press the power button on the TV's remote once: it switches the "
+                          "TV to Art Mode."}
     if "programme" in text:
         return {"id": "wake", "tone": INFO, "title": "Last turn-on was skipped because someone was watching TV"}
     if "room is dark" in text:

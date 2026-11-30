@@ -19,7 +19,15 @@ from .rotation import KEYS as ROTATION_KEYS
 from .rotation import Hold, Rotation, held_plan, hold_until_next_change, screen_off
 from .site import art_day as art_day
 from .site_service import WebsitePending
-from .television import MOTION_TIMER_CHOICES, DemoTelevision, DisplayError, Readback, Television, black_jpeg
+from .television import (
+    MOTION_TIMER_CHOICES,
+    DemoTelevision,
+    DisplayError,
+    Readback,
+    Television,
+    WakeError,
+    black_jpeg,
+)
 from .tv_recovery import AddressRecovery
 
 log = logging.getLogger(__name__)
@@ -869,10 +877,20 @@ class Controller:
         self.library.delete_state("render_backoff")
         woke = None
         try:
-            # A retry sends one burst and checks briefly, so other TVs and web actions are not held up.
-            woke = tv.wake(checks=1) if retry else tv.wake()
-            self._wake_result("Wake confirmed at " + now.strftime("%H:%M") if woke else "Wake skipped because a TV programme was in progress")
+            # A retry sends one burst and checks briefly, so other TVs and web actions are not held up. Only the
+            # first try switches a TV that the wake turned on in TV mode to Art Mode (Television.wake).
+            woke = tv.wake(checks=1) if retry else tv.wake(switch_tv_mode=True)
+            if woke and "switched" in (getattr(tv, "phases", None) or {}):
+                self._wake_result("Wake confirmed at " + now.strftime("%H:%M") + " after a switch from TV mode")
+            else:
+                self._wake_result("Wake confirmed at " + now.strftime("%H:%M") if woke else "Wake skipped because a TV programme was in progress")
         except Exception as error:
+            if isinstance(error, WakeError) and str(error) == "tv-mode":
+                # Art Frames' own wake turned the TV on in TV mode, and the one Art Mode request did not take.
+                # No retry: a retry must never send another wake to a TV that is on.
+                self._wake_result("Wake ended in TV mode at " + now.strftime("%H:%M")
+                                  + ": the TV came on in TV mode and did not switch to Art Mode")
+                return tv.status()
             self.library.set_state("wake_missed:" + device, today)
             if self.recovery:
                 self.recovery.wake_failed(cfg, error)  # the TV may answer at a new address

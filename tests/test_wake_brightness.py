@@ -28,7 +28,7 @@ class LevelTV(PowerTV):
         self.calls.append(("undo-blank", brightness))
         return super(PowerTV, self).undo_blank(content_id, brightness)
 
-    def wake(self, *, checks=6):
+    def wake(self, *, checks=6, switch_tv_mode=False):
         self.calls.append(("scheduled-wake", None))
         self.display["power"] = "on"
         return True

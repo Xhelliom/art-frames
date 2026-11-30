@@ -155,7 +155,7 @@ class WakeFails:
     def status(self):
         return OFFLINE
 
-    def wake(self, *, checks=6):
+    def wake(self, *, checks=6, switch_tv_mode=False):
         raise RuntimeError("no answer")
 
 
@@ -789,7 +789,7 @@ def test_only_a_wake_with_no_answer_requests_a_search(configs, library, code, se
     finder = recovery(configs, library, [], Clock())
 
     class Fails(WakeFails):
-        def wake(self, *, checks=6):
+        def wake(self, *, checks=6, switch_tv_mode=False):
             raise WakeError(code)
 
     controller = Controller(configs, library, tv_factory=lambda cfg: Fails(), capture=lambda *a, **k: b"",

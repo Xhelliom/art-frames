@@ -74,6 +74,13 @@ STANDBY_DWELL = 4
 SCREEN_ON_WAIT = 30
 # After the key, check for Art Mode every FAST_POLL seconds for the first FAST_SECONDS, then every second.
 FAST_POLL, FAST_SECONDS = 0.5, 5
+# Art Frames' own wake turned on a TV that was off, and it reads "power on, Art Mode off": the wake landed in TV
+# mode. Before the one Art Mode request, the TV must read TV mode TV_MODE_READINGS more times, TV_MODE_GAP seconds
+# apart, within TV_MODE_WINDOW seconds: a Frame that is still starting up often reaches Art Mode by itself. After
+# the request, wait up to ART_SWITCH_WAIT seconds for Art Mode.
+TV_MODE_READINGS, TV_MODE_GAP, TV_MODE_WINDOW = 2, 10, 60
+ART_SWITCH_WAIT = 15
+OFF_RECHECK = 3  # seconds between the two pre-wake reads of a TV that does not answer
 BRIGHTNESS_RANGE = (0, 50)  # used when the TV does not report its own limits
 # Art Mode options. samsungtvws 3.0.6 sends these values as strings ("off", "5", "1" ...).
 MOTION_TIMER_CHOICES = ("off", "5", "15", "30", "60", "120", "240")  # Sleep After, in minutes
@@ -921,11 +928,23 @@ class Television:
             outcome = {"skipped": "turned-on", "sent": "selected"}.get(steps["selected"], "no-reply")
         return {**result, "outcome": outcome, "power": steps["power"], "power_after": steps["power_after"]}
 
-    def wake(self, *, checks=6):
-        """Send Wake-on-LAN and confirm Art Mode; a retry passes fewer checks to bound its time."""
+    def wake(self, *, checks=6, switch_tv_mode=False):
+        """Send Wake-on-LAN and confirm Art Mode; a retry passes fewer checks to bound its time.
+
+        Returns True for Art Mode and False when a TV programme plays. With switch_tv_mode=True (only the
+        scheduled wake's first try), a TV that was off before the packet (see _off_before_wake) and then
+        reads "power on, Art Mode off", or stays in an unknown state, is the wake landing in TV mode, not
+        someone watching: it gets one Art Mode request (_art_mode_after_wake), and this raises
+        WakeError("tv-mode") when it stays in TV mode. Without it, or for a TV that was on or in an
+        unknown state before the packet, TV mode is left alone.
+        """
+        self.phases.pop("switched", None)
         status = self.status(timeout=2)
         if not status["paired"]:
             raise WakeError("unpaired")
+        was_off = False
+        if switch_tv_mode:
+            status, was_off = self._off_before_wake(status)
         if status["playing"]:
             return False  # preserve an active TV programme even at the scheduled wake time
         if not self.cfg.mac:
@@ -936,19 +955,19 @@ class Television:
         # Bounded startup retries belong to this one wake event, never to the
         # ordinary image-update loop. Later inactivity sleep is respected.
         for _ in range(checks):
+            status = self.status(timeout=2)
+            self._mark_wake(status)
+            if status["playing"]:
+                return self._woke_in_tv_mode(was_off)
+            if status["known"] and status["awake"]:
+                return True
+            if not status["known"]:
+                # A TV in deep standby is off the network; a single burst can be lost.
+                self._send_magic()
+                time.sleep(2)
+                continue
             art = None
             try:
-                status = self.status(timeout=2)
-                self._mark_wake(status)
-                if status["playing"]:
-                    return False
-                if status["known"] and status["awake"]:
-                    return True
-                if not status["known"]:
-                    # A TV in deep standby is off the network; a single burst can be lost.
-                    self._send_magic()
-                    time.sleep(2)
-                    continue
                 # A confirmed standby state may be explicitly moved into Art Mode.
                 # Ambiguous replies never authorize a mode change.
                 art = self.remote(timeout=2).art(seconds=ART_SECONDS)
@@ -965,10 +984,101 @@ class Television:
         status = self.status(timeout=2)
         self._mark_wake(status)
         if status["playing"]:
-            return False
+            return self._woke_in_tv_mode(was_off)
         if status["known"] and status["awake"]:
             return True
+        if was_off and not status["known"] and status.get("answered"):
+            # It answers but its state is not clear yet: a slow start. _art_mode_after_wake waits for it.
+            return self._woke_in_tv_mode(was_off)
         raise WakeError("state-unknown" if not status["known"] else "not-confirmed")
+
+    def _off_before_wake(self, status):
+        """(The state to act on, whether the TV was off before the wake packet).
+
+        Off means confirmed standby or off, or no REST answer on two reads OFF_RECHECK seconds apart: one
+        missed reply can be a network blip on a TV that someone watches. A TV that answers with an
+        unknown state is not off.
+        """
+        if status["known"]:
+            return status, not status["awake"] and not status["playing"]
+        if status.get("answered") is not False:
+            return status, False
+        time.sleep(OFF_RECHECK)
+        again = self.status(timeout=2)
+        if again["known"]:
+            return again, not again["awake"] and not again["playing"]
+        return again, again.get("answered") is False
+
+    def _woke_in_tv_mode(self, was_off):
+        """wake() read TV mode. Someone watches unless the TV was off before the packet (see wake)."""
+        if not was_off:
+            return False
+        outcome = self._art_mode_after_wake()
+        if outcome in {"art-mode", "switched"}:
+            self._mark_wake({"known": True, "awake": True})
+            return True
+        raise WakeError(outcome)  # "tv-mode" or "not-confirmed"
+
+    def _art_mode_after_wake(self):
+        """The scheduled wake turned on a TV that was off (see _off_before_wake), and the TV now reads
+        "power on, Art Mode off" or an unclear state. That is the wake landing in TV mode, not someone
+        watching. Callers must check the state before their wake.
+
+        It reads the state until it sees TV mode TV_MODE_READINGS times, TV_MODE_GAP seconds apart, within
+        TV_MODE_WINDOW seconds; unclear readings do not count. A Frame that is still starting up often
+        reaches Art Mode by itself, and then nothing is sent. Then it reads power and Art Mode again on one
+        connection and, while they still read "on" and "off", calls set_artmode(True) once, and waits up to
+        ART_SWITCH_WAIT seconds for Art Mode. It never sends a key; an unknown or standby reading never
+        permits the request. Sets self.phases["switched"] when the request was sent.
+
+        Returns "art-mode" (it reached Art Mode by itself), "switched", "tv-mode" (it stayed in TV mode)
+        or "not-confirmed" (it went back to standby, or its state stayed unknown).
+        """
+        self.phases.pop("switched", None)
+        end = time.monotonic() + TV_MODE_WINDOW
+        seen = 0
+        while seen < TV_MODE_READINGS:
+            if time.monotonic() >= end:
+                return "not-confirmed"
+            time.sleep(TV_MODE_GAP)
+            status = self.status(timeout=2)
+            if status["known"] and status["awake"]:
+                return "art-mode"
+            if status["playing"]:
+                seen += 1
+            elif status["known"]:
+                return "not-confirmed"  # back in standby
+        device = art = None
+        try:
+            # Read power and Art Mode again on this connection, just before the change.
+            device = self.remote(timeout=DISPLAY_TIMEOUT)
+            power = str(device.rest_device_info().get("device", {}).get("PowerState", "")).strip().lower()
+            art = device.art(seconds=ART_SECONDS)
+            mode = art.get_artmode()
+            if power == "on" and mode == "on":
+                return "art-mode"
+            if power != "on" or mode != "off":
+                return "not-confirmed"
+            self.phases["switched"] = time.monotonic()
+            art.set_artmode(True)
+        except Exception:
+            if "switched" not in self.phases:
+                return "not-confirmed"  # no answer before the request: an unknown state never permits it
+            # A request with a lost reply can still have worked: check below.
+        finally:
+            for connection in (art, device):
+                if connection:
+                    try:
+                        connection.close()
+                    except Exception:
+                        pass
+        end = time.monotonic() + ART_SWITCH_WAIT
+        while time.monotonic() < end:
+            time.sleep(1)
+            status = self.status(timeout=2)
+            if status["known"] and status["awake"]:
+                return "switched"
+        return "tv-mode"
 
     def _mark_wake(self, status):
         """Record when the TV first answered after the wake packet, and when it confirmed Art Mode."""
@@ -1229,7 +1339,7 @@ class DemoTelevision:
     def pair(self):
         return None
 
-    def wake(self, *, checks=6):
+    def wake(self, *, checks=6, switch_tv_mode=False):
         return True
 
     def publish(self, image, owned_ids, record_upload, keep=()):

@@ -49,7 +49,7 @@ class Frame:
             return {"awake": False, "playing": False, "paired": True, "known": True, "answered": True}
         return {"awake": not self.playing, "playing": self.playing, "paired": True, "known": True, "answered": True}
 
-    def wake(self, *, checks=6):
+    def wake(self, *, checks=6, switch_tv_mode=False):
         self.calls.append("wake")
         if self.playing:
             return False
