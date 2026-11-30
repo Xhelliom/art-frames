@@ -137,7 +137,8 @@ def test_screen_on_reports_tv_mode(tmp_path, monkeypatch):
     assert device.screen_on().result == "tv-mode"
 
 
-@pytest.mark.parametrize("wake,result", [(True, "confirmed"), (WakeError("not-confirmed"), "not-confirmed"), (False, "watching")])
+@pytest.mark.parametrize("wake,result", [(True, "confirmed"), (WakeError("not-confirmed"), "not-confirmed"), (False, "watching"),
+                                         (WakeError("tv-mode"), "tv-mode")])
 def test_screen_on_uses_wake_signal_when_tv_does_not_answer(tmp_path, monkeypatch, wake, result):
     device, fake, _, wakes = make(tmp_path, monkeypatch, [None], wake=wake)
     assert device.screen_on() == ScreenOn("wake signal", 7, result)

@@ -912,10 +912,14 @@ def _run_wake(screen, memory, state, failures, arrival=None):
         memory.wake_until = None  # it is on already
         return "on"
     code = error or result.result
-    if code in {"confirmed", "tv-mode", "watching"}:  # TV mode or a programme: someone watches, leave it
+    if code in {"confirmed", "tv-mode", "watching"}:  # Art Mode, or a TV mode that Art Frames leaves alone
         memory.wake_until = None
         merge(screen.library, CONTROL, wake_failures=0, wake_result=code)
-        log.info("TV %s: screen on for someone in the room: %s", screen.id, code)
+        if code == "tv-mode":
+            log.info("TV %s: Art Frames' wake for someone in the room ended in TV mode, and the switch to Art Mode "
+                     "did not take; Art Frames leaves the TV", screen.id)
+        else:
+            log.info("TV %s: screen on for someone in the room: %s", screen.id, code)
         return "woke" if code == "confirmed" else "watching"
     merge(screen.library, CONTROL, wake_failures=failures + 1, wake_result=code)
     log.warning("TV %s: the screen did not turn on for someone in the room (%s)", screen.id, code)
@@ -1594,8 +1598,9 @@ def wake_check(library, cfg, now):
             return None
         return {"id": "sensor-wake", "tone": "info", "dot": DOTS["info"],
                 "title": f"{cfg.tv_name} came on in TV mode, not Art Mode",
-                "detail": "Art Frames leaves the TV alone in TV mode. To show art, switch the TV to Art Mode. "
-                          "This note clears then.", "when": when, "fixes": []}
+                "detail": "Art Frames turned the TV on for someone in the room, but it came on in TV mode. Art "
+                          "Frames asked it once to switch to Art Mode, then left it alone. To show art, switch the "
+                          "TV to Art Mode. This note clears then.", "when": when, "fixes": []}
     detail = WAKE_ERRORS.get(state.get("wake_result"), "The TV did not answer.")
     if isinstance(at, int | float):
         retry = datetime.fromtimestamp(at + WAKE_GAP * 2 ** min(failures, MAX_WAKE_BACKOFF), ZoneInfo(cfg.timezone))

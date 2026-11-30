@@ -19,7 +19,15 @@ from .rotation import KEYS as ROTATION_KEYS
 from .rotation import Hold, Rotation, held_plan, hold_until_next_change, screen_off
 from .site import art_day as art_day
 from .site_service import WebsitePending
-from .television import MOTION_TIMER_CHOICES, DemoTelevision, DisplayError, Readback, Television, black_jpeg
+from .television import (
+    MOTION_TIMER_CHOICES,
+    DemoTelevision,
+    DisplayError,
+    Readback,
+    Television,
+    WakeError,
+    black_jpeg,
+)
 from .tv_recovery import AddressRecovery
 
 log = logging.getLogger(__name__)
@@ -529,8 +537,13 @@ class Controller:
                 self._curve_step(tv, device, cfg, "presence")  # the first look is at the room's level
             return result
         result, _, _ = self._screen_action(run, power=True)
-        log.info("TV %s: screen on for someone in the room by %s: %s after %s s", getattr(self.configs, "id", "main"),
-                 result.method, result.result, result.seconds)
+        name = getattr(self.configs, "id", "main")
+        if result.result == "tv-mode":
+            log.info("TV %s: Art Frames' wake for someone in the room ended in TV mode after %s s (%s); the switch "
+                     "to Art Mode did not take, so Art Frames leaves the TV", name, result.seconds, result.method)
+        else:
+            log.info("TV %s: screen on for someone in the room by %s: %s after %s s", name, result.method,
+                     result.result, result.seconds)
         return result
 
     def blank_record(self, device=None):
@@ -871,8 +884,17 @@ class Controller:
         try:
             # A retry sends one burst and checks briefly, so other TVs and web actions are not held up.
             woke = tv.wake(checks=1) if retry else tv.wake()
-            self._wake_result("Wake confirmed at " + now.strftime("%H:%M") if woke else "Wake skipped because a TV programme was in progress")
+            if woke and "switched" in (getattr(tv, "phases", None) or {}):
+                self._wake_result("Wake confirmed at " + now.strftime("%H:%M") + " after a switch from TV mode")
+            else:
+                self._wake_result("Wake confirmed at " + now.strftime("%H:%M") if woke else "Wake skipped because a TV programme was in progress")
         except Exception as error:
+            if isinstance(error, WakeError) and str(error) == "tv-mode":
+                # Art Frames' own wake turned the TV on in TV mode, and the one Art Mode request did not take.
+                # No retry: a retry must never send another wake to a TV that is on.
+                self._wake_result("Wake ended in TV mode at " + now.strftime("%H:%M")
+                                  + ": the TV came on in TV mode and did not switch to Art Mode")
+                return tv.status()
             self.library.set_state("wake_missed:" + device, today)
             if self.recovery:
                 self.recovery.wake_failed(cfg, error)  # the TV may answer at a new address

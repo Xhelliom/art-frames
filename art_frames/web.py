@@ -546,6 +546,10 @@ def wake_check(text, cfg):
     if text.startswith("Wake was attempted"):
         return {"id": "wake", "tone": PROBLEM, "title": "Last turn-on did not reach Art Mode",
                 "detail": "Check the TV's MAC address, and turn on Power On with Mobile on the TV.", "fixes": ["connection"]}
+    if text.startswith("Wake ended in TV mode"):
+        return {"id": "wake", "tone": INFO, "title": "Last turn-on ended in TV mode, not Art Mode",
+                "detail": "Art Frames turned the TV on, but it came on in TV mode. Art Frames asked it once to switch "
+                          "to Art Mode, then left it alone. To show art, switch the TV to Art Mode."}
     if "programme" in text:
         return {"id": "wake", "tone": INFO, "title": "Last turn-on was skipped because someone was watching TV"}
     if "room is dark" in text:
@@ -2584,6 +2588,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "network": "The server could not send the network wake packet. Check its network connection.",
                 "state-unknown": "Wake packets were sent, but the TV still has not confirmed its viewing state. Check IP Remote and Power On with Mobile on the TV, then try again.",
                 "not-confirmed": "Wake packets were sent, but the TV did not enter Art Mode. Check Power On with Mobile and the TV’s MAC address in TV settings.",
+                "tv-mode": "The TV came on in TV mode, not Art Mode. Art Frames asked it once to switch to Art Mode, but it stayed in TV mode. Switch the TV to Art Mode.",
             }
             return messages.get(str(error), "The wake request could not be confirmed. Check the TV’s network settings."), "error"
         except WebsitePending:

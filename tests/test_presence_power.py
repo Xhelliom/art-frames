@@ -333,8 +333,9 @@ def test_a_tv_in_tv_mode_after_the_wake_is_left_alone(tv):
     cfg = tv["screen"].configs.load()
     row = sensor_control.wake_check(tv["screen"].library, cfg, tv["clock"].now)
     assert row["tone"] == "info" and row["title"] == "Frame 1 came on in TV mode, not Art Mode"
-    assert row["detail"] == ("Art Frames leaves the TV alone in TV mode. To show art, switch the TV to Art Mode. "
-                             "This note clears then.")
+    assert row["detail"] == ("Art Frames turned the TV on for someone in the room, but it came on in TV mode. Art "
+                             "Frames asked it once to switch to Art Mode, then left it alone. To show art, switch the "
+                             "TV to Art Mode. This note clears then.")
     body = tv["app"].test_client().get("/tv/main/sensor", headers=auth()).get_data(as_text=True)
     assert "Frame 1 came on in TV mode, not Art Mode." in body
     tv["display"]["power"] = "on"
@@ -425,7 +426,7 @@ def test_the_wake_signal_stops_when_the_tv_comes_up_in_tv_mode(tmp_path, monkeyp
     device, fake, _, _ = make(tmp_path, monkeypatch, [None, ("on", "off")])
     sent = bursts(device, monkeypatch)
     assert device.presence_wake().result == "tv-mode"
-    assert len(sent) == 1 and not fake.keys  # someone watches: never a key
+    assert len(sent) == 1 and not fake.keys  # the wake landed in TV mode: an Art Mode request, never a key
 
 
 def test_a_tv_that_answers_in_standby_after_the_signal_gets_one_key(tmp_path, monkeypatch):
