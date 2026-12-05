@@ -30,6 +30,7 @@ from flask import (
     url_for,
 )
 from flask_babel import gettext as _
+from flask_babel import lazy_gettext, ngettext
 from flask_babel import refresh as refresh_language
 from PIL import Image
 from pydantic import ValidationError
@@ -116,13 +117,14 @@ CHECKLIST_DONE_AT = "checklist_done_at"  # library state: when every step was do
 TIMEZONE_OK = "timezone_ok"  # library state: UTC is the right timezone
 CHECKLIST_SEEDED = "checklist_seeded"  # library state: the first Home visit decided whether the list shows
 STALE_SESSION = "Refresh the page and try again"
-COOKIES_OFF = "Allow cookies for this address, then sign in."
-HOST_REFUSED = ("Art Frames does not answer to this address. "
-                "Use the IP address, or add this name to ART_FRAMES_HOSTS.")
-BROKEN_PASSWORD = ("Art Frames cannot read its saved password: auth.json in the data folder is damaged, or "
-                   "Art Frames may not read it. "
-                   "Start Art Frames with ART_FRAMES_RESET_PASSWORD=1, then create a new password with the "
-                   "setup code from the log. Your TVs and settings stay as they are.")
+COOKIES_OFF = lazy_gettext("Allow cookies for this address, then sign in.")
+HOST_REFUSED = lazy_gettext("Art Frames does not answer to this address. "
+                            "Use the IP address, or add this name to ART_FRAMES_HOSTS.")
+BROKEN_PASSWORD = lazy_gettext(
+    "Art Frames cannot read its saved password: auth.json in the data folder is damaged, or "
+    "Art Frames may not read it. "
+    "Start Art Frames with ART_FRAMES_RESET_PASSWORD=1, then create a new password with the "
+    "setup code from the log. Your TVs and settings stay as they are.")
 # The files signin.html loads before the browser signs in: the only static files served without a password.
 SIGNIN_FILES = frozenset({"style.css", "favicon.svg", "Inter-Regular.ttf", "Inter-SemiBold.ttf"})
 SESSION_DAYS = 30  # a sign-in lasts this long after the last visit
@@ -200,8 +202,8 @@ def form_days(form, name):
     return [int(day) for day in form.getlist(name) if day in {"0", "1", "2", "3", "4", "5", "6"}]
 
 
-STALE = ("This schedule changed after the page opened. Here is the latest version. "
-         "Make your change again if you still need it.")
+STALE = lazy_gettext("This schedule changed after the page opened. Here is the latest version. "
+                     "Make your change again if you still need it.")
 
 
 def schedule_version(schedule):
@@ -418,23 +420,24 @@ def at(moment, now):
 
 # Plain sentences for TV and household settings errors, by the field that failed.
 FIELD_ERRORS = {
-    "ip": "Use the TV's local IP address, such as 192.168.1.50.",
-    "mac": "Use a MAC address such as AA:BB:CC:DD:EE:FF.",
-    "broadcast": "Use a private broadcast address, such as 192.168.1.255.",
-    "tv_name": "Give the TV a name of 1 to 60 characters.",
-    "timezone": "Pick a timezone from the list, such as America/New_York.",
-    "language": "Pick a language from the list.",
-    "refresh_minutes": "Refresh every 1 minute to 24 hours.",
-    "change_at": "Pick a time for the new day of artwork.",
-    "entry": "Use a page inside the website folder, such as index.html.",
-    "path": "Use a folder inside the sites folder, such as my-site/dist.",
-    "ready_selector": "Use a ready selector of up to 200 characters.",
-    "at": "Pick a turn-on time.",
+    "ip": lazy_gettext("Use the TV's local IP address, such as 192.168.1.50."),
+    "mac": lazy_gettext("Use a MAC address such as AA:BB:CC:DD:EE:FF."),
+    "broadcast": lazy_gettext("Use a private broadcast address, such as 192.168.1.255."),
+    "tv_name": lazy_gettext("Give the TV a name of 1 to 60 characters."),
+    "timezone": lazy_gettext("Pick a timezone from the list, such as America/New_York."),
+    "language": lazy_gettext("Pick a language from the list."),
+    "refresh_minutes": lazy_gettext("Refresh every 1 minute to 24 hours."),
+    "change_at": lazy_gettext("Pick a time for the new day of artwork."),
+    "entry": lazy_gettext("Use a page inside the website folder, such as index.html."),
+    "path": lazy_gettext("Use a folder inside the sites folder, such as my-site/dist."),
+    "ready_selector": lazy_gettext("Use a ready selector of up to 200 characters."),
+    "at": lazy_gettext("Pick a turn-on time."),
 }
 MODEL_ERRORS = {
     "Scheduled wake needs both a TV IP and MAC address":
-        "A turn-on time needs the TV's IP and MAC address. Add them in TV settings, or remove the turn-on time.",
-    "Each TV needs its own name, identity, and address": "Each TV needs its own name and IP address.",
+        lazy_gettext("A turn-on time needs the TV's IP and MAC address. Add them in TV settings, "
+                     "or remove the turn-on time."),
+    "Each TV needs its own name, identity, and address": lazy_gettext("Each TV needs its own name and IP address."),
 }
 
 
@@ -443,9 +446,9 @@ def plain(error):
     item = error.errors(include_input=False, include_url=False)[0]
     text = item["msg"].removeprefix("Value error, ").rstrip(".")
     if text in MODEL_ERRORS:
-        return MODEL_ERRORS[text]
+        return str(MODEL_ERRORS[text])
     field = next((str(part) for part in reversed(item["loc"]) if str(part) in FIELD_ERRORS), None)
-    return FIELD_ERRORS[field] if field else "Check the values and try again."
+    return str(FIELD_ERRORS[field]) if field else _("Check the values and try again.")
 
 
 # Real failures of an Art Mode action: the job shows "Failed".
@@ -464,9 +467,10 @@ def failure(error):
     return type(error).__name__
 
 
-def save_card(store, page, card, values, change, *, endpoint, anchor=None, message="Saved.", done=None,
+def save_card(store, page, card, values, change, *, endpoint, anchor=None, message=None, done=None,
               url_values=None):
-    """Save one card: store(change) writes the settings, then the page opens at the card with `message`.
+    """Save one card: store(change) writes the settings, then the page opens at the card with `message`
+    ("Saved." in the page's language by default).
 
     An error draws the page again (400) with the posted values and one plain sentence under the card:
     a CardError's own text, a ValidationError through plain(), or a general sentence for any other
@@ -476,7 +480,7 @@ def save_card(store, page, card, values, change, *, endpoint, anchor=None, messa
     try:
         store(change)
     except StaleForm as stale:
-        flash(stale.message or STALE, f"card-{stale.anchor}:error")
+        flash(str(stale.message or STALE), f"card-{stale.anchor}:error")
         return redirect(url_for(endpoint, _anchor=stale.anchor, **(url_values or {})))
     except CardError as error:
         text = str(error)
@@ -484,12 +488,12 @@ def save_card(store, page, card, values, change, *, endpoint, anchor=None, messa
         text = plain(error)
     except (ValueError, OSError) as error:
         current_app.logger.warning("The %s card could not be saved: %s", card, failure(error))
-        text = "The settings could not be saved. Try again."
+        text = _("The settings could not be saved. Try again.")
     else:
         if done:
             done()
         anchor = anchor() if callable(anchor) else anchor or card
-        flash(message() if callable(message) else message, f"card-{anchor}:success")
+        flash(message() if callable(message) else message or _("Saved."), f"card-{anchor}:success")
         return redirect(url_for(endpoint, _anchor=anchor, **(url_values or {})))
     return page({"card": card, "values": values, "error": text}, 400)
 
@@ -540,16 +544,16 @@ def panel_notes(place):
 def tv_state(status, demo):
     """A TV's state word and its status-dot tone, from its stored status only."""
     if demo:
-        return {"word": "Demo", "tone": "not-done"}
+        return {"word": _("Demo"), "tone": "not-done"}
     if status.get("playing"):
-        return {"word": "Watching TV", "tone": "running"}
+        return {"word": _("Watching TV"), "tone": "running"}
     if status.get("awake"):
-        return {"word": "Art Mode", "tone": "done"}
+        return {"word": _("Art Mode"), "tone": "done"}
     if status.get("paired") and status.get("known"):
-        return {"word": "Standby", "tone": "not-done"}
+        return {"word": _("Standby"), "tone": "not-done"}
     if status.get("paired"):
-        return {"word": "Status unknown", "tone": "waiting"}
-    return {"word": "Not paired", "tone": "warning"}
+        return {"word": _("Status unknown"), "tone": "waiting"}
+    return {"word": _("Not paired"), "tone": "warning"}
 
 
 # A TV's health checks (health_checks): the tone of each row, and how many problems a TV has.
@@ -988,7 +992,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         try:
             body = app.jinja_env.get_template(template).render(form_token=form_token(), **words)
         except Exception:
-            body = "Sign in to Art Frames"
+            body = _("Sign in to Art Frames")
         return body, status, {"Content-Type": "text/html; charset=utf-8"}
 
     def signed_out():
@@ -1038,11 +1042,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # A request Flask could not route (an untrusted host, a bad address) gets Flask's plain 400.
         # Nothing below may build a URL for it.
         if isinstance(request.routing_exception, SecurityError):
-            abort(400, HOST_REFUSED)
+            abort(400, str(HOST_REFUSED))
         if isinstance(request.routing_exception, BadRequest):
             return None
         if lan_hosts and not host_allowed(request.host, hosts):
-            abort(400, HOST_REFUSED)
+            abort(400, str(HOST_REFUSED))
         # The sign-in page needs its stylesheet, fonts and icon before the browser signs in. Only those are public.
         if request.path == "/health" or (
                 request.endpoint == "static" and (request.view_args or {}).get("filename") in SIGNIN_FILES):
@@ -1066,7 +1070,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if not signed and credentials and credentials.type == "basic" and not session.get("signed_out"):
                 wait = signin.throttle.wait(client())
                 if wait:
-                    return "Too many sign-in tries. Wait a minute.", 429, {"Retry-After": str(wait)}
+                    return _("Too many sign-in tries. Wait a minute."), 429, {"Retry-After": str(wait)}
                 signed = basic_user()
                 if signed:
                     signin.throttle.passed(client())
@@ -1089,6 +1093,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             supplied = request.form.get("csrf", "")
             if not hmac.compare_digest(supplied, session["csrf"]):
                 abort(400, STALE_SESSION)
+
+    def too_many_tries(wait):
+        return ngettext("Too many tries. Wait %(num)s seconds, then try again.",
+                        "Too many tries. Wait %(num)s seconds, then try again.", wait)
 
     def safe_next(value):
         """A page on this site to open after sign-in; never another site."""
@@ -1115,14 +1123,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if no_cookie():
             return bare("signin.html", 400, **words, error=COOKIES_OFF)
         if not same_origin():
-            return bare("signin.html", 400, **words, error="Open Art Frames again, then sign in.")
+            return bare("signin.html", 400, **words, error=_("Open Art Frames again, then sign in."))
         wait = signin.throttle.wait(client())
         if wait:
-            return bare("signin.html", 429, **words, error=f"Too many tries. Wait {wait} seconds, then try again.")
+            return bare("signin.html", 429, **words, error=too_many_tries(wait))
         if not signin.check(request.form.get("password", "")):
             signin.throttle.failed(client())
             app.logger.warning("A sign-in with a wrong password came from %s", client())
-            return bare("signin.html", 401, **words, error="That password is not right. Try again.")
+            return bare("signin.html", 401, **words, error=_("That password is not right. Try again."))
         signin.throttle.passed(client())
         start_session()
         app.logger.info("Signed in from %s", client())
@@ -1160,28 +1168,28 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if no_cookie():
             return first_run_page(400, code=code, error=COOKIES_OFF)
         if not same_origin():
-            return first_run_page(400, code=code, error="Open the setup page again, then try again.")
+            return first_run_page(400, code=code, error=_("Open the setup page again, then try again."))
         wait = signin.throttle.wait(client())
         if wait:
-            return first_run_page(429, code=code, error=f"Too many tries. Wait {wait} seconds, then try again.")
+            return first_run_page(429, code=code, error=too_many_tries(wait))
         if signin.code_expired():
             fresh = auth.show_code(signin.new_code())
             app.logger.warning("The setup code expired. The new setup code is %s", fresh)
             print(f"New Art Frames setup code: {fresh}", flush=True)
-            return first_run_page(400, code="", error="That setup code expired. Art Frames made a new one. "
-                                                      "Find it in the log, then try again.")
+            return first_run_page(400, code="", error=_("That setup code expired. Art Frames made a new one. "
+                                                        "Find it in the log, then try again."))
         if not signin.check_code(code):
             signin.throttle.failed(client())
             app.logger.warning("A wrong setup code came from %s", client())
-            return first_run_page(400, code="", error="That setup code is not right. Copy it from the log again.")
+            return first_run_page(400, code="", error=_("That setup code is not right. Copy it from the log again."))
         try:
             signin.set_password(request.form.get("password", ""), request.form.get("repeat", ""), setup=True)
         except auth.PasswordError as error:
             return first_run_page(400, code=code, error=str(error))
         signin.throttle.passed(client())
         start_session()
-        flash(f"Your password is saved. This device stays signed in for {SESSION_DAYS} days after each visit.",
-              "success")
+        flash(_("Your password is saved. This device stays signed in for %(days)s days after each visit.",
+                days=SESSION_DAYS), "success")
         return redirect(url_for("dashboard", tv=None))
 
     @app.url_defaults
@@ -1273,7 +1281,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.errorhandler(413)
     def too_large(error):
-        return error_page(error, message="Upload an image smaller than 25 MB.")
+        return error_page(error, message=_("Upload an image smaller than 25 MB."))
 
     def error_page(error, **words):
         """A styled error page. An unknown TV in the address leaves no TV for the sidebar: it shows the first TV.
@@ -1290,9 +1298,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     @app.errorhandler(404)
     def not_found(error):
         if error.description == UNKNOWN_TV:
-            return error_page(error, title="We can't find that TV", message="It may have been removed.", action="home")
-        return error_page(error, title="We can't find that page", message="It may have moved, or it was removed.",
-                          action="home")
+            return error_page(error, title=_("We can't find that TV"), message=_("It may have been removed."), action="home")
+        return error_page(error, title=_("We can't find that page"),
+                          message=_("It may have moved, or it was removed."), action="home")
 
     @app.errorhandler(400)
     def bad_request(error):
@@ -1303,10 +1311,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 url = request.url if request.method == "GET" else url_for(page) if page else url_for("dashboard", tv=None)
             except BuildError:
                 url = url_for("dashboard", tv=None)
-            return error_page(error, title="This page was open too long", message="Reload it and try again.",
+            return error_page(error, title=_("This page was open too long"), message=_("Reload it and try again."),
                               action="reload", reload_url=url)
         message = error.description if error.description and not error.description.startswith("The browser") else ""
-        return error_page(error, message=(message.rstrip(".") + ".") if message else "Check the address and try again.")
+        return error_page(error, message=(message.rstrip(".") + ".") if message else _("Check the address and try again."))
 
     def saved(fn, name):
         """Run a change and return its result text and category."""
@@ -3528,14 +3536,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """Step 1: the TV's name and address, then the Pair step."""
         values = {key: request.form.get(key, "").strip() for key in ("tv_name", "tv_ip", "tv_mac")}
         if not values["tv_name"]:
-            return tv_setup_page(values, "Give this TV a name.", 400)
+            return tv_setup_page(values, _("Give this TV a name."), 400)
         if not values["tv_ip"]:
-            return tv_setup_page(values, "Choose your TV, or enter its address yourself.", 400)
+            return tv_setup_page(values, _("Choose your TV, or enter its address yourself."), 400)
         shared = displays.configs.load()
         others = [(shared.tv_name, shared.tv.ip, "main"), *((item.name, item.tv.ip, item.id) for item in shared.displays)]
         owner = next((name for name, ip, owner_id in others if ip == values["tv_ip"] and owner_id != g.screen.id), None)
         if owner:
-            return tv_setup_page(values, f"{owner} already uses {values['tv_ip']}. Each TV needs its own address.", 400)
+            return tv_setup_page(values, _("%(owner)s already uses %(ip)s. Each TV needs its own address.",
+                                           owner=owner, ip=values["tv_ip"]), 400)
 
         def change(raw):
             raw["tv_name"] = values["tv_name"]
