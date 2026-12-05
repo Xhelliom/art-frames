@@ -10,7 +10,7 @@ Copy `config.example.toml` to ignored `config.local.toml`. Runtime browser saves
 | `language` | Language of the web pages: `auto` (default, follows the browser), `en` or `fr`. Art Frames saves it only when it is not `auto`. Before you go back to an Art Frames without this setting, pick Automatic. See [translating](translating.md) |
 | `site` | Static build folder/entry, refresh minutes, readiness selector, generic JSON data and optional `art` context |
 | `wake` | The bounded grace window of a scheduled wake. The wake times are in `app_schedule` |
-| `art` | Library enabled state, shuffle/sequential rotation, daily boundary and museum sources |
+| `art` | Library enabled state, shuffle/sequential rotation, how often the artwork changes, daily boundary and museum sources |
 | `tv` | Private IP, MAC, API port, timeout and wake broadcast address |
 | `app_schedule` | Per TV: a day timeline of layout blocks and a turn-on time, with optional days of their own. Artwork shows where no block is |
 
@@ -128,7 +128,9 @@ The artwork's own glow reaches the sensor. Pick a level above what the sensor re
 
 The log has one line when the room becomes dark, such as `TV <id>: room dark (0.4 lux, below 2); the screen blanks and stays off until the light is back`, and one when the light is back, such as `TV <id>: room light again (35 lux)`.
 
-The daily art key follows the configured local boundary and survives restarts. A selected piece remains stable until the next art day unless excluded. Cleanup affects only content IDs recorded as uploaded by this Art Frames instance.
+`art.change_every` sets how often the artwork changes: `day` (default, once a day), `1h`, `3h` or `6h`. On the Household settings page it is **Artwork changes**. The shorter periods are counted on the local clock from `change_at`: with `06:00` and `3h`, the artwork changes at 06:00, 09:00, 12:00 and so on, all day and night. When a clock change repeats an hour, the artwork of that time shows again; a skipped hour is skipped. Each change sends a new picture to the TV, and Art Frames then deletes its previous upload. Layouts that show the artwork follow the same period. Art Frames saves `change_every` only when it is not `day`. Before you go back to an Art Frames without this setting, pick **Once a day**.
+
+The art key follows the configured local boundary and survives restarts. A selected piece remains stable until the next period unless excluded. Cleanup affects only content IDs recorded as uploaded by this Art Frames instance.
 
 ## Museum collections
 

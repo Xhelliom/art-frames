@@ -486,6 +486,8 @@ class Art(Model):
     enabled: bool = True
     order: Literal["shuffle", "sequential"] = "shuffle"
     change_at: str = "00:00"
+    # How often the artwork changes. The shorter periods are counted from change_at.
+    change_every: Literal["1h", "3h", "6h", "day"] = "day"
     sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty"]] = Field(
         default_factory=lambda: ["cleveland", "met", "artic"]
     )
@@ -493,6 +495,14 @@ class Art(Model):
     exclude_painting: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
     exclude_photograph: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity", "violence"])
     _time = field_validator("change_at")(clock)
+
+    @model_serializer(mode="wrap")
+    def without_default_period(self, handler):
+        # Saved only when someone picks a shorter period, so an older Art Frames can still read the settings.
+        data = handler(self)
+        if data.get("change_every") == "day":
+            del data["change_every"]
+        return data
 
 
 class Television(Model):

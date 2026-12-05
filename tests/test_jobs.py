@@ -176,7 +176,7 @@ def test_scheduler_records_a_failure_once(app, monkeypatch):
     displays.tick()
     displays.tick()
     recent = jobs.snapshot()["recent"]
-    assert [(entry["state"], entry["message"]) for entry in recent] == [("failed", "The website could not be rendered; Art Frames will retry.")]
+    assert [(entry["state"], entry["message"]) for entry in recent] == [("failed", "The picture could not be made; Art Frames will retry.")]
 
 
 def test_activity_json_needs_auth_and_is_never_cached(app):

@@ -11,6 +11,16 @@ from importlib.resources import files
 from typing import NamedTuple
 from zoneinfo import ZoneInfo, available_timezones
 
+from flask_babel import gettext as _
+
+from .i18n import current_locale
+
+
+def N_(text):
+    """Marks a common zone's name or city for the catalogs. It stays English here, so typed aliases keep
+    working; choices() translates it for the page."""
+    return text
+
 
 class Common(NamedTuple):
     zone: str  # IANA name
@@ -21,31 +31,31 @@ class Common(NamedTuple):
 
 
 COMMON = (
-    Common("America/New_York", "Eastern Time", ("EST", "EDT"), ("ET", "Eastern"), "New York"),
-    Common("America/Chicago", "Central Time", ("CST", "CDT"), ("CT", "Central"), "Chicago"),
-    Common("America/Denver", "Mountain Time", ("MST", "MDT"), ("MT", "Mountain"), "Denver"),
-    Common("America/Phoenix", "Arizona Time", ("MST",), ("Arizona",), "Phoenix"),  # MST all year, no DST
-    Common("America/Los_Angeles", "Pacific Time", ("PST", "PDT"), ("PT", "Pacific"), "Los Angeles"),
-    Common("America/Anchorage", "Alaska Time", ("AKST", "AKDT"), ("Alaska",), "Anchorage"),
-    Common("Pacific/Honolulu", "Hawaii Time", ("HST",), ("Hawaii",), "Honolulu"),
-    Common("America/Halifax", "Atlantic Time", ("AST", "ADT"), ("Atlantic",), "Halifax"),
-    Common("America/St_Johns", "Newfoundland Time", ("NST", "NDT"), ("Newfoundland",), "St. John's"),
-    Common("Europe/London", "UK Time", ("GMT", "BST"), (), "London"),
-    Common("Europe/Lisbon", "Western European Time", ("WET", "WEST"), (), "Lisbon"),
-    Common("Europe/Berlin", "Central European Time", ("CET", "CEST"), (), "Berlin"),
-    Common("Europe/Paris", "Central European Time", ("CET", "CEST"), (), "Paris"),
-    Common("Europe/Athens", "Eastern European Time", ("EET", "EEST"), (), "Athens"),
+    Common("America/New_York", N_("Eastern Time"), ("EST", "EDT"), ("ET", "Eastern"), N_("New York")),
+    Common("America/Chicago", N_("Central Time"), ("CST", "CDT"), ("CT", "Central"), N_("Chicago")),
+    Common("America/Denver", N_("Mountain Time"), ("MST", "MDT"), ("MT", "Mountain"), N_("Denver")),
+    Common("America/Phoenix", N_("Arizona Time"), ("MST",), ("Arizona",), "Phoenix"),  # MST all year, no DST
+    Common("America/Los_Angeles", N_("Pacific Time"), ("PST", "PDT"), ("PT", "Pacific"), N_("Los Angeles")),
+    Common("America/Anchorage", N_("Alaska Time"), ("AKST", "AKDT"), ("Alaska",), N_("Anchorage")),
+    Common("Pacific/Honolulu", N_("Hawaii Time"), ("HST",), ("Hawaii",), N_("Honolulu")),
+    Common("America/Halifax", N_("Atlantic Time"), ("AST", "ADT"), ("Atlantic",), N_("Halifax")),
+    Common("America/St_Johns", N_("Newfoundland Time"), ("NST", "NDT"), ("Newfoundland",), N_("St. John's")),
+    Common("Europe/London", N_("UK Time"), ("GMT", "BST"), (), N_("London")),
+    Common("Europe/Lisbon", N_("Western European Time"), ("WET", "WEST"), (), N_("Lisbon")),
+    Common("Europe/Berlin", N_("Central European Time"), ("CET", "CEST"), (), N_("Berlin")),
+    Common("Europe/Paris", N_("Central European Time"), ("CET", "CEST"), (), N_("Paris")),
+    Common("Europe/Athens", N_("Eastern European Time"), ("EET", "EEST"), (), N_("Athens")),
     # IST is ambiguous: it also means Irish and Israel Standard Time. India is the common meaning.
-    Common("Asia/Kolkata", "India Time", ("IST",), (), "Kolkata"),
-    Common("Asia/Tokyo", "Japan Time", ("JST",), (), "Tokyo"),
-    Common("Asia/Seoul", "Korea Time", ("KST",), (), "Seoul"),
-    Common("Asia/Singapore", "Singapore Time", ("SGT",), (), "Singapore"),
-    Common("Asia/Hong_Kong", "Hong Kong Time", ("HKT",), (), "Hong Kong"),
-    Common("Australia/Sydney", "Australian Eastern Time", ("AEST", "AEDT"), (), "Sydney"),
-    Common("Australia/Adelaide", "Australian Central Time", ("ACST", "ACDT"), (), "Adelaide"),
-    Common("Australia/Perth", "Australian Western Time", ("AWST",), (), "Perth"),
-    Common("Pacific/Auckland", "New Zealand Time", ("NZST", "NZDT"), (), "Auckland"),
-    Common("UTC", "Coordinated Universal Time", (), ("UTC", "Z", "Zulu"), ""),
+    Common("Asia/Kolkata", N_("India Time"), ("IST",), (), N_("Kolkata")),
+    Common("Asia/Tokyo", N_("Japan Time"), ("JST",), (), N_("Tokyo")),
+    Common("Asia/Seoul", N_("Korea Time"), ("KST",), (), N_("Seoul")),
+    Common("Asia/Singapore", N_("Singapore Time"), ("SGT",), (), N_("Singapore")),
+    Common("Asia/Hong_Kong", N_("Hong Kong Time"), ("HKT",), (), N_("Hong Kong")),
+    Common("Australia/Sydney", N_("Australian Eastern Time"), ("AEST", "AEDT"), (), N_("Sydney")),
+    Common("Australia/Adelaide", N_("Australian Central Time"), ("ACST", "ACDT"), (), N_("Adelaide")),
+    Common("Australia/Perth", N_("Australian Western Time"), ("AWST",), (), N_("Perth")),
+    Common("Pacific/Auckland", N_("New Zealand Time"), ("NZST", "NZDT"), (), N_("Auckland")),
+    Common("UTC", N_("Coordinated Universal Time"), (), ("UTC", "Z", "Zulu"), ""),
 )
 
 # A typed alias maps to the first row that lists it, except these. Python's MST is a fixed UTC−7 with no DST,
@@ -108,16 +118,20 @@ def choices(now=None):
     built once per half hour.
     """
     now = (now or datetime.now(UTC)).astimezone(UTC)
-    return _choices(now.replace(minute=now.minute // 30 * 30, second=0, microsecond=0))
+    return _choices(now.replace(minute=now.minute // 30 * 30, second=0, microsecond=0), current_locale())
 
 
-@lru_cache(maxsize=2)
-def _choices(moment):
+@lru_cache(maxsize=4)
+def _choices(moment, _language):  # _language only keys the cache: gettext reads the page's language
     options, seen = [], set()
     for row in COMMON:
-        name = f"{row.name} ({'/'.join(row.abbreviations)})" if row.abbreviations else row.name
-        label = ", ".join(part for part in (name, row.city, offset(row.zone, moment)) if part)
-        options.append({"value": row.zone, "label": label, "keywords": " ".join((*row.abbreviations, *row.search_words))})
+        title, city = _(row.name), _(row.city) if row.city else ""
+        name = f"{title} ({'/'.join(row.abbreviations)})" if row.abbreviations else title
+        label = ", ".join(part for part in (name, city, offset(row.zone, moment)) if part)
+        # A translated name is still found by its English one.
+        english = [word for word, shown in ((row.name, title), (row.city, city)) if word != shown]
+        options.append({"value": row.zone, "label": label,
+                        "keywords": " ".join((*row.abbreviations, *row.search_words, *english))})
         seen.add(row.zone)
     for zone in zone_names():
         if zone not in seen:

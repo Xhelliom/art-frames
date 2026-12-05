@@ -28,7 +28,7 @@ QUEUE_LIMIT, HISTORY = 10, 100
 STEPS = {
     "status": lazy_gettext("Reading the TV status"),
     "wake": lazy_gettext("Waking the TV"),
-    "render": lazy_gettext("Rendering the website"),
+    "render": lazy_gettext("Making the picture"),
     "publish": lazy_gettext("Sending the image to the TV"),
 }
 WAITING = lazy_gettext("Waiting for another TV update to finish")
