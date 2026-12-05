@@ -143,6 +143,7 @@ def _read(object_id):
         "artist": _artist(production)[:300],
         "year": _english((production.get("timespan") or {}).get("identified_by", [])),
         "work_type": _work_type(data),
+        "subjects": [],  # its subject terms would take one more request each
         "image": f"{base}/full/{wanted}/0/default.jpg",
         "thumb": f"{base}/full/{'!640,640' if max(original) > 640 else 'max'}/0/default.jpg",
         "source_url": OBJECTS + object_id,

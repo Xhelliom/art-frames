@@ -407,7 +407,7 @@ def test_facade_keeps_page_numbers_and_limits(monkeypatch):
     monkeypatch.setattr(cleveland, "search", lambda criteria, cursor: seen.append((criteria, cursor)) or ([], 3))
     page = providers.search("cleveland", "  " + "x" * 200, 500, artist=True)
     assert page.has_more and seen[0][1] == 100
-    assert seen[0][0] == Criteria("x" * 120, artist=True)
+    assert seen[0][0] == Criteria("x" * 120, artist=True, sizes=True)  # an unknown size is a doubt
     with pytest.raises(ValueError):
         providers.search("nowhere", "Monet")
     with pytest.raises(ValueError):

@@ -3,7 +3,7 @@
 The index holds only works we are sure of: open access, a whole view of the work (no detail, part or back)
 and an image that arrives in 4K. In doubt, a work is left out, so neither a search nor an import can reach it.
 
-``refresh()`` downloads two CSV files (about 175 MB) and builds a small SQLite index beside the other data.
+``refresh()`` downloads three CSV files (about 195 MB) and builds a small SQLite index beside the other data.
 The new index replaces the old one only once it is complete. ``Refresher`` does this each week on its own thread.
 """
 
@@ -38,6 +38,7 @@ DAY, WEEK = 86_400, 7 * 86_400
 TICK = 60
 # Title words of an image that does not show the whole front of a work.
 NOT_WHOLE = re.compile(r"\b(details?|verso|reverse|partial|fragments?)\b|[\[(][^\])]*\bback\b[^\])]*[\])]")
+TERM_TYPES = {"Keyword", "Theme"}  # the dataset's terms about what a work shows
 SAME_SHAPE = 0.02  # how far apart the proportions of two images of one view may be
 IMAGE_URL = re.compile(re.escape(IIIF) + r"([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})")
 
@@ -63,11 +64,15 @@ def _index() -> Path:
 
 
 def updated_at() -> float:
-    """When the index was last built, or 0 without an index."""
+    """When the index was last built, or 0 without an index that holds subjects."""
     try:
-        return _index().stat().st_mtime
-    except (OSError, IndexNotReady):
+        index = _index()
+        built = index.stat().st_mtime
+        with closing(sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            columns = {row[1] for row in db.execute("PRAGMA table_info(work)")}
+    except (OSError, IndexNotReady, sqlite3.Error):
         return 0
+    return built if "subjects" in columns else 0  # an older index is rebuilt at once
 
 
 def _plain(text):
@@ -128,7 +133,18 @@ def _images(path):
     return images
 
 
-def _works(path, images):
+def _terms(path):
+    """What each work shows: {object ID: terms}."""
+    terms = {}
+    for row in _rows(path, "objectid", "termtype", "term"):
+        term = " ".join((row["term"] or "").split())
+        # Each type also has a root entry named after itself.
+        if row["termtype"] in TERM_TYPES and term and term != row["termtype"] + "s":
+            terms.setdefault(row["objectid"], {})[term] = None
+    return terms
+
+
+def _works(path, images, terms):
     columns = ("objectid", "title", "displaydate", "beginyear", "endyear", "attribution", "classification",
                "subclassification")
     for row in _rows(path, *columns):
@@ -143,21 +159,21 @@ def _works(path, images):
         yield (
             object_id, title, artist, row["displaydate"] or "",
             _number(row["beginyear"]), _number(row["endyear"]), row["classification"] or "",
-            *image, _fold(artist), _fold(f"{title} {artist}"),
+            *image, _fold(artist), _fold(f"{title} {artist}"), "\n".join(terms.get(row["objectid"], ())),
         )
 
 
-def _build(target, objects, published):
-    images = _images(published)
+def _build(target, objects, published, subjects):
+    images, terms = _images(published), _terms(subjects)
     with closing(sqlite3.connect(target)) as db:
         db.execute(
             """CREATE TABLE work (
                 id INTEGER PRIMARY KEY, title TEXT, artist TEXT, year TEXT, begin_year INTEGER, end_year INTEGER,
                 classification TEXT, uuid TEXT, width INTEGER, height INTEGER,
-                artist_text TEXT, all_text TEXT
+                artist_text TEXT, all_text TEXT, subjects TEXT
             )"""
         )
-        db.executemany(f"INSERT OR IGNORE INTO work VALUES ({','.join('?' * 12)})", _works(objects, images))
+        db.executemany(f"INSERT OR IGNORE INTO work VALUES ({','.join('?' * 13)})", _works(objects, images, terms))
         if not db.execute("SELECT COUNT(*) FROM work").fetchone()[0]:
             raise ValueError("The National Gallery of Art files hold no usable work")
         db.commit()
@@ -167,13 +183,14 @@ def refresh(*, download=download):
     """Build a new index from today's dataset. On any failure the previous index stays as it is."""
     index = _index()
     index.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    parts = {name: index.parent / f"{name}.part" for name in ("objects.csv", "published_images.csv", "index")}
+    files = ("objects.csv", "published_images.csv", "objects_terms.csv")
+    parts = {name: index.parent / f"{name}.part" for name in (*files, "index")}
     try:
         for part in parts.values():
             part.unlink(missing_ok=True)  # left by a run that was stopped
-        for name in ("objects.csv", "published_images.csv"):
+        for name in files:
             download(DATASET + name, parts[name], hosts=HOSTS, limit=MAX_FILE)
-        _build(parts["index"], parts["objects.csv"], parts["published_images.csv"])
+        _build(parts["index"], *(parts[name] for name in files))
         os.replace(parts["index"], index)
     finally:
         for part in parts.values():
@@ -242,6 +259,8 @@ def _candidate(row):
         "image": f"{base}{WIDTH},/0/default.jpg",
         "thumb": base + "!640,640/0/default.jpg",
         "source_url": f"https://www.nga.gov/collection/art-object-page.{row['id']}.html",
+        # An index built before subjects has none until its refresh.
+        "subjects": (dict(row).get("subjects") or "").splitlines(),
         "license": "CC0",
         "rights": "Public domain · National Gallery of Art (CC0)",
         **pixels(row["width"], row["height"]),
