@@ -6,6 +6,7 @@ The cursor is JSON-serialisable: the position of every provider still active, an
 returned, so that a later page never repeats one. It is None when there is nothing more to ask.
 
 ``find()`` and ``page()`` take the filters of filters.py, the ones a saved search stores.
+``next_candidate()`` gives a saved search's next work, and keeps its cursor in the library.
 
 The criteria's content filter applies to every result, so a saved search gets no flagged or doubtful work.
 """
@@ -27,6 +28,7 @@ from .providers.content import screen
 
 TIMEOUT = 6  # seconds, per provider
 TTL = 3600  # seconds an answer is reused
+MAX_PAGES = 10  # of results one call of next_candidate() reads at most
 OK, PARTIAL, UNAVAILABLE = "ok", "partial", "unavailable"
 COPIES = frozenset({"commons"})  # sources that largely republish museum works: the museum's record wins
 UNNAMED = frozenset({"", "unknown", "unknown artist", "anonymous"})
@@ -98,6 +100,11 @@ def _matches(item, criteria: Criteria, filtered):
 def _turns(lists):
     """The items of several lists, each list giving one in turn."""
     return [item for turn in zip_longest(*lists) for item in turn if item is not None]
+
+
+def saved_filters(saved):
+    """The filters of a saved search (Library.searches()). Raises ValueError for one that cannot be read."""
+    return SearchFilters.from_dict({**saved["criteria"], "museums": saved["providers"]})
 
 
 class Searcher:
@@ -213,6 +220,36 @@ class Searcher:
                 return Results([], {}, None)
             results = self.find(filters, enabled, results.cursor, reveal=reveal)
         return results
+
+    def next_candidate(self, library, search_id, enabled):
+        """The next work of a saved search that is new to the library (Library.is_new) and meets its filters,
+        among the museums ``enabled``; None when none is found now.
+
+        It gives the same work until that work is imported or marked seen. The stored cursor asks for the page
+        being read, so it only moves past a page with nothing new. After the last page it starts again, for the
+        works the museums added since.
+        """
+        saved = library.get_search(search_id)
+        filters = saved_filters(saved)
+        sources = filters.sources(enabled)
+        stored = saved["cursor"]
+        # A position says nothing about other museums: when they change, start again.
+        cursor = stored["at"] if stored and stored["sources"] == sources else None
+        restarted = cursor is None
+        for _ in range(MAX_PAGES):
+            results = self.find(filters, enabled, cursor)
+            if OK not in results.status.values():
+                if restarted:
+                    break  # nobody answers: the stored place is kept
+                cursor, restarted = None, True  # the museums left do not answer: the others may have new works
+                continue
+            found = next((item for item in results.items if library.is_new(item["source"], item["source_id"])), None)
+            if not found:
+                cursor = results.cursor
+            library.set_search_cursor(search_id, None if cursor is None else {"sources": sources, "at": cursor})
+            if found or cursor is None:
+                return found
+        return None
 
 
 search = Searcher().search  # the application's searches share one cache

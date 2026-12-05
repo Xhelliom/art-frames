@@ -25,6 +25,7 @@ TILE_SIZE = (480, 270)  # the small picture of the JSON API (api_web.py)
 VARIANTS = ("original", "display", "thumb", "plain", "tile")  # every image file of one artwork
 KEEP_DISCOVERY = timedelta(days=30)  # a discovery not kept is removed this long after it was shown
 SHOWN_FORMAT = "%Y-%m-%d %H:%M:%S"  # UTC, as SQLite writes CURRENT_TIMESTAMP
+SEARCH_NAME_MAX = 80
 
 
 def _art_geometry(size, fit, zoom, border):
@@ -91,6 +92,13 @@ class Library:
                 );
                 CREATE TABLE IF NOT EXISTS blacklist(
                     source TEXT NOT NULL, source_id TEXT NOT NULL, PRIMARY KEY(source, source_id)
+                );
+                CREATE TABLE IF NOT EXISTS seen(
+                    source TEXT NOT NULL, source_id TEXT NOT NULL, PRIMARY KEY(source, source_id)
+                );
+                CREATE TABLE IF NOT EXISTS searches(
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, providers TEXT NOT NULL, criteria TEXT NOT NULL,
+                    cursor TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
@@ -271,6 +279,7 @@ class Library:
             art = db.execute(f"SELECT * FROM artwork WHERE id=? AND {condition}", (art_id, *args)).fetchone()
             if art is None:
                 return False
+            self._mark_seen(db, art["source"], art["source_id"])  # a removed work is not found again
             if blacklist:
                 db.execute("INSERT OR IGNORE INTO blacklist(source,source_id) VALUES (?,?)", (art["source"], art["source_id"]))
             for table in ("art_days", "display_art_days"):
@@ -291,6 +300,72 @@ class Library:
         with self.connection() as db:
             query = "SELECT 1 FROM blacklist WHERE source=? AND source_id=?"
             return db.execute(query, (source, str(source_id))).fetchone() is not None
+
+    def mark_seen(self, source, source_id):
+        """Keep a work out of the saved searches, such as one that cannot be imported."""
+        with self.connection() as db:
+            self._mark_seen(db, source, source_id)
+
+    @staticmethod
+    def _mark_seen(db, source, source_id):
+        db.execute("INSERT OR IGNORE INTO seen(source,source_id) VALUES (?,?)", (source, str(source_id)))
+
+    def is_new(self, source, source_id):
+        """True for a work that is not here, was never removed from here and is not blacklisted."""
+        query = " UNION ALL ".join(f"SELECT 1 FROM {table} WHERE source=? AND source_id=?"
+                                   for table in ("artwork", "seen", "blacklist"))
+        with self.connection() as db:
+            return db.execute(query, (source, str(source_id)) * 3).fetchone() is None
+
+    # Saved searches. The criteria and the cursor are JSON that search.py writes and reads.
+
+    @staticmethod
+    def _search_name(name):
+        name = name.strip()
+        if not name or len(name) > SEARCH_NAME_MAX:
+            raise ValueError(_("Give the search a name up to 80 characters"))
+        return name
+
+    @staticmethod
+    def _search(row):
+        return {**dict(row), "providers": json.loads(row["providers"]), "criteria": json.loads(row["criteria"]),
+                "cursor": json.loads(row["cursor"]) if row["cursor"] else None}
+
+    def add_search(self, name, providers, criteria):
+        """Save a search: the museums it chose (none: every enabled one) and its other criteria. Returns its ID."""
+        search_id = str(uuid.uuid4())
+        row = (search_id, self._search_name(name), json.dumps(list(providers)), json.dumps(criteria))
+        with self.connection() as db:
+            db.execute("INSERT INTO searches(id,name,providers,criteria) VALUES (?,?,?,?)", row)
+        return search_id
+
+    def searches(self):
+        with self.connection() as db:
+            return [self._search(row) for row in db.execute("SELECT * FROM searches ORDER BY created_at, rowid")]
+
+    def get_search(self, search_id):
+        with self.connection() as db:
+            row = db.execute("SELECT * FROM searches WHERE id=?", (search_id,)).fetchone()
+        if row is None:
+            raise ValueError(_("Saved search was not found"))
+        return self._search(row)
+
+    def rename_search(self, search_id, name):
+        self._change_search("UPDATE searches SET name=? WHERE id=?", (self._search_name(name), search_id))
+
+    def delete_search(self, search_id):
+        """Forget a saved search. The works it found stay."""
+        self._change_search("DELETE FROM searches WHERE id=?", (search_id,))
+
+    def _change_search(self, query, args):
+        with self.connection() as db:
+            if not db.execute(query, args).rowcount:
+                raise ValueError(_("Saved search was not found"))
+
+    def set_search_cursor(self, search_id, cursor):
+        encoded = None if cursor is None else json.dumps(cursor)
+        with self.connection() as db:  # a search deleted meanwhile is left alone
+            db.execute("UPDATE searches SET cursor=? WHERE id=?", (encoded, search_id))
 
     def revision(self, art_id):
         """How many times the framing was saved. It changes whenever the artwork's pictures can change."""
