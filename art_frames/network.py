@@ -39,7 +39,8 @@ class PinnedHTTPS(http.client.HTTPSConnection):
             raise
 
 
-def fetch(url: str, *, hosts: set[str] | None = None, limit: int = 25_000_000) -> bytes:
+def fetch(url: str, *, hosts: set[str] | None = None, limit: int = 25_000_000, first: int | None = None) -> bytes:
+    """The whole resource, or only its `first` bytes (a Range request; extra bytes are never read)."""
     for _ in range(4):
         parts = urlsplit(url)
         if (
@@ -59,14 +60,10 @@ def fetch(url: str, *, hosts: set[str] | None = None, limit: int = 25_000_000) -
             target = parts.path or "/"
             if parts.query:
                 target += "?" + parts.query
-            conn.request(
-                "GET",
-                target,
-                headers={
-                    "User-Agent": "ArtFrames/0.1 (self-hosted art display)",
-                    "Accept-Encoding": "identity",
-                },
-            )
+            headers = {"User-Agent": "ArtFrames/0.1 (self-hosted art display)", "Accept-Encoding": "identity"}
+            if first is not None:
+                headers["Range"] = f"bytes=0-{first - 1}"
+            conn.request("GET", target, headers=headers)
             response = conn.getresponse()
             if response.status in (301, 302, 303, 307, 308):
                 location = response.getheader("Location")
@@ -74,8 +71,10 @@ def fetch(url: str, *, hosts: set[str] | None = None, limit: int = 25_000_000) -
                     raise FetchError("Source returned an invalid redirect")
                 url = urljoin(url, location)
                 continue  # every redirected address is validated and pinned again
-            if response.status != 200:
+            if response.status != 200 and not (first is not None and response.status == 206):
                 raise FetchError(f"Source returned HTTP {response.status}", status=response.status)
+            if first is not None:
+                return response.read(first)  # a server that ignores Range sends 200 and the whole file
             length = response.getheader("Content-Length")
             if length and int(length) > limit:
                 raise FetchError("Source exceeds the download size limit")

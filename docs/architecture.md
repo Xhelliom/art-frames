@@ -6,7 +6,7 @@ Art Frames has a Python controller with a Flask management UI and one scheduler,
 | --- | --- |
 | `config.py` | Pydantic schema, TOML defaults, atomic JSON overrides, core settings |
 | `library.py` | Catalog schema, image normalization, framing, selection flags, daily rotation history |
-| `sources.py` | Museum-specific search, metadata, rights checks, approved image hosts |
+| `providers/` | One adapter per museum, same contract (`base.py`): search, metadata, image size, rights checks, approved image hosts |
 | `network.py` | Bounded HTTPS, public-address validation, redirect revalidation, DNS-pinned TLS |
 | `layouts.py` | Generic layout manifests and private per-layout settings |
 | `site.py` | Build roots, local assets, optional snapshots, revisions, and capture |

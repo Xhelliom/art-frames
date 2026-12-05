@@ -47,10 +47,10 @@ from . import (
     auth,
     names,
     picture_looks,
+    providers,
     rotation,
     sensor_control,
     site,
-    sources,
     starters,
     timezones,
     tv_recovery,
@@ -1252,7 +1252,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "demo": demo,
             "csrf": session.get("csrf", ""),
             "panel_notes": panel_notes,
-            "providers": sources.PROVIDERS,
+            "providers": providers.PROVIDERS,
             "now": datetime.now(ZoneInfo(cfg.timezone)),
             # The first installed layout's manifest: the Now page links to its settings page.
             "layout_manifest": installed[0].manifest if installed else None,
@@ -2350,7 +2350,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             abort(400, "That museum is not enabled")
         if query:
             try:
-                found = sources.search(source, query, page, artist=artist)
+                found = providers.search(source, query, page, artist=artist)
                 results, has_more = found.items, found.has_more
             except FetchError as error:
                 unavailable = (
@@ -2369,8 +2369,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             page=page,
             artist=artist,
             unavailable=unavailable,
-            collection_url=sources.COLLECTIONS[source],
-            more_collections=any(key not in cfg.art.sources for key in sources.PROVIDERS),
+            collection_url=providers.COLLECTIONS[source],
+            more_collections=any(key not in cfg.art.sources for key in providers.PROVIDERS),
             has_more=has_more,
         )
 
@@ -2380,7 +2380,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             source = request.form.get("source")
             if source not in configs.load().art.sources:
                 raise ValueError("Museum is not enabled")
-            sources.import_artwork(library, source, request.form.get("source_id", ""))
+            providers.import_artwork(library, source, request.form.get("source_id", ""))
 
         return operation(run)
 
