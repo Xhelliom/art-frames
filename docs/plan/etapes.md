@@ -348,7 +348,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — Contrat des fournisseurs (launched, one at a time)
 
-- **Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres** — working
+- **Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres** — done
 
   Transformer art_frames/sources.py en paquet art_frames/providers/ (__init__.py, met.py, cleveland.py, artic.py). Chaque adaptateur expose search(criteria, cursor) -> candidats normalisés (source, source_id, titre, artiste, année, licence, vignette, width/height si connus) + curseur suivant, et déclare les critères qu'il filtre côté API (artiste, époque, orientation). Met : dateBegin/dateEnd ; isPublicDomain est ignoré par l'API, filtrer après coup ; taille par lecture Range 256 Ko du JPEG, seulement si demandé. Cleveland : dimensions dans images.print (plafond 3400 px, donc jamais 4K). Chicago : dimensions dans thumbnail.width/height ; le serveur IIIF renvoie 403 Cloudflare : le signaler comme indisponible. Garder les garde-fous réseau existants (network.fetch, hôtes approuvés) et l'API utilisée par web.py.
   
@@ -368,9 +368,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
   - Pas de fournisseur à clé pour l'instant.
 
-  - [ ] Les trois musées actuels passent par le même contrat et renvoient largeur/hauteur quand elles sont connues
-  - [ ] Recherche et import existants (/discover, /import) inchangés pour l utilisateur
-  - [ ] Tests des adaptateurs sans réseau (réponses enregistrées)
+  - [x] Les trois musées actuels passent par le même contrat et renvoient largeur/hauteur quand elles sont connues
+  - [x] Recherche et import existants (/discover, /import) inchangés pour l utilisateur
+  - [x] Tests des adaptateurs sans réseau (réponses enregistrées)
 
 ### Lot — Nouveaux fournisseurs et recherche unique (planned, 3 at a time)
 
@@ -427,7 +427,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — Étudier les sources de photos (launched, one at a time)
 
-- **Étudier les sources de photographies** — working
+- **Étudier les sources de photographies** — review
 
   Étudier les sources de **photographies** pour Art Frames, sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `fournisseurs-photos.md`), dans la même forme que l'étude des fournisseurs d'œuvres (livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d'œuvres et la recherche multi-sources »).
   
@@ -446,6 +446,125 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Not in a lot
 
+- **Ajouter le critère « Photographie » aux fournisseurs musées** — backlog
+  - after: Ajouter le fournisseur Rijksmuseum (Linked Art + IIIF)
+
+  Ajouter au contrat de `art_frames/providers/__init__.py` un critère type d’œuvre (`painting` | `photograph`) et le traduire dans chaque adaptateur musée :
+  
+  - `met.py` : `departmentId=19` ; `isPublicDomain` filtré après coup (10/39 seulement sont dans le domaine public) ; `tags` remontés pour le filtre de contenu.
+  - `nga.py` : inclure `classification = Photograph` dans l’index local (1 193 photos 4K en paysage sur 2 783 en accès libre) et les mots-clés de `objects_terms.csv` (« Nude », « Violence », « War », « Death »…).
+  - `rijks.py` : `type=photograph` ; licence lue dans `VisualItem.subject_to` : PDM ou CC0 seulement (les photos récentes sont « In Copyright »).
+  - `cleveland.py` : `type=Photograph` (JPEG 3400 px, hors filtre 4K).
+  - `artic.py` : `classification_titles` photograph (images toujours bloquées en 403).
+  
+  La galerie montre ce critère comme les autres s’il est déclaré par au moins un fournisseur, et une recherche enregistrée le garde. Dépend aussi des cartes NGA (a46ac9bb) et Rijksmuseum (5861b5db) : faire celle-ci après les deux. Tests avec réponses enregistrées `tests/test_providers_*.py`.
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies » (read_deliverable), pas un fichier du dépôt.
+  
+  ## Choix de l’opérateur
+  - 4K : couvre 3840×2160 avec au plus 5 % d’agrandissement, en paysage.
+  - Licences : domaine public et CC0 seulement.
+  - Pas de fournisseur à clé pour l’instant.
+  - Contenu : filtres par catégorie, nus et violence écartés par défaut (carte « Filtrer les contenus sensibles »). Remonter les métadonnées de sujet de la source dans le candidat pour ce filtre.
+
+  - [ ] Chaque musée filtre peinture ou photographie selon le critère
+  - [ ] Aucune photo sous droits (Met non public, Rijksmuseum In Copyright) n’est renvoyée
+  - [ ] Les mots-clés de sujet sont remontés pour le filtre de contenu
+  - [ ] Tests sans appel réseau
+- **Ajouter le fournisseur NASA Image and Video Library** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  Nouvel adaptateur `art_frames/providers/nasa.py` au contrat commun ; hôtes `images-api.nasa.gov` et `images-assets.nasa.gov` dans `art_frames/network.py`.
+  
+  - Recherche `https://images-api.nasa.gov/search?q=…&media_type=image` (sans clé), pagination `page`/`page_size`, critères `keywords`, `center`, `year_start`/`year_end`.
+  - Image : `/asset/<nasa_id>` → fichier `~orig.jpg` (0,4 à 17 Mo mesurés) ; taille par lecture partielle du JPEG. 19/25 en 4K paysage.
+  - Licence : œuvres du gouvernement américain, « generally not subject to copyright ». Écarter les images créditées à un tiers (`secondary_creator`/`photographer`/`description` contenant ESA, ©, Copyright), selon la réponse de l’opérateur (question 1 de l’étude). Afficher « NASA » comme source (crédit demandé par la NASA).
+  - Écarter les images techniques (graphiques, diagrammes) par `keywords`/titre.
+  - Tests avec réponses enregistrées.
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies » (read_deliverable), pas un fichier du dépôt.
+  
+  ## Choix de l’opérateur
+  - 4K : couvre 3840×2160 avec au plus 5 % d’agrandissement, en paysage.
+  - Licences : domaine public et CC0 seulement.
+  - Pas de fournisseur à clé pour l’instant.
+  - Contenu : filtres par catégorie, nus et violence écartés par défaut (carte « Filtrer les contenus sensibles »). Remonter les métadonnées de sujet de la source dans le candidat pour ce filtre.
+
+  - [ ] Une recherche renvoie des photos NASA avec largeur et hauteur, sans clé
+  - [ ] Les images créditées à un tiers (ESA, ©) sont exclues
+  - [ ] La source affichée est NASA
+  - [ ] Tests sans appel réseau
+- **Ajouter les photographies à Wikimedia Commons (Featured, Quality, Highsmith)** — backlog
+  - after: Ajouter le fournisseur Wikimedia Commons (domaine public et CC0 seulement)
+
+  Étendre `art_frames/providers/commons.py` (carte Commons) au critère « photographie ».
+  
+  - Pools par défaut, en PD/CC0 et ≥ 4K : `incategory:Featured_pictures_on_Wikimedia_Commons` (1 357), `incategory:Quality_images` (7 785), `incategory:Photographs_by_Carol_M._Highsmith` (27 839, domaine public via la Library of Congress). Filtres serveur : `filew:>3657 fileh:>2057 haswbstatement:P275=Q6938433|P6216=Q19652`. Le reste des photos CC0 (`haswbstatement:P31=Q125191`, 2,49 M) seulement si l’opérateur l’ouvre (question 4 de l’étude).
+  - TIFF : ne pas télécharger l’original ; demander `imageinfo&iiurlwidth=3840` et prendre `thumburl` (JPEG de 3840 px, 2,5 Mo au lieu de 37 Mo, vérifié). Ajouter l’hôte `thumb.wikimedia.org` aux hôtes approuvés.
+  - Débit : l’API a répondu « too many requests » après une dizaine d’appels rapprochés. Espacer les appels, User-Agent générique identifiable, cache.
+  - Remonter les catégories (`prop=categories`) et `P180` pour le filtre de contenu (nus : « Nude photography », Q10791 ; violence : « War photography », « Violence », « Corpses »).
+  - Tests avec réponses enregistrées.
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies » (read_deliverable), pas un fichier du dépôt.
+  
+  ## Choix de l’opérateur
+  - 4K : couvre 3840×2160 avec au plus 5 % d’agrandissement, en paysage.
+  - Licences : domaine public et CC0 seulement.
+  - Pas de fournisseur à clé pour l’instant.
+  - Contenu : filtres par catégorie, nus et violence écartés par défaut (carte « Filtrer les contenus sensibles »). Remonter les métadonnées de sujet de la source dans le candidat pour ce filtre.
+
+  - [ ] Le critère photographie renvoie seulement les pools Featured, Quality et Highsmith, PD/CC0, ≥ 4K en paysage
+  - [ ] Un fichier TIFF est importé via sa vignette JPEG de 3840 px
+  - [ ] Les appels sont espacés et mis en cache ; un 429 rend la source « indisponible » sans casser la recherche
+  - [ ] Tests sans appel réseau
+- **Ajouter le fournisseur Getty (Linked Art + IIIF), peintures et photos** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  Nouvel adaptateur `art_frames/providers/getty.py` au contrat commun, hôtes ajoutés dans `art_frames/network.py` (data.getty.edu, media.getty.edu).
+  
+  **D’abord vérifier la licence de l’image** : la mention CC0 relevée dans `subject_to` porte le libellé « License for Collection Metadata » (34/40 CC0, 4 In Copyright, 1 CNE sur l’échantillon). Confirmer sur quelques objets (page getty.edu, bouton de téléchargement Open Content) qu’elle couvre l’image. Si ce n’est pas le cas, s’arrêter et le dire sur la carte.
+  
+  Recherche : SPARQL `https://data.getty.edu/museum/collection/sparql` (type AAT 300046300 = 111 704 photographies ; peintures : AAT 300033618), sans clé. Objet Linked Art → `representation[0].id` (IIIF `media.getty.edu/iiif/image/<id>/full/full/0/default.jpg`) → `info.json` pour la taille (4K paysage : 13/40). Ne garder que les objets dont `subject_to` est CC0. Cache des réponses (plusieurs sauts par objet). Tests avec réponses enregistrées.
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies » (read_deliverable), pas un fichier du dépôt.
+  
+  ## Choix de l’opérateur
+  - 4K : couvre 3840×2160 avec au plus 5 % d’agrandissement, en paysage.
+  - Licences : domaine public et CC0 seulement.
+  - Pas de fournisseur à clé pour l’instant.
+  - Contenu : filtres par catégorie, nus et violence écartés par défaut (carte « Filtrer les contenus sensibles »). Remonter les métadonnées de sujet de la source dans le candidat pour ce filtre.
+
+  - [ ] La licence de l’image est vérifiée et notée sur la carte avant tout code
+  - [ ] Seuls des objets CC0 avec image sont renvoyés, largeur/hauteur lues dans info.json
+  - [ ] Critère type d’œuvre peinture/photographie pris en charge
+  - [ ] Tests sans appel réseau
+- **Photographies — 4 cartes issues de l’étude des sources photo** — backlog
+
+  Conteneur des cartes issues de l’étude des sources de photographies (livrable fournisseurs-photos.md). Ordre : 1 et 2 en parallèle après le contrat ; 3 après la carte Commons ; 4 après la vérification de licence Getty.
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies » (read_deliverable), pas un fichier du dépôt.
+  
+  ## Choix de l’opérateur
+  - 4K : couvre 3840×2160 avec au plus 5 % d’agrandissement, en paysage.
+  - Licences : domaine public et CC0 seulement.
+  - Pas de fournisseur à clé pour l’instant.
+  - Contenu : filtres par catégorie, nus et violence écartés par défaut (carte « Filtrer les contenus sensibles »). Remonter les métadonnées de sujet de la source dans le candidat pour ce filtre.
+
 - **Filtrer les contenus sensibles dans les découvertes et la recherche** — backlog
   - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
 
@@ -455,11 +574,14 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
   
   L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
+  
+  ## Précision de l’opérateur (05/12)
+  Les filtres se règlent séparément pour la peinture et pour la photo : une scène de guerre peinte se regarde, la même en photo dérange. Défauts : peinture = « Nus » écartés, « Violence et macabre » permis ; photo = les deux écartés. Le type (peinture / photo) vient du contrat des fournisseurs.
 
   - [ ] Une recherche enregistrée n’importe aucune œuvre signalée
   - [ ] La recherche à la main masque les œuvres signalées, avec un interrupteur pour les afficher
   - [ ] Tests sur des fiches réelles de plusieurs musées
-  - [ ] Les catégories de filtre se cochent dans l’interface ; par défaut « Nus » et « Violence et macabre » sont écartés
+  - [ ] Filtres séparés pour peinture et photo ; par défaut : peinture sans nus, photo sans nus ni violence
 - **Ajouter le fournisseur Europeana (HTTPS et domaine public seulement)** — backlog
   - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
 
@@ -567,7 +689,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [ ] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
   - [ ] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
   - [ ] tests/test_library.py couvre migration, delete et purge
-- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — working
+- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — backlog
 
   Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
   
