@@ -14,6 +14,30 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#: art_frames/library.py
+msgid "Artwork was not found"
+msgstr "Œuvre introuvable"
+
+#: art_frames/library.py
+msgid "Give the artwork a title up to 300 characters"
+msgstr "Donnez à l’œuvre un titre de 300 caractères au plus"
+
+#: art_frames/library.py
+msgid "Upload a JPEG, PNG, or WebP image"
+msgstr "Envoyez une image JPEG, PNG ou WebP"
+
+#: art_frames/library.py
+msgid "Image exceeds the 40 megapixel limit"
+msgstr "L’image dépasse la limite de 40 mégapixels"
+
+#: art_frames/library.py
+msgid "Invalid fitting options"
+msgstr "Options de cadrage non valables"
+
+#: art_frames/library.py
+msgid "Choose a mat from 0–10% and a six-digit hex color"
+msgstr "Choisissez un passe-partout de 0 à 10 % et une couleur hexadécimale à six chiffres"
+
 #: art_frames/timezones.py
 msgid "Eastern Time"
 msgstr "Heure de l’Est"
@@ -270,6 +294,14 @@ msgstr "Il manque à %(name)s ce réglage : %(setting)s."
 #, python-format
 msgid "%(name)s needs a %(setting)s before it can show anything."
 msgstr "Il manque à %(name)s ce réglage : %(setting)s."
+
+#: art_frames/web.py
+msgid "Choose an image"
+msgstr "Choisissez une image"
+
+#: art_frames/web.py
+msgid "Your changes could not be saved. Try again."
+msgstr "Vos changements n’ont pas pu être enregistrés. Réessayez."
 
 #: art_frames/web.py
 msgid ""

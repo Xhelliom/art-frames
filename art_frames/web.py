@@ -2435,7 +2435,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def run():
             image = request.files.get("image")
             if not image:
-                raise ValueError("Choose an image")
+                raise ValueError(_("Choose an image"))
             library.add(
                 image.read(), title=request.form.get("title", ""), artist=request.form.get("artist", "")
             )
@@ -2469,10 +2469,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 save()
             except (ValueError, OSError) as error:
                 app.logger.info("Artwork framing was rejected: %s", failure(error))
-                return {"status": "failed", "message": "Your changes could not be saved. Try again."}, 400
+                return {"status": "failed", "message": _("Your changes could not be saved. Try again.")}, 400
             except Exception as error:
                 app.logger.warning("Artwork framing could not be saved: %s", failure(error))
-                return {"status": "failed", "message": "Your changes could not be saved. Try again."}, 500
+                return {"status": "failed", "message": _("Your changes could not be saved. Try again.")}, 500
             return {"status": "saved"}
         return operation(save)
 

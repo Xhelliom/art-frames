@@ -1,7 +1,10 @@
 """French for Household settings, the layout pages and Artwork: translations/reglages (docs/translating.md)."""
 
+import base64
+import html
 import io
 import json
+import re
 import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -9,27 +12,91 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from PIL import Image
-from test_app_schedule import rest, three_apps, write  # noqa: F401  (a fixture)
-from test_health_page import identity, paired
-from test_i18n import ENGLISH, FRENCH, ROOT, injected
-from test_i18n_tv import follow, has, main, make, read, send
 
 from art_frames import apps, timezones
 from art_frames.rotation import Rotation
+from art_frames.web import create_app
 
+# The helpers live here: this file imports no other test module.
+ROOT = Path(__file__).resolve().parents[1]
+FRENCH = {"Accept-Language": "fr-CH,fr;q=0.9,en;q=0.8"}
+ENGLISH = {"Accept-Language": "en-US,en;q=0.9"}
+PASSWORD = "a-long-test-password-not-a-real-secret"
 CATALOG = ROOT / "art_frames" / "translations" / "reglages" / "fr" / "LC_MESSAGES" / "messages.po"
 
 
+def auth():
+    return {"Authorization": "Basic " + base64.b64encode(f"dayframe:{PASSWORD}".encode()).decode()}
+
+
+def csrf(client):
+    client.get("/", headers=auth())
+    with client.session_transaction() as session:
+        return session["csrf"]
+
+
+def read(client, path, headers=FRENCH):
+    response = client.get(path, headers={**auth(), **headers})
+    assert response.status_code == 200, response.text
+    return html.unescape(response.text)
+
+
+def send(client, path, data=None, headers=FRENCH, **options):
+    return client.post(path, data={"csrf": csrf(client), **(data or {})}, headers={**auth(), **headers}, **options)
+
+
+def follow(client, path, data=None, headers=FRENCH):
+    return html.unescape(send(client, path, data, headers, follow_redirects=True).text)
+
+
+def has(text, *phrases):
+    assert [phrase for phrase in phrases if phrase not in text] == []
+
+
+def main(text):
+    """The page's own part, without the sidebar and the activity drawer."""
+    return re.search(r"<main .*?</main>", text, re.S).group(0)
+
+
+def injected(text):
+    """The JSON catalog the page gives app.js."""
+    return json.loads(re.search(r'<script type="application/json" id="i18n">(.*?)</script>', text, re.S).group(1))
+
+
+def identity(app):
+    return app.extensions["configs"].load().tv.identity
+
+
+def paired(library):
+    library.set_state("tv_status", {"paired": True, "known": True, "awake": True, "playing": False})
+    library.set_state("tv_status_at", (datetime.now().astimezone() - timedelta(minutes=4)).isoformat())
+
+
+def blocks(*spans):
+    return {"week": {"default": {"blocks": [{"app": app, "start": start, "end": end} for app, start, end in spans]}}}
+
+
+def write(path, manifest):
+    path.write_text(json.dumps(manifest))
+
+
 @pytest.fixture
-def site(three_apps, tmp_path):  # noqa: F811
+def site(tmp_path, monkeypatch):
     """The real layout.json files of art-frames-layouts, as Morning (first), News and Photos."""
+    sites = tmp_path / "sites"
     real = ROOT / "art-frames-layouts" / "layouts"
-    for app_id, target in (("morning", three_apps / "installed"), ("news", three_apps / "apps" / "news"),
-                           ("photos", three_apps / "apps" / "photos")):
-        shutil.copyfile(real / app_id / "layout.json", target / "layout.json")
-    app, client = make(tmp_path)
-    app.extensions["configs"].mutate(lambda raw: raw.update(app_schedule=rest("morning")))
-    return app, client, three_apps
+    for app_id, folder in (("morning", sites / "installed"), ("news", sites / "apps" / "news"),
+                           ("photos", sites / "apps" / "photos")):
+        folder.mkdir(parents=True)
+        shutil.copyfile(real / app_id / "layout.json", folder / "layout.json")
+    monkeypatch.setenv("DAYFRAME_LAYOUT_MANIFEST", str(sites / "installed" / "layout.json"))
+    monkeypatch.setenv("DAYFRAME_DEFAULT_SITE_SOCKET", "website.sock")
+    monkeypatch.setenv("DAYFRAME_SITES_DIR", str(sites))
+    monkeypatch.setenv("DAYFRAME_APPS", "news=news-scope photos=photos-scope")
+    app = create_app(tmp_path / "data", password=PASSWORD, testing=True)
+    app.extensions["configs"].mutate(lambda raw: raw.update(app_schedule=blocks(("morning", "00:00", "24:00"))))
+    app.extensions["configs"].mutate(lambda raw: raw["tv"].update(ip="192.168.1.50", mac="AA:BB:CC:DD:EE:FF"))
+    return app, app.test_client(), sites
 
 
 def fingerprint(app, app_id):
@@ -132,9 +199,7 @@ def test_layout_answers_in_french(site):
 def test_a_badge_of_a_layout_shows_in_french_on_home(site):
     app, client, _ = site
     app.extensions["configs"].mutate(lambda raw: raw.update(
-        app_schedule=rest("news"), app_settings={"news-scope": {"show_art": False}}))
-    app.extensions["configs"].mutate(lambda raw: raw.update(app_schedule={"week": {"default": {"blocks": [
-        {"app": "news", "start": "00:00", "end": "24:00"}]}}}))
+        app_schedule=blocks(("news", "00:00", "24:00")), app_settings={"news-scope": {"show_art": False}}))
     has(read(client, "/"), '<span class="badge secondary">Sans œuvre</span>')
     has(read(client, "/", ENGLISH), '<span class="badge secondary">Art off</span>')
 
@@ -199,3 +264,65 @@ def test_an_unknown_layout_stays_in_english(site):
     _, client, sites = site
     write(sites / "apps" / "photos" / "layout.json", {"id": "photos", "name": "My own frame"})
     has(read(client, "/layouts/photos"), "<h1>My own frame</h1>")
+
+
+def picture(size=(160, 90), kind="PNG", mode="RGB"):
+    data = io.BytesIO()
+    Image.new(mode, size).save(data, kind)
+    return data.getvalue()
+
+
+@pytest.mark.filterwarnings("ignore::PIL.Image.DecompressionBombWarning")
+def test_the_artwork_errors_follow_the_language(site):
+    app, _, _ = site
+    library = app.extensions["library"]
+    art_id = library.add(picture(), title="Blue")
+    framing = {"selected": True, "fit": "contain", "x": 0.5, "y": 0.5}
+    cases = [
+        (lambda: library.add(picture(), title=" "),
+         "Give the artwork a title up to 300 characters", "Donnez à l’œuvre un titre de 300 caractères au plus"),
+        (lambda: library.add(picture(kind="GIF"), title="Gif"),
+         "Upload a JPEG, PNG, or WebP image", "Envoyez une image JPEG, PNG ou WebP"),
+        (lambda: library.add(picture((7000, 6000), mode="1"), title="Huge"),
+         "Image exceeds the 40 megapixel limit", "L’image dépasse la limite de 40 mégapixels"),
+        (lambda: library.get("missing"), "Artwork was not found", "Œuvre introuvable"),
+        (lambda: library.update(art_id, **{**framing, "fit": "stretch"}),
+         "Invalid fitting options", "Options de cadrage non valables"),
+        (lambda: library.update(art_id, **framing, mat_width=0.5),
+         "Choose a mat from 0–10% and a six-digit hex color",
+         "Choisissez un passe-partout de 0 à 10 % et une couleur hexadécimale à six chiffres"),
+    ]
+    for act, english, french in cases:
+        for headers, expected in ((FRENCH, french), (ENGLISH, english)):
+            with app.test_request_context("/", headers=headers), pytest.raises(ValueError) as caught:
+                act()
+            assert str(caught.value) == expected
+        with pytest.raises(ValueError) as caught:  # background work stays English
+            act()
+        assert str(caught.value) == english
+
+
+def test_the_artwork_routes_answer_in_french_and_english(site):
+    app, client, _ = site
+    art_id = app.extensions["library"].add(picture(), title="Blue")
+    for headers, refused, unsaved in (
+        (FRENCH, None, "Vos changements n’ont pas pu être enregistrés. Réessayez."),
+        (ENGLISH, "That action could not be completed. Check the image, source, or TV settings and try again.",
+         "Your changes could not be saved. Try again."),
+    ):
+        text = follow(client, "/upload", {"title": "No file"}, headers)
+        if refused:
+            assert refused in text
+        else:
+            assert "That action could not be completed" not in text
+        response = send(client, f"/artwork/{art_id}", {"fit": "stretch"},
+                        {**headers, "Accept": "application/json"})
+        assert response.status_code == 400 and response.get_json() == {"status": "failed", "message": unsaved}
+
+
+def test_choose_an_image_is_in_the_catalog(site):
+    from flask_babel import gettext
+
+    app, _, _ = site
+    with app.test_request_context("/", headers=FRENCH):
+        assert gettext("Choose an image") == "Choisissez une image"
