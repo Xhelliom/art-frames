@@ -295,7 +295,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — Étudier les fournisseurs (launched, one at a time)
 
-- **Étudier les fournisseurs d'œuvres et la recherche multi-sources** — working
+- **Étudier les fournisseurs d'œuvres et la recherche multi-sources** — done
 
   Étudier les fournisseurs d'images pour la phase « Œuvres automatiques », sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `fournisseurs-oeuvres.md`).
   
@@ -315,8 +315,115 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   
   Ne rien modifier dans le dépôt. Ne pas lancer les tests Python.
 
-  - [ ] Chaque fournisseur évalué avec licence, clé, critères et part d'images 4K, vérifiés par des appels réels
-  - [ ] Unsplash : licence, attribution, quotas et règles d'usage de l'API
-  - [ ] Recommandation de fournisseurs et de fonctionnement de la recherche multi-sources
-  - [ ] Découpage en cartes avec leurs fichiers
-  - [ ] Livrable fournisseurs-oeuvres.md publié sur la carte
+  - [x] Chaque fournisseur évalué avec licence, clé, critères et part d'images 4K, vérifiés par des appels réels
+  - [x] Unsplash : licence, attribution, quotas et règles d'usage de l'API
+  - [x] Recommandation de fournisseurs et de fonctionnement de la recherche multi-sources
+  - [x] Découpage en cartes avec leurs fichiers
+  - [x] Livrable fournisseurs-oeuvres.md publié sur la carte
+
+### Not in a lot
+
+- **Garantir par un test la suppression des découvertes sur la Frame** — backlog
+  - after: Faire choisir « Daily artwork » entre Ma sélection et les recherches
+
+  tests/test_controller.py (ou tests/test_discoveries.py). Art Frames supprime déjà ses anciens envois (Controller._remove_old, TV._delete_old, état owned_images:). Écrire le test : jour J une découverte est envoyée, jour J+1 une œuvre de Ma sélection ; l'envoi de la découverte est supprimé de la TV ; après la purge serveur à 30 jours, la découverte n'est plus jamais renvoyée ni référencée. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] Le test échoue si la découverte reste sur la TV après le changement suivant
+  - [ ] Le test échoue si une découverte purgée est renvoyée
+- **Faire choisir « Daily artwork » entre Ma sélection et les recherches** — backlog
+  - after: Enregistrer des recherches
+
+  art_frames/config.py (Art : sources cochées « selection » et/ou ids de recherches, sous un nouveau nom distinct de art.sources), templates/household.html, art_frames/web.py, art_frames/controller.py, art_frames/library.py (choose), art_frames/artwork.py, art_frames/site.py, art_frames/displays.py. Quelques heures avant change_at, une tâche choisit la source du jour à tour de rôle ; si c'est une recherche, elle importe et cadre AU PLUS UNE nouvelle œuvre (découverte) marquée prête pour le jour J, par écran. Au changement, choose() prend l'œuvre prête ; en cas d'échec, une œuvre de Ma sélection. Une découverte n'est montrée qu'une fois ; shown_at est renseigné pour la purge à 30 jours. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] La carte Daily artwork permet de cocher Ma sélection et une ou plusieurs recherches
+  - [ ] Au plus une nouvelle œuvre importée par changement et par écran
+  - [ ] Préparation en échec : une œuvre de Ma sélection s affiche
+  - [ ] Tests avec fournisseur simulé
+- **Enregistrer des recherches** — backlog
+  - after: Afficher les résultats multi-sources en galerie avec import en masse
+
+  art_frames/library.py (table searches : nom, fournisseurs, critères JSON, curseurs), art_frames/web.py, templates/discover.html : « Enregistrer cette recherche », liste des recherches (renommer, supprimer). Une recherche enregistrée sait donner le prochain candidat non vu, hors liste noire, conforme à ses critères. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] Enregistrer, renommer et supprimer une recherche
+  - [ ] Le prochain candidat d une recherche n est jamais déjà vu ni en liste noire
+  - [ ] Tests du curseur et de la liste noire
+- **Afficher les résultats multi-sources en galerie avec import en masse** — backlog
+  - after: Construire la recherche unique multi-fournisseurs
+
+  art_frames/web.py (/discover, /import), templates/discover.html, static/app.js, art_frames/jobs.py. Une seule recherche sur tous les fournisseurs (search.py), critères artiste, époque, thème, orientation paysage, 4K minimum ; plusieurs modes d'affichage (grille, mosaïque, liste) ; puces d'état par fournisseur ; cases à cocher et « Importer (N) » exécuté en tâche de fond avec progression, un échec n'arrêtant pas les autres ; revalidation côté serveur conservée. Les imports vont dans « Ma sélection ». Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] Une recherche renvoie les résultats de tous les fournisseurs actifs
+  - [ ] Les critères 4K et paysage filtrent les résultats
+  - [ ] Cocher plusieurs résultats et les importer en une fois, avec progression
+  - [ ] Au moins deux modes d affichage
+- **Construire la recherche unique multi-fournisseurs** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  art_frames/search.py (nouveau) : interroge en parallèle les adaptateurs cochés, délai 6 s par fournisseur, statut par fournisseur (ok / partiel / indisponible), curseur composite (position de chacun), entrelacement à tour de rôle, critères non filtrables par l'API appliqués après coup, dédoublonnage (source, source_id) puis artiste+titre+année normalisés (préférer le musée à Commons), cache 1 h par (fournisseur, critères, curseur). Critère 4K = largeur ≥ 3840 et hauteur ≥ 2160 (seuil à confirmer par l'opérateur). Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] Un fournisseur lent ou en panne n empêche pas les autres résultats
+  - [ ] Charger plus avance chaque fournisseur encore actif sans doublon
+  - [ ] Tests avec faux adaptateurs (lent, en panne, doublons)
+- **Ajouter le fournisseur Rijksmuseum (Linked Art + IIIF)** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  art_frames/providers/rijks.py. Recherche data.rijksmuseum.nl/search/collection (title, creator, type, creationDate, description, imageAvailable ; pagination par lien next), puis objet → shows (VisualItem) → digitally_shown_by (DigitalObject) → access_point iiif.micr.io → info.json (width/height, maxArea 20,25 Mpx). ~0,7 s par œuvre : résolution en parallèle bornée et cache. Licence CC0 lue sur l'objet. Sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] Recherche par artiste, type et époque
+  - [ ] Taille connue avant import via info.json
+  - [ ] Résolution d une page en parallèle avec cache
+  - [ ] Import en 3840 px
+- **Ajouter le fournisseur National Gallery of Art (index local)** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  art_frames/providers/nga.py. NGA n'a pas d'API de recherche : télécharger chaque semaine objects.csv et published_images.csv (github.com/NationalGalleryOfArt/opendata, ~175 Mo) et en tirer un index SQLite filtré (openaccess=1, viewtype=primary : titre, artiste, dates, classification, width/height, iiifurl). Images via IIIF api.nga.gov/iiif/<uuid>/full/3840,/0/default.jpg. Mesure : 1 401/1 417 peintures paysage ≥ 3840×2160, CC0, sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] Recherche par artiste, époque, classification et orientation sur l index local
+  - [ ] Taille connue avant import
+  - [ ] Index rafraîchi sans bloquer l application ; échec du rafraîchissement = index précédent gardé
+  - [ ] Import d une œuvre NGA en 3840 px
+- **Séparer « Ma sélection » et « Découvertes » dans la bibliothèque** — backlog
+
+  art_frames/library.py : colonne kind (selection|discovery), search_id, shown_at ; table de liste noire (source, source_id) ; méthode delete(art_id) qui efface la ligne, ses 4 variantes (original, display, thumb, plain) et ses lignes art_days/display_art_days ; purge des découvertes non gardées 30 jours après leur affichage. art_frames/web.py (/gallery) et templates/gallery.html : onglets Ma sélection / Découvertes, actions « Garder » (passe en sélection) et « Ne plus montrer » (efface + liste noire). Migration du catalogue : les œuvres existantes deviennent « selection ». Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] Garder fait passer une découverte dans Ma sélection
+  - [ ] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
+  - [ ] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
+  - [ ] tests/test_library.py couvre migration, delete et purge
+- **Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres** — backlog
+
+  Transformer art_frames/sources.py en paquet art_frames/providers/ (__init__.py, met.py, cleveland.py, artic.py). Chaque adaptateur expose search(criteria, cursor) -> candidats normalisés (source, source_id, titre, artiste, année, licence, vignette, width/height si connus) + curseur suivant, et déclare les critères qu'il filtre côté API (artiste, époque, orientation). Met : dateBegin/dateEnd ; isPublicDomain est ignoré par l'API, filtrer après coup ; taille par lecture Range 256 Ko du JPEG, seulement si demandé. Cleveland : dimensions dans images.print (plafond 3400 px, donc jamais 4K). Chicago : dimensions dans thumbnail.width/height ; le serveur IIIF renvoie 403 Cloudflare : le signaler comme indisponible. Garder les garde-fous réseau existants (network.fetch, hôtes approuvés) et l'API utilisée par web.py. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+  - [ ] Les trois musées actuels passent par le même contrat et renvoient largeur/hauteur quand elles sont connues
+  - [ ] Recherche et import existants (/discover, /import) inchangés pour l utilisateur
+  - [ ] Tests des adaptateurs sans réseau (réponses enregistrées)
+- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — backlog
+
+  Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+
+
+## Phase 4 — Pilotage depuis la TV
+
+Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
+
+### Lot — Étudier le pilotage TV (launched, one at a time)
+
+- **Étudier le pilotage d'Art Frames depuis Cimaise** — review
+
+  Étudier comment piloter Art Frames depuis la TV, sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `pilotage-tv.md`).
+  
+  Piste de l'opérateur : un écran Art Frames dans **Cimaise** (`/home/swetterwald/git/cimaise`, app Tizen 5.0 installée sur sa Frame 2019 LS03R ; lire `HANDOFF.md`, `docs/decisions.md`, `docs/tv-status.md`, les modules `packages/`). Cimaise impose la légèreté (ES5, budget JS, pas de framework) et a déjà des widgets servis depuis le homelab (Home Assistant, Overseerr).
+  
+  À établir :
+  1. Ce que l'opérateur veut faire à la télécommande : choisir une œuvre de « Ma sélection » ou une découverte, « Garder » / « Ne plus montrer » une découverte, afficher un écran (Matin, Météo…) tout de suite, revenir à l'œuvre du jour. Proposer une liste courte pour une première version.
+  2. L'API à ajouter à Art Frames : aujourd'hui il n'y a que des formulaires HTML avec session (`art_frames/web.py`, `art_frames/auth.py`). Routes JSON, authentification d'un appareil (jeton), CORS ou proxy, vignettes à la bonne taille pour la TV. Écrite pour rester acceptable par l'amont brianmuse/art-frames.
+  3. Le passage d'une app au mode Art : ouvrir Cimaise fait-il quitter le mode Art, et comment y revenir après le choix (Art Frames sait déjà réveiller et basculer la TV en mode Art) ? Chercher ce que `docs/tv-status.md` et `docs/home-button.md` de Cimaise ont déjà observé.
+  4. Le découpage en cartes : celles d'art-frames (API) et celles de cimaise (module), avec leurs fichiers.
+  
+  Ne modifier aucun dépôt. Ne pas lancer les tests Python d'Art Frames.
+
+  - [ ] Liste courte des gestes à la télécommande pour une première version
+  - [ ] API proposée côté Art Frames, avec son authentification
+  - [ ] Ce qu'on sait du retour au mode Art, observations de Cimaise citées
+  - [ ] Découpage en cartes art-frames et cimaise avec leurs fichiers
+  - [ ] Livrable pilotage-tv.md publié sur la carte
