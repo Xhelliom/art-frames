@@ -14,7 +14,7 @@ const tempDir=async t=>{const directory=await fs.mkdtemp(path.join(os.tmpdir(),'
 const deferred=()=>{let resolve;const promise=new Promise(yes=>{resolve=yes;});return {promise,resolve};};
 
 test('the request needs a city and the host timezone',()=>{
-  assert.deepEqual(request,{key:JSON.stringify(['Boston, MA','fahrenheit','America/New_York']),city:'Boston, MA',units:'fahrenheit',timezone:'America/New_York'});
+  assert.deepEqual(request,{key:JSON.stringify(['Boston, MA','celsius','America/New_York','Français']),city:'Boston, MA',units:'celsius',timezone:'America/New_York',language:'Français'});
   assert.equal(weatherRequest(weatherSettings({}),'America/New_York'),null);
   assert.equal(weatherRequest(weatherSettings({city:'Boston, MA'}),null),null,'Background refresh waits for a timezone');
 });
@@ -79,9 +79,9 @@ test('the cache survives a restart, is private and ignores invalid saved records
 test('prune drops forecasts for an old city or unit',async()=>{
   const cache=createWeatherCache({loadWeather:async()=>forecast('x')});
   await cache.refresh(request);
-  const celsius=weatherRequest(weatherSettings({city:'Boston, MA',units:'celsius'}),'America/New_York');
-  await cache.refresh(celsius,{prune:true});
-  assert.deepEqual(Object.keys((await cache.snapshot()).weather),[celsius.key]);
+  const fahrenheit=weatherRequest(weatherSettings({city:'Boston, MA',units:'fahrenheit'}),'America/New_York');
+  await cache.refresh(fahrenheit,{prune:true});
+  assert.deepEqual(Object.keys((await cache.snapshot()).weather),[fahrenheit.key]);
   await cache.refresh(null,{prune:true});
-  assert.deepEqual(Object.keys((await cache.snapshot()).weather),[celsius.key],'Without a timezone, keep the forecast');
+  assert.deepEqual(Object.keys((await cache.snapshot()).weather),[fahrenheit.key],'Without a timezone, keep the forecast');
 });

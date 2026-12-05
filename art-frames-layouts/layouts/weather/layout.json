@@ -18,10 +18,20 @@
       "key": "units",
       "label": "Temperature units",
       "type": "choice",
-      "default": "fahrenheit",
+      "default": "celsius",
       "choices": [
         "fahrenheit",
         "celsius"
+      ]
+    },
+    {
+      "key": "language",
+      "label": "Language",
+      "type": "choice",
+      "default": "Français",
+      "choices": [
+        "Français",
+        "English"
       ]
     }
   ],
