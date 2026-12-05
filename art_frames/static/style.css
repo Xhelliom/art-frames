@@ -1019,6 +1019,10 @@ main a.app-chip { color: var(--foreground); }
 .picture-tests > section + section { margin-top: var(--space-5); }
 
 .page-tabs { margin: calc(-1 * var(--space-2)) 0 var(--space-6); }
+.library-tabs { display: flex; width: fit-content; margin-bottom: var(--space-3); }
+.discovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.discovery-actions form { margin: 0; }
+.discovery-actions .confirm-delete { margin: 0; padding: 0; border: 0; }
 
 .banner { display: flex; align-items: center; gap: var(--space-3); }
 .banner > .icon { flex-shrink: 0; color: var(--accent); }
@@ -1033,6 +1037,8 @@ main a.app-chip { color: var(--foreground); }
 .tv-card-actions .show-now-menu { left: 0; right: auto; }
 .show-now-hold { display: grid; gap: 0; margin: 0; padding: 0 var(--space-1) var(--space-1); border: 0; }
 .show-now-hold .check { margin: 0; min-height: 30px; font-size: var(--text-base); }
+/* contain: the help wraps to the menu's width instead of widening it. */
+.show-now-help { contain: inline-size; margin: 0 0 var(--space-1); padding: 0 var(--space-2); color: var(--muted-foreground); font-size: var(--text-xs); }
 .show-now-artwork { display: grid; gap: var(--space-1); margin: 0; padding: 0 var(--space-1); contain: inline-size; }
 .show-now-artwork .dropdown-label { padding-left: 0; }
 .show-now-artwork select { width: 100%; margin: 0; }

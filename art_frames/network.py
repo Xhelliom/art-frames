@@ -11,6 +11,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
+USER_AGENT = "ArtFrames/0.1 (self-hosted art display)"
+# The Art Institute of Chicago asks for this header, and its image server refuses requests without it.
+_AIC = {"AIC-User-Agent": "ArtFrames/0.1 (self-hosted art display; https://github.com/brianmuse/art-frames)"}
+HOST_HEADERS = {"api.artic.edu": _AIC, "www.artic.edu": _AIC}
+
 
 class FetchError(ValueError):
     def __init__(self, message, *, status=None):
@@ -63,7 +68,7 @@ def _get(url: str, hosts: set[str] | None, extra: dict):
             target = parts.path or "/"
             if parts.query:
                 target += "?" + parts.query
-            headers = {"User-Agent": "ArtFrames/0.1 (self-hosted art display)", "Accept-Encoding": "identity", **extra}
+            headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "identity", **HOST_HEADERS.get(host, {}), **extra}
             conn.request("GET", target, headers=headers)
             response = conn.getresponse()
             if response.status in (301, 302, 303, 307, 308):

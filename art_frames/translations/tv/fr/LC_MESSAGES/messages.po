@@ -2265,19 +2265,6 @@ msgid "That action could not be completed. Your artwork is unchanged."
 msgstr "Cette action n’a pas pu aboutir. Vos œuvres n’ont pas changé."
 
 #: art_frames/web.py
-#, python-format
-msgid "At the next change (%(time)s)"
-msgstr "Au prochain changement (%(time)s)"
-
-#: art_frames/web.py
-#, python-format
-msgid "In %(num)s hour (%(time)s)"
-msgid_plural "In %(num)s hours (%(time)s)"
-msgstr[0] "Dans %(num)s h (%(time)s)"
-msgstr[1] "Dans %(num)s h (%(time)s)"
-msgstr[2] "Dans %(num)s h (%(time)s)"
-
-#: art_frames/web.py
 msgid "Custom page"
 msgstr "Page personnalisée"
 
@@ -2361,4 +2348,3 @@ msgstr "Allumez le téléviseur en mode Art, puis lisez ses réglages."
 #, python-format
 msgid "Add to your artwork: %(title)s"
 msgstr "Ajouter à vos œuvres : %(title)s"
-

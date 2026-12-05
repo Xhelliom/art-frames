@@ -14,6 +14,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#: art_frames/artwork.py
+msgid "Add artwork in Art Frames to show it here."
+msgstr "Ajoutez des œuvres dans Art Frames pour les voir ici."
+
+#: art_frames/artwork.py
+msgid "Turn on daily artwork in Art Frames to show it here."
+msgstr "Activez l’œuvre du jour dans Art Frames pour la voir ici."
+
 #: art_frames/library.py
 msgid "Artwork was not found"
 msgstr "Œuvre introuvable"
@@ -250,6 +258,10 @@ msgid "Calm"
 msgstr "Calme"
 
 #: art_frames/web.py
+msgid "Every hour. For dashboards that change slowly."
+msgstr "Toutes les heures. Pour les tableaux de bord qui changent peu."
+
+#: art_frames/web.py
 #, python-format
 msgid "Saved. Layouts refresh every %(duration)s, starting with the next update."
 msgstr "Enregistré. Les vues s’actualisent à intervalle de %(duration)s, dès la prochaine mise à jour."
@@ -468,6 +480,26 @@ msgid "Shared by all TVs"
 msgstr "Communes à tous les téléviseurs"
 
 #: art_frames/templates/gallery.html
+msgid "Selection or discoveries"
+msgstr "Sélection ou découvertes"
+
+#: art_frames/templates/gallery.html
+msgid "My selection"
+msgstr "Ma sélection"
+
+#: art_frames/templates/gallery.html
+msgid "Discoveries"
+msgstr "Découvertes"
+
+#: art_frames/templates/gallery.html
+msgid "Art Frames removes a discovery 30 days after a TV showed it, unless you keep it."
+msgstr "Art Frames efface une découverte 30 jours après son affichage sur un téléviseur, sauf si vous la gardez."
+
+#: art_frames/templates/gallery.html
+msgid "Each artwork you add has “Include in daily artwork” checked by default."
+msgstr "Chaque œuvre ajoutée a « Inclure dans l’œuvre du jour » coché par défaut."
+
+#: art_frames/templates/gallery.html
 msgid "Changes save automatically."
 msgstr "Les changements s’enregistrent automatiquement."
 
@@ -503,6 +535,18 @@ msgstr "JPEG, PNG ou WebP · jusqu’à 25 Mo et 40 mégapixels"
 msgctxt "button"
 msgid "Upload"
 msgstr "Envoyer"
+
+#: art_frames/templates/gallery.html
+msgid "Keep"
+msgstr "Garder"
+
+#: art_frames/templates/gallery.html
+msgid "Never show again"
+msgstr "Ne plus montrer"
+
+#: art_frames/templates/gallery.html
+msgid "Delete this artwork and never show it again?"
+msgstr "Effacer cette œuvre et ne plus jamais la montrer ?"
 
 #: art_frames/templates/gallery.html
 msgid "Include in daily artwork"
@@ -568,6 +612,12 @@ msgstr ""
 "avoir."
 
 #: art_frames/templates/gallery.html
+msgid "This mat applies to this artwork. Display settings choose whether a TV shows mats."
+msgstr ""
+"Ce passe-partout vaut pour cette œuvre. Les réglages d’affichage disent si un téléviseur montre les passe-"
+"partout."
+
+#: art_frames/templates/gallery.html
 msgid "Save selection & framing →"
 msgstr "Enregistrer la sélection et le cadrage →"
 
@@ -584,8 +634,20 @@ msgid "View original"
 msgstr "Voir l’original"
 
 #: art_frames/templates/gallery.html
+msgid "No discoveries"
+msgstr "Aucune découverte"
+
+#: art_frames/templates/gallery.html
+msgid "Artwork that Art Frames finds for you shows here. Keep the ones you like."
+msgstr "Les œuvres qu’Art Frames trouve pour vous s’affichent ici. Gardez celles qui vous plaisent."
+
+#: art_frames/templates/gallery.html
 msgid "No artwork yet"
 msgstr "Aucune œuvre pour l’instant"
+
+#: art_frames/templates/gallery.html
+msgid "Find art or upload an image to add to Your artwork."
+msgstr "Cherchez des œuvres ou envoyez une image pour remplir Vos œuvres."
 
 #: art_frames/templates/household.html
 msgid "Settings that every TV shares."
@@ -604,8 +666,24 @@ msgid "Schedules, turn-on times and the daily artwork use this clock."
 msgstr "Les plannings, les heures d’allumage et l’œuvre du jour suivent cette horloge."
 
 #: art_frames/templates/household.html
+msgid "Layout updates"
+msgstr "Mise à jour des vues"
+
+#: art_frames/templates/household.html
+msgid "How often weather, news and other layouts are redrawn. It does not change the daily artwork."
+msgstr "À quelle fréquence la météo, les infos… sont redessinées. Ne change pas l’œuvre du jour."
+
+#: art_frames/templates/household.html
+msgid "Redraw layouts"
+msgstr "Redessiner les vues"
+
+#: art_frames/templates/household.html
 msgid "Choose the minutes yourself."
 msgstr "Choisissez vous-même le nombre de minutes."
+
+#: art_frames/templates/household.html
+msgid "Redraw each layout every"
+msgstr "Redessiner chaque vue toutes les"
 
 #: art_frames/templates/household.html
 msgid "These TVs keep their own value:"
@@ -615,6 +693,44 @@ msgstr "Ces téléviseurs gardent leur propre valeur :"
 #, python-format
 msgid "%(name)s: every %(duration)s."
 msgstr "%(name)s : à intervalle de %(duration)s."
+
+#: art_frames/templates/household.html
+#, python-format
+msgid ""
+"When no layout is scheduled, each TV shows one of your artworks (%(num)s included in Your artwork), picked "
+"separately for each TV, and changes it as often as you choose. When it is off, the TVs show a plain frame "
+"instead."
+msgid_plural ""
+"When no layout is scheduled, each TV shows one of your artworks (%(num)s included in Your artwork), picked "
+"separately for each TV, and changes it as often as you choose. When it is off, the TVs show a plain frame "
+"instead."
+msgstr[0] ""
+"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluse dans Vos œuvres), tirée "
+"pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
+msgstr[1] ""
+"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée"
+" pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
+msgstr[2] ""
+"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée"
+" pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
+
+#: art_frames/templates/household.html
+#, python-format
+msgid ""
+"Each TV gets one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and "
+"changes it as often as you choose."
+msgid_plural ""
+"Each TV gets one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and "
+"changes it as often as you choose."
+msgstr[0] ""
+"Chaque TV reçoit une de vos œuvres (%(num)s incluse dans Vos œuvres), tirée pour chaque téléviseur, et en "
+"change à la fréquence choisie."
+msgstr[1] ""
+"Chaque TV reçoit une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée pour chaque téléviseur, et en "
+"change à la fréquence choisie."
+msgstr[2] ""
+"Chaque TV reçoit une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée pour chaque téléviseur, et en "
+"change à la fréquence choisie."
 
 #: art_frames/templates/household.html
 msgid "Show the daily artwork on your TVs"
@@ -627,6 +743,14 @@ msgstr "Afficher l’œuvre du jour sur vos téléviseurs"
 #: art_frames/templates/household.html
 msgid "Pick a new artwork each day"
 msgstr "Choisir une nouvelle œuvre chaque jour"
+
+#: art_frames/templates/household.html
+msgid "Artwork changes at"
+msgstr "L’œuvre change à"
+
+#: art_frames/templates/household.html
+msgid "Museums shown in Find art"
+msgstr "Musées proposés dans Trouver des œuvres"
 
 #: art_frames/templates/household.html
 msgid "Only the checked museums appear in the Find art search list."
@@ -795,6 +919,10 @@ msgstr ""
 #, python-format
 msgid "The TVs whose schedule shows %(name)s."
 msgstr "Les téléviseurs dont le planning affiche %(name)s."
+
+#: art_frames/templates/site-settings.html
+msgid "Shows a custom page"
+msgstr "Affiche une page personnalisée"
 
 #: art_frames/templates/site-settings.html
 msgid "Not in its schedule"
@@ -1580,92 +1708,4 @@ msgstr "Afficher l’œuvre derrière la météo"
 msgctxt "layout:weather"
 msgid "Art off"
 msgstr "Sans œuvre"
-
-#: art_frames/web.py
-msgid "Every hour. For dashboards that change slowly."
-msgstr "Toutes les heures. Pour les tableaux de bord qui changent peu."
-
-#: art_frames/templates/household.html
-msgid "Layout updates"
-msgstr "Mise à jour des vues"
-
-#: art_frames/templates/household.html
-msgid "How often weather, news and other layouts are redrawn. It does not change the daily artwork."
-msgstr "À quelle fréquence la météo, les infos… sont redessinées. Ne change pas l’œuvre du jour."
-
-#: art_frames/templates/household.html
-msgid "Redraw layouts"
-msgstr "Redessiner les vues"
-
-#: art_frames/templates/household.html
-msgid "Redraw each layout every"
-msgstr "Redessiner chaque vue toutes les"
-
-#: art_frames/templates/household.html
-#, python-format
-msgid ""
-"When no layout is scheduled, each TV shows one of your artworks (%(num)s included in Your artwork), picked "
-"separately for each TV, and changes it as often as you choose. When it is off, the TVs show a plain frame "
-"instead."
-msgid_plural ""
-"When no layout is scheduled, each TV shows one of your artworks (%(num)s included in Your artwork), picked "
-"separately for each TV, and changes it as often as you choose. When it is off, the TVs show a plain frame "
-"instead."
-msgstr[0] ""
-"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluse dans Vos œuvres), tirée "
-"pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
-msgstr[1] ""
-"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée"
-" pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
-msgstr[2] ""
-"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée"
-" pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
-
-#: art_frames/templates/household.html
-#, python-format
-msgid ""
-"Each TV gets one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and "
-"changes it as often as you choose."
-msgid_plural ""
-"Each TV gets one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and "
-"changes it as often as you choose."
-msgstr[0] ""
-"Chaque TV reçoit une de vos œuvres (%(num)s incluse dans Vos œuvres), tirée pour chaque téléviseur, et en "
-"change à la fréquence choisie."
-msgstr[1] ""
-"Chaque TV reçoit une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée pour chaque téléviseur, et en "
-"change à la fréquence choisie."
-msgstr[2] ""
-"Chaque TV reçoit une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée pour chaque téléviseur, et en "
-"change à la fréquence choisie."
-
-#: art_frames/templates/household.html
-msgid "Artwork changes at"
-msgstr "L’œuvre change à"
-
-#: art_frames/templates/household.html
-msgid "Museums shown in Find art"
-msgstr "Musées proposés dans Trouver des œuvres"
-
-#: art_frames/templates/gallery.html
-msgid "Find art or upload an image to add to Your artwork."
-msgstr "Cherchez des œuvres ou envoyez une image pour remplir Vos œuvres."
-
-#: art_frames/templates/site-settings.html
-msgid "Shows a custom page"
-msgstr "Affiche une page personnalisée"
-
-msgid "Each artwork you add has “Include in daily artwork” checked by default."
-msgstr "Chaque œuvre ajoutée a « Inclure dans l’œuvre du jour » coché par défaut."
-
-msgid "This mat applies to this artwork. Display settings choose whether a TV shows mats."
-msgstr ""
-"Ce passe-partout vaut pour cette œuvre. Les réglages d’affichage disent si un téléviseur montre les passe-"
-"partout."
-
-msgid "Add artwork in Art Frames to show it here."
-msgstr "Ajoutez des œuvres dans Art Frames pour les voir ici."
-
-msgid "Turn on daily artwork in Art Frames to show it here."
-msgstr "Activez l’œuvre du jour dans Art Frames pour la voir ici."
 

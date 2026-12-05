@@ -24,6 +24,7 @@ def work(source, number, **fields):
         "height": 2500,
         "license": "CC0",
         "subjects": ["landscapes"],
+        "thumb": "https://images.example.test/thumb.jpg",
     }
     return item | fields
 

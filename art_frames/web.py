@@ -10,6 +10,7 @@ import json
 import re
 import secrets
 import socket
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -1283,7 +1284,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 # g.cache_control for its own picture addresses (api_web.py).
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
-                "img-src 'self' https://images.metmuseum.org https://www.artic.edu https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
+                "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
                 "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
@@ -1507,9 +1508,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         until = rotation.hold_until_next_change(plan, now)
         nearest = plan.next_change is not None and until == plan.next_change
         hours = int(rotation.MAX_HOLD.total_seconds() // 3600)
-        following = (_("At the next change (%(time)s)", time=when(until, now)) if nearest else
-                     ngettext("In %(num)s hour (%(time)s)", "In %(num)s hours (%(time)s)", hours,
-                              time=when(until, now)))
+        if nearest:
+            names = names_text(source_name(item) for item in plan.next_apps) or _("The schedule")
+            following = _("Until the next slot (%(name)s %(time)s)", name=names, time=at(until, now))
+        else:
+            following = ngettext("%(num)s hour, then back to the schedule (until %(time)s)",
+                                 "%(num)s hours, then back to the schedule (until %(time)s)", hours,
+                                 time=when(until, now))
         return {"tv": screen.id, "apps": available, "artworks": library.all(),
                 # Layouts with an empty private setting cannot show anything yet: the menu links to their settings.
                 "setup": setup_keys(available),
@@ -2498,7 +2503,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/gallery")
     def gallery():
-        return render_template("gallery.html", artworks=library.all(), holds=artwork_holds())
+        view = "discovery" if request.args.get("view") == "discoveries" else "selection"
+        everything = library.all()
+        return render_template("gallery.html", view=view, holds=artwork_holds(),
+                               artworks=[art for art in everything if art["kind"] == view],
+                               counts=Counter(art["kind"] for art in everything))
 
     @app.post("/upload")
     def upload():
@@ -2545,6 +2554,33 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 return {"status": "failed", "message": _("Your changes could not be saved. Try again.")}, 500
             return {"status": "saved"}
         return operation(save)
+
+    def discovery_action(fn):
+        text, category = saved(fn, request.endpoint)
+        flash(str(text), category)
+        return redirect(url_for("gallery", view="discoveries"))
+
+    @app.post("/artwork/<art_id>/keep")
+    def keep_artwork(art_id):
+        return discovery_action(lambda: library.keep(art_id))
+
+    @app.post("/artwork/<art_id>/reject")
+    def reject_artwork(art_id):
+        return discovery_action(lambda: library.reject(art_id))
+
+    @app.get("/discover/thumbnail/<source>/<int:object_id>")
+    def discover_thumbnail(source, object_id):
+        """The thumbnail of a museum that refuses browsers (PROXY_THUMBS). An error removes the card."""
+        adapter = providers.ADAPTERS.get(source)
+        if source not in configs.load().art.sources or not getattr(adapter, "PROXY_THUMBS", False):
+            abort(404)
+        try:
+            image = adapter.thumbnail(object_id)
+        except (ValueError, OSError, KeyError) as error:
+            app.logger.warning("No thumbnail from %s: %s", source, failure(error))
+            abort(502)
+        g.cache_control = "private, max-age=86400"
+        return send_file(io.BytesIO(image), mimetype="image/jpeg")
 
     @app.get("/discover")
     def discover():
@@ -2611,6 +2647,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             reveal=reveal,
             filters=filters,
             holds=artwork_holds(),
+            proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
         )
 
     def import_found():

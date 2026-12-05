@@ -31,7 +31,8 @@ OPEN = ContentFilter(painting=frozenset(), photograph=frozenset())
 def museums(tmp_path, monkeypatch):
     """Each adapter answers from the recorded records."""
     monkeypatch.setattr(met, "get_json", lambda url, *, hosts: RECORDS["met"][url.rsplit("/", 1)[1]])
-    monkeypatch.setattr(artic, "get_json", lambda url, *, hosts: {"data": RECORDS["artic"][url.rsplit("/", 1)[1]]})
+    monkeypatch.setattr(artic, "get_json", lambda url, *, hosts: {
+        "data": RECORDS["artic"][url.rsplit("/", 1)[1]], "config": {"iiif_url": "https://www.artic.edu/iiif/2"}})
     monkeypatch.setattr(nga, "_folder", None)
     nga.use(tmp_path / "index")
     nga.refresh(download=nga_files())

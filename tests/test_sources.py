@@ -13,6 +13,7 @@ from art_frames.network import FetchError
 from art_frames.providers import Criteria, artic, cleveland, met
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
+CONFIG = {"iiif_url": "https://www.artic.edu/iiif/2"}  # sent by the Art Institute with each record
 KEYS = {"source", "source_id", "title", "artist", "year", "work_type", "license", "thumb", "width", "height", "subjects", "era"}
 
 
@@ -35,7 +36,7 @@ def replay(monkeypatch, module):
         if name == "cleveland":
             return {"data": next(r for r in recorded("cleveland_search")["data"] if str(r["id"]) == object_id)}
         data = recorded(f"{name}_objects")[object_id]
-        return data if name == "met" else {"data": data}
+        return data if name == "met" else {"data": data, "config": CONFIG}
 
     monkeypatch.setattr(module, "get_json", get)
     return calls
@@ -78,7 +79,7 @@ def test_declared_filters_and_availability():
     for module in (met, cleveland, artic):
         assert module.FILTERS == {"artist", "period", "work_type"}  # no museum filters orientation
     assert met.UNAVAILABLE is None and cleveland.UNAVAILABLE is None
-    assert "403" in artic.UNAVAILABLE
+    assert artic.UNAVAILABLE is None
 
 
 # Work type: painting and photograph
@@ -121,7 +122,7 @@ def test_candidates_carry_their_work_type(monkeypatch, module, record, expected)
         data = {"data": {**recorded("cleveland_search")["data"][0], **record}}
     else:
         base = next(iter(recorded(f"{name}_objects").values()))
-        data = {**base, **record} if name == "met" else {"data": {**base, **record}}
+        data = {**base, **record} if name == "met" else {"data": {**base, **record}, "config": CONFIG}
     monkeypatch.setattr(module, "get_json", lambda *args, **kwargs: data)
     assert module.artwork(1)["work_type"] == expected
 
@@ -166,7 +167,7 @@ def test_a_record_without_subjects_gives_an_empty_list(monkeypatch, module, empt
     record = next(iter(recorded(f"{name}_objects").values()))
     bare = {key: value for key, value in record.items() if key not in empty}
     for data in (bare, {**bare, **empty}):
-        monkeypatch.setattr(module, "get_json", lambda *args, data=data, **kwargs: data if module is met else {"data": data})
+        monkeypatch.setattr(module, "get_json", lambda *args, data=data, **kwargs: data if module is met else {"data": data, "config": CONFIG})
         assert module.artwork(1)["subjects"] == []
 
 
@@ -191,7 +192,7 @@ def test_4k_allows_five_percent_enlargement(size, covered):
 
 def test_only_open_licences_and_cleveland_stays_out_of_4k(monkeypatch):
     assert providers.LICENSES == {"CC0", "PD"}
-    assert met.OFFERS_4K and artic.OFFERS_4K and not cleveland.OFFERS_4K
+    assert met.OFFERS_4K and not artic.OFFERS_4K and not cleveland.OFFERS_4K
     monkeypatch.setattr(cleveland, "get_json", lambda *args, **kwargs: pytest.fail("Queried for 4K"))
     assert cleveland.search(Criteria("Monet", uhd=True)) == ([], None)
 
@@ -361,13 +362,13 @@ def test_import_fetches_fresh_record_and_preserves_metadata(monkeypatch, library
 def test_artic_reads_original_sizes_from_the_thumbnail_record(monkeypatch):
     replay(monkeypatch, artic)
     items, cursor = artic.search(Criteria("water lilies"))
-    assert [(item["width"], item["height"]) for item in items] == [(8808, 8460), (5448, 4845)]
+    assert [(item["width"], item["height"]) for item in items] == [(1686, 1619), (1686, 1499)]
     assert cursor == 2
 
 
 def test_artic_size_is_unknown_without_thumbnail(monkeypatch):
     data = {**recorded("artic_objects")["16568"], "thumbnail": None}
-    monkeypatch.setattr(artic, "get_json", lambda *args, **kwargs: {"data": data})
+    monkeypatch.setattr(artic, "get_json", lambda *args, **kwargs: {"data": data, "config": CONFIG})
     item = artic.artwork("16568")
     assert item["width"] is None and item["height"] is None
 

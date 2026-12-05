@@ -72,7 +72,8 @@ def met_item(monkeypatch, fields):
 
 def artic_item(monkeypatch, fields):
     record = {"is_public_domain": True, "image_id": "abc", "title": "View", "artwork_type_id": 2, **fields}
-    monkeypatch.setattr(artic, "get_json", lambda *args, **kwargs: {"data": record})
+    monkeypatch.setattr(artic, "get_json", lambda *args, **kwargs: {
+        "data": record, "config": {"iiif_url": "https://www.artic.edu/iiif/2"}})
     return artic.artwork(1)
 
 

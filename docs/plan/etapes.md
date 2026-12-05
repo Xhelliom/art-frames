@@ -494,7 +494,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   4. Plus généralement : une œuvre dont la vignette ne charge pas ne s'affiche pas en résultat (dans le doute, on ne prend pas).
   Tests : adaptateur artic avec config.iiif_url ; résultat sans image écarté.
 
-- **Rendre clair le menu « Afficher maintenant » (pendant combien de temps)** — working
+- **Rendre clair le menu « Afficher maintenant » (pendant combien de temps)** — done
 
   Le menu « Afficher maintenant » (templates/_ui.html:136-150, show_now) n'est pas compris par un nouvel utilisateur.
   Le premier choix (hold=next-change) affiche « Pendant 4 heures (jusqu'à 21:01) » alors qu'il veut dire « jusqu'au prochain changement du planning, au plus 4 h » (rotation.py hold_until_next_change, MAX_HOLD). Quand le prochain créneau est loin, seul le plafond s'affiche et on ne comprend pas d'où viennent ces 4 h.
@@ -505,7 +505,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Traduire en français (catalogue commun). Ne pas toucher aux valeurs hold ni à rotation.py.
   Tests : libellé dans les deux cas (créneau proche, créneau lointain).
 
-- **Garantir par un test la suppression des découvertes sur la Frame** — ready
+- **Garantir par un test la suppression des découvertes sur la Frame** — done
   - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
 
   tests/test_controller.py (ou tests/test_discoveries.py). Art Frames supprime déjà ses anciens envois (Controller._remove_old, TV._delete_old, état owned_images:). Écrire le test : jour J une découverte est envoyée, jour J+1 une œuvre de Ma sélection ; l'envoi de la découverte est supprimé de la TV ; après la purge serveur à 30 jours, la découverte n'est plus jamais renvoyée ni référencée. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -518,9 +518,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
   - Pas de fournisseur à clé pour l'instant.
 
-  - [ ] Le test échoue si la découverte reste sur la TV après le changement suivant
-  - [ ] Le test échoue si une découverte purgée est renvoyée
-- **Séparer « Ma sélection » et « Découvertes » dans la bibliothèque** — ready
+  - [x] Le test échoue si la découverte reste sur la TV après le changement suivant
+  - [x] Le test échoue si une découverte purgée est renvoyée
+- **Séparer « Ma sélection » et « Découvertes » dans la bibliothèque** — done
 
   art_frames/library.py : colonne kind (selection|discovery), search_id, shown_at ; table de liste noire (source, source_id) ; méthode delete(art_id) qui efface la ligne, ses 4 variantes (original, display, thumb, plain) et ses lignes art_days/display_art_days ; purge des découvertes non gardées 30 jours après leur affichage. art_frames/web.py (/gallery) et templates/gallery.html : onglets Ma sélection / Découvertes, actions « Garder » (passe en sélection) et « Ne plus montrer » (efface + liste noire). Migration du catalogue : les œuvres existantes deviennent « selection ». Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
   
@@ -532,10 +532,10 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
   - Pas de fournisseur à clé pour l'instant.
 
-  - [ ] Garder fait passer une découverte dans Ma sélection
-  - [ ] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
-  - [ ] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
-  - [ ] tests/test_library.py couvre migration, delete et purge
+  - [x] Garder fait passer une découverte dans Ma sélection
+  - [x] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
+  - [x] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
+  - [x] tests/test_library.py couvre migration, delete et purge
 
 ### Lot — D. Import automatique (planned, one at a time)
 
@@ -691,6 +691,74 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
      - licence affichée : « Licence Unsplash » (pas domaine public : le libellé ne doit pas dire domaine public) ;
      - qualité : seulement ≥ 3840 px sur le grand côté, sinon écartée ; filtre de contenu appliqué via les tags, et `content_filter=high` côté API ; dans le doute on écarte.
   Libellés traduits en français. Tests : sans clé pas d'appel ; clé masquée ; adaptateur (taille, attribution, download_location).
+
+
+### Lot — F. Nouvelles sources et import en masse (planned, one at a time)
+
+- **Étudier les affiches anciennes : qualité et licences** — ready
+  - after: Mettre en avant les estampes japonaises (ukiyo-e)
+
+  Carte d'étude, aucun code. L'opérateur aime l'idée des affiches anciennes (affiches de voyage, affiches WPA des années 1930, affiches Belle Époque) mais doute de la qualité. Vérifier sur 20 exemples par source : Library of Congress (WPA Posters, domaine public, API sans clé), Gallica/BnF (affiches, usage non commercial), Commons, Paris Musées (Carnavalet a beaucoup d'affiches).
+  Livrable docs/affiches-anciennes.md : taille réelle des images, part ≥ 4K, licence, qualité (taches, pliures, cadrage), format (beaucoup sont en portrait : rendu sur la Frame paysage ?). Recommandation : quelles sources brancher, ou ne rien faire.
+
+- **Mettre en avant les estampes japonaises (ukiyo-e)** — ready
+  - after: Ajouter des planches botaniques et naturalistes (Redouté, Audubon, Haeckel)
+
+  L'opérateur adore les estampes japonaises (Hokusai, Hiroshige, Hasui…). Elles existent déjà au Met, à l'Art Institute of Chicago, au Cleveland et sur Commons, mais beaucoup de scans sont petits.
+  - Vérifier sur 30 estampes par fournisseur la part qui passe le 4K ; citer le résultat dans la PR.
+  - S'assurer que le type « estampe » et le sujet « Japon / ukiyo-e » sont bien remontés, pour qu'un filtre « Estampes japonaises » marche dans Trouver des œuvres.
+  - Ajouter une recherche suggérée « Estampes japonaises » à côté de Monet, Hokusai… (discover.html).
+  - Si le Smithsonian (Freer Gallery, CC0, clé) ou le Minneapolis Institute of Art en ont beaucoup plus en 4K, le dire dans la PR (pas de nouvel adaptateur ici).
+  
+  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+- **Ajouter des planches botaniques et naturalistes (Redouté, Audubon, Haeckel)** — ready
+  - after: Ajouter Paris Musées (clé API)
+
+  Sources à brancher : Biodiversity Heritage Library (API, clé gratuite, champ générique ; planches en haute définition, souvent sur Flickr en domaine public) et les oiseaux d'Audubon (National Audubon Society, téléchargement haute définition libre). Type « planche naturaliste » (ou « illustration ») ajouté au contrat et aux filtres. Écarter les pages de texte, les scans avec règle ou mire, et les planches sous 4K. Commencer par vérifier les tailles réelles sur 20 exemples et citer le résultat dans la PR.
+  
+  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+- **Ajouter Paris Musées (clé API)** — ready
+  - after: Ajouter Yale (Center for British Art et Art Gallery)
+
+  Collections des musées de la Ville de Paris (apicollections.parismusees.paris.fr, GraphQL, clé API gratuite), images CC0 en haute définition. Utilise le champ « Clé API » générique des réglages du foyer ajouté par la carte Unsplash : sans clé, grisé et jamais interrogé. Requêtes possibles en français.
+  
+  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+- **Ajouter Yale (Center for British Art et Art Gallery)** — ready
+  - after: Ajouter le SMK (Statens Museum for Kunst, Danemark)
+
+  Yale Center for British Art et Yale University Art Gallery : œuvres du domaine public, IIIF (collections.britishart.yale.edu, artgallery.yale.edu ; API LUX lux.collections.yale.edu si plus simple). Un seul adaptateur ou deux selon l'API.
+  
+  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+- **Ajouter le SMK (Statens Museum for Kunst, Danemark)** — ready
+  - after: Importer plusieurs images ou un dossier entier dans Vos œuvres
+
+  API ouverte du SMK (api.smk.dk, sans clé), œuvres du domaine public avec images haute définition (IIIF). Filtrer has_image et public_domain.
+  
+  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+- **Importer plusieurs images ou un dossier entier dans Vos œuvres** — ready
+
+  Aujourd'hui /upload (web.py:2503) prend une image à la fois. L'opérateur veut importer en masse, par exemple des lots « Frame TV art » 4K achetés sur Etsy.
+  - Dans Vos œuvres, bouton « Importer des images » : sélection multiple et choix d'un dossier (input multiple + webkitdirectory), glisser-déposer sur ordinateur.
+  - Barre de progression, puis bilan : « 24 importées, 2 écartées (trop petites), 1 déjà présente ».
+  - Doublons détectés (empreinte), formats JPEG/PNG/WebP/HEIC si possible ; images sous 3840 px signalées et écartées par défaut, avec une case « importer quand même » (ce sont ses fichiers).
+  - Titre tiré du nom de fichier, source « Import personnel ».
+  - Limite de taille par requête respectée (envoi fichier par fichier côté JS, repli sans JS).
+  Tests : plusieurs fichiers, doublon, trop petit.
 
 
 ### Not in a lot
