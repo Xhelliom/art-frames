@@ -20,7 +20,7 @@ grace_minutes = 5 # One event per day, only in this window. No late catch-up wak
 enabled = true
 order = "shuffle" # shuffle or sequential
 change_at = "00:00" # Daily selection boundary; never requests a screen wake.
-sources = ["cleveland", "met", "artic"] # Add "nga" for the National Gallery of Art: a weekly download of about 175 MB. Also available: "rijks" (Rijksmuseum).
+sources = ["cleveland", "met", "artic"] # Add "nga" for the National Gallery of Art: a weekly download of about 175 MB. Also available: "rijks" (Rijksmuseum) and "commons" (Wikimedia Commons).
 
 [tv]
 ip = "" # Private LAN address, e.g. 192.168.1.50
