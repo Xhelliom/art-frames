@@ -74,7 +74,7 @@ def _piece(art):
             "tile_url": url_for("api.tile", art_id=art["id"], v=revision)}
 
 
-def _screen(tv):
+def find_screen(tv):
     """The TV with this ID, or None."""
     try:
         return current_app.extensions["displays"].get(tv) if isinstance(tv, str) else None
@@ -93,7 +93,7 @@ def _viewing(status):
 @pages.get("/state")
 def state():
     """What one TV shows, from stored state only: this never contacts the TV."""
-    screen = _screen(request.args.get("tv", "main"))
+    screen = find_screen(request.args.get("tv", "main"))
     if screen is None:
         return {"status": "unknown-tv"}, 404
     cfg = screen.configs.load()
@@ -162,6 +162,33 @@ def _body():
     return body if isinstance(body, dict) else None
 
 
+def hold_end(screen, cfg, hold):
+    """When a hold chosen as `hold` (one of HOLDS) ends, as a datetime. None: when resumed.
+    Any other word counts as "next-change"."""
+    now = datetime.now(ZoneInfo(cfg.timezone))
+    if hold == "resumed":
+        return None
+    if hold == "hour":
+        return now + timedelta(hours=1)
+    return rotation.hold_until_next_change(screen.controller.plan(cfg, now), now)
+
+
+def queue_artwork(screen, art_id, hold, switch, **options):
+    """Queue one artwork for a TV, then hold it: POST /show, and "Show on TV" on the pages (web.py).
+    With `switch`, a TV in TV mode is switched to Art Mode. Returns the job. Raises ValueError for an
+    unknown artwork, and QueueFull."""
+    title = screen.library.get(art_id)["title"]
+    until = hold_end(screen, screen.configs.load(), hold)
+    report = {"art_mode": None} if switch else None
+    return _queue(screen, title, ("show-artwork", art_id, hold, switch),
+                  lambda ctl: ctl.show_artwork(art_id, until, art_mode=report), report, **options)
+
+
+def _queue(screen, title, key, action, report, **options):
+    label = lazy_gettext("Show %(app)s now", app=title)
+    return current_app.extensions["tv_command"](screen, label, key, action, report, **options)
+
+
 @pages.post("/show")
 def show():
     """Queue one artwork or one layout for a TV, then hold it. As "Show now" on the pages, it never wakes
@@ -182,38 +209,27 @@ def show():
     switch = body.get("artMode", False)
     if not isinstance(switch, bool):
         return {"status": "bad-request"}, 400
-    report = {"art_mode": None} if switch else None
-    screen = _screen(body.get("tv", "main"))
+    screen = find_screen(body.get("tv", "main"))
     if screen is None:
         return {"status": "unknown-tv"}, 404
-    cfg = screen.configs.load()
-    now = datetime.now(ZoneInfo(cfg.timezone))
-    until = {"hour": now + timedelta(hours=1), "resumed": None}.get(
-        hold, rotation.hold_until_next_change(screen.controller.plan(cfg, now), now))
-    if art_id is not None:
-        try:
-            title = screen.library.get(art_id)["title"]
-        except ValueError:
-            return {"status": "unknown-artwork"}, 404
-        key = ("show-artwork", art_id, hold, switch)
-
-        def action(ctl):
-            return ctl.show_artwork(art_id, until, art_mode=report)
-    else:
-        chosen = apps.find(layout, apps.sources(cfg))
-        if chosen is None:
-            return {"status": "unknown-layout"}, 404
-        if missing_secrets(chosen, current_app.extensions["configs"].root):
-            return {"status": "needs-setup"}, 409
-        title, key = chosen.name, ("show-app", chosen.id, hold, switch)
-
-        def action(ctl):
-            return ctl.show_app(chosen.id, until, art_mode=report)
     try:
-        label = lazy_gettext("Show %(app)s now", app=title)
-        job = current_app.extensions["tv_command"](screen, label, key, action, report)
+        if art_id is not None:
+            job = queue_artwork(screen, art_id, hold, switch)
+        else:
+            cfg = screen.configs.load()
+            chosen = apps.find(layout, apps.sources(cfg))
+            if chosen is None:
+                return {"status": "unknown-layout"}, 404
+            if missing_secrets(chosen, current_app.extensions["configs"].root):
+                return {"status": "needs-setup"}, 409
+            until = hold_end(screen, cfg, hold)
+            report = {"art_mode": None} if switch else None
+            job = _queue(screen, chosen.name, ("show-app", chosen.id, hold, switch),
+                         lambda ctl: ctl.show_app(chosen.id, until, art_mode=report), report)
     except QueueFull:
         return {"status": "queue-full"}, 429
+    except ValueError:  # from queue_artwork
+        return {"status": "unknown-artwork"}, 404
     return {"job": job.id}, 202
 
 
@@ -223,7 +239,7 @@ def resume():
     body = _body()
     if body is None:
         return {"status": "bad-request"}, 400
-    screen = _screen(body.get("tv", "main"))
+    screen = find_screen(body.get("tv", "main"))
     if screen is None:
         return {"status": "unknown-tv"}, 404
     screen.controller.resume()

@@ -1302,8 +1302,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def context():
         cfg = configs.load()
         job = jobs.get(request.args.get("job", "")) if "job" in request.args else None
-        # Home shows every TV, so it watches a job of any TV.
-        job = job if job and (job.tv == g.screen.id or request.endpoint == "dashboard") and job.source == "you" else None
+        # Home shows every TV, and the Artwork pages send to any TV, so they watch a job of any TV.
+        every_tv = request.endpoint in ("dashboard", "gallery", "discover")
+        job = job if job and (job.tv == g.screen.id or every_tv) and job.source == "you" else None
         finished = bool(job) and job.finished  # read once, so the page shows the note or the watcher
         tvs = [{**item, "state": tv_state(displays.get(item["id"]).library.state("tv_status", {}), demo)}
                for item in displays.items()]
@@ -1464,14 +1465,32 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return {"status": "unavailable"}, 503
         return {"status": "ok"}
 
-    def hold_view(status, now, available):
-        """The hold banner's words, or None without a hold: {"app", "until"}."""
+    def hold_view(cfg, status, now, available):
+        """The hold's words, or None without a hold: {"app", "until"}. A chosen artwork is named by its title,
+        and its banner has its own "text" (on which TV it shows) and "button"."""
         hold = status.hold
         if hold is None:
             return None
+        until = _("until you resume") if hold.until is None else _("until %(time)s", time=when(hold.until, now))
+        if hold.art_id:
+            text = (_("Shown on %(tv)s until you resume", tv=cfg.tv_name) if hold.until is None else
+                    _("Shown on %(tv)s until %(time)s", tv=cfg.tv_name, time=when(hold.until, now)))
+            return {"app": library.get(hold.art_id)["title"], "until": until,
+                    "text": text, "button": _("Resume the schedule now")}
         shown = apps.find(hold.app, available)
-        return {"app": source_name(shown) if shown else hold.app,
-                "until": _("until you resume") if hold.until is None else _("until %(time)s", time=when(hold.until, now))}
+        return {"app": source_name(shown) if shown else hold.app, "until": until}
+
+    def artwork_holds():
+        """(TV ID, hold banner) for each TV that holds a chosen artwork, for the Artwork pages."""
+        found = []
+        for item in displays.items():
+            screen = displays.get(item["id"])
+            cfg = screen.configs.load()
+            now = datetime.now(ZoneInfo(cfg.timezone))
+            status = screen.controller.rotation_status(now)
+            if status.hold and status.hold.art_id:
+                found.append((screen.id, hold_view(cfg, status, now, [])))
+        return found
 
     def setup_keys(available):
         """{app id: the key of its first empty private setting}, for each layout that needs setup."""
@@ -1491,7 +1510,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         following = (_("At the next change (%(time)s)", time=when(until, now)) if nearest else
                      ngettext("In %(num)s hour (%(time)s)", "In %(num)s hours (%(time)s)", hours,
                               time=when(until, now)))
-        return {"tv": screen.id, "apps": available,
+        return {"tv": screen.id, "apps": available, "artworks": library.all(),
                 # Layouts with an empty private setting cannot show anything yet: the menu links to their settings.
                 "setup": setup_keys(available),
                 "next": following}
@@ -1710,8 +1729,20 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 switched()
         shown_app = current if result["state"] == "switched" else made_by if result["state"] != "changed" else None
         result["title"], result["label"] = showing(screen, cfg, now, shown_app, result["app"], status)
-        result["artwork"] = shown_app is not None and shown_app.id == apps.ARTWORK.id
+        chosen = chosen_piece(screen, cfg, now, shown_app, status)
+        if chosen:
+            result["title"] = result["label"] = chosen
+        result["artwork"] = not chosen and shown_app is not None and shown_app.id == apps.ARTWORK.id
         return result
+
+    def chosen_piece(screen, cfg, now, shown_app, status):
+        """The title of the held artwork when the TV's picture is that piece, else None."""
+        art_id = status.hold.art_id if status and status.hold else None
+        if not art_id or shown_app is None or shown_app.id != apps.ARTWORK.id:
+            return None
+        if screen.library.state("display_key:" + cfg.tv.identity) != artwork.revision(cfg, screen.library, now, art_id):
+            return None
+        return screen.library.get(art_id)["title"]
 
     def showing(screen, cfg, now, shown_app, name, status):
         """What is on the TV, as (name, line): the daily artwork with its piece and next change, or a layout
@@ -1794,7 +1825,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "checked": ago(checked, now) if checked else "",
             "plan": plan, "status": status, "line": line, "why": why, "switch": switch,
             "on_tv": on_tv(screen, cfg, now, shown, status),
-            "hold": hold_view(status, now, shown) if shown else None,
+            # A chosen artwork is held also on a TV without installed layouts.
+            "hold": hold_view(cfg, status, now, shown) if shown or status.hold and status.hold.art_id else None,
             "show": show_menu(screen, cfg, now, shown),
             "headline": headline, "problems": problems,
             "wake": wake_words(cfg.app_schedule.week, " · "),
@@ -2466,7 +2498,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/gallery")
     def gallery():
-        return render_template("gallery.html", artworks=library.all())
+        return render_template("gallery.html", artworks=library.all(), holds=artwork_holds())
 
     @app.post("/upload")
     def upload():
@@ -2555,17 +2587,47 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             collection_url=providers.COLLECTIONS[source],
             more_collections=any(key not in cfg.art.sources for key in providers.PROVIDERS),
             has_more=has_more,
+            holds=artwork_holds(),
         )
+
+    def import_found():
+        """Add the search result the form names ("source", "source_id") to Your artwork. Returns its ID."""
+        source = request.form.get("source")
+        if source not in configs.load().art.sources:
+            raise ValueError("Museum is not enabled")
+        return providers.import_artwork(library, source, request.form.get("source_id", ""))
 
     @app.post("/import")
     def import_image():
-        def run():
-            source = request.form.get("source")
-            if source not in configs.load().art.sources:
-                raise ValueError("Museum is not enabled")
-            providers.import_artwork(library, source, request.form.get("source_id", ""))
+        return operation(import_found)
 
-        return operation(run)
+    @app.post("/screen/show-artwork")
+    def show_artwork():
+        """"Show on TV": one artwork on one TV now, as POST /api/v1/show does with artMode.
+
+        The form names the artwork ("artwork"), or a search result to add first ("source", "source_id"),
+        the TV ("tv", by default the one in the address) and how long to hold it ("hold", as show_app).
+        """
+        screen = api_web.find_screen(request.form.get("tv", g.screen.id))
+        if screen is None:
+            abort(404, UNKNOWN_TV)
+        endpoint, values = back_page()
+        found = {"id": request.form.get("artwork", "")}
+        if "source" in request.form:
+            text, category = saved(lambda: found.update(id=import_found()), request.endpoint)
+            if category != "success":
+                flash(str(text), category)
+                return redirect(url_for(endpoint, **values))
+        hold = request.form.get("hold", "next-change")
+        try:
+            job = api_web.queue_artwork(screen, found["id"], hold if hold in api_web.HOLDS else "next-change",
+                                        True, place="artwork")
+        except ValueError as error:  # an unknown artwork, or a full queue
+            flash(str(error), "error")
+            return redirect(url_for(endpoint, **values))
+        if not job.finished:
+            flash(_("Queued: %(label)s", label=job.label), "info queued")
+        return redirect(url_for(endpoint, job=job.id, **values))
 
     def settings_app(app_id, available=None):
         """The installed layout whose page this request is for. 404 for another ID, or for a TV with a custom website."""
@@ -2880,12 +2942,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         run = delivery_run(g.screen.controller, action, request.endpoint)
         return queue(label, key, run, endpoint, **options)
 
-    def tv_command(screen, label, key, action, report=None):
+    def tv_command(screen, label, key, action, report=None, place="notice"):
         """Queue a send for one TV, as display_operation does, for a request without a page (api_web.py).
         The job keeps what `action` writes into the dict `report`. Returns the job; raises QueueFull."""
         run = delivery_run(screen.controller, action, request.endpoint, report)
         job = Job(screen.id, screen.configs.load().tv_name, label, (screen.id, *key), run=run,
-                  controller=screen.controller, staged=True)
+                  controller=screen.controller, staged=True, place=place)
         return jobs.submit(job)[0]
     app.extensions["tv_command"] = tv_command
 
@@ -2932,7 +2994,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         the schedule changes next, at most 4 hours without a change), "hour" or "resumed".
         """
         cfg = configs.load()
-        now = datetime.now(ZoneInfo(cfg.timezone))
         chosen = apps.find(request.form.get("app", ""), apps.sources(cfg))
         endpoint, values = back_page()
         if chosen is None:
@@ -2941,8 +3002,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if refused := needs_setup(chosen):
             return refused
         hold = request.form.get("hold", "next-change")
-        until = {"hour": now + timedelta(hours=1), "resumed": None}.get(
-            hold, rotation.hold_until_next_change(g.screen.controller.plan(cfg, now), now))
+        until = api_web.hold_end(g.screen, cfg, hold)
         return display_operation(lazy_gettext("Show %(app)s now", app=chosen.name), ("show-app", chosen.id, hold),
                                  lambda ctl: ctl.show_app(chosen.id, until), staged=True,
                                  endpoint=endpoint, values=values)
@@ -2957,9 +3017,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return redirect(url_for("app_page", app_id=chosen.id, _anchor=f"field-{missing[0].key}"))
 
     def back_page():
-        """Where a form of a TV command returns, as (endpoint, URL values): Home, Schedule, Health, a layout's
-        page ("app:<id>", an installed layout) or, by default, the TV's Now page."""
+        """Where a form of a TV command returns, as (endpoint, URL values): Home, Schedule, Health, Your artwork,
+        Find art (with the search in the address), a layout's page ("app:<id>", an installed layout) or, by
+        default, the TV's Now page."""
         back = request.form.get("back", "")
+        if back in ("gallery", "discover"):
+            kept = ("q", "source", "page", "artist") if back == "discover" else ()
+            values = {key: request.args[key] for key in kept if key in request.args}
+            # Resume on another TV's banner names the page's TV in "current", so the page stays on it.
+            if "current" in request.args:
+                values["tv"] = request.args["current"]
+            return back, values
         if back == "home":
             return "dashboard", {"tv": None}
         if back == "schedule":
@@ -3132,7 +3200,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             timeline=day_timeline(plan_day, available) if available and not cfg.site.path
             else {"lanes": [], "strip": []}, wake=plan_day.wake,
             now_minute=now.hour * 60 + now.minute if shows_now else None, swap_seconds=week.swap_seconds,
-            hold=hold_view(status, now, shown) if status else None,
+            hold=hold_view(cfg, status, now, shown) if status else None,
             schedule_version=schedule_version(schedule.model_dump()),
             plan_use=plan_use(week, weekday), weekday=weekday, turns_note=schedule.turns_note,
             # The turns line shows only where layouts take turns: blocks that overlap.

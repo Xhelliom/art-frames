@@ -1,8 +1,11 @@
 """The command routes of the JSON API (api_web.py): show an artwork or a layout, resume, follow the job."""
 
+import html
 import io
 import json
+import re
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -10,7 +13,7 @@ from PIL import Image
 from test_app_schedule import RotationScreen, three_apps, write  # noqa: F401  (a fixture)
 from test_web import PASSWORD, auth, csrf
 
-from art_frames import apps, artwork
+from art_frames import apps, artwork, providers
 from art_frames.config import Config
 from art_frames.rotation import MAX_HOLD
 from art_frames.web import create_app
@@ -293,3 +296,181 @@ def test_an_old_hold_record_still_loads(house):
     device = controller._identity(controller.configs.load())
     app.extensions["library"].set_state("rotation:" + device, json.loads('{"hold_app": "news"}'))
     assert (hold_of(app).app, hold_of(app).art_id) == ("news", None)
+
+
+# "Show on TV" on the pages: the same send and hold as POST /api/v1/show with artMode.
+
+WEB_SHOW = "/screen/show-artwork"
+FRENCH = {"Accept-Language": "fr"}
+
+
+def post(browser, path, data, headers=None, **options):
+    return browser.post(path, headers={**auth(), **(headers or {})}, data={"csrf": csrf(browser), **data}, **options)
+
+
+def read(browser, path, headers=None):
+    response = browser.get(path, headers={**auth(), **(headers or {})})
+    assert response.status_code == 200, response.text
+    return html.unescape(response.text)
+
+
+def add_kitchen(app):
+    other = app.extensions["displays"].add("Kitchen")
+    screen = RotationScreen()
+    controller = app.extensions["displays"].get(other).controller
+    controller.tv_factory = lambda cfg: screen
+    return other, screen
+
+
+def tv_choice(page):
+    """(value, selected) of the first TV choice on a page."""
+    select = re.search(r'<select name="tv"[^>]*>(.*?)</select>', page, re.S).group(1)
+    return [(value, bool(chosen)) for value, chosen in re.findall(r'<option value="([^"]+)"( selected)?', select)]
+
+
+def test_each_artwork_has_a_show_on_tv_button(house):
+    app = house[0]
+    browser = app.test_client()
+    page = read(browser, "/gallery")
+    assert page.count(">Show on TV</button>") == 2 and 'name="tv"' not in page  # one TV: nothing to choose
+    assert read(browser, "/gallery", FRENCH).count(">Afficher sur la TV</button>") == 2
+
+
+def test_show_on_tv_sends_the_piece_holds_it_and_says_until_when(house):
+    app, _, screen, ids = house
+    browser = app.test_client()
+    chosen = other_color(app)
+    before = now()
+    response = post(browser, WEB_SHOW, {"artwork": ids[chosen], "back": "gallery"})
+    assert response.status_code == 302 and response.location.startswith("/gallery?")
+    assert [color_of(image) for image in screen.publications] == [chosen]
+    hold = hold_of(app)
+    assert (hold.app, hold.art_id) == (apps.ARTWORK_ID, ids[chosen])
+    assert before < hold.until <= now() + MAX_HOLD
+    name = app.extensions["configs"].load().tv_name
+    page = read(browser, response.location)
+    assert f"Shown on {name} until " in page and ">Resume the schedule now</button>" in page
+    french = read(browser, "/gallery", FRENCH)
+    assert f"Affiché sur {name} jusqu’à " in french and ">Reprendre le programme maintenant</button>" in french
+    # The TV's own page names the chosen piece, not the daily artwork.
+    overview = read(browser, "/tv/main")
+    assert f"Shown on {name} until " in overview and "Showing the daily artwork" not in overview
+    assert f"Showing {chosen.title()}" in overview
+    assert f"Shown on {name} until " in read(browser, "/")
+
+
+def test_the_current_tv_is_the_default_and_another_can_be_chosen(house):
+    app, _, screen, ids = house
+    other, kitchen = add_kitchen(app)
+    browser = app.test_client()
+    assert tv_choice(read(browser, "/gallery")) == [("main", True), (other, False)]
+    assert tv_choice(read(browser, f"/gallery?tv={other}")) == [("main", False), (other, True)]
+    response = post(browser, WEB_SHOW, {"artwork": ids["blue"], "tv": other, "back": "gallery"})
+    assert [color_of(image) for image in kitchen.publications] == ["blue"] and screen.publications == []
+    assert hold_of(app) is None
+    assert "tv=main" in response.location  # the page stays on the current TV
+    page = read(browser, response.location)
+    assert "Shown on Kitchen until " in page and "The TV confirmed" in page
+    resume = re.search(rf'action="(/screen/resume\?[^"]*tv={other}[^"]*)"', page).group(1)
+    back = post(browser, resume, {"back": "gallery"})
+    assert back.location == "/gallery?tv=main"
+    assert app.extensions["displays"].get(other).controller.rotation_status().hold is None
+
+
+def test_without_a_tv_field_the_tv_of_the_address_gets_the_piece(house):
+    app, _, screen, ids = house
+    other, kitchen = add_kitchen(app)
+    post(app.test_client(), f"{WEB_SHOW}?tv={other}", {"artwork": ids["red"]})
+    assert len(kitchen.publications) == 1 and screen.publications == []
+
+
+@pytest.mark.parametrize("data, code", [({"tv": "nope"}, 404), ({"artwork": "nope"}, 302)])
+def test_a_bad_show_on_tv_sends_nothing(house, data, code):
+    app, _, screen, ids = house
+    response = post(app.test_client(), WEB_SHOW, {"artwork": ids["red"], "back": "gallery", **data})
+    assert response.status_code == code
+    assert screen.publications == [] and not app.extensions["jobs"].history
+
+
+def test_a_refused_send_says_why_and_claims_nothing(house):
+    app, _, screen, ids = house
+    screen.awake = False
+    browser = app.test_client()
+    response = post(browser, WEB_SHOW, {"artwork": ids["red"], "back": "gallery"})
+    page = read(browser, response.location)
+    assert "The TV is asleep." in page and "Shown on" not in page
+
+
+def test_a_queued_show_reloads_the_page_when_it_ends(house):
+    app, _, _, ids = house
+    app.extensions["jobs"].mode = "manual"
+    browser = app.test_client()
+    other, _ = add_kitchen(app)
+    response = post(browser, WEB_SHOW, {"artwork": ids["red"], "tv": other, "back": "gallery"})
+    page = read(browser, response.location)
+    assert 'data-job-place="artwork"' in page and "Queued: Show Red now" in page
+
+
+FOUND = {"source": "met", "source_id": "7", "title": "Green", "artist": "A", "year": "1900",
+         "thumb": "https://images.metmuseum.org/t.jpg", "source_url": "https://example.org/7", "rights": "CC0"}
+
+
+def search(monkeypatch, library, failing=False):
+    monkeypatch.setattr(providers, "search", lambda *args, **kwargs: SimpleNamespace(items=[FOUND], has_more=False))
+
+    def import_artwork(target, source, source_id):
+        if failing:
+            raise OSError("museum down")
+        return library.add(painting("green"), title="Green", source=source, source_id=source_id)
+
+    monkeypatch.setattr(providers, "import_artwork", import_artwork)
+
+
+def test_show_now_on_a_search_result_imports_it_then_shows_it(house, monkeypatch):
+    app, _, screen, _ = house
+    library = app.extensions["library"]
+    search(monkeypatch, library)
+    browser = app.test_client()
+    page = read(browser, "/discover?source=met&q=green")
+    action = re.search(r'formaction="(/screen/show-artwork\?[^"]+)"[^>]*><svg.*?</svg>Show now</button>', page).group(1)
+    assert "</svg>Afficher maintenant</button>" in read(browser, "/discover?source=met&q=green", FRENCH)
+    response = post(browser, action, {"source": "met", "source_id": "7", "back": "discover"})
+    assert response.status_code == 302 and response.location.startswith("/discover?")
+    assert "q=green" in response.location and "source=met" in response.location
+    added = next(art for art in library.all() if art["title"] == "Green")
+    assert hold_of(app).art_id == added["id"] and len(screen.publications) == 1
+    assert "Shown on " in read(browser, response.location)
+
+
+@pytest.mark.parametrize("source, failing", [("met", True), ("nowhere", False)])
+def test_an_import_that_fails_shows_nothing(house, monkeypatch, source, failing):
+    app, _, screen, _ = house
+    search(monkeypatch, app.extensions["library"], failing)
+    browser = app.test_client()
+    response = post(browser, f"{WEB_SHOW}?q=green&source=met", {"source": source, "source_id": "7", "back": "discover"})
+    assert response.location.startswith("/discover?") and "q=green" in response.location
+    assert screen.publications == [] and not app.extensions["jobs"].history
+    assert "That action could not be completed." in read(browser, response.location)
+
+
+def test_show_now_offers_every_artwork_and_keeps_the_chosen_length(house):
+    app, _, screen, ids = house
+    app.extensions["library"].set_state("tv_status", {"paired": True, "known": True, "awake": True})
+    browser = app.test_client()
+    for path in ("/", "/tv/main"):
+        page = read(browser, path)
+        select = re.search(r'<select name="artwork"[^>]*>(.*?)</select>', page, re.S).group(1)
+        assert all(f'value="{art_id}"' in select for art_id in ids.values()), path
+        assert 'formaction="/screen/show-artwork?tv=main"' in page, path
+    before = now()
+    response = post(browser, f"{WEB_SHOW}?tv=main", {"artwork": ids["blue"], "hold": "hour", "back": "home"})
+    assert response.location.startswith("/?")
+    assert before + timedelta(hours=1) <= hold_of(app).until <= now() + timedelta(hours=1)
+    assert color_of(screen.publications[-1]) == "blue"
+
+
+def test_a_tv_without_installed_layouts_still_offers_to_resume(tmp_path):
+    app, _, _, ids = build(tmp_path)
+    browser = app.test_client()
+    post(browser, WEB_SHOW, {"artwork": ids["blue"], "back": "gallery"})
+    assert ">Resume the schedule now</button>" in read(browser, "/tv/main")

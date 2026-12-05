@@ -30,7 +30,7 @@
     {% for category, message in panel_notes('notice') %}
     <div role="status" class="alert notice {{ category }}">{{ message }}</div>
     {% endfor %}
-    <div role="status" aria-live="polite" data-job-notes>{% if job_note and job_note.place == 'notice' %}<div class="alert notice {{ 'neutral' if job_note.state == 'skipped' else job_note.category }}">{{ job_note.message }}</div>{% endif %}</div>
+    <div role="status" aria-live="polite" data-job-notes>{% if job_note and job_note.place in ('notice', 'artwork') %}<div class="alert notice {{ 'neutral' if job_note.state == 'skipped' else job_note.category }}">{{ job_note.message }}</div>{% endif %}</div>
     {% block content %}{% endblock %}
   </main>
   </div>

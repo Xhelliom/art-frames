@@ -5,6 +5,7 @@ after power and Art Mode are read again on the same connection. Never a key, nev
 unknown state, and a request without a reply is "unconfirmed", not tried again.
 """
 
+import base64
 import io
 import json
 from datetime import datetime
@@ -21,6 +22,8 @@ from art_frames.television import Television
 from art_frames.web import create_app
 
 SHOW, JOBS, STATE = "/api/v1/show", "/api/v1/jobs/", "/api/v1/state"
+PASSWORD = "a-long-test-password-not-a-real-secret"
+PAGE = {"Authorization": "Basic " + base64.b64encode(b"dayframe:" + PASSWORD.encode()).decode()}
 
 
 class Clock:
@@ -136,7 +139,7 @@ def other_color(app):
 def house(tmp_path, monkeypatch):
     """An app with two artworks, and a real Television in front of a fake Frame."""
     install_layouts(tmp_path / "sites", monkeypatch)
-    app = create_app(tmp_path / "data", password="a-long-test-password-not-a-real-secret", testing=True)
+    app = create_app(tmp_path / "data", password=PASSWORD, testing=True)
     app.extensions["configs"].save(Config(tv={"ip": "192.0.2.10"}, timezone="UTC"))
     library = app.extensions["library"]
     ids = {color: library.add(painting(color), title=color.title()) for color in ("red", "blue")}
@@ -297,3 +300,16 @@ def test_nothing_is_sent_before_the_art_channel_is_ready(monkeypatch):
     with pytest.raises(ConnectionFailure):
         channel.set_artmode(True)
     assert sent == []
+
+
+def test_show_on_tv_from_the_pages_switches_a_tv_in_tv_mode_once(house):
+    app, _, tv, ids = house
+    browser = app.test_client()
+    browser.get("/gallery", headers=PAGE)
+    with browser.session_transaction() as session:
+        token = session["csrf"]
+    response = browser.post("/screen/show-artwork", headers=PAGE,
+                            data={"csrf": token, "artwork": ids[other_color(app)], "back": "gallery"})
+    assert response.status_code == 302
+    assert tv.requests == [("upload",), ("select", "new", False), ("set_artmode", True), ("select", "new", True)]
+    assert tv.keys == [] and hold_of(app).art_id == ids[other_color(app)]

@@ -846,3 +846,29 @@ msgstr "Inclure les envois du planning"
 msgid "Next, choose what it shows. A template sets the schedule for you."
 msgstr "Choisissez ensuite ce qu’il affiche. Un modèle règle le planning pour vous."
 
+
+#: art_frames/templates/gallery.html
+msgid "Show on TV"
+msgstr "Afficher sur la TV"
+
+#: art_frames/templates/_ui.html
+msgid "Pick an artwork"
+msgstr "Choisissez une œuvre"
+
+#: art_frames/templates/_ui.html
+msgid "Show this artwork"
+msgstr "Afficher cette œuvre"
+
+#: art_frames/web.py
+#, python-format
+msgid "Shown on %(tv)s until you resume"
+msgstr "Affiché sur %(tv)s jusqu’à la reprise du programme"
+
+#: art_frames/web.py
+#, python-format
+msgid "Shown on %(tv)s until %(time)s"
+msgstr "Affiché sur %(tv)s jusqu’à %(time)s"
+
+#: art_frames/web.py
+msgid "Resume the schedule now"
+msgstr "Reprendre le programme maintenant"

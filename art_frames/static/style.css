@@ -1024,7 +1024,8 @@ main a.app-chip { color: var(--foreground); }
 .banner > .icon { flex-shrink: 0; color: var(--accent); }
 .banner .banner-text { flex: 1; min-width: 0; }
 .banner form { margin: 0; }
-.hold-banner { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+.hold-banner { flex-wrap: wrap; border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+.hold-banner .banner-text { flex-basis: 12rem; }
 .hold-banner.compact { margin: 0; padding: var(--space-2) var(--space-3); border-width: 1px 0 0; border-radius: 0; font-size: var(--text-xs); }
 
 .show-now > summary .icon:last-child { margin-left: -2px; opacity: .7; }
@@ -1032,6 +1033,12 @@ main a.app-chip { color: var(--foreground); }
 .tv-card-actions .show-now-menu { left: 0; right: auto; }
 .show-now-hold { display: grid; gap: 0; margin: 0; padding: 0 var(--space-1) var(--space-1); border: 0; }
 .show-now-hold .check { margin: 0; min-height: 30px; font-size: var(--text-base); }
+.show-now-artwork { display: grid; gap: var(--space-1); margin: 0; padding: 0 var(--space-1); contain: inline-size; }
+.show-now-artwork .dropdown-label { padding-left: 0; }
+.show-now-artwork select { width: 100%; margin: 0; }
+.show-on-tv { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: 12px; }
+.show-on-tv-target { display: flex; flex: 1 1 100%; gap: var(--space-2); }
+.show-on-tv label { margin: 0; flex: 1 1 8rem; min-width: 0; }
 .show-now-menu button.dropdown-item { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .show-now-menu button.dropdown-item:hover, .show-now-menu button.dropdown-item:focus-visible { background: var(--muted); }
 .tv-card-actions { align-items: center; justify-content: space-between; }

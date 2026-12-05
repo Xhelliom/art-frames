@@ -228,7 +228,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     if (!watched || reloading || !main.dataset.job) return;
     const entry = entries().find(job => job.id === watched);
     if (!entry || !finished(entry)) return;
-    const reload = ['display', 'options', 'power', 'standby', 'setup'].includes(main.dataset.jobPlace);
+    const reload = ['display', 'options', 'power', 'standby', 'setup', 'artwork'].includes(main.dataset.jobPlace);
     // The open drawer already shows the result. Reloading now would close it under the reader,
     // so the page reloads once the drawer closes (close() calls settle again).
     if (reload && !drawer.hidden) return;
