@@ -999,6 +999,18 @@ msgid "A TV programme is playing. Switch to Art Mode before sending an image."
 msgstr "Une émission est en cours. Passez en mode Art avant d’envoyer une image."
 
 #: art_frames/web.py
+msgid "The TV stayed in TV mode, so nothing new is on screen."
+msgstr "Le téléviseur est resté en mode TV : rien de nouveau n’est à l’écran."
+
+#: art_frames/web.py
+msgid ""
+"The TV stopped replying, so Art Frames did not ask it to switch to Art "
+"Mode."
+msgstr ""
+"Le téléviseur a cessé de répondre : Art Frames ne lui a pas demandé de "
+"passer en mode Art."
+
+#: art_frames/web.py
 msgid "The TV is asleep. Use Wake TV, then show the preview again."
 msgstr "Le téléviseur est en veille. Réveillez-le, puis affichez de nouveau l’aperçu."
 

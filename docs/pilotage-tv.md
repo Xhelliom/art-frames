@@ -93,6 +93,18 @@ Depuis le canapé, avec la télécommande de la Frame 2019 et sans téléphone :
 
 Si le point 1 échoue, il n'y a **pas de V1 « afficher tout de suite »**. Le repli est « afficher au prochain passage en mode Art » : on change d'œuvre maintenant, puis l'utilisateur passe lui-même en mode Art. Ce repli suppose que le point 5 soit vérifié.
 
+### Observé sur la Frame (carte C0, 5 décembre 2026)
+
+Essai fait avec Cimaise au premier plan, par un client distinct d'Art Frames (détail : `docs/tv-status.md` de Cimaise, livrable `observation-mode-art.md`). **L'option A est retenue** et codée : `artMode: true` sur `POST /api/v1/show` (`docs/api.md`).
+
+- `set_artmode(True)` bascule en mode Art en moins de 3 s (vu deux fois).
+- Un envoi d'image puis `select_image(show=False)` est accepté en mode TV, Cimaise inchangée. La séquence complète affiche bien l'image en mode Art.
+- Cimaise reste ouverte sous le mode Art et revient au même écran. Power à la télécommande, Cimaise au premier plan, mène au mode Art.
+- Le canal Art se tait par moments (connexion acceptée, pas de réponse, ou pas de `ms.channel.ready`). Art Frames n'envoie rien avant `ms.channel.ready`, traite une demande sans réponse comme « non confirmée » et ne la répète pas.
+- Sélectionner une image coupe la rotation automatique de la TV (`auto_rotation_changed: off`).
+
+Non essayé : ce code d'Art Frames sur la Frame, une sortie du mode Art autrement que par Power, un long séjour en mode Art.
+
 ## 4. Découpage en cartes
 
 **Art Frames** (toutes sur le fork, écrites pour pouvoir être proposées à l'amont)

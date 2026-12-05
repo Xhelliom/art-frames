@@ -240,7 +240,7 @@ To build Art Frames from source, install layouts from the layouts repository, or
 
 - [Deployment from your computer](docs/cli-deployment.md): the SSH helper, layout installs and rollback.
 - [Contributing](CONTRIBUTING.md): the development setup, checks and rules. To share a layout you made, send it to [art-frames-layouts](https://github.com/brianmuse/art-frames-layouts).
-- [Hosting](docs/hosting.md), [configuration](docs/configuration.md), [layout packages](docs/layouts.md), [the website contract](docs/website.md), [renderer choices](docs/renderers.md) and [architecture](docs/architecture.md).
+- [Hosting](docs/hosting.md), [configuration](docs/configuration.md), [layout packages](docs/layouts.md), [the website contract](docs/website.md), [renderer choices](docs/renderers.md), [the JSON API](docs/api.md) and [architecture](docs/architecture.md).
 - [Releasing](docs/releasing.md) and [security](SECURITY.md).
 
 ## License and credits
