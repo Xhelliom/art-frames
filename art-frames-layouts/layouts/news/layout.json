@@ -9,10 +9,21 @@
   "artwork": true,
   "settings": [
     {
+      "key": "language",
+      "label": "Language",
+      "type": "choice",
+      "default": "Français",
+      "description": "The language of the dates, section names and messages on the screen.",
+      "choices": [
+        "Français",
+        "English"
+      ]
+    },
+    {
       "key": "region",
       "label": "News edition",
       "type": "choice",
-      "default": "United States (English)",
+      "default": "France (French)",
       "description": "The Google News country and language for headlines and topics.",
       "choices": [
         "United States (English)",
@@ -87,7 +98,7 @@
       "key": "units",
       "label": "Temperature units",
       "type": "choice",
-      "default": "fahrenheit",
+      "default": "celsius",
       "choices": [
         "fahrenheit",
         "celsius"

@@ -1,4 +1,5 @@
 import {cached,fetchText} from './fetch.mjs';
+import {textsFor,defaultLanguage} from './i18n.mjs';
 
 // Open-Meteo adapter, adapted from the morning layout. The background refresh
 // fetches a two-day forecast and the cache keeps it; each render reads today's
@@ -7,13 +8,33 @@ const states={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California
 
 export const weatherKey=(city,units,timezone)=>JSON.stringify([city,units,timezone]);
 
+// Compare place names without case, accents, hyphens or apostrophes.
+const plain=value=>typeof value==='string' ? value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[\s'’-]+/g,' ').trim() : '';
+const frenchCountries=new Intl.DisplayNames(['fr'],{type:'region',fallback:'none'});
+const frenchCountry=code=>/^[A-Z]{2}$/.test(code || '') ? frenchCountries.of(code) : undefined;
+// The result in the wanted area: admin1 or country, else admin2 (the French department).
+// Among those, a place with exactly the searched name wins over a longer one.
+function pick(results,name,suffix) {
+  if (!suffix) return results[0];
+  const region=plain(states[suffix.toUpperCase()] || suffix);
+  const within=fields=>results.filter(item=>fields(item).some(value=>plain(value)===region));
+  // A state or country match comes first, so a county of the same name cannot take its place.
+  const wide=within(item=>[item.admin1,item.admin1_code,item.country,item.country_code,frenchCountry(item.country_code)]);
+  const inRegion=wide.length ? wide : within(item=>[item.admin2]);
+  return inRegion.find(item=>plain(item.name)===plain(name)) || inRegion[0];
+}
+
 async function locate(city) {
   return cached('city:'+city,3600,async()=>{
-    const params=new URLSearchParams({name:city.split(',')[0].trim(),count:'10',language:'en',format:'json'});
-    const result=JSON.parse(await fetchText('https://geocoding-api.open-meteo.com/v1/search?'+params,['geocoding-api.open-meteo.com'],1_000_000,{timeoutMs:10000}));
-    const suffix=city.split(',')[1]?.trim();
-    const region=(states[suffix?.toUpperCase()] || suffix)?.toLowerCase();
-    const match=(result.results || []).find(item=>!region || [item.admin1,item.admin1_code,item.country,item.country_code].some(value=>value?.toLowerCase()===region));
+    const [name,suffix]=city.split(',').map(part=>part.trim());
+    let match;
+    // English names first (`Boston, MA`); French ones if nothing fits (`Londres, Royaume-Uni`).
+    for (const language of ['en','fr']) {
+      const params=new URLSearchParams({name,count:suffix ? '100' : '10',language,format:'json'});
+      const result=JSON.parse(await fetchText('https://geocoding-api.open-meteo.com/v1/search?'+params,['geocoding-api.open-meteo.com'],1_000_000,{timeoutMs:10000}));
+      match=pick(result.results || [],name,suffix);
+      if (match) break;
+    }
     if (!match || !Number.isFinite(match.latitude) || !Number.isFinite(match.longitude)) throw new Error('Location unavailable');
     return {latitude:match.latitude,longitude:match.longitude};
   },{failSeconds:300});
@@ -39,25 +60,24 @@ export async function fetchForecast({city,units,timezone}) {
   return pruneForecast(JSON.parse(await fetchText('https://api.open-meteo.com/v1/forecast?'+params,['api.open-meteo.com'],2_000_000,{timeoutMs:10000})));
 }
 
-export function conditions(code) {
-  if (code==null) return 'Conditions unavailable';
-  return code===0 ? 'Clear skies' : code<3 ? 'Partly cloudy' : code===3 ? 'Overcast' : code<50 ? 'Foggy' : code<70 ? 'Rain' : code<80 ? 'Snow' : code<95 ? 'Showers' : 'Thunderstorms';
+export function conditions(code,language=defaultLanguage) {
+  const key=code==null ? 'unknown' : code===0 ? 'clear' : code<3 ? 'partly' : code===3 ? 'overcast' : code<50 ? 'fog' : code<70 ? 'rain' : code<80 ? 'snow' : code<95 ? 'showers' : 'storm';
+  return textsFor(language).conditions[key];
 }
 export function localClock(date,timezone) {
   const parts=new Intl.DateTimeFormat('en-US',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
   const value=key=>parts.find(part=>part.type===key).value;
   return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`;
 }
-// 12-hour clock in every unit, like morning; the two layouts can share one TV.
-const hourLabel=time=>{
-  const hour=Number(time.slice(11,13));
-  return `${hour%12 || 12} ${hour<12 ? 'AM' : 'PM'}`;
-};
+// The clock follows the language: 24-hour in French, 12-hour in English.
+const hourLabel=(time,language)=>textsFor(language).hour(Number(time.slice(11,13)));
+// The English condition also names the glyph (lib/glyphs.ts), whatever the language.
+const condition=(code,language)=>({label:conditions(code,language),icon:conditions(code,'English')});
 const round=value=>typeof value==='number' ? Math.round(value) : null;
 
 // Today's view of a saved forecast: now, high/low and five points three hours apart.
 // fetchedAt decides whether "current" is still current; otherwise use this hour's forecast.
-export function weatherView(raw,{now,timezone,units='fahrenheit',fetchedAt=now.valueOf(),location=''}) {
+export function weatherView(raw,{now,timezone,units='celsius',language=defaultLanguage,fetchedAt=now.valueOf(),location=''}) {
   const clock=localClock(now,timezone),day=clock.slice(0,10);
   const daily=raw?.daily || {},hourly=raw?.hourly || {};
   const today=(daily.time || []).indexOf(day);
@@ -72,11 +92,11 @@ export function weatherView(raw,{now,timezone,units='fahrenheit',fetchedAt=now.v
   for (let index=first;first>=0 && index<hours.length && strip.length<5;index+=3) {
     const temperature=round(hourly.temperature_2m?.[index]);
     if (temperature==null) continue;
-    strip.push({time:hourLabel(hours[index]),temperature,label:conditions(hourly.weather_code?.[index] ?? null),rain:round(hourly.precipitation_probability?.[index])});
+    strip.push({time:hourLabel(hours[index],language),temperature,...condition(hourly.weather_code?.[index] ?? null,language),rain:round(hourly.precipitation_probability?.[index])});
   }
   return {
     location,unit:units==='celsius' ? 'C' : 'F',
-    current,label:conditions(code ?? (today>=0 ? daily.weather_code?.[today] : null) ?? null),
+    current,...condition(code ?? (today>=0 ? daily.weather_code?.[today] : null) ?? null,language),
     high:today>=0 ? round(daily.temperature_2m_max?.[today]) : null,
     low:today>=0 ? round(daily.temperature_2m_min?.[today]) : null,
     rain:today>=0 ? round(daily.precipitation_probability_max?.[today]) : null,

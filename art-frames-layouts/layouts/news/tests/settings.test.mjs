@@ -22,16 +22,16 @@ test('a missing config.json applies the manifest defaults',async(t)=>{
   assert.equal(String(settings.count),defaults.headline_count);
   assert.equal(settings.units,defaults.units);
   assert.equal(settings.city,'','No city means no weather');
-  assert.deepEqual(settings.feeds,[{url:feedUrl({topic:'Top stories'}),label:'Top stories'}]);
+  assert.deepEqual(settings.feeds,[{url:feedUrl({topic:'Top stories'}),label:'À la une'}]);
   await fs.writeFile(process.env.DAYFRAME_SITE_CONFIG,'[1,2]');
   await assert.rejects(readConfig(),/Layout settings are unavailable/);
 });
 
 test('invalid saved values fall back to defaults',()=>{
   const settings=newsSettings({region:'Atlantis',headline_count:'40',units:'kelvin',city:'  Boston,   MA ',topics:'not a list'});
-  assert.equal(settings.region,'United States (English)');
+  assert.equal(settings.region,'France (French)');
   assert.equal(settings.count,6);
-  assert.equal(settings.units,'fahrenheit');
+  assert.equal(settings.units,'celsius');
   assert.equal(settings.city,'Boston, MA');
   assert.equal(settings.feeds.length,1);
   assert.equal(newsSettings({headline_count:'8',units:'celsius'}).count,8);
