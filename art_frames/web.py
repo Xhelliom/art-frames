@@ -11,6 +11,7 @@ import re
 import secrets
 import socket
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -95,7 +96,7 @@ from .layouts import REFRESH_CHOICES, apply_presets, choice_words, display_value
 from .library import Library
 from .network import FetchError
 from .reach import Reach, host_allowed
-from .search import PARTIAL, UNAVAILABLE, Results, Searcher
+from .search import PARTIAL, UNAVAILABLE, Results, Searcher, saved_filters
 from .sensor_control import SensorHub
 from .sensor_control import health_check as sensor_health
 from .site_service import WebsitePending
@@ -2600,13 +2601,70 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return _("This museum is blocking automated access right now.")
         return _("This museum could not be reached right now.")
 
+    def household_content(cfg):
+        return providers.ContentFilter(**{kind: frozenset(getattr(cfg.art, f"exclude_{kind}"))
+                                          for kind in providers.WORK_TYPES})
+
+    def saved_searches(enabled, household, shape):
+        """The saved searches as Find art lists them. "href" opens one; without it, "note" says why not."""
+        listed = []
+        for saved in library.searches():
+            item = {"id": saved["id"], "name": saved["name"], "href": None, "note": ""}
+            try:
+                filters = saved_filters(saved)
+            except ValueError:  # written by another version: it can still be renamed or deleted
+                item["note"] = _("This search can no longer be read.")
+            else:
+                museums = tuple(key for key in filters.museums if key in enabled)
+                if filters.museums and not museums:
+                    item["note"] = _("Its museums are turned off.")
+                else:
+                    filters = replace(filters, museums=museums).narrowed(enabled)
+                    item["href"] = url_for("discover", **shape, **filters.to_args(household))
+            listed.append(item)
+        return listed
+
+    def change_searches(change, done):
+        """Run a change to the saved searches, say how it went and return to Find art as it was."""
+        try:
+            change()
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            flash(done, "success")
+        endpoint, values = back_page()
+        return redirect(url_for(endpoint, **values))
+
+    @app.post("/searches")
+    def save_search():
+        """Save the filters in the address, as Find art shows them, under the name the form gives."""
+        cfg = configs.load()
+        try:
+            filters = SearchFilters.from_args(request.args, household_content(cfg))
+        except ValueError:
+            abort(400)
+        if not filters.query or any(key not in cfg.art.sources for key in filters.museums):
+            abort(400)
+        criteria = filters.narrowed(cfg.art.sources).to_dict()
+        museums = criteria.pop("museums")
+        return change_searches(lambda: library.add_search(request.form.get("name", ""), museums, criteria),
+                               _("Search saved."))
+
+    @app.post("/searches/<search_id>/rename")
+    def rename_search(search_id):
+        return change_searches(lambda: library.rename_search(search_id, request.form.get("name", "")),
+                               _("Search renamed."))
+
+    @app.post("/searches/<search_id>/delete")
+    def delete_search(search_id):
+        return change_searches(lambda: library.delete_search(search_id), _("Search deleted."))
+
     @app.get("/discover")
     def discover():
         cfg = configs.load()
         enabled = list(cfg.art.sources)
         # The household's content filter, unless this search chose its own: then it stays in the address.
-        household = providers.ContentFilter(**{kind: frozenset(getattr(cfg.art, f"exclude_{kind}"))
-                                               for kind in providers.WORK_TYPES})
+        household = household_content(cfg)
         try:
             filters = SearchFilters.from_args(request.args, household)
             toggle = request.args.get("toggle")
@@ -2645,6 +2703,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         job = jobs.get(request.args.get("job", "")) if "job" in request.args else None
         return render_template(
             "discover.html",
+            saved=saved_searches(enabled, household, shape),
             results=found.items,
             filters=filters,
             museums=museum_choices(enabled),
