@@ -1,5 +1,5 @@
 // French ways to name a place that Open-Meteo does not search for itself:
-// a postal code, a department number or a former region.
+// a postal code, a department number or a former region, alone or together.
 
 // Department number to its `admin2` names, in Open-Meteo's French and English answers.
 const departments={
@@ -47,27 +47,49 @@ export function inDepartment(place,number) {
   return place.country_code==='FR' && Object.hasOwn(departments,code) && departments[code].some(name=>fold(name)===fold(place.admin2));
 }
 
-// “75011 Paris”, “Paris 75011” or “75011”: the postal code and the city name, if any.
+const isFrance=precision=>['france','fr'].includes(fold(precision));
+const inFrance=place=>postalCountries.has(place.country_code) && place.country_code!=='MC';
+
+// The places that fit every precision. “France” includes the overseas departments;
+// `narrow` filters by any other one, in the screen's own way.
+export const fitting=(places,precisions,narrow)=>precisions.reduce((list,precision)=>isFrance(precision) ? list.filter(inFrance) : narrow(list,precision),places);
+
+const parts=value=>value.split(',').map(part=>part.trim()).filter(Boolean);
+
+// “City, precision, precision…”
+export function readCity(city) {
+  const [name='',...precisions]=parts(city);
+  return {name,precisions};
+}
+
+// “75011 Paris”, “Saint-Savin, 38300, France” or “75011”: the postal code, the city
+// name if any, and the other precisions.
 export function readPostalCode(city) {
   const match=/(?<![\p{L}\d])\d{5}(?![\p{L}\d])/u.exec(city);
   if (!match) return null;
-  const rest=city.slice(0,match.index)+city.slice(match.index+5);
-  return {code:match[0],name:rest.split(',').map(part=>part.trim()).find(Boolean) || ''};
+  const rest=parts(city.slice(0,match.index)+city.slice(match.index+5));
+  const name=rest.length && !isFrance(rest[0]) ? rest.shift() : '';
+  return {code:match[0],name,precisions:rest};
 }
 
 const largest=places=>[...places].sort((a,b)=>(b.population || 0)-(a.population || 0))[0];
 
 // `search` asks Open-Meteo for a name. It accepts a postal code alone, not a code with a city.
-export async function findByPostalCode({code,name},search) {
+export async function findByPostalCode({code,name,precisions},search,narrow) {
+  const keep=places=>fitting(places,precisions,narrow);
+  const listed=places=>places.filter(place=>postalCountries.has(place.country_code) && place.postcodes?.includes(code));
+  const named=places=>places.filter(place=>fold(place.name)===fold(name));
   const results=await search(code);
-  const covered=results.filter(place=>postalCountries.has(place.country_code) && place.postcodes?.includes(code));
+  const covered=keep(listed(results));
   // A code alone that is not French keeps the provider's first answer (a US ZIP code).
-  if (!name) return largest(covered) || results[0];
-  const named=covered.filter(place=>fold(place.name)===fold(name));
-  if (named.length) return largest(named);
-  // Open-Meteo does not list every code: look for the city in the code's department.
+  if (!name) return largest(covered) || keep(results)[0];
+  if (named(covered).length) return largest(named(covered));
+  // Otherwise search the city: its postal codes choose among namesakes. Open-Meteo
+  // does not list every code, so the code's department is the next best thing.
+  const found=keep(await search(name));
   const numbers=code.startsWith('20') ? ['2A','2B'] : [code.slice(0,code.startsWith('97') ? 3 : 2)];
-  const nearby=(await search(name)).filter(place=>numbers.some(number=>inDepartment(place,number)));
-  const exact=nearby.filter(place=>fold(place.name)===fold(name));
-  return largest(exact.length ? exact : nearby) || largest(covered);
+  for (const group of [listed(found),found.filter(place=>numbers.some(number=>inDepartment(place,number)))]) {
+    if (group.length) return largest(named(group).length ? named(group) : group);
+  }
+  return largest(covered);
 }

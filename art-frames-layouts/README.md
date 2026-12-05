@@ -291,7 +291,7 @@ Night hours use moon icons. Times use the 12-hour clock in both units, like morn
 
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `city` | text | blank | City, then optionally a precision after a comma: a US state, a region (former French regions such as `Alsace` included), a department name or number (`Annecy, 74`) or a country, for example `Boston, MA`. A French postal code also works, before or after the city or alone (`75011 Paris`). Morning and news read the city the same way. Blank shows "No city set" and fetches nothing. |
+| `city` | text | blank | City, then optionally one or more precisions separated by commas, which a place must all fit: a US state, a region (former French regions such as `Alsace` included), a department name or number (`Annecy, 74`) or a country, for example `Boston, MA`. A French postal code also works, before or after the city or alone (`75011 Paris`, `Saint-Savin, 38300, France`). Morning and news read the city the same way. Blank shows "No city set" and fetches nothing. |
 | `units` | choice | fahrenheit | `fahrenheit` or `celsius`. |
 
 ### Data and failures

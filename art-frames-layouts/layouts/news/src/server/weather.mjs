@@ -1,6 +1,6 @@
 import {ProviderError,cached,fetchText} from './fetch.mjs';
 import {textsFor,defaultLanguage} from './i18n.mjs';
-import {formerRegion,isDepartment,inDepartment,readPostalCode,findByPostalCode} from './french-places.mjs';
+import {formerRegion,isDepartment,inDepartment,fitting,readCity,readPostalCode,findByPostalCode} from './french-places.mjs';
 
 // Open-Meteo adapter, adapted from the morning layout. The background refresh
 // fetches a two-day forecast and the cache keeps it; each render reads today's
@@ -13,18 +13,21 @@ export const weatherKey=(city,units,timezone)=>JSON.stringify([city,units,timezo
 const plain=value=>typeof value==='string' ? value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[\s'’-]+/g,' ').trim() : '';
 const frenchCountries=new Intl.DisplayNames(['fr'],{type:'region',fallback:'none'});
 const frenchCountry=code=>/^[A-Z]{2}$/.test(code || '') ? frenchCountries.of(code) : undefined;
-// The result in the wanted area: admin1 or country, else admin2 (the French department).
-// Among those, a place with exactly the searched name wins over a longer one.
-function pick(results,name,suffix) {
-  if (!suffix) return results[0];
-  const within=(fields,area=states[suffix.toUpperCase()] || suffix)=>results.filter(item=>fields(item).some(value=>plain(value)===plain(area)));
+// The results in the wanted area: admin1 or country, else admin2 (the French department).
+function narrow(results,precision) {
+  if (isDepartment(precision)) return results.filter(item=>inDepartment(item,precision));
+  const within=(fields,area=states[precision.toUpperCase()] || precision)=>results.filter(item=>fields(item).some(value=>plain(value)===plain(area)));
   // A state or country match comes first, so a county of the same name cannot take its place.
   const wide=within(item=>[item.admin1,item.admin1_code,item.country,item.country_code,frenchCountry(item.country_code)]);
-  let inRegion=wide.length ? wide : within(item=>[item.admin2]);
-  const current=formerRegion(suffix);
-  if (!inRegion.length && current) inRegion=within(item=>[item.admin1],current);
-  if (isDepartment(suffix)) inRegion=results.filter(item=>inDepartment(item,suffix));
-  return inRegion.find(item=>plain(item.name)===plain(name)) || inRegion[0];
+  if (wide.length) return wide;
+  const county=within(item=>[item.admin2]),current=formerRegion(precision);
+  return county.length || !current ? county : within(item=>[item.admin1],current);
+}
+// Among the results that fit, a place with exactly the searched name wins over a longer one.
+function pick(results,name,precisions) {
+  if (!precisions.length) return results[0];
+  const inArea=fitting(results,precisions,narrow);
+  return inArea.find(item=>plain(item.name)===plain(name)) || inArea[0];
 }
 
 async function locate(city) {
@@ -36,12 +39,12 @@ async function locate(city) {
     };
     const postal=readPostalCode(city);
     let match;
-    if (postal) match=await findByPostalCode(postal,name=>search(name,'100','fr'));
+    if (postal) match=await findByPostalCode(postal,name=>search(name,'100','fr'),narrow);
     else {
-      const [name,suffix]=city.split(',').map(part=>part.trim());
+      const {name,precisions}=readCity(city);
       // English names first (`Boston, MA`); French ones if nothing fits (`Londres, Royaume-Uni`).
       for (const language of ['en','fr']) {
-        match=pick(await search(name,suffix ? '100' : '10',language),name,suffix);
+        match=pick(await search(name,precisions.length ? '100' : '10',language),name,precisions);
         if (match) break;
       }
     }

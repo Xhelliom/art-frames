@@ -32,6 +32,9 @@ const found={
   '75011 Paris':paris,'Paris 75011':paris,'Paris, 75011':paris,'75011':paris,'74000':annecy,
   // A code outside the named city's list of results: the city is searched in that department.
   'Annecy-le-Vieux 74000':45.91971,
+  // Several precisions: the postal code picks among the four Saint-Savin, and every part is read.
+  'Saint-Savin, 38300':45.62776,'Saint-Savin, 38300, france':45.62776,'Saint-Savin 33920, Gironde, France':45.13874,
+  'Saint-Savin, Isère':45.62776,'Saint-Savin, France, Vienne':46.56605,'Saint-Savin, Vienne, France':46.56605,'38300, France':45.5864,
   // Department numbers and former regions.
   'Annecy, 74':annecy,'Strasbourg, Alsace':strasbourg,'Lyon, Rhône-Alpes':45.74906,
   // What already worked.
@@ -45,8 +48,15 @@ for (const language of ['Français','English']) test(`French place forms and the
   }
 });
 
+test('when the code search leaves the town out, the postal code picks it among the namesakes',async t=>{
+  const all=recorded['38300'];
+  t.after(()=>{recorded['38300']=all;});
+  recorded['38300']={fr:[],en:[]};
+  assert.equal(await find(t,'Saint-Savin, 38300, FR','Français'),45.62776);
+});
+
 test('a place that does not fit its precision stays unknown',async t=>{
-  for (const city of ['Annecy, 75','Strasbourg, Bourgogne','Nulle part','Atlantide 99999']) {
+  for (const city of ['Annecy, 75','Saint-Savin, Isère, Belgique','Saint-Savin, 38300, Gironde','Strasbourg, Bourgogne','Nulle part','Atlantide 99999']) {
     t.mock.reset();
     await assert.rejects(find(t,city,'Français'),{code:'unknown-city'},city);
   }
