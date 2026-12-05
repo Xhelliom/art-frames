@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from babel.numbers import get_decimal_symbol
+from babel.support import Translations
 from flask import has_request_context, request
 from flask_babel import Babel, get_locale, get_translations
 
@@ -38,6 +39,16 @@ def init_app(app, setting):
         str(path) for path in sorted(CATALOGS.iterdir()) if path.is_dir())
     Babel(app, locale_selector=selected)
     app.jinja_env.globals.update(current_locale=current_locale, script_catalog=script_catalog)
+
+
+def household_text(text, language):
+    """A text for a picture drawn outside a request, such as the TV's plain frame, in the household's
+    language. "auto" has no browser to follow there, so it stays English."""
+    if language in LANGUAGES[1:]:
+        for path in sorted(CATALOGS.iterdir()):
+            if path.is_dir() and (found := Translations.load(str(path), [language]).ugettext(text)) != text:
+                return found
+    return text
 
 
 def current_locale():

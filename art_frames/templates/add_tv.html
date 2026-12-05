@@ -3,7 +3,7 @@
 {% block title %}{{ _('Add TV') }}{% endblock %}
 {% set crumbs = [(_('Home'), url_for('dashboard', tv=None)), (_('Add TV'), none)] %}
 {% block content %}
-{{ page_header(_('Add TV'), _('Add another Frame. It shares your layouts and artwork. You pair it next.')) }}
+{{ page_header(_('Add TV'), _('Add another Frame. Each TV has its own schedule; layouts, artwork and household settings are shared. You pair it next.')) }}
 <section class="card settings-panel app-settings">
 {% if error %}<p role="alert" class="alert notice error card-note">{{ error }}</p>{% endif %}
 <form method="post" action="{{ url_for('add_tv') }}" class="stack" data-add-tv><input type="hidden" name="csrf" value="{{ csrf }}">

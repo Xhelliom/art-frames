@@ -10,15 +10,15 @@
 {% else %}{% set headline = (_('Showing the daily artwork') if now.on_tv and now.on_tv.artwork else _('Showing %(app)s', app=now.on_tv.title) if now.on_tv and now.on_tv.title else _('Art Mode')) ~ ((' · ' ~ said) if said else '') %}{% endif %}
 {% set headline = ((_('Demo') ~ ' · ') if demo else '') ~ headline %}
 {% call page_header(cfg.tv_name, headline ~ ' · ' ~ (_('checked %(when)s', when=now.checked) if now.checked else _('not checked yet'))) %}
+  <form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline" type="submit" title="{{ _('Checking never wakes the TV. Only the turn-on time or the sensor turns it on.') }}">{{ icon('search') }}{{ pgettext('button', 'Check') }}</button></form>
   {{ show_now(now.show, preview=url_for('tv_overview', preview=1)) }}
   <details class="dropdown more-menu" data-menu>
     <summary class="button outline icon" title="{{ _('More') }}">{{ icon('more') }}<span class="sr-only">{{ _('More actions') }}</span></summary>
     <div class="dropdown-content">
-      <form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="dropdown-item" type="submit">{{ icon('search') }}<span>{{ _('Check TV') }}</span></button></form>
       {% if cfg.tv.mac %}<form method="post" action="{{ url_for('wake_now') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="dropdown-item" type="submit">{{ icon('power') }}<span>{{ _('Turn on now') }}</span></button></form>{% endif %}
       <a class="dropdown-item" href="{{ url_for('tv_overview', preview=1) }}" data-open-dialog="preview-dialog">{{ icon('display') }}<span>{{ _('Preview first…') }}</span></a>
       {% if not demo and not status.get('paired') %}<a class="dropdown-item" href="{{ url_for('tv_settings', _anchor='pairing') }}">{{ icon('tv') }}<span>{{ _('Pair TV') }}</span></a>{% endif %}
-      <p class="dropdown-note small">{{ _('Check TV asks the TV what it shows. It never wakes the TV.') }}</p>
+      <p class="dropdown-note small">{{ _('Checking never wakes the TV. Only the turn-on time or the sensor turns it on.') }}</p>
     </div>
   </details>
 {% endcall %}

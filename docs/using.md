@@ -8,7 +8,7 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
 - The TV selector names the TV that the next pages act on:
   - **Now:** what the TV shows, and why.
   - **Schedule:** which layout shows when, and the turn-on time.
-  - **Picture:** the look, mats, brightness and screen tests.
+  - **Display settings:** the look, mats, brightness and screen tests.
   - **Sensor:** the optional room sensor.
   - **Health:** problems to fix on this TV.
   - **TV settings:** the name, the address and pairing.
@@ -31,22 +31,22 @@ Each layout has its own page with the fields that the layout declares. After you
 
 Changes save automatically after a short pause. Art Frames keeps the original upload.
 
-With a mat on, website content stays inside the painting opening. To turn mats off on one TV, open **Picture** → **Mats** → **No mats on this TV**.
+With a mat on, website content stays inside the painting opening. To turn mats off on one TV, open **Display settings** → **Mats** → **No mats on this TV**.
 
 ## Now
 
 The **Now** page (`/tv/<id>`) shows the picture that is **On the TV** and a panel with the layout, the reason, the next change and the turn-on time.
 
 - **Show now** shows a layout at once. Choose how long the schedule waits.
-- **More actions** → **Check TV** asks the TV what it shows. It never wakes the TV.
+- **Check** asks the TV what it shows. It never wakes the TV.
 - **More actions** → **Turn on now** wakes the TV. It shows only when the TV has a MAC address.
 - **More actions** → **Preview first…** opens a preview. Choose a layout and select **Make a preview**. Then select **Show on** *TV name* to send that image. The schedule holds it until the next change.
 
 A send succeeds only after the TV reports the new artwork as selected. If it does not, Art Frames says so and keeps the previous upload on the TV. If someone changed the picture on the TV, the page shows what the TV showed at the last check.
 
-## Picture
+## Display settings
 
-The **Picture** page (`/tv/<id>/picture`) controls how the TV looks in Art Mode. The TV must be on in Art Mode. These controls never wake the TV.
+The **Display settings** page (`/tv/<id>/picture`) controls how the TV looks in Art Mode. The TV must be on in Art Mode. These controls never wake the TV.
 
 - **Read from TV** reads the current settings.
 - **Look** sets the color temperature, the brightness, the TV's light sensor and the mats in one step. Select **Apply**.

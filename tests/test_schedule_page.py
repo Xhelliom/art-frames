@@ -330,8 +330,8 @@ def test_a_custom_website_has_no_timeline_to_change(tmp_path):
     app.extensions["configs"].mutate(lambda raw: raw["site"].update(path="my-site"))
     client = app.test_client()
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Frame 1 shows your custom website all the time. Blocks on the timeline work only with layouts." in page
-    assert re.search(r'<a href="/household[^"]*#website">Change the website</a>', page)
+    assert "Frame 1 shows your custom page all the time. Blocks on the timeline work only with layouts." in page
+    assert re.search(r'<a href="/household[^"]*#website">Change it in the advanced settings</a>', page)
     assert 'id="usually-shows"' not in page and 'class="app-chip"' not in page and BASE_LAYER not in page
     assert post(client, "/tv/main/schedule/every/blocks", {"app": "morning"}).status_code == 404
 
@@ -359,8 +359,8 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
         page = client.get(path, headers=auth()).text
         menu = page[page.index('class="dropdown show-now"'):]
         menu = menu[:menu.index("</details>")]
-        assert "For how long?" in menu and "For 1 hour" in menu and "Until I resume" in menu
-        assert re.search(r"Until .+ \(next change\)|For 4 hours \(until .+\)", menu) and "Pick a layout" in menu
+        assert "The schedule resumes:" in menu and "In 1 hour" in menu and "When I decide" in menu
+        assert re.search(r"At the next change \(.+\)|In 4 hours \(.+\)", menu) and "Pick a layout" in menu
         assert 'name="app" value="news"' in menu and 'action="/screen/show-app?tv=main"' in menu
         assert "hold-banner" not in page
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos"))

@@ -75,7 +75,7 @@ def N_(text):
 ERRORS = {
     "status": N_("A display update failed; Art Frames will retry"),
     "wake": N_("The scheduled wake did not complete; Art Frames will retry"),
-    "render": N_("The website could not be rendered; Art Frames will retry"),
+    "render": N_("The picture could not be made; Art Frames will retry"),
     "publish": N_("The TV did not accept the update; Art Frames will retry"),
 }
 # The wake results that Controller._wake_result stores, in English: analytics.py finds them by their
@@ -96,8 +96,13 @@ _WAKE_PATTERNS = tuple(
     for text in WAKE_RESULTS)
 
 
+# Sentences older versions stored, and the ERRORS sentence a page draws for each.
+OLD_ERRORS = {"The website could not be rendered; Art Frames will retry": ERRORS["render"]}
+
+
 def shown_error(stored):
     """A stored ERRORS sentence, translated when a page draws it. Any other text stays as it is."""
+    stored = OLD_ERRORS.get(stored, stored)
     return LazyString(lambda: gettext(stored) if stored in ERRORS.values() else stored)
 
 

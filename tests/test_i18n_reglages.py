@@ -221,13 +221,13 @@ def test_the_artwork_page_in_french_and_english(site):
     Image.new("RGB", (160, 90), "navy").save(picture, "PNG")
     art_id = app.extensions["library"].add(picture.getvalue(), title="Blue")
     french = read(client, "/gallery")
-    has(main(french), "1 œuvre", "Votre bibliothèque", "Inclure dans l’œuvre du jour", "Cadrage",
+    has(main(french), "1 œuvre", "Vos œuvres", "Inclure dans l’œuvre du jour", "Cadrage",
         "Montrer l’œuvre entière", "Largeur du passe-partout", ">Aucun</output>",
         "Enregistrer la sélection et le cadrage →", "Fournie par vous", 'alt="Blue"')
     assert injected(french)["messages"]["Off"] == "Aucun"
     assert app.extensions["library"].get(art_id)["rights"] == "User supplied"  # stored text stays English
     english = main(read(client, "/gallery", ENGLISH))
-    has(english, "1 artwork · Changes save automatically.", "Your library", "Include in daily artwork",
+    has(english, "1 artwork", "Changes save automatically.", "Your artwork", "Include in daily artwork",
         "Show the entire artwork", ">Off</output>", "Save selection & framing →".replace("&", "&"), "User supplied")
 
 

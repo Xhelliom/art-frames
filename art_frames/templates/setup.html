@@ -30,7 +30,7 @@
     <a class="button outline" href="{{ url_for('tv_setup', step='find') }}">{{ _('Change the address') }}</a>
   </form>
 {% else %}
-  <div class="card-header"><h2 class="card-title">{{ _('%(name)s is paired', name=cfg.tv_name) }}</h2><p class="card-description">{% if has_apps %}{{ _('Next, choose what it shows. A plan sets the schedule for you.') }}{% else %}{{ _('Next, add your first artwork. Install layouts to also show weather or news.') }}{% endif %}</p></div>
+  <div class="card-header"><h2 class="card-title">{{ _('%(name)s is paired', name=cfg.tv_name) }}</h2><p class="card-description">{% if has_apps %}{{ _('Next, choose what it shows. A template sets the schedule for you.') }}{% else %}{{ _('Next, add your first artwork. Install layouts to also show weather or news.') }}{% endif %}</p></div>
   {{ panel_results('setup') }}
   <div class="card-footer">{% if has_apps %}<a class="button" href="{{ url_for('tv_plans', **{'from': 'setup'}) }}">{{ _('Choose what it shows') }}</a>{% else %}<a class="button" href="{{ url_for('discover') }}">{{ _('Add artwork') }}</a>{% endif %}<a class="button outline" href="{{ url_for('tv_overview') }}">{{ _('Open %(name)s', name=cfg.tv_name) }}</a></div>
 {% endif %}

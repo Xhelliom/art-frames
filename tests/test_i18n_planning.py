@@ -28,11 +28,11 @@ def test_the_schedule_page_in_french_and_english(site):  # noqa: F811
         'aria-label="Jours"', 'aria-label="Frise : tous les jours"',
         "Hors des vues prévues, la TV montre l’œuvre du jour.", ">Sur le téléviseur</span>",
         "Heure d’allumage : <strong>06:30</strong>", ">Modifier</a>", "elles alternent à intervalle de 5 min.",
-        "Modifier le bloc News", "07:00 à 10:00, tous les jours.", "<label>Écran<select", "<label>De<input",
+        "Modifier le bloc News", "07:00 à 10:00, tous les jours.", "<label>Vue<select", "<label>De<input",
         "<label>À<input", "Choisissez 00:00 pour minuit.", ">Annuler</a>", "Retirer ce bloc ?", ">Retirer</summary>",
         "Ajouter News", "Afficher News à des heures fixes, tous les jours.", "En alternance", "Intervalle de changement",
         "Art Frames allume Frame 1 en mode Art à cette heure, tous les jours.", "Ce qu’il faut au téléviseur",
-        "Retirer l’heure d’allumage ?", "Faites glisser un écran sur la journée",
+        "Retirer l’heure d’allumage ?", "Faites glisser une vue sur la journée",
         "Chaque vue est redessinée toutes les")
     french_strip = strip(read(client, "/tv/main/schedule"))
     assert french_strip[:3] == [("00:00–07:00", "Œuvre du jour"), ("07:00–09:00", "News"),
@@ -56,12 +56,12 @@ def test_a_days_tab_and_its_editors_in_french(site):  # noqa: F811
     has(french, "Samedi a son propre planning.", "Copier vers d’autres jours…",
         "Utiliser le planning de tous les jours", "Supprimer le planning propre au samedi ?",
         "Copier le planning du samedi", "Copier vers", ">Copier</button>", 'title="A son propre planning"',
-        "Ou partez d’un modèle :", "Tous les modèles", "L’art toute la journée", "Faites glisser un écran")
+        "Ou partez d’un modèle :", "Tous les modèles", "L’art toute la journée", "Faites glisser une vue")
     french = main(read(client, "/tv/main/schedule?day=every"))
     has(french, "Utilisé : Lun, Mar, Mer, Jeu, Ven, Dim. Sam a son propre planning.")
     english = main(read(client, "/tv/main/schedule?day=sat", ENGLISH))
     has(english, "Saturday has its own plan.", "Remove Saturday's own plan? Saturday will use every day's plan.",
-        "Copy Saturday's plan", "Or start from a plan:", "Art all day")
+        "Copy Saturday's plan", "Or start from a template:", "Art all day")
 
 
 def test_the_schedule_answers_in_french(site):  # noqa: F811
@@ -112,15 +112,15 @@ def test_the_plans_pages_in_french_and_english(site):  # noqa: F811
     plan(configs, [block("news", "07:00", "10:00")])
     french = main(read(client, "/tv/main/plans"))
     has(french, "<h1>Choisir un modèle</h1>", "partez d’un modèle tout prêt pour tous les jours.",
-        "L’art toute la journée", "L’œuvre du jour, sans aucun écran.", "<span>0 h</span><span>12 h</span>",
+        "L’art toute la journée", "L’œuvre du jour, sans aucune vue.", "<span>0 h</span><span>12 h</span>",
         "<strong>Personnalisé</strong>", "Composez la journée vous-même sur la frise.", "S’allume")
     english = main(read(client, "/tv/main/plans", ENGLISH))
-    has(english, "<h1>Choose a plan</h1>", "Start Frame 1 from a ready-made plan for every day. You can change it after.",
+    has(english, "<h1>Choose a template</h1>", "Start Frame 1 from a ready-made template for every day. You can change it after.",
         "Art all day", "<span>12 AM</span><span>12 PM</span><span>12 AM</span>", "Turns on")
     configs.mutate(lambda raw: raw["tv"].update(mac=""))
     french = main(read(client, "/tv/main/plans?plan=weekdays"))
     has(french, "<h1>Les matins de semaine seulement</h1>", "Ce qui change", '<th scope="col">Réglage</th>',
-        '<th scope="col">Actuellement</th>', '<th scope="col">Après</th>', "Tous les jours", "News 07:00 à 10:00",
+        '<th scope="col">En ce moment</th>', '<th scope="col">Après</th>', "Tous les jours", "News 07:00 à 10:00",
         "Morning 06:00 à 09:00", "Pour allumer à 06:30",
         ">Appliquer le modèle</button>", "Retour aux modèles")
     english = main(read(client, "/tv/main/plans?plan=weekdays", ENGLISH))

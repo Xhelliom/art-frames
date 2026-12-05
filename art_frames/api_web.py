@@ -1,6 +1,6 @@
 """The JSON API for devices and scripts, under /api/v1.
 
-A request signs in with a device token (Server → Devices) in the header "Authorization: Bearer <token>".
+A request signs in with a device token (Server → API access tokens) in the header "Authorization: Bearer <token>".
 The token opens this API only: never a page, a setting or a form. The API reads no password and no
 sign-in cookie, so its requests need no CSRF token. It sends no CORS headers.
 """
