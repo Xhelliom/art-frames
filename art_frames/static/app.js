@@ -472,7 +472,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
   const choice = form.querySelector('select[name="app"]');
   // The status lines name a layout when one is chosen, else the custom website.
   const picked = form.querySelector('[name="app"]');
-  const source = () => (picked && picked.value && picked.value !== 'artwork' ? 'layout' : 'website');
+  const layout = () => Boolean(picked && picked.value && picked.value !== 'artwork');
   const needsSetup = () => Boolean(choice && choice.selectedOptions[0] && 'setup' in choice.selectedOptions[0].dataset);
   const enableSend = () => sendFields.forEach(field => {
     field.closest('form').querySelector('button').disabled = needsSetup() || !field.value;
@@ -486,7 +486,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
   const initialImage = panel.querySelector('[data-preview-stage] img');
   const imageFailed = () => {
     disableSend();
-    form.querySelector('[data-preview-status]').textContent = 'The saved preview changed or could not load. Make a new preview, then show it.';
+    form.querySelector('[data-preview-status]').textContent = t('The saved preview changed or could not load. Make a new preview, then show it.');
   };
   if (initialImage) {
     initialImage.addEventListener('error', imageFailed);
@@ -503,7 +503,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
     disableSend();
     const button = form.querySelector('button');
     const status = form.querySelector('[data-preview-status]');
-    status.textContent = 'Preparing your preview…';
+    status.textContent = t('Preparing your preview…');
     const deadline = Date.now() + 300000;
     try {
       while (Date.now() < deadline) {
@@ -514,10 +514,10 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         let data = await response.json();
         if (response.status === 202 && data.status === 'queued') {
           // The render waits in this TV's queue; the activity record carries its result.
-          status.textContent = 'Queued. Your preview starts when the TV is free.';
+          status.textContent = t('Queued. Your preview starts when the TV is free.');
           const job = await window.artFramesJob(data.job, deadline);
           if (!job) {
-            status.textContent = 'Your preview is still queued or running. Open Activity to follow it.';
+            status.textContent = t('Your preview is still queued or running. Open Activity to follow it.');
             return;
           }
           if (job.pending) data = {status: 'pending'};
@@ -525,7 +525,8 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
           else { status.textContent = job.message; return; }
         }
         if (data.status === 'pending') {
-          status.textContent = `Waiting for your ${source()}’s data… Your preview will update automatically.`;
+          status.textContent = layout() ? t('Waiting for your layout’s data… Your preview will update automatically.')
+            : t('Waiting for your website’s data… Your preview will update automatically.');
           await new Promise(resolve => setTimeout(resolve, 2000));
           continue;
         }
@@ -533,18 +534,19 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         if (data.status !== 'ready') throw new Error('Preview failed');
         const frame = panel.querySelector('[data-preview-stage]');
         const image = new Image();
-        image.alt = 'Latest preview';
+        image.alt = t('Latest preview');
         image.src = data.image;
         await image.decode();
         frame.replaceChildren(image);
         panel.querySelectorAll('[data-preview-revision]').forEach((field) => {field.value = data.revision;});
         enableSend();
-        status.textContent = 'Preview updated.';
+        status.textContent = t('Preview updated.');
         return;
       }
-      status.textContent = `Your ${source()} is still preparing data. Check its settings and try again.`;
+      status.textContent = layout() ? t('Your layout is still preparing data. Check its settings and try again.')
+        : t('Your website is still preparing data. Check its settings and try again.');
     } catch {
-      status.textContent = 'The preview could not be completed. Check your connection and the layout’s settings, then try again.';
+      status.textContent = t('The preview could not be completed. Check your connection and the layout’s settings, then try again.');
     } finally {
       running = false; button.disabled = false; button.removeAttribute('aria-busy');
     }
@@ -566,7 +568,7 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
     find.disabled = true;
     find.setAttribute("aria-busy", "true");
     results.replaceChildren();
-    status.textContent = "Looking for TVs… This can take about 25 seconds.";
+    status.textContent = t('Looking for TVs… This can take about 25 seconds.');
     try {
       const response = await fetch(panel.dataset.url, {
         method: "POST",
@@ -577,7 +579,7 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
         signal: AbortSignal.timeout(35000),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "The TV search could not be completed.");
+      if (!response.ok) throw new Error(data.error || t('The TV search could not be completed.'));
       for (const tv of data.devices) {
         const row = document.createElement("li");
         const choose = document.createElement("button");
@@ -593,21 +595,23 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
           if (name && tv.name && (!name.value.trim() || name.value === name.dataset.defaultName)) name.value = tv.name;
           // Script changes fire no event; this one lets the card show Unsaved and Pair TV ask first.
           form.elements.tv_ip.dispatchEvent(new Event("change", { bubbles: true }));
-          const next = form.hasAttribute('data-add-tv') ? 'Check the name, then select Add TV.'
-            : form.hasAttribute('data-setup') ? 'Check the name, then select Next.' : 'Save, then select Pair TV.';
-          status.textContent = `Selected ${tv.name}. ${next}${tv.mac ? "" : " Enter its MAC address to turn it on at a set time."}`;
+          const next = form.hasAttribute('data-add-tv') ? t('Check the name, then select Add TV.')
+            : form.hasAttribute('data-setup') ? t('Check the name, then select Next.') : t('Save, then select Pair TV.');
+          const selected = t('Selected {name}.', {name: tv.name});
+          const mac = tv.mac ? '' : t('Enter its MAC address to turn it on at a set time.');
+          status.textContent = [selected, next, mac].filter(Boolean).join(' ');
         });
         row.append(choose);
         results.append(row);
       }
       status.textContent = data.devices.length
-        ? "Choose your TV below. Its reported name may be outdated."
-        : "No Samsung TVs found. Keep the TV on and try again, or open Search a different network. You can also enter its address yourself.";
+        ? t('Choose your TV below. Its reported name may be outdated.')
+        : t('No Samsung TVs found. Keep the TV on and try again, or open Search a different network. You can also enter its address yourself.');
     } catch (error) {
       status.textContent = error.name === "TimeoutError"
-        ? "The search timed out. Check that your TV is awake and the network is reachable."
+        ? t('The search timed out. Check that your TV is awake and the network is reachable.')
         : error instanceof SyntaxError
-          ? "The search could not be completed. Refresh this page and try again."
+          ? t('The search could not be completed. Refresh this page and try again.')
           : error.message;
     } finally {
       find.disabled = false;

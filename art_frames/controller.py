@@ -13,6 +13,9 @@ from pathlib import Path
 from time import monotonic, sleep
 from zoneinfo import ZoneInfo
 
+from flask_babel import gettext
+from flask_babel.speaklater import LazyString
+
 from . import analytics, apps, artwork, site
 from .config import APP_ID, private_write, wake_time
 from .rotation import KEYS as ROTATION_KEYS
@@ -61,13 +64,53 @@ TIMING = (("answered", "TV answered"), ("art_mode", "Art Mode confirmed"), ("upl
           ("upload", "upload done"), ("selected", "selected"), ("confirmed", "confirmed"))
 # A queued job sets these for its own thread: how long to wait for the TV, and what to call once it has it.
 CALLER = threading.local()
+
+
+def N_(text):
+    """Mark a text that is stored in English and translated only when a page draws it."""
+    return text
+
+
 # Fixed, safe text per stage; the cause goes only to the log.
 ERRORS = {
-    "status": "A display update failed; Art Frames will retry",
-    "wake": "The scheduled wake did not complete; Art Frames will retry",
-    "render": "The website could not be rendered; Art Frames will retry",
-    "publish": "The TV did not accept the update; Art Frames will retry",
+    "status": N_("A display update failed; Art Frames will retry"),
+    "wake": N_("The scheduled wake did not complete; Art Frames will retry"),
+    "render": N_("The website could not be rendered; Art Frames will retry"),
+    "publish": N_("The TV did not accept the update; Art Frames will retry"),
 }
+# The wake results that Controller._wake_result stores, in English: analytics.py finds them by their
+# first words. %(at)s and %(reached)s stand for an "HH:MM" time.
+WAKE_RESULTS = (
+    N_("Wake skipped because the room is dark"),
+    N_("Wake skipped because a TV programme was in progress"),
+    N_("Wake skipped because the TV has not been paired"),
+    N_("Wake confirmed at %(at)s after a switch from TV mode"),
+    N_("Wake confirmed at %(at)s"),
+    N_("Wake ended in TV mode at %(at)s: the TV came on in TV mode and did not switch to Art Mode"),
+    N_("Wake not confirmed at %(at)s; the TV reached Art Mode at %(reached)s"),
+    N_("Wake was attempted; the TV did not confirm Art Mode"),
+    N_("Wake was attempted"),
+)
+_WAKE_PATTERNS = tuple(
+    (re.compile(re.sub(r"%\\\((\w+)\\\)s", r"(?P<\1>\\d\\d:\\d\\d)", re.escape(text))), text)
+    for text in WAKE_RESULTS)
+
+
+def shown_error(stored):
+    """A stored ERRORS sentence, translated when a page draws it. Any other text stays as it is."""
+    return LazyString(lambda: gettext(stored) if stored in ERRORS.values() else stored)
+
+
+def shown_wake(stored):
+    """A stored wake result, translated when a page draws it. Any other text stays as it is."""
+    def draw():
+        for pattern, text in _WAKE_PATTERNS:
+            if found := pattern.fullmatch(stored):
+                return gettext(text, **found.groupdict())
+        return stored
+    return LazyString(draw)
+
+
 # One plain sentence per delivery result. The result code stays in brackets for searching.
 DELIVERY = {
     "published": "the TV shows the new image",
