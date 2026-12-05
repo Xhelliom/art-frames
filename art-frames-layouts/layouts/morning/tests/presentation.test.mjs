@@ -17,7 +17,7 @@ async function render(snapshot) {
  throw new Error('Built dashboard component missing; run the build first');
 }
 const event=(time,title,calendar='Work')=>({time,title,calendar,color:calendar==='Work'?'maroon':'lilac'});
-const snapshot=days=>({now:'2026-10-26T12:00:00Z',timezone:'America/New_York',planner:{active:true,plan:{date:'2026-10-26',calendar_days:days}}});
+const snapshot=days=>({language:'English',now:'2026-10-26T12:00:00Z',timezone:'America/New_York',planner:{active:true,plan:{date:'2026-10-26',calendar_days:days}}});
 
 test('the built weekday agenda separates calendars without repeating per-event labels',async()=>{
  const html=await render(snapshot([{date:'2026-10-26',label:'Monday',events:[event('09:00 – 09:30','Design <review>'),event('12:00 – 13:00','Lunch','Family'),event('18:00 – 19:00','Dinner','Family')]}]));

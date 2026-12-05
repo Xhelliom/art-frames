@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import {createStateFile} from './state-file.mjs';
+import {texts} from './i18n.mjs';
 
 export async function settings() {
   const path=process.env.DAYFRAME_SITE_CONFIG || '.secrets/config.json';
@@ -18,7 +19,7 @@ const validZone=zone=>{
 // An explicit layout setting wins; blank follows the timezone Art Frames sends.
 export function calendarTimezone(config,host=null) {
   for(const zone of [config.calendar_timezone,host]) if(validZone(zone)) return zone.trim();
-  return 'America/New_York';
+  return 'Europe/Paris';
 }
 // The background sync runs without a render, so remember the host's last timezone.
 export function createHostTimezone(file) {
@@ -36,7 +37,8 @@ export function createHostTimezone(file) {
 }
 export const hostTimezone=createHostTimezone(createStateFile(process.env.DAYFRAME_SITE_STATE,'host.json',{maxBytes:4096}));
 export function calendarFeeds(config) {
-  const legacy=[{id:'legacy-work',url:config.work_calendar_url,title:'Work',color:'#af2842'},{id:'legacy-family',url:config.family_calendar_url,title:'Family',color:'#8850a8'}];
+  const [work,family]=texts(config.language).legacyCalendars;
+  const legacy=[{id:'legacy-work',url:config.work_calendar_url,title:work,color:'#af2842'},{id:'legacy-family',url:config.family_calendar_url,title:family,color:'#8850a8'}];
   return (Array.isArray(config.calendars) ? config.calendars : legacy).filter(item=>item && typeof item.url==='string' && item.url.trim()).slice(0,8).map(item=>({...item,title:typeof item.title==='string'?item.title.replace(/\s+/g,' ').trim().slice(0,100):'',color:/^#[0-9a-fA-F]{6}$/.test(item.color)?item.color:'#af2842'}));
 }
 export function calendarSchedule(config) {

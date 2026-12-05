@@ -12,7 +12,7 @@ const key=url=>createHash('sha256').update(url).digest('hex');
 const config={calendar_timezone:'America/New_York',calendars:[{url:'SYNTHETIC-PRIVATE',title:'Work',color:'#af2842'}]};
 
 test('a mistyped timezone keeps both background sync and artwork renderable',()=>{
- assert.equal(calendarTimezone({calendar_timezone:'America/New York'}),'America/New_York');
+ assert.equal(calendarTimezone({calendar_timezone:'America/New York'}),'Europe/Paris');
  assert.equal(calendarTimezone({calendar_timezone:'Europe/London'}),'Europe/London');
 });
 

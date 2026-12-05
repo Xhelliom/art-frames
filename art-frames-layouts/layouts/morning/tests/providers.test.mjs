@@ -58,7 +58,7 @@ test('provider URLs and resolved addresses cannot target private services',()=>{
 
 test('provider failures remain explicit and exclude private links from snapshots',async()=>{
   const base={now:'2026-10-26T08:00:00-04:00',timezone:'America/New_York',data:{}};
-  const result=await dashboard(base,{work_calendar_url:'https://127.0.0.1/SECRET-FEED'});
+  const result=await dashboard(base,{language:'English',work_calendar_url:'https://127.0.0.1/SECRET-FEED'});
   assert.deepEqual(result.planner.plan.errors,['Work calendar is unavailable']);
   assert.equal(result.planner.plan.calendar_connected,true);
   assert.equal(result.planner.plan.calendar_unavailable,true);

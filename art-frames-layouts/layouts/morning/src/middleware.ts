@@ -25,6 +25,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (/^\d{2}:\d{2}$/.test(at)) snapshot.now=snapshot.now.slice(0,11)+at+':00'+snapshot.now.slice(19);
     if (mode==='art' || mode==='empty') snapshot.planner={active:false,plan:null};
     if (mode==='empty') delete snapshot.art;
+    (snapshot as any).language=(await settings()).language;
     context.locals.snapshot=snapshot;
   } else {
     let snapshot=context.locals.snapshot;
