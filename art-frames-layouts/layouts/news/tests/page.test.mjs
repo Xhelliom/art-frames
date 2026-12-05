@@ -11,18 +11,18 @@ const item=(title,minutes,source='Daily Example')=>({title,source,published_at:n
 const feed=(label,values,extra={})=>({label,url:'https://news.google.com/rss?'+label,value:values,at:now-5*60000,error:null,loading:false,...extra});
 
 test('time ago reads naturally',()=>{
-  assert.equal(timeAgo(now-20000,now),'Just now');
-  assert.equal(timeAgo(now-12*60000,now),'12 min ago');
-  assert.equal(timeAgo(now-3*3600000,now),'3 hr ago');
-  assert.equal(timeAgo(now-30*3600000,now),'Yesterday');
-  assert.equal(timeAgo(now-80*3600000,now),'3 days ago');
+  assert.equal(timeAgo(now-20000,now,'English'),'Just now');
+  assert.equal(timeAgo(now-12*60000,now,'English'),'12 min ago');
+  assert.equal(timeAgo(now-3*3600000,now,'English'),'3 hr ago');
+  assert.equal(timeAgo(now-30*3600000,now,'English'),'Yesterday');
+  assert.equal(timeAgo(now-80*3600000,now,'English'),'3 days ago');
 });
 
 test('topics merge into one list, taking turns, without repeats or old stories',()=>{
   const merged=mergeHeadlines([
     feed('Top stories',[item('Shared story',5),item('Top two',30),item('Top three',60)]),
     feed('Science',[item('Shared  story!',8),item('Science two',40),item('Very old',5000)]),
-  ],{count:5,now});
+  ],{count:5,now,language:'English'});
   assert.deepEqual(merged.map(entry=>entry.title),['Shared story','Top two','Science two','Top three']);
   assert.deepEqual(merged.map(entry=>entry.topic),['Top stories','Top stories','Science','Top stories']);
   assert.equal(merged[0].age,'5 min ago');
@@ -32,13 +32,13 @@ test('topics merge into one list, taking turns, without repeats or old stories',
 });
 
 test('failures show what still works and say what failed',()=>{
-  const settings=newsSettings({headline_count:'6'});
+  const settings=newsSettings({language:'English',headline_count:'6'});
   const news=buildNews({feeds:[feed('Top stories',[item('Works',5)]),feed('Sports',null,{at:null,error:'timeout'})],weather:null},settings,{now:new Date(now),timezone:'America/New_York'});
   assert.deepEqual(news.headlines.map(entry=>entry.title),['Works']);
   assert.deepEqual(news.status,{title:'Sports couldn’t load',detail:'Google News did not respond in time.'});
   assert.equal(news.weather,null);
   assert.equal(news.day,'Sunday');assert.equal(news.date,'November 1');
-  const down=buildNews({feeds:[feed('Top stories',null,{at:null,error:'network'})],weather:{value:null,at:null,error:'network',loading:false}},newsSettings({city:'Boston, MA'}),{now:new Date(now),timezone:'America/New_York'});
+  const down=buildNews({feeds:[feed('Top stories',null,{at:null,error:'network'})],weather:{value:null,at:null,error:'network',loading:false}},newsSettings({language:'English',units:'fahrenheit',city:'Boston, MA'}),{now:new Date(now),timezone:'America/New_York'});
   assert.deepEqual(down.status,{title:'Headlines couldn’t load',detail:'Google News could not be reached.'});
   assert.equal(down.empty,'','One message, not two');
   assert.deepEqual(down.weather,{unavailable:true,location:'Boston, MA',message:'Weather is unavailable.'});
@@ -46,7 +46,7 @@ test('failures show what still works and say what failed',()=>{
 });
 
 test('when every topic fails, one message says so',()=>{
-  const news=buildNews({feeds:[feed('Top stories',null,{at:null,error:'timeout'}),feed('Science',null,{at:null,error:'network'})],weather:null},newsSettings({}),{now:new Date(now),timezone:'America/New_York'});
+  const news=buildNews({feeds:[feed('Top stories',null,{at:null,error:'timeout'}),feed('Science',null,{at:null,error:'network'})],weather:null},newsSettings({language:'English'}),{now:new Date(now),timezone:'America/New_York'});
   assert.deepEqual(news.status,{title:'Headlines couldn’t load',detail:'Google News did not respond in time.'});
   assert.equal(news.empty,'');
   assert.deepEqual(news.headlines,[]);
@@ -54,18 +54,18 @@ test('when every topic fails, one message says so',()=>{
 });
 
 test('stale data shows an updated marker instead of failing',()=>{
-  const news=buildNews({feeds:[feed('Top stories',[item('Saved story',200)],{at:now-3*3600000,error:'network'})],weather:{value:sampleForecast(new Date(now),'America/New_York'),at:now-2*3600000,error:'network',loading:false}},newsSettings({city:'Boston, MA'}),{now:new Date(now),timezone:'America/New_York'});
+  const news=buildNews({feeds:[feed('Top stories',[item('Saved story',200)],{at:now-3*3600000,error:'network'})],weather:{value:sampleForecast(new Date(now),'America/New_York'),at:now-2*3600000,error:'network',loading:false}},newsSettings({language:'English',units:'fahrenheit',city:'Boston, MA'}),{now:new Date(now),timezone:'America/New_York'});
   assert.equal(news.updated,'Updated 3 hr ago');
   assert.equal(news.status.title,'Showing saved headlines');
   assert.match(news.status.detail,/Top stories couldn’t refresh\. Google News could not be reached\./);
   assert.equal(news.weather.updated,'Forecast updated 2 hr ago');
-  const fresh=buildNews({feeds:[feed('Top stories',[item('New',2)])],weather:null},newsSettings({}),{now:new Date(now),timezone:'America/New_York'});
+  const fresh=buildNews({feeds:[feed('Top stories',[item('New',2)])],weather:null},newsSettings({language:'English'}),{now:new Date(now),timezone:'America/New_York'});
   assert.equal(fresh.updated,'');assert.equal(fresh.status,null);
 });
 
 test('weather reads today from a saved two-day forecast',()=>{
   const forecast=sampleForecast(new Date(now),'America/New_York');
-  const view=weatherView(forecast,{now:new Date(now),timezone:'America/New_York',location:'Boston, MA'});
+  const view=weatherView(forecast,{now:new Date(now),timezone:'America/New_York',language:'English',units:'fahrenheit',location:'Boston, MA'});
   assert.equal(view.high,62);assert.equal(view.low,42);
   assert.equal(typeof view.current,'number');
   assert.equal(view.hours.length,5);
@@ -73,7 +73,7 @@ test('weather reads today from a saved two-day forecast',()=>{
   const tomorrow=weatherView(forecast,{now:new Date(now+86400000),timezone:'America/New_York',fetchedAt:now});
   assert.equal(tomorrow.high,58,'After midnight the saved forecast uses the next day');
   assert.equal(weatherView(forecast,{now:new Date(now+3*86400000),timezone:'America/New_York',fetchedAt:now}),null,'An old forecast is not shown as today');
-  assert.deepEqual(weatherView(forecast,{now:new Date(now),timezone:'America/New_York',units:'celsius'}).hours.map(hour=>hour.time),['8 AM','11 AM','2 PM','5 PM','8 PM'],'12-hour clock in every unit, like morning');
+  assert.deepEqual(weatherView(forecast,{now:new Date(now),timezone:'America/New_York',language:'English',units:'celsius'}).hours.map(hour=>hour.time),['8 AM','11 AM','2 PM','5 PM','8 PM'],'12-hour clock in every unit, like morning');
 });
 
 test('show_art off removes the artwork; a mat keeps the content in the opening',()=>{

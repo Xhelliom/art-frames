@@ -1,3 +1,5 @@
+import {textsFor} from './i18n.mjs';
+
 // Google News editions. The keys are the choice values in layout.json.
 // Only Latin-script editions: the bundled Inter font has no CJK, Arabic or
 // Cyrillic glyphs, and the TV renderer has no other fonts.
@@ -18,7 +20,7 @@ export const editions={
   'Netherlands (Dutch)':{hl:'nl',gl:'NL',ceid:'NL:nl',nation:'Netherlands'},
   'Brazil (Portuguese)':{hl:'pt-BR',gl:'BR',ceid:'BR:pt-419',nation:'Brazil'},
 };
-export const defaultEdition='United States (English)';
+export const defaultEdition='France (French)';
 
 // Topic choice values in layout.json, mapped to Google News section IDs.
 export const topics={
@@ -50,24 +52,25 @@ export function feedUrl({topic='Top stories',query=''}={},editionName=defaultEdi
 export function cleanQuery(value) {
   return typeof value==='string' ? [...value.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim()].slice(0,maxQuery).join('') : '';
 }
-function label({topic,query},edition) {
+function label({topic,query},edition,text) {
   const search=cleanQuery(query);
   if (search) return [...search].length>32 ? [...search].slice(0,31).join('').trimEnd()+'…' : search;
-  if (topic==='Nation') return edition.nation;
-  return Object.hasOwn(topics,topic) ? topic : 'Top stories';
+  if (topic==='Nation') return text.nations[edition.nation] ?? edition.nation;
+  const name=Object.hasOwn(topics,topic) ? topic : 'Top stories';
+  return text.topics[name] ?? name;
 }
 
 // The configured rows as feeds, in order, without duplicates. No rows means top stories.
 export function newsFeeds(config={}) {
   const editionName=Object.hasOwn(editions,config.region) ? config.region : defaultEdition;
-  const edition=editions[editionName];
+  const edition=editions[editionName],text=textsFor(config.language);
   const rows=Array.isArray(config.topics) ? config.topics.filter(row=>row && typeof row==='object') : [];
   const feeds=[];
   for (const row of rows.length ? rows : [{topic:'Top stories'}]) {
     const value={topic:Object.hasOwn(topics,row.topic) ? row.topic : 'Top stories',query:cleanQuery(row.query)};
     const url=feedUrl(value,editionName);
     if (feeds.some(feed=>feed.url===url)) continue;
-    feeds.push({url,label:label(value,edition)});
+    feeds.push({url,label:label(value,edition,text)});
     if (feeds.length>=maxTopics) break;
   }
   return feeds;
