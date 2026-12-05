@@ -77,7 +77,8 @@ def test_search_filters_size_licence_and_2d_artworks_in_the_api(monkeypatch):
 def test_search_returns_only_public_domain_paintings_in_search_order(monkeypatch):
     answer(monkeypatch)
     items, cursor = commons.search(Criteria("Monet"))
-    assert [item["source_id"] for item in items] == [MAGPIE, PANORAMA, TIFF, IMPRESSION]
+    # Quality marks first: Wikipedia featured, then valued, then the search order.
+    assert [item["source_id"] for item in items] == [MAGPIE, IMPRESSION, PANORAMA, TIFF]
     assert {item["license"] for item in items} <= providers.LICENSES
     assert all(providers.covers_4k(item["width"], item["height"]) for item in items)
     assert cursor == 2
@@ -88,7 +89,10 @@ def test_search_returns_only_public_domain_paintings_in_search_order(monkeypatch
     [("pd", "PD"), ("cc0", "CC0"), ("cc-by-4.0", None), ("cc-by-sa-4.0", None), ("gfdl", None), ("", None)],
 )
 def test_only_public_domain_and_cc0_licences_pass(monkeypatch, licence, expected):
-    items = one(monkeypatch, changed(MAGPIE, {"License": licence}))
+    meta = {"License": licence}
+    if licence == "cc0":
+        meta |= {"LicenseShortName": "CC0", "Copyrighted": "True"}
+    items = one(monkeypatch, changed(MAGPIE, meta))
     assert [item["license"] for item in items] == ([expected] if expected else [])
 
 
@@ -197,7 +201,7 @@ def test_artist_search_keeps_only_works_by_that_author(monkeypatch):
     calls = answer(monkeypatch)
     items, _ = commons.search(Criteria("claude monet", artist=True))
     assert calls[0]["gsrsearch"].endswith(" claude monet")
-    assert [item["source_id"] for item in items] == [MAGPIE, PANORAMA, IMPRESSION]  # not Constable
+    assert [item["source_id"] for item in items] == [MAGPIE, IMPRESSION, PANORAMA]  # not Constable
 
 
 def test_quotes_in_the_query_cannot_swallow_the_filters(monkeypatch):
@@ -292,3 +296,176 @@ def test_management_pages_may_show_wikimedia_thumbnails(tmp_path):
     policy = response.headers["Content-Security-Policy"]
     images = next(part for part in policy.split(";") if part.strip().startswith("img-src"))
     assert {"https://upload.wikimedia.org", "https://thumb.wikimedia.org"} <= set(images.split())
+
+
+# When in doubt, leave it out.
+
+
+def marked(*categories, **meta):
+    """The recorded Magpie with these categories added."""
+    known = page(MAGPIE)["imageinfo"][0]["extmetadata"]["Categories"]["value"]
+    return changed(MAGPIE, {"Categories": "|".join([known, *categories]), **meta})
+
+
+def refused(monkeypatch, record):
+    """Neither shown by a search nor accepted by an import."""
+    answer(monkeypatch, {"query": {"pages": [record]}})
+    assert commons.search(Criteria("water"))[0] == []
+    with pytest.raises(ValueError):
+        commons.artwork(record["pageid"])
+
+
+def test_the_api_is_asked_for_every_field_that_is_judged(monkeypatch):
+    calls = answer(monkeypatch)
+    commons.search(Criteria("Monet"))
+    asked = set(calls[0]["iiextmetadatafilter"].split("|"))
+    judged = {"License", "LicenseShortName", "Copyrighted", "Restrictions", "NonFree", "Credit", "Categories"}
+    assert judged | {"Assessments"} <= asked
+
+
+@pytest.mark.parametrize(
+    "categories",
+    [
+        "Artworks digital representation of 2D work|CC-PD-Mark",
+        "Artworks digital representation of 2D work|Claude Monet|Artworks with Wikidata item missing genre",
+        "Artworks digital representation of 2D work|Claude Monet Painting in his Studio",
+    ],
+)
+def test_a_work_no_category_calls_a_painting_is_left_out(monkeypatch, categories):
+    refused(monkeypatch, changed(MAGPIE, {"Categories": categories}))
+
+
+def test_every_result_is_a_painting(monkeypatch):
+    answer(monkeypatch)
+    assert {item["work_type"] for item in commons.search(Criteria("Monet"))[0]} == {"painting"}
+
+
+@pytest.mark.parametrize("key", ["License", "LicenseShortName", "Copyrighted", "Restrictions", "Credit", "Categories"])
+def test_missing_metadata_leaves_the_file_out(monkeypatch, key):
+    record = changed(MAGPIE)
+    del record["imageinfo"][0]["extmetadata"][key]
+    refused(monkeypatch, record)
+
+
+@pytest.mark.parametrize(
+    "meta",
+    [
+        {"LicenseShortName": "CC BY-SA 4.0"},  # contradicts the licence code
+        {"LicenseShortName": ""},
+        {"Copyrighted": "True"},  # contradicts "public domain"
+        {"Copyrighted": ""},
+        {"Restrictions": "trademarked"},
+        {"NonFree": "true"},
+        {"Credit": ""},
+        {"Credit": '<div style="display: none;">hidden</div>'},
+        {"Credit": "Own work, scanned by me"},
+        {"Credit": "My own photograph"},
+    ],
+)
+def test_ambiguous_licence_or_source_leaves_the_file_out(monkeypatch, meta):
+    refused(monkeypatch, changed(MAGPIE, meta))
+
+
+@pytest.mark.parametrize("info", ["width", "height", "mime", "thumburl", "thumbwidth", "thumbheight", "extmetadata"])
+def test_missing_file_information_leaves_the_file_out(monkeypatch, info):
+    record = changed(MAGPIE)
+    del record["imageinfo"][0][info]
+    refused(monkeypatch, record)
+
+
+@pytest.mark.parametrize(
+    "category",
+    [
+        # licence doubts
+        "CC-BY-SA-4.0",
+        "GFDL",
+        "Deletion requests December 2026",
+        "Items with disputed copyright information",
+        "Media needing license review",
+        # colour charts and targets
+        "ColorChecker",
+        "Paintings photographed with color charts",
+        "Images with a gray scale",
+        "Images with scale bars",
+        # borders and frames
+        "Paintings with borders",
+        "Portraits with false frame",
+        "Paintings in their frames",
+        "Picture framing",
+        "Images requiring cropping",
+        "Uncropped images",
+        # damage
+        "Damaged paintings",
+        "Destroyed paintings",
+        "Lost paintings",
+        "Paintings before restoration",
+        "Flaking paintings",
+        "Vandalised paintings",
+        # poor images
+        "Blurry images",
+        "Out of focus images",
+        "Low quality images",
+        "Images with watermarks",
+        "Faded paintings",
+        "Overexposed images",
+        "Black and white reproductions of 18th-century portrait paintings in color",
+        "Images needing perspective correction",
+        # room shots and works that are not paintings
+        "Exhibitions of paintings",
+        "Visitors looking at paintings",
+        "Tapestries after paintings",
+    ],
+)
+def test_flagged_files_are_left_out(monkeypatch, category):
+    refused(monkeypatch, marked(category))
+
+
+@pytest.mark.parametrize(
+    "name", ["The Magpie with color checker", "The Magpie (blurry)", "The Magpie, low resolution", "The Magpie in frame"]
+)
+def test_flagged_file_names_are_left_out(monkeypatch, name):
+    refused(monkeypatch, {**changed(MAGPIE), "title": f"File:{name}.jpg"})
+
+
+@pytest.mark.parametrize(
+    "category",
+    ["Water reflections in art", "Files with Assessments template missing SDC Commons no value quality assessment"],
+)
+def test_subjects_and_maintenance_categories_are_not_defects(monkeypatch, category):
+    assert one(monkeypatch, marked(category))
+
+
+def test_a_torn_subject_in_a_title_is_not_damage(monkeypatch):
+    assert one(monkeypatch, {**changed(MAGPIE), "title": "File:The Torn Hat.jpg"})
+
+
+# Quality marks
+
+
+def ranked(number, assessments="", category=None):
+    record = changed(MAGPIE, {"Assessments": assessments, "Categories": "|".join(
+        ["Artworks digital representation of 2D work", "Paintings by Claude Monet", *([category] if category else [])]
+    )})
+    return {**record, "pageid": number, "index": number}
+
+
+@pytest.mark.parametrize(
+    "better, worse",
+    [
+        ({"assessments": "featured|potd"}, {"assessments": "quality"}),
+        ({"category": "Featured pictures on Wikipedia, English"}, {"assessments": "valued"}),
+        ({"assessments": "quality"}, {"category": "Google Art Project paintings"}),
+        ({"assessments": "valued"}, {}),
+        ({"category": "Quality images of paintings"}, {}),
+        ({"category": "Google Art Project works by Claude Monet"}, {}),
+        ({"category": "Google Art Project paintings"}, {"category": "Files with Assessments template missing SDC"}),
+    ],
+)
+def test_marked_works_come_first(monkeypatch, better, worse):
+    answer(monkeypatch, {"query": {"pages": [ranked(1, **worse), ranked(2, **better)]}})
+    assert [item["source_id"] for item in commons.search(Criteria("water"))[0]] == ["2", "1"]
+
+
+def test_search_order_is_kept_between_equally_marked_works(monkeypatch):
+    answer(monkeypatch, {"query": {"pages": [ranked(2), ranked(1), ranked(3, "featured")]}})
+    assert [item["source_id"] for item in commons.search(Criteria("water"))[0]] == ["3", "1", "2"]

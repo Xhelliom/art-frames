@@ -42,7 +42,24 @@
         "value": "pd"
        },
        "LicenseShortName": {
-        "value": "Public domain"
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -84,7 +101,24 @@
         "value": "pd"
        },
        "LicenseShortName": {
-        "value": "Public domain"
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "valued",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -126,7 +160,24 @@
         "value": "pd"
        },
        "LicenseShortName": {
-        "value": "Public domain"
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -168,7 +219,24 @@
         "value": "pd"
        },
        "LicenseShortName": {
-        "value": "Public domain"
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "valued",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -210,7 +278,24 @@
         "value": "pd"
        },
        "LicenseShortName": {
-        "value": "Public domain"
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "valued",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -252,7 +337,24 @@
         "value": "cc0"
        },
        "LicenseShortName": {
-        "value": "CC0"
+        "value": "CC0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "True",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -294,7 +396,24 @@
         "value": "pd"
        },
        "LicenseShortName": {
-        "value": "Public domain"
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -336,7 +455,24 @@
         "value": "pd"
        },
        "LicenseShortName": {
-        "value": "Public domain"
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -378,7 +514,24 @@
         "value": "cc-by-sa-4.0"
        },
        "LicenseShortName": {
-        "value": "CC BY-SA 4.0"
+        "value": "CC BY-SA 4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "True",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }
@@ -420,7 +573,24 @@
         "value": "cc-by-4.0"
        },
        "LicenseShortName": {
-        "value": "CC BY 4.0"
+        "value": "CC BY 4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "True",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "quality",
+        "source": "commons-categories",
+        "hidden": ""
        }
       }
      }

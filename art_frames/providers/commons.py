@@ -1,5 +1,7 @@
 """Wikimedia Commons. Licences are mixed and photographs are uneven: only public-domain and CC0
-reproductions of flat works pass, never visitors' photos, nor copies of works the museums here offer."""
+reproductions of paintings pass, never visitors' photos, nor copies of works the museums here offer.
+When in doubt, a file is left out. Defects (blur, borders, colour charts, damage) are known only from
+the file's name and categories: the image itself is not examined."""
 
 from __future__ import annotations
 
@@ -18,7 +20,8 @@ HOSTS = {"commons.wikimedia.org", *IMAGE_HOSTS}
 FILTERS = frozenset({"uhd"})  # every search is limited to 4K files
 OFFERS_4K = True
 UNAVAILABLE = None
-LICENCES = {"pd": ("PD", "Public domain"), "cc0": ("CC0", "CC0")}  # extmetadata "License" values
+# extmetadata "License" values: our code, then the "LicenseShortName" and "Copyrighted" that must agree.
+LICENCES = {"pd": ("PD", "Public domain", "False"), "cc0": ("CC0", "CC0", "True")}
 # Commons has no category holding every painting. This one marks faithful reproductions of flat works.
 REPRODUCTION = "Artworks digital representation of 2D work"
 SEARCH = (
@@ -28,11 +31,37 @@ SEARCH = (
 RENDERING, THUMBNAIL = 3840, 960  # two of the widths Wikimedia renders
 MIMES = {"image/jpeg", "image/png", "image/tiff"}
 IMPORT_BYTES, IMPORT_PIXELS = 25_000_000, 40_000_000  # what the download and the library accept
-# Room shots (frames, reflections, partial views) and flat works that are not paintings.
+# Searched in names and categories: room shots (frames, partial views), colour charts and scales, poor
+# images, and flat works that are not paintings.
 UNWANTED = re.compile(
-    r"\b(framed|frames|photographs|self-published|taken with|details? (of|from)"
-    r"|drawings|prints|engravings|etchings|lithographs|woodcuts|posters|maps|manuscripts)\b",
+    r"\b(fram(e|ed|es|ing)|photographs|self-published|taken with|details? (of|from)"
+    r"|drawings|prints|engravings|etchings|lithographs|woodcuts|posters|maps|manuscripts"
+    r"|colou?r[ -]?(checkers?|charts?|targets?|control (patch(es)?|bars?))|gr[ae]y[ -]?(scales?|cards?)"
+    r"|scale bars?|mires?|blurr?(y|ed)|out[ -]of[ -]focus|unsharp|pixell?ated|upscaled|watermark(s|ed)?"
+    r"|(low|poor|bad)[ -](quality|resolution))\b",
     re.IGNORECASE,
+)
+# Searched in categories only: in a title, words such as "torn" or "lost" name the subject.
+FLAWED = re.compile(
+    r"\b(borders?|uncropped|cropping|to be cropped|passe[ -]?partout"
+    r"|damaged?|destroyed|lost (paintings|artworks|works)|torn|ripped|cracked|cracks|flaking"
+    r"|deteriorat\w*|vandali[sz]ed|(before|during|awaiting|under) restoration|unrestored"
+    r"|faded|washed[ -]out|overexposed|underexposed|glare|moir[eé]|compression artifacts"
+    r"|black[ -]and[ -]white|(needing|requiring) \w+( \w+)? (correction|restoration|retouching|cleanup)"
+    r"|requiring crop\w*|exhibitions?|visitors|looking at|tapestries|sculptures)\b",
+    re.IGNORECASE,
+)
+LICENCE_DOUBT = re.compile(
+    r"^(CC[ -]BY|GFDL)|deletion requests|disputed|licen[cs]e review|copyright violation", re.IGNORECASE
+)
+PAINTING = re.compile(r"\bpaintings\b", re.IGNORECASE)  # topic categories use the plural
+OWN_WORK = re.compile(r"\bown (work|photo\w*)|self[ -]photographed", re.IGNORECASE)
+# Quality marks, best first: Commons or Wikipedia featured pictures, quality or valued images, then
+# the Google Art Project scans.
+MARKS = (
+    ({"featured", "potd", "poty"}, re.compile(r"^Featured pictures\b")),
+    ({"quality", "valued"}, re.compile(r"^(Quality|Valued) images\b")),
+    (set(), re.compile(r"\bGoogle Art Project\b")),
 )
 # Commons copies much of these two museums, which are searched at the source.
 MUSEUM_COPY = re.compile(
@@ -102,25 +131,56 @@ def _image(info, rendering):
     raise ValueError("This image is too large to import in 4K")
 
 
+def _metadata(page):
+    return {key: str(item["value"]) for key, item in page["imageinfo"][0]["extmetadata"].items()}
+
+
+def _licence(meta, categories):
+    """Our licence code and label; refused unless every field about the rights is present and agrees."""
+    known = LICENCES.get(meta.get("License"))
+    if (
+        not known
+        or (meta.get("LicenseShortName"), meta.get("Copyrighted")) != known[1:]
+        or meta.get("Restrictions") != ""
+        or meta.get("NonFree", "").casefold() not in ("", "false")
+        or any(LICENCE_DOUBT.search(text) for text in categories)
+    ):
+        raise ValueError("This artwork has no public-domain image available")
+    return known[:2]
+
+
+def _rank(page):
+    """0 for the best quality mark, len(MARKS) without any."""
+    meta = _metadata(page)
+    assessments = set(meta.get("Assessments", "").split("|"))
+    categories = meta["Categories"].split("|")
+    for rank, (values, category) in enumerate(MARKS):
+        if values & assessments or any(category.search(text) for text in categories):
+            return rank
+    return len(MARKS)
+
+
 def _candidate(page):
     info = page["imageinfo"][0]
-    meta = {key: str(item.get("value", "")) for key, item in info["extmetadata"].items()}
-    if meta.get("License") not in LICENCES:
-        raise ValueError("This artwork has no public-domain image available")
+    meta = _metadata(page)
     categories = meta.get("Categories", "").split("|")
+    licence, label = _licence(meta, categories)
     name = page["title"].removeprefix("File:").rsplit(".", 1)[0]
     credit = meta.get("Credit", "")
+    source = _plain(credit)
     if (
         REPRODUCTION not in categories
+        or not any(PAINTING.search(text) for text in categories)
         or any(UNWANTED.search(text) for text in [*categories, name])
-        or _plain(credit).casefold() == "own work"  # the uploader's own photograph, not a reproduction
+        or any(FLAWED.search(text) for text in categories)
+        or not source  # unknown origin
+        or OWN_WORK.search(source)  # the uploader's own photograph, not a reproduction
     ):
         raise ValueError("This image is not a clean reproduction of a painting")
     if any(MUSEUM_COPY.search(text) for text in [*categories, credit]):
         raise ValueError("This work is offered by its own museum")
     if info["mime"] not in MIMES or info["width"] < UHD[0] or info["height"] < UHD[1]:
         raise ValueError("This artwork has no 4K image available")
-    licence, label = LICENCES[meta["License"]]
     rendering = _url(info["thumburl"], IMAGE_HOSTS)
     return {
         "source": "commons",
@@ -128,7 +188,7 @@ def _candidate(page):
         "title": _plain(meta.get("ObjectName", ""), english=True) or name[:300],
         "artist": _plain(meta.get("Artist", "")) or "Unknown artist",
         "year": _plain(meta.get("DateTimeOriginal", "")),
-        "work_type": "painting" if any("painting" in text.casefold() for text in categories) else None,
+        "work_type": "painting",
         "image": _image(info, rendering),
         "thumb": rendering.replace(f"/{RENDERING}px-", f"/{THUMBNAIL}px-"),
         "source_url": _url(info["descriptionurl"], {"commons.wikimedia.org"}),
@@ -147,7 +207,10 @@ def _query(**params):
         "iiprop": "url|size|mime|extmetadata",
         "iiurlwidth": RENDERING,
         "iiextmetadatalanguage": "en",
-        "iiextmetadatafilter": "License|ObjectName|Artist|DateTimeOriginal|Credit|Categories",
+        "iiextmetadatafilter": "|".join((
+            "License", "LicenseShortName", "Copyrighted", "Restrictions", "NonFree",
+            "ObjectName", "Artist", "DateTimeOriginal", "Credit", "Categories", "Assessments",
+        )),
         "uselang": "en",
         **params,
     }
@@ -177,7 +240,7 @@ def search(criteria: Criteria, cursor: int | None = None):
         gsrlimit=LIMIT,
         gsroffset=(page - 1) * LIMIT,
     )
-    items = []
+    found = []
     # The API lists pages by ID; `index` is their rank in the search.
     for row in sorted(raw.get("query", {}).get("pages", []), key=lambda row: row.get("index", 0)):
         try:
@@ -185,5 +248,6 @@ def search(criteria: Criteria, cursor: int | None = None):
         except (ValueError, KeyError, IndexError, TypeError):
             continue
         if not criteria.artist or all(word in item["artist"].casefold() for word in words.casefold().split()):
-            items.append(item)
+            found.append((_rank(row), item))
+    items = [item for _, item in sorted(found, key=lambda pair: pair[0])]  # quality marks first
     return items, page + 1 if "gsroffset" in raw.get("continue", {}) else None
