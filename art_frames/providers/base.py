@@ -1,0 +1,87 @@
+"""What every museum adapter shares.
+
+An adapter is a module with NAME, COLLECTION_URL, HOSTS (the only hosts it may reach), FILTERS (the
+criteria its museum's API applies itself, among "artist", "period", "work_type", "orientation" and "uhd"; the caller
+checks the others on the candidates), OFFERS_4K (False: its images never pass the 4K criterion, so a
+"uhd" search returns nothing), UNAVAILABLE (why its works cannot be used right now, or None), ``search(criteria, cursor) -> (candidates, next_cursor)``
+and ``artwork(object_id)``.
+
+Only public-domain and CC0 works are candidates, and no adapter needs an API key.
+A candidate is a dict: source, source_id, title, artist, year, work_type (one of WORK_TYPES, or None for
+anything else), license (one of LICENSES), rights, source_url, image, thumb, width, height. Width and height are the pixel size of ``image``'s original, or None when unknown.
+A cursor is None for the first page, and None again when there is no further page.
+"""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+
+from ..network import FetchError
+
+LIMIT = 12
+LICENSES = frozenset({"CC0", "PD"})
+WORK_TYPES = ("painting", "photograph")
+UHD = (3840, 2160)
+MAX_UPSCALE = 1.05
+
+
+@dataclass(frozen=True)
+class Criteria:
+    query: str
+    artist: bool = False  # the query is an artist name
+    date_begin: int | None = None
+    date_end: int | None = None
+    work_type: str | None = None  # one of WORK_TYPES; None: any work
+    orientation: str | None = None  # "landscape" or "portrait"
+    sizes: bool = False  # find width and height even when that costs extra requests
+    uhd: bool = False  # only works that pass covers_4k() are wanted; implies sizes
+
+    def __post_init__(self):
+        if self.work_type is not None and self.work_type not in WORK_TYPES:
+            raise ValueError("Unknown type of work")
+
+
+def covers_4k(width, height):
+    """Whether an image fills 3840×2160 with at most 5 % enlargement. Unknown sizes do not."""
+    return bool(width and height) and max(UHD[0] / width, UHD[1] / height) <= MAX_UPSCALE
+
+
+def positive_id(value):
+    result = int(value)
+    if result <= 0:
+        raise ValueError("Invalid museum object ID")
+    return result
+
+
+def pixels(width, height):
+    """The width and height fields of a candidate: both known, or both None."""
+    try:
+        width, height = int(width), int(height)
+    except (TypeError, ValueError):
+        width = height = 0
+    known = width > 0 and height > 0
+    return {"width": width if known else None, "height": height if known else None}
+
+
+def resolve(ids, artwork):
+    """Fetch one record per ID. Skip rejected works; raise only when no record could be read."""
+
+    def candidate(object_id):
+        try:
+            return artwork(object_id), None
+        except FetchError as error:
+            return None, error
+        except OSError:
+            return None, FetchError("Museum artwork records could not be reached")
+        except ValueError:
+            return None, None
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        resolved = list(pool.map(candidate, ids))
+    items = [item for item, _ in resolved if item]
+    if not items:
+        error = next((error for _, error in resolved if error), None)
+        if error:
+            raise error
+    return items
