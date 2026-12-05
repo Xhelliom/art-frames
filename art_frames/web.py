@@ -16,6 +16,7 @@ from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
 from babel.dates import format_date
+from babel.numbers import format_decimal
 from flask import (
     Flask,
     abort,
@@ -356,11 +357,11 @@ def artwork_note(cfg, library, now):
 
 # What Health says for artwork_note(): the title, the detail and the fix button.
 ARTWORK_CHECKS = {
-    "empty": ("No artwork is included yet",
-              "Artwork shows when no layout is scheduled. Until you add artwork, the TV shows a plain frame.",
+    "empty": (lazy_gettext("No artwork is included yet"),
+              lazy_gettext("Artwork shows when no layout is scheduled. Until you add artwork, the TV shows a plain frame."),
               "add-artwork"),
-    "off": ("Daily artwork is off", "Artwork shows when no layout is scheduled, so the TV shows a plain frame.",
-            "artwork-on"),
+    "off": (lazy_gettext("Daily artwork is off"),
+            lazy_gettext("Artwork shows when no layout is scheduled, so the TV shows a plain frame."), "artwork-on"),
 }
 # The short hint on Now and Home while the TV shows Artwork as a plain frame.
 ARTWORK_HINTS = {"empty": lazy_gettext("Plain frame: no artwork is included yet"),
@@ -616,37 +617,38 @@ def wake_check(text, cfg):
     text = text if isinstance(text, str) else ""
     times = [clock(found) for found in WAKE_TIME.findall(text or "")]
     if not text:
-        return {"id": "wake", "tone": INFO, "title": f"Turns on at {words}. It has not run yet."}
+        return {"id": "wake", "tone": INFO, "title": _("Turns on at %(times)s. It has not run yet.", times=words)}
     if text.startswith("Wake confirmed"):
-        return {"id": "wake", "tone": OK, "title": f"Last turn-on reached Art Mode at {times[0]}" if times else "Last turn-on reached Art Mode"}
+        title = _("Last turn-on reached Art Mode at %(time)s", time=times[0]) if times else _("Last turn-on reached Art Mode")
+        return {"id": "wake", "tone": OK, "title": title}
     if text.startswith("Wake not confirmed"):
-        return {"id": "wake", "tone": INFO, "title": "Last turn-on was late",
-                "detail": f"The TV reached Art Mode at {times[-1]}, after the turn-on time." if len(times) > 1 else ""}
+        return {"id": "wake", "tone": INFO, "title": _("Last turn-on was late"),
+                "detail": _("The TV reached Art Mode at %(time)s, after the turn-on time.", time=times[-1]) if len(times) > 1 else ""}
     if text.startswith("Wake was attempted"):
-        return {"id": "wake", "tone": PROBLEM, "title": "Last turn-on did not reach Art Mode",
-                "detail": "Check the TV's MAC address, and turn on Power On with Mobile on the TV.", "fixes": ["connection"]}
+        return {"id": "wake", "tone": PROBLEM, "title": _("Last turn-on did not reach Art Mode"),
+                "detail": _("Check the TV's MAC address, and turn on Power On with Mobile on the TV."), "fixes": ["connection"]}
     if text.startswith("Wake ended in TV mode"):
-        title = f"Last turn-on at {times[0]} ended in TV mode, not Art Mode" if times else (
-            "Last turn-on ended in TV mode, not Art Mode")
+        title = _("Last turn-on at %(time)s ended in TV mode, not Art Mode", time=times[0]) if times else (
+            _("Last turn-on ended in TV mode, not Art Mode"))
         return {"id": "wake", "tone": INFO, "title": title,
-                "detail": "Art Frames turned the TV on, but it came on in TV mode and stayed there after one request "
-                          "to switch. To show art, press the power button on the TV's remote once: it switches the "
-                          "TV to Art Mode."}
+                "detail": _("Art Frames turned the TV on, but it came on in TV mode and stayed there after one request "
+                            "to switch. To show art, press the power button on the TV's remote once: it switches the "
+                            "TV to Art Mode.")}
     if "programme" in text:
-        return {"id": "wake", "tone": INFO, "title": "Last turn-on was skipped because someone was watching TV"}
+        return {"id": "wake", "tone": INFO, "title": _("Last turn-on was skipped because someone was watching TV")}
     if "room is dark" in text:
-        return {"id": "wake", "tone": INFO, "title": "Last turn-on was skipped because the room was dark"}
-    return {"id": "wake", "tone": INFO, "title": "Last turn-on was skipped because the TV was not paired"}
+        return {"id": "wake", "tone": INFO, "title": _("Last turn-on was skipped because the room was dark")}
+    return {"id": "wake", "tone": INFO, "title": _("Last turn-on was skipped because the TV was not paired")}
 
 
 # The next steps of the "did not turn on for someone" Health row, by sensor_control's wake result code.
 WAKE_STEPS = {
-    "not-confirmed": ("Make sure the TV is plugged in.",
-                      "On the TV, turn on Settings › General › Network › Expert Settings › Power On with Mobile.",
-                      "Select Turn on now to test."),
-    "missing-mac": ("Add the TV's MAC address in TV settings.",),
-    "network": ("Art Frames needs host networking to send the turn-on signal. See the hosting docs.",),
-    "unpaired": ("Pair the TV in TV settings.",),
+    "not-confirmed": (lazy_gettext("Make sure the TV is plugged in."),
+                      lazy_gettext("On the TV, turn on Settings › General › Network › Expert Settings › Power On with Mobile."),
+                      lazy_gettext("Select Turn on now to test.")),
+    "missing-mac": (lazy_gettext("Add the TV's MAC address in TV settings."),),
+    "network": (lazy_gettext("Art Frames needs host networking to send the turn-on signal. See the hosting docs."),),
+    "unpaired": (lazy_gettext("Pair the TV in TV settings."),),
 }
 HOSTING_DOCS = "https://github.com/brianmuse/art-frames/blob/main/docs/hosting.md"
 
@@ -670,7 +672,8 @@ def sensor_wake_row(row, cfg, state):
         fixes = ["wake", "docs"]
     else:
         fixes = ["wake", "connection"]
-    return {**row, "title": f"{cfg.tv_name} did not turn on for someone", "steps": list(steps), "fixes": fixes,
+    title = _("%(name)s did not turn on for someone", name=cfg.tv_name)
+    return {**row, "title": title, "steps": [str(step) for step in steps], "fixes": fixes,
             "docs": HOSTING_DOCS if code == "network" else ""}
 
 
@@ -818,10 +821,10 @@ def test_text(record, now):
     """
     if not record.test_at or (record.last_error_at and record.test_at < record.last_error_at):
         return ""
-    moment = record.test_at.astimezone(now.tzinfo).strftime("%-I:%M %p")
+    moment = clock(record.test_at.astimezone(now.tzinfo).strftime("%H:%M"))
     if record.test_error:
-        return f"Test failed at {moment}: {record.test_error.rstrip('.')}."
-    return f"Test passed at {moment}. The next refresh on the TV clears this problem."
+        return _("Test failed at %(time)s: %(error)s.", time=moment, error=record.test_error.rstrip("."))
+    return _("Test passed at %(time)s. The next refresh on the TV clears this problem.", time=moment)
 
 
 def timed_out(error):
@@ -846,65 +849,67 @@ def health_checks(screen, cfg, now, available, *, alive, demo, settings_root=Non
     name = cfg.tv_name
     checks = []
     if alive:
-        checks.append({"id": "scheduler", "tone": OK, "title": "Art Frames is running"})
+        checks.append({"id": "scheduler", "tone": OK, "title": _("Art Frames is running")})
     else:
-        checks.append({"id": "scheduler", "tone": PROBLEM, "title": "The Art Frames scheduler stopped",
-                       "detail": "Scheduled updates and wake times do not run. Restart Art Frames."})
+        checks.append({"id": "scheduler", "tone": PROBLEM, "title": _("The Art Frames scheduler stopped"),
+                       "detail": _("Scheduled updates and wake times do not run. Restart Art Frames.")})
     paired = demo or status.get("paired")
     if paired:
-        checks.append({"id": "paired", "tone": OK, "title": "Paired"})
+        checks.append({"id": "paired", "tone": OK, "title": pgettext("health check", "Paired")})
     else:
-        checks.append({"id": "paired", "tone": PROBLEM, "title": f"{name} is not paired",
-                       "detail": f"Pair {name} to show pictures on it.", "fixes": ["pair"]})
+        checks.append({"id": "paired", "tone": PROBLEM, "title": _("%(name)s is not paired", name=name),
+                       "detail": _("Pair %(name)s to show pictures on it.", name=name), "fixes": ["pair"]})
     if paired:
         if not checked:
-            checks.append({"id": "answer", "tone": INFO, "title": f"Art Frames has not checked {name} yet",
-                           "detail": "Check TV asks the TV what it shows. It never wakes the TV.", "fixes": ["check"]})
+            checks.append({"id": "answer", "tone": INFO, "title": _("Art Frames has not checked %(name)s yet", name=name),
+                           "detail": _("Check TV asks the TV what it shows. It never wakes the TV."), "fixes": ["check"]})
         elif status.get("known"):
-            checks.append({"id": "answer", "tone": OK, "title": f"{name} answered · {tv_state(status, demo)['word']}",
+            checks.append({"id": "answer", "tone": OK, "title": _("%(name)s answered · %(state)s", name=name, state=tv_state(status, demo)["word"]),
                            "when": ago(checked, now)})
         else:
-            checks.append({"id": "answer", "tone": INFO, "title": "TV did not answer at the last check",
-                           "detail": "It may be off or in deep standby. Art Frames never wakes it to check.",
+            checks.append({"id": "answer", "tone": INFO, "title": _("TV did not answer at the last check"),
+                           "detail": _("It may be off or in deep standby. Art Frames never wakes it to check."),
                            "when": ago(checked, now), "fixes": ["check"]})
     error, error_at = state("scheduler_error"), state("scheduler_error_at")
     shown = state("last_display") or {}
     shown = shown if shown.get("device") == cfg.tv.identity else {}
     if error:
-        checks.append({"id": "update", "tone": PROBLEM, "title": "The last scheduled update failed",
+        checks.append({"id": "update", "tone": PROBLEM, "title": _("The last scheduled update failed"),
                        "detail": str(shown_error(str(error))).rstrip(".") + ".", "when": ago(error_at, now) if error_at else "",
                        "fixes": ["retry"]})
     elif shown.get("at"):
-        checks.append({"id": "update", "tone": OK, "title": "Last update reached the TV", "when": ago(shown["at"], now)})
+        checks.append({"id": "update", "tone": OK, "title": _("Last update reached the TV"), "when": ago(shown["at"], now)})
     elif paired:
-        checks.append({"id": "update", "tone": INFO, "title": "Nothing sent yet",
-                       "detail": f"Art Frames sends a picture when {name} is on in Art Mode."})
+        checks.append({"id": "update", "tone": INFO, "title": _("Nothing sent yet"),
+                       "detail": _("Art Frames sends a picture when %(name)s is on in Art Mode.", name=name)})
     used = [item for item in available if apps.uses(cfg, item, available)]
     setup = [(item, missing) for item in used if settings_root is not None
              for missing in [missing_secrets(item, settings_root)] if missing]
     for item, missing in setup:
-        checks.append({"id": f"setup-{item.id}", "tone": PROBLEM, "title": f"{item.name} needs setup",
-                       "detail": f"Add the {setting_words(missing[0].label)} so {item.name} can show pictures.",
+        checks.append({"id": f"setup-{item.id}", "tone": PROBLEM, "title": _("%(name)s needs setup", name=item.name),
+                       "detail": _("Add the %(setting)s so %(name)s can show pictures.",
+                                   setting=setting_words(missing[0].label), name=item.name),
                        "fixes": ["setup"], "app": item.id, "field": missing[0].key})
-    used = [item for item in used if item not in {app for app, _ in setup}]
+    used = [item for item in used if item not in {app for app, missing in setup}]
     if used:
         failed, fine = failing_apps(screen.controller.rotation_status(now).apps, used)
         for item, record in failed:
-            checks.append({"id": f"app-{item.id}", "tone": PROBLEM, "title": f"{item.name} could not refresh",
+            checks.append({"id": f"app-{item.id}", "tone": PROBLEM, "title": _("%(name)s could not refresh", name=item.name),
                            "detail": (record.last_error or "").rstrip(".") + "." if record.last_error else "",
                            "when": ago(record.last_error_at, now), "app": item.id, "test": test_text(record, now),
                            "fixes": ["test", "app"] if timed_out(record.last_error) else ["app", "test"]})
         if fine:
-            checks.append({"id": "apps", "tone": OK, "title": names_text(item.name for item, _ in fine) + " refresh OK"})
-        waiting = [item for item in used if item not in {app for app, _ in failed + fine}]
+            title = _("%(names)s refresh OK", names=names_text(item.name for item, record in fine))
+            checks.append({"id": "apps", "tone": OK, "title": title})
+        waiting = [item for item in used if item not in {app for app, record in failed + fine}]
         if waiting:
-            checks.append({"id": "apps-waiting", "tone": INFO,
-                           "title": names_text(item.name for item in waiting) + (" has" if len(waiting) == 1 else " have")
-                           + " not refreshed on this TV yet"})
+            title = ngettext("%(names)s has not refreshed on this TV yet", "%(names)s have not refreshed on this TV yet",
+                             len(waiting), names=names_text(item.name for item in waiting))
+            checks.append({"id": "apps-waiting", "tone": INFO, "title": title})
     note = artwork_note(cfg, screen.library, now) if apps.sources(cfg, available) else ""
     if note:
         title, detail, fix = ARTWORK_CHECKS[note]
-        checks.append({"id": "artwork", "tone": INFO, "title": title, "detail": detail, "fixes": [fix]})
+        checks.append({"id": "artwork", "tone": INFO, "title": str(title), "detail": str(detail), "fixes": [fix]})
     wake = wake_check(state("wake_result"), cfg)
     if wake:
         checks.append(wake)
@@ -2361,7 +2366,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             # Health's "Test <app>" returns to Health; the result shows there when the job ends.
             endpoint, values = back_page()
             return queue(lazy_gettext("Test %(name)s", name=chosen.name) if chosen else label, key, run, endpoint,
-                         values=values, step_text="Testing the layout")
+                         values=values, step_text=lazy_gettext("Testing the layout"))
         # Without JavaScript, the page opens again with the Preview first dialog open.
         return queue(label, key, run, values={"preview": "1"}, step_text="Making the preview")
 
@@ -3836,8 +3841,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             moment = datetime.fromisoformat(stamp).astimezone(zones[entry["tv"]])
             seconds = entry["duration"]
             now = datetime.now(moment.tzinfo)
-            entry.update(time=activity_time(moment, now), ago=ago(stamp, now),
-                         took="" if seconds is None else f"{seconds:g} s" if seconds < 60 else f"{round(seconds / 60)} min")
+            if seconds is None:
+                took = ""
+            elif seconds < 60:
+                took = _("%(seconds)s s", seconds=format_decimal(seconds, locale=current_locale()))
+            else:
+                took = _("%(num)s min", num=round(seconds / 60))
+            entry.update(time=activity_time(moment, now), ago=ago(stamp, now), took=took)
         return record
 
     def activity_view(record):
@@ -3867,8 +3877,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if request.accept_mimetypes.best == "application/json":
             if cancelled:
                 return {"status": "cancelled"}
-            return {"status": "started", "message": "That command already started, so it cannot be cancelled."}, 409
-        flash("Cancelled." if cancelled else "That command already started, so it cannot be cancelled.", "success" if cancelled else "info")
+            return {"status": "started", "message": _("That command already started, so it cannot be cancelled.")}, 409
+        flash(_("Cancelled.") if cancelled else _("That command already started, so it cannot be cancelled."),
+              "success" if cancelled else "info")
         return redirect(url_for("activity"))
 
     analytics_web.register(app)

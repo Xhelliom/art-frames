@@ -20,6 +20,8 @@ from flask import (
     session,
     url_for,
 )
+from flask_babel import gettext as _
+from flask_babel import ngettext
 
 from . import apps, auth, backup, qr
 
@@ -66,7 +68,7 @@ def server_page():
 @pages.get("/server/address.svg")
 def address_qr():
     """A QR code of the first address on the page, for a phone to scan."""
-    body = qr.svg(address_view()["qr"], title="Art Frames address")
+    body = qr.svg(address_view()["qr"], title=_("Art Frames address"))
     return current_app.response_class(body, mimetype="image/svg+xml")
 
 
@@ -81,7 +83,7 @@ def change_password():
     # The new password signs out every other device. This one stays signed in.
     session.permanent = True
     session["auth"] = signin.mark()
-    flash("Password changed. Other devices must sign in again.", "card-password:success")
+    flash(_("Password changed. Other devices must sign in again."), "card-password:success")
     return redirect(url_for("server.server_page", _anchor="password"))
 
 
@@ -92,7 +94,7 @@ def save_updates():
         updates.set_enabled(request.form.get("check") == "on")
     except ValueError as error:
         return page({"updates": str(error)}, 400)
-    flash("Saved.", "card-updates:success")
+    flash(_("Saved."), "card-updates:success")
     return redirect(url_for("server.server_page", _anchor="updates"))
 
 
@@ -100,18 +102,18 @@ def save_updates():
 def check_updates():
     updates = _ext("updates")
     if not updates.enabled:
-        return page({"updates": "Turn on the update check first."}, 400)
+        return page({"updates": _("Turn on the update check first.")}, 400)
     if updates.check():
         view = updates.view()
         if not view["latest"]:
-            message = "There is no Art Frames release yet. You have the newest version."
+            message = _("There is no Art Frames release yet. You have the newest version.")
         elif view["available"]:
-            message = f"Art Frames {view['latest'].removeprefix('v')} is out."
+            message = _("Art Frames %(version)s is out.", version=view["latest"].removeprefix("v"))
         else:
-            message = "You have the newest version."
+            message = _("You have the newest version.")
         flash(message, "card-updates:success")
     else:
-        flash("Art Frames could not reach GitHub. It tries again tomorrow.", "card-updates:error")
+        flash(_("Art Frames could not reach GitHub. It tries again tomorrow."), "card-updates:error")
     return redirect(url_for("server.server_page", _anchor="updates"))
 
 
@@ -129,16 +131,16 @@ def export_settings():
 def import_settings():
     upload = request.files.get("backup")
     if not upload or not upload.filename:
-        return page({"backup": "Choose a backup file first."}, 400)
+        return page({"backup": _("Choose a backup file first.")}, 400)
     data = upload.read(EXPORT_LIMIT + 1)
     displays = _ext("displays")
     try:
         result = backup.restore(displays.configs.root, displays.configs, data)
     except backup.BackupError as error:
         return page({"backup": str(error)}, 400)
-    words = ["Settings restored."]
+    words = [_("Settings restored.")]
     if result["pairings"]:
-        words.append(f"{result['pairings']} TV pairing{'s' if result['pairings'] != 1 else ''} restored.")
-    words.append("Your old settings are kept in the data folder.")
+        words.append(ngettext("%(num)s TV pairing restored.", "%(num)s TV pairings restored.", result["pairings"]))
+    words.append(_("Your old settings are kept in the data folder."))
     flash(" ".join(words), "card-backup:success")
     return redirect(url_for("server.server_page", _anchor="backup"))
