@@ -18,6 +18,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
+from ..library import MAX_SIDE, Image
 from ..network import FetchError
 
 LIMIT = 12
@@ -46,6 +47,17 @@ class Criteria:
 def covers_4k(width, height):
     """Whether an image fills 3840×2160 with at most 5 % enlargement. Unknown sizes do not."""
     return bool(width and height) and max(UHD[0] / width, UHD[1] / height) <= MAX_UPSCALE
+
+
+def import_size(width, height, max_area=None):
+    """The pixel size to import: just enough to cover 3840×2160, never enlarged, within the server's and the
+    library's limits. A shape too long for them (beyond about 1:1.5 upright or 3.7:1 wide) gets all they allow.
+    """
+    cover = max(UHD[0] / width, UHD[1] / height)
+    area = min(max_area or Image.MAX_IMAGE_PIXELS, Image.MAX_IMAGE_PIXELS)
+    scale = min(1, cover, (area / (width * height)) ** 0.5, MAX_SIDE / max(width, height))
+    # Round down to stay within the limits; the margin keeps 3839.9999999 at 3840.
+    return int(width * scale + 1e-6), int(height * scale + 1e-6)
 
 
 def positive_id(value):
