@@ -35,23 +35,30 @@ def todays(cfg, library, now):
     return library.choose(art_day(cfg, now), cfg.art.order)
 
 
-def revision(cfg, library, now):
-    """The picture's revision: it changes only with the day's piece, its framing, the TV's mats or the art switch."""
-    art = todays(cfg, library, now)
+def piece(cfg, library, now, art_id=None):
+    """The artwork row to show: the chosen piece `art_id`, even with daily artwork off, else the day's."""
+    return library.get(art_id) if art_id else todays(cfg, library, now)
+
+
+def revision(cfg, library, now, art_id=None):
+    """The picture's revision: it changes only with the piece, its framing, the TV's mats or the art switch."""
+    art = piece(cfg, library, now, art_id)
     data = {"kind": "artwork", "version": VERSION, "enabled": cfg.art.enabled, "mats": cfg.mats,
             "art": art["id"] if art else None,
             "framing": library.state("art_revision:" + art["id"], 0) if art else None}
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def compose(cfg, library, now):
-    """The JPEG bytes the TV shows: 3840×2160."""
-    art = todays(cfg, library, now)
+def compose(cfg, library, now, art_id=None):
+    """The JPEG bytes the TV shows: 3840×2160. A chosen piece (`art_id`) that cannot be read raises."""
+    art = piece(cfg, library, now, art_id)
     if art is None:
         return placeholder(OFF if not cfg.art.enabled else EMPTY)
     try:
         _, image, _ = library.presentation(art["id"], mat=cfg.mats != "never")
     except OSError:
+        if art_id:
+            raise  # a plain frame is not the piece that was asked for
         # The stored original is gone too: show the calm frame, not an error on every pass.
         return placeholder(EMPTY)
     return image

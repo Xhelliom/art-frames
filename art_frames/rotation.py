@@ -26,6 +26,7 @@ class Record:
     """What a rotation shows. `slot` is the plan key the record belongs to; `at` starts the swap interval.
 
     `hold_app` keeps one layout on screen until `hold_until`; without `hold_until`, until resumed.
+    With `art_id`, `hold_app` is the built-in Artwork and that piece stays, not the day's.
     """
 
     slot: str | None = None
@@ -33,14 +34,20 @@ class Record:
     at: str | None = None
     hold_app: str | None = None
     hold_until: str | None = None
+    art_id: str | None = None
 
 
 @dataclass(frozen=True)
 class Hold:
-    """Keep one layout on screen until `until`, or until resumed (None)."""
+    """Keep one layout on screen until `until`, or until resumed (None).
+
+    With `art_id`, `app` is the built-in Artwork and it shows that piece. This also works on a TV
+    without installed layouts.
+    """
 
     app: str
     until: datetime | None = None
+    art_id: str | None = None
 
 
 class Rotation:
@@ -149,14 +156,26 @@ class Rotation:
         record = self._record()
         if not record.hold_app:
             return None
-        return Hold(record.hold_app, datetime.fromisoformat(record.hold_until) if record.hold_until else None)
+        until = datetime.fromisoformat(record.hold_until) if record.hold_until else None
+        return Hold(record.hold_app, until, record.art_id)
 
     def active_hold(self, now, available=None):
-        """The hold in effect now, or None. A hold ends at its time, or when its layout is no longer installed."""
+        """The hold in effect now, or None. A hold ends at its time, or when its layout is no longer installed
+        or its artwork is gone."""
         hold = self._hold()
         if hold is None or hold.until is not None and now >= hold.until:
             return None
-        return hold if apps.find(hold.app, available) is not None else None
+        return hold if self.held_app(hold, available) is not None else None
+
+    def held_app(self, hold, available=None):
+        """The apps.App that `hold` keeps on screen, or None: not installed, or no such artwork."""
+        if hold.art_id is None:
+            return apps.find(hold.app, available)
+        try:
+            self.library.get(hold.art_id)
+        except ValueError:
+            return None
+        return apps.artwork_piece(hold.art_id)
 
     def end_hold(self, now, available=None):
         """Clear a saved hold that is no longer in effect. Returns True when one was cleared."""
@@ -169,6 +188,7 @@ class Rotation:
         """Keep `hold.app` on screen until `hold.until`, or until resumed."""
         record = self._record()
         record.hold_app, record.hold_until = hold.app, hold.until.isoformat() if hold.until else None
+        record.art_id = hold.art_id
         self._save(record)
 
     def resume(self):
@@ -186,9 +206,9 @@ class Rotation:
         installed is ignored.
         """
         hold = self.active_hold(now, available)
-        if hold is None or not plan.apps:
+        if hold is None or not plan.apps and hold.art_id is None:
             return plan
-        return held_plan(plan, apps.find(hold.app, available))
+        return held_plan(plan, self.held_app(hold, available))
 
     # Render failures, per layout
 
@@ -241,7 +261,9 @@ class Rotation:
 
         `plan` is apps.plan() for now. `blocked` is the controller's swap_block() reason, or None.
         """
-        held = self.active_hold(now, available) if plan.apps else None
+        held = self.active_hold(now, available)
+        if held is not None and not plan.apps and held.art_id is None:
+            held = None
         record = self._record()
         if held is not None:
             current, next_switch = held.app, held.until
@@ -329,7 +351,8 @@ class RotationStatus:
         return {
             "rotate": self.rotate, "current_app": self.current_app, "next_switch": _iso(self.next_switch),
             "next_change": _iso(self.next_change), "paused": self.paused,
-            "hold": {"app": self.hold.app, "until": _iso(self.hold.until)} if self.hold else None,
+            "hold": {"app": self.hold.app, "until": _iso(self.hold.until),
+                     **({"art_id": self.hold.art_id} if self.hold.art_id else {})} if self.hold else None,
             "swaps": dict(self.swaps),
             "apps": {app_id: {key: _iso(value) for key, value in asdict(health).items()}
                      for app_id, health in self.apps.items()},

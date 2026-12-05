@@ -252,7 +252,7 @@ class Controller:
         which must not move the layout's own state forward). `options` go to site.capture().
         """
         if app is not None and app.builtin:
-            return artwork.compose(cfg, self.library, now)
+            return artwork.compose(cfg, self.library, now, app.art_id)
         if not RENDER_LOCK.acquire(timeout=max(wait, getattr(CALLER, "wait", 0))):
             CALLER.timed_out = True
             raise Busy("Another website render is running")
@@ -326,9 +326,16 @@ class Controller:
         `until` is a datetime, or None to hold until resume(). The hold starts only after the
         TV takes the image. Like any update, it never wakes the TV or leaves a programme.
         """
+        return self._show_now(Hold(app_id, until), now)
+
+    def show_artwork(self, art_id, until, now=None):
+        """Like show_app, for one chosen artwork: the built-in Artwork shows it instead of the day's piece."""
+        return self._show_now(Hold(apps.ARTWORK_ID, until, art_id), now)
+
+    def _show_now(self, hold, now):
         def run():
             cfg = self._load()
-            return self._tick(now, force=True, scheduled_wake=False, cfg=cfg, show=Hold(app_id, until))
+            return self._tick(now, force=True, scheduled_wake=False, cfg=cfg, show=hold)
         return self._exclusive(run)
 
     def resume(self):
@@ -1292,9 +1299,9 @@ class Controller:
         schedule = self.plan(cfg, now, available)
         plan = rotation.apply_hold(schedule, now, available)
         if show is not None:
-            shown = apps.find(show.app, available)
-            if shown is None or not schedule.apps:
-                raise ValueError("That layout is not installed")
+            shown = rotation.held_app(show, available)
+            if shown is None or show.art_id is None and not schedule.apps:
+                raise ValueError("That artwork was not found" if show.art_id else "That layout is not installed")
             plan = held_plan(schedule, shown)
         # Forget the images of layouts this TV no longer shows. A hold keeps the schedule's images for later.
         rotation.images({app.id for app in [*schedule.apps, *plan.apps]})

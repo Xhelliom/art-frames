@@ -7,15 +7,20 @@ sign-in cookie, so its requests need no CSRF token. It sends no CORS headers.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, Response, current_app, g, request, url_for
+from flask_babel import lazy_gettext
 
-from . import apps, artwork
+from . import apps, artwork, rotation
+from .jobs import QueueFull
 
 PREFIX = "/api/v1"
 PAGE_SIZE = 24
+HOLDS = ("next-change", "hour", "resumed")
+# The delivery results after which the TV shows what was asked.
+SHOWN = {"published", "same-image", "selected"}
 # A tile address names the framing's revision, so what it serves never changes.
 TILE_CACHE = "private, max-age=31536000, immutable"
 pages = Blueprint("api", __name__, url_prefix=PREFIX)
@@ -67,6 +72,14 @@ def _piece(art):
             "tile_url": url_for("api.tile", art_id=art["id"], v=revision)}
 
 
+def _screen(tv):
+    """The TV with this ID, or None."""
+    try:
+        return current_app.extensions["displays"].get(tv) if isinstance(tv, str) else None
+    except ValueError:
+        return None
+
+
 def _viewing(status):
     """(power, art mode) from the TV's last status reading. None for what that reading does not tell."""
     if not (status.get("paired") and status.get("known")):
@@ -78,15 +91,19 @@ def _viewing(status):
 @pages.get("/state")
 def state():
     """What one TV shows, from stored state only: this never contacts the TV."""
-    try:
-        screen = current_app.extensions["displays"].get(request.args.get("tv", "main"))
-    except ValueError:
+    screen = _screen(request.args.get("tv", "main"))
+    if screen is None:
         return {"status": "unknown-tv"}, 404
     cfg = screen.configs.load()
     now = datetime.now(ZoneInfo(cfg.timezone))
     status = screen.controller.rotation_status(now)
     power, art_mode = _viewing(screen.library.state("tv_status") or {})
-    shown = apps.find(status.current_app, apps.sources(cfg)) if status.current_app else None
+    held = status.hold
+    chosen = held.art_id if held else None
+    if chosen:
+        shown = apps.ARTWORK  # also on a TV without installed layouts
+    else:
+        shown = apps.find(status.current_app, apps.sources(cfg)) if status.current_app else None
     today = _piece(artwork.todays(cfg, screen.library, now))
     pause = None
     if status.paused:
@@ -98,7 +115,7 @@ def state():
         "art_mode": art_mode,
         "checked_at": screen.library.state("tv_status_at"),
         "screen": {"id": shown.id, "name": shown.name} if shown else None,
-        "artwork": today if shown and shown.artwork else None,
+        "artwork": _piece(screen.library.get(chosen)) if chosen else today if shown and shown.artwork else None,
         "pause": pause,
         "artwork_of_day": today,
     }
@@ -135,3 +152,88 @@ def layouts():
     root = current_app.extensions["configs"].root
     return {"layouts": [{"id": item.id, "name": item.name, "ready": not missing_secrets(item, root)}
                         for item in apps.installed()]}
+
+
+def _body():
+    """The request's JSON object, or None."""
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else None
+
+
+@pages.post("/show")
+def show():
+    """Queue one artwork or one layout for a TV, then hold it. As "Show now" on the pages, it never wakes
+    the TV or leaves a programme; the job says why nothing was shown."""
+    from .web import missing_secrets  # web.py imports this module
+
+    body = _body()
+    if body is None:
+        return {"status": "bad-request"}, 400
+    art_id, layout = body.get("artwork"), body.get("layout")
+    wanted = [item for item in (art_id, layout) if item is not None]
+    if len(wanted) != 1 or not isinstance(wanted[0], str):
+        return {"status": "bad-request"}, 400
+    hold = body.get("hold", "next-change")
+    if hold not in HOLDS:
+        return {"status": "bad-hold"}, 400
+    screen = _screen(body.get("tv", "main"))
+    if screen is None:
+        return {"status": "unknown-tv"}, 404
+    cfg = screen.configs.load()
+    now = datetime.now(ZoneInfo(cfg.timezone))
+    until = {"hour": now + timedelta(hours=1), "resumed": None}.get(
+        hold, rotation.hold_until_next_change(screen.controller.plan(cfg, now), now))
+    if art_id is not None:
+        try:
+            title = screen.library.get(art_id)["title"]
+        except ValueError:
+            return {"status": "unknown-artwork"}, 404
+        key = ("show-artwork", art_id, hold)
+
+        def action(ctl):
+            return ctl.show_artwork(art_id, until)
+    else:
+        chosen = apps.find(layout, apps.sources(cfg))
+        if chosen is None:
+            return {"status": "unknown-layout"}, 404
+        if missing_secrets(chosen, current_app.extensions["configs"].root):
+            return {"status": "needs-setup"}, 409
+        title, key = chosen.name, ("show-app", chosen.id, hold)
+
+        def action(ctl):
+            return ctl.show_app(chosen.id, until)
+    try:
+        job = current_app.extensions["tv_command"](screen, lazy_gettext("Show %(app)s now", app=title), key, action)
+    except QueueFull:
+        return {"status": "queue-full"}, 429
+    return {"job": job.id}, 202
+
+
+@pages.post("/resume")
+def resume():
+    """End a TV's hold. The next scheduler pass shows what the schedule says. Never contacts the TV."""
+    body = _body()
+    if body is None:
+        return {"status": "bad-request"}, 400
+    screen = _screen(body.get("tv", "main"))
+    if screen is None:
+        return {"status": "unknown-tv"}, 404
+    screen.controller.resume()
+    return {"status": "resumed"}
+
+
+@pages.get("/jobs/<job_id>")
+def job(job_id):
+    """Where a queued command is: "queued", "running", "shown" or "refused", with the reason."""
+    found = current_app.extensions["jobs"].get(job_id)
+    if found is None:
+        return {"status": "unknown-job"}, 404
+    record = found.public()
+    state, reason = record["state"], None
+    if found.finished:
+        result = found.extra.get("result")
+        if state != "cancelled" and (result in SHOWN or result is None and state == "done"):
+            state = "shown"
+        else:
+            state, reason = "refused", "cancelled" if state == "cancelled" else result or "failed"
+    return {"id": found.id, "tv": found.tv, "state": state, "reason": reason, "message": record["message"]}

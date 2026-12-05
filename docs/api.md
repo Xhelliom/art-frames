@@ -1,6 +1,6 @@
 # JSON API
 
-Devices and scripts on your home network can read Art Frames through a small JSON API under `/api/v1`. It only reads: no route changes a setting or sends a command to a TV.
+Devices and scripts on your home network can read Art Frames and choose what a TV shows through a small JSON API under `/api/v1`. No route changes a setting. Two routes act on a TV's schedule: [`show`](#post-apiv1show) and [`resume`](#post-apiv1resume).
 
 ## Authentication
 
@@ -57,13 +57,13 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
 | `art_mode` | `true` or `false`, or `null` when the last reading does not tell. `power` `"on"` with `art_mode` `false` means someone watches TV |
 | `checked_at` | When that status was saved, or `null`. An unchanged status is saved again every 5 minutes |
 | `screen` | The layout the TV has on screen by Art Frames' records (`artwork` is the built-in Artwork), or `null`: no layout installed, a custom website, or a rotation that has shown nothing yet. With `art_mode` not `true`, the TV does not show it now |
-| `artwork` | The artwork on that screen, or `null` when the screen shows no artwork |
+| `artwork` | The artwork on that screen (the chosen one during an artwork hold), or `null` when the screen shows no artwork |
 | `pause` | `null`, or why the schedule does not change the screen: `{"reason": …, "until": …}` |
 | `artwork_of_day` | Today's artwork for this TV, or `null`: none selected, or daily artwork is off |
 
 `pause.reason` is one of:
 
-- `hold`: one layout stays on screen until `until` (`null`: until you resume),
+- `hold`: one layout or one chosen artwork stays on screen until `until` (`null`: until you resume),
 - `wake`: the morning wake is running or about to,
 - `blanked`: the screen is blank (a test, or the room sensor),
 - `screen-off`: the screen was just turned off,
@@ -100,3 +100,57 @@ The installed layouts. The built-in Artwork is not listed.
 ```
 
 `ready` is `false` while the layout still needs a private setting, such as an album link. Set it on the layout's page. A TV with a custom website folder shows no layout, even though they are listed here.
+
+### `POST /api/v1/show`
+
+Shows one artwork or one layout on a TV now, then holds it there. Send a JSON object:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"tv": "main", "artwork": "…"}' http://192.0.2.10:8765/api/v1/show
+```
+
+| Field | Meaning |
+| --- | --- |
+| `tv` | The TV's ID, `main` by default |
+| `artwork` | An artwork's `id`. Send this or `layout`, not both |
+| `layout` | A layout's `id`, as "Show now" on the pages |
+| `hold` | `next-change` (default: until the schedule changes next, 4 hours at most), `hour`, or `resumed` (until you resume) |
+
+The answer is 202 `{"job": "…"}`: the command waits in the TV's queue. Follow it with `jobs`. Like "Show now", it never wakes the TV and never leaves a programme. The hold starts only when the TV takes the picture.
+
+| Code | `status` | Why |
+| --- | --- | --- |
+| 400 | `bad-request` | Not a JSON object, or not exactly one of `artwork` and `layout` |
+| 400 | `bad-hold` | An unknown `hold` |
+| 404 | `unknown-tv`, `unknown-artwork`, `unknown-layout` | No such TV, artwork or layout on this TV |
+| 409 | `needs-setup` | The layout still needs a private setting |
+| 429 | `queue-full` | This TV already has too many commands waiting |
+
+### `POST /api/v1/resume`
+
+Ends the hold of a TV: `{"tv": "main"}` gets `{"status": "resumed"}`. It sends nothing itself; the next scheduler pass shows what the schedule says, such as the artwork of the day. A `show` that is still queued or running holds its picture afterwards, so wait for its job first.
+
+### `GET /api/v1/jobs/<id>`
+
+```json
+{"id": "…", "tv": "main", "state": "refused", "reason": "watching", "message": "A TV programme is playing. Switch to Art Mode before sending an image."}
+```
+
+`state` is `queued`, `running`, `shown` or `refused`. `reason` is set for `refused` only, and `message` says the result in the household's language.
+
+| `reason` | Why nothing is confirmed on screen |
+| --- | --- |
+| `watching` | A TV programme is playing |
+| `asleep` | The TV is in standby or off |
+| `unknown` | The TV's viewing state could not be confirmed |
+| `unpaired` | The TV is not paired |
+| `changed` | The TV left Art Mode during the update |
+| `blanked`, `room-empty` | The screen is blank: a test, or the room sensor |
+| `busy` | Another update ran for too long |
+| `unconfirmed` | The picture was sent and the hold started, but the TV did not confirm the switch |
+| `pending` | The website is still preparing data |
+| `cancelled` | The command was cancelled before it started |
+| `failed` | The update failed |
+
+Art Frames keeps jobs in memory only: after a restart, or after many newer commands, an old ID gets 404 `{"status": "unknown-job"}`.

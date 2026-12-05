@@ -93,7 +93,7 @@ def revision(cfg, library, now, app=None):
     if app is not None and app.builtin:
         from . import artwork  # artwork.py imports this module
 
-        return artwork.revision(cfg, library, now)
+        return artwork.revision(cfg, library, now, app.art_id)
     # The config dump includes this TV's mats and stored layout values; the resolved
     # values below also cover a changed manifest default.
     # Leave out the other TVs so a change on one TV does not re-render the rest,

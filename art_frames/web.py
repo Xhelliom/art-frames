@@ -2799,9 +2799,35 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "success" if result in {"published", "same-image", "selected"} else "info",
                 SKIPPED if result in NOTHING_DONE or result in UNCONFIRMED else {})
 
+    def delivery_run(ctl, action, name):
+        """A job's run for a send. Its record also keeps the delivery's result code, which the API reports."""
+        def run():
+            outcome = {"result": "failed"}
+
+            def attempt():
+                try:
+                    outcome["result"] = action(ctl)
+                except WebsitePending:
+                    outcome["result"] = "pending"
+                    raise
+                return outcome["result"]
+
+            text, category, *extra = delivery_note(attempt, name, ctl.library)
+            return text, category, {**(extra[0] if extra else {}), **outcome}
+        return run
+
     def display_operation(label, key, action, endpoint="tv_overview", **options):
-        ctl, name = g.screen.controller, request.endpoint
-        return queue(label, key, lambda: delivery_note(lambda: action(ctl), name, ctl.library), endpoint, **options)
+        run = delivery_run(g.screen.controller, action, request.endpoint)
+        return queue(label, key, run, endpoint, **options)
+
+    def tv_command(screen, label, key, action):
+        """Queue a send for one TV, as display_operation does, for a request without a page (api_web.py).
+        Returns the job; raises QueueFull."""
+        run = delivery_run(screen.controller, action, request.endpoint)
+        job = Job(screen.id, screen.configs.load().tv_name, label, (screen.id, *key), run=run,
+                  controller=screen.controller, staged=True)
+        return jobs.submit(job)[0]
+    app.extensions["tv_command"] = tv_command
 
     def pass_note(kind, result, ctl, failed):
         """A scheduler pass in the activity record: only a wake, a delivery or a new failure."""
