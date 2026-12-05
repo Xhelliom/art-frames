@@ -8,7 +8,8 @@ and ``artwork(object_id)``.
 
 Only public-domain and CC0 works are candidates, and no adapter needs an API key.
 A candidate is a dict: source, source_id, title, artist, year, work_type (one of WORK_TYPES, or None for
-anything else), license (one of LICENSES), rights, source_url, image, thumb, width, height. Width and height are the pixel size of ``image``'s original, or None when unknown.
+anything else), license (one of LICENSES), rights, source_url, image, thumb, width, height. Width and height are the pixel size of ``image``'s original (of the size asked, when the
+adapter asks the server for a smaller one), or None when unknown.
 A cursor is None for the first page, and None again when there is no further page.
 """
 
@@ -64,7 +65,7 @@ def pixels(width, height):
     return {"width": width if known else None, "height": height if known else None}
 
 
-def resolve(ids, artwork):
+def resolve(ids, artwork, *, workers=3):
     """Fetch one record per ID. Skip rejected works; raise only when no record could be read."""
 
     def candidate(object_id):
@@ -77,7 +78,7 @@ def resolve(ids, artwork):
         except ValueError:
             return None, None
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         resolved = list(pool.map(candidate, ids))
     items = [item for item, _ in resolved if item]
     if not items:
