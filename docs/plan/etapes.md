@@ -120,7 +120,7 @@ Toute l'interface web d'Art Frames est disponible en français.
   - [x] Deux mécanismes au moins comparés, avec une recommandation argumentée
   - [x] Un découpage en cartes avec leurs fichiers
   - [x] Livrable traduction-interface.md publié sur la carte
-- **Empêcher un test d’installation de tuer la session de la machine** — working
+- **Empêcher un test d’installation de tuer la session de la machine** — done
 
   Dans `tests/test_app_install.py`, le cas `build` de `test_stopped_update_puts_back_env_so_later_runs_save_the_right_one` écrit un faux `scripts/check-containers.sh` qui fait `kill -9 "$(ps -o ppid= -p "$PPID")"`. Si la chaîne de processus n’est pas celle attendue (processus rattaché à un subreaper), ce PID peut être `systemd --user` : le 2026-12-04 à 23:52, pendant un `uv run pytest` lancé par un agent, la session utilisateur entière a été tuée par SIGKILL (herdr, quatre agents). Cause probable, pas prouvée : la reproduire sans risque (conteneur, ou PID affiché au lieu de tué).
   
@@ -128,13 +128,13 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   Base : homelab. PR sur Xhelliom/art-frames uniquement. Pendant ce travail, ne jamais lancer le test non corrigé en local.
 
-  - [ ] Le faux script ne peut tuer que le processus de mise à jour lancé par le test
-  - [ ] Le test vérifie toujours la remise en place de l’env après un arrêt brutal
-  - [ ] `uv run pytest` complet passe en local sans tuer autre chose
+  - [x] Le faux script ne peut tuer que le processus de mise à jour lancé par le test
+  - [x] Le test vérifie toujours la remise en place de l’env après un arrêt brutal
+  - [x] `uv run pytest` complet passe en local sans tuer autre chose
 
 ### Lot — Socle de traduction (launched, one at a time)
 
-- **Socle de traduction et réglage de langue** — working
+- **Socle de traduction et réglage de langue** — review
 
   Poser le socle de traduction de l'interface web avec Flask-Babel, d'après l'étude publiée sur la carte « Choisir comment traduire l'interface d'Art Frames » (livrable `traduction-interface.md`, à lire d'abord : sections 1 à 5).
   
@@ -266,28 +266,6 @@ Toute l'interface web d'Art Frames est disponible en français.
   ## Git
   Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
 
-- **Interface en français : socle de traduction et réglage de langue** — backlog
-
-  Mettre en place la traduction de l'interface web (Flask-Babel), sans encore traduire les pages. Les cartes « Interface en français : … » en dépendent.
-  
-  - Dépendance `Flask-Babel` dans `pyproject.toml`, `uv.lock`, `requirements.lock` ; `babel.cfg` (Jinja + Python + JavaScript pour `app.js`) ; un script d'extraction/mise à jour/compilation documenté.
-  - `BABEL_TRANSLATION_DIRECTORIES` qui fusionne un dossier par groupe : `art_frames/translations/<groupe>/` ; créer `socle/`. Décider si les .mo sont commités ou compilés dans le Dockerfile, et l'écrire dans le script.
-  - Réglage du foyer `language` (`auto` | `en` | `fr`, défaut `auto`) dans `Config` (`art_frames/config.py`), carte « Langue » dans `art_frames/templates/household.html` et sa route dans `art_frames/web.py` (modèle : `save_timezone`). `locale_selector` : réglage du foyer, sinon `Accept-Language` parmi en/fr, sinon en. Connexion et première mise en route suivent le navigateur.
-  - `base.html` : `lang` dynamique ; catalogue JSON des phrases de `app.js` injecté pour la langue courante et une fonction `t()` dans `app.js`.
-  - Dates et heures : `clock()` (`web.py:488`), `_twelve_hour`/`span_label`/`rule_label`, `DAY_NAMES`/`DAY_FULL_NAMES` (`config.py`), les `strftime` à noms anglais de `web.py` (391, 398, 683, 742, 1490, 2746) et `analytics_web.py` (28, 32, 159), la frise de `app.js` : formatées selon la langue (24 h et noms français en fr ; inchangé en en). `timewords.py` (« 5 minutes ago », pluriels) via `ngettext`.
-  - Tests : choix de la langue (réglage, en-tête, défaut), formatage fr/en d'une heure et d'une date, le catalogue compile.
-  
-  ## Règles communes (voir le livrable traduction-interface.md de la carte « Choisir comment traduire l'interface d'Art Frames »)
-  - Flask-Babel, le texte anglais est la clé (msgid) : `_()` / `ngettext()` / `pgettext()` autour des phrases, sans les reformuler. Sans traduction, l'affichage anglais ne change pas.
-  - Catalogue propre à la carte : `art_frames/translations/<groupe>/fr/LC_MESSAGES/messages.po` (+ .mo compilé ou compilé au build, comme décidé par le socle). Ne pas éditer le catalogue d'une autre carte.
-  - Ne toucher dans `art_frames/web.py` et `art_frames/static/app.js` qu'aux routes/fonctions des pages de la carte.
-  - Traduire à l'affichage, jamais ce qui est stocké (ex. `WAKE_TEXT` dans analytics.py relit les phrases anglaises du controller).
-  - Dates/heures via les helpers Babel du socle (24 h en français), pluriels via `ngettext`.
-  - Vérifier chaque page en français et en anglais ; publier sur la carte une capture PNG de chaque page traduite. Ne jamais lancer en local `tests/test_app_install.py::test_stopped_update_puts_back_env_so_later_runs_save_the_right_one`.
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
-
 
 ## Phase 3 — Œuvres automatiques
 
@@ -320,6 +298,24 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Recommandation de fournisseurs et de fonctionnement de la recherche multi-sources
   - [x] Découpage en cartes avec leurs fichiers
   - [x] Livrable fournisseurs-oeuvres.md publié sur la carte
+
+### Lot — Contrat des fournisseurs (planned, one at a time)
+
+- **Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres** — ready
+
+  Transformer art_frames/sources.py en paquet art_frames/providers/ (__init__.py, met.py, cleveland.py, artic.py). Chaque adaptateur expose search(criteria, cursor) -> candidats normalisés (source, source_id, titre, artiste, année, licence, vignette, width/height si connus) + curseur suivant, et déclare les critères qu'il filtre côté API (artiste, époque, orientation). Met : dateBegin/dateEnd ; isPublicDomain est ignoré par l'API, filtrer après coup ; taille par lecture Range 256 Ko du JPEG, seulement si demandé. Cleveland : dimensions dans images.print (plafond 3400 px, donc jamais 4K). Chicago : dimensions dans thumbnail.width/height ; le serveur IIIF renvoie 403 Cloudflare : le signaler comme indisponible. Garder les garde-fous réseau existants (network.fetch, hôtes approuvés) et l'API utilisée par web.py.
+  
+  L’étude complète est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources » (read_deliverable), pas un fichier du dépôt.
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+  
+  ## ⚠ Tests
+  Tant que la carte « Empêcher un test d’installation de tuer la session de la machine » n’est pas fusionnée, lance pytest avec `--deselect "tests/test_app_install.py::test_stopped_update_puts_back_env_so_later_runs_save_the_right_one"`.
+
+  - [ ] Les trois musées actuels passent par le même contrat et renvoient largeur/hauteur quand elles sont connues
+  - [ ] Recherche et import existants (/discover, /import) inchangés pour l utilisateur
+  - [ ] Tests des adaptateurs sans réseau (réponses enregistrées)
 
 ### Not in a lot
 
@@ -390,13 +386,6 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [ ] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
   - [ ] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
   - [ ] tests/test_library.py couvre migration, delete et purge
-- **Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres** — backlog
-
-  Transformer art_frames/sources.py en paquet art_frames/providers/ (__init__.py, met.py, cleveland.py, artic.py). Chaque adaptateur expose search(criteria, cursor) -> candidats normalisés (source, source_id, titre, artiste, année, licence, vignette, width/height si connus) + curseur suivant, et déclare les critères qu'il filtre côté API (artiste, époque, orientation). Met : dateBegin/dateEnd ; isPublicDomain est ignoré par l'API, filtrer après coup ; taille par lecture Range 256 Ko du JPEG, seulement si demandé. Cleveland : dimensions dans images.print (plafond 3400 px, donc jamais 4K). Chicago : dimensions dans thumbnail.width/height ; le serveur IIIF renvoie 403 Cloudflare : le signaler comme indisponible. Garder les garde-fous réseau existants (network.fetch, hôtes approuvés) et l'API utilisée par web.py. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-
-  - [ ] Les trois musées actuels passent par le même contrat et renvoient largeur/hauteur quand elles sont connues
-  - [ ] Recherche et import existants (/discover, /import) inchangés pour l utilisateur
-  - [ ] Tests des adaptateurs sans réseau (réponses enregistrées)
 - **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — backlog
 
   Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -427,3 +416,58 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [ ] Ce qu'on sait du retour au mode Art, observations de Cimaise citées
   - [ ] Découpage en cartes art-frames et cimaise avec leurs fichiers
   - [ ] Livrable pilotage-tv.md publié sur la carte
+
+### Not in a lot
+
+- **Garder / Ne plus montrer une découverte par l'API** — backlog
+  - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
+
+  V1.1. Une fois « Ma sélection » et « Découvertes » séparées dans la bibliothèque (carte dont dépend celle-ci), exposer dans art_frames/api_web.py : GET /api/v1/artworks?kind=selection|discovery, POST /api/v1/artworks/<id>/keep (la découverte passe dans Ma sélection), POST /api/v1/artworks/<id>/hide (Ne plus montrer : effacée + liste noire), avec les mêmes méthodes que la galerie web. Dépend aussi de « Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API ». Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+
+  - [ ] kind=discovery liste les découvertes
+  - [ ] keep fait passer l'œuvre dans Ma sélection
+  - [ ] hide l'efface et l'empêche de revenir
+  - [ ] Mêmes effets que les boutons de la galerie web
+- **Basculer en mode Art sur une demande d'affichage explicite de l'API** — backlog
+  - after: Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme
+
+  Quand Cimaise est ouverte, Television.status() lit « allumée + mode Art éteint » = playing et publish()/select() ne font rien : un « Afficher » depuis la TV resterait sans effet. Ajouter artMode: true à POST /api/v1/show : envoyer l'image et la sélectionner sans l'afficher si la TV l'accepte en mode TV, puis un seul set_artmode(True) après relecture de l'état sur la même connexion (garde-fous de _art_mode_after_wake : jamais de touche, jamais depuis la veille ou un état inconnu), puis attendre la confirmation et sélectionner. Exception explicite à « on ne quitte pas un programme », seulement sur demande API (défaut false). Fichiers : art_frames/television.py (switch_to_art), art_frames/controller.py, art_frames/api_web.py, tests/test_api_art_mode.py. ATTEND l'observation sur la Frame de la carte cimaise « Observer sur la Frame le passage en mode Art avec cimaise ouverte » (docs/tv-status.md de cimaise) : si set_artmode n'y bascule pas, réduire la carte au repli « afficher au prochain passage en mode Art ». Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+
+  - [ ] Avec artMode: true et la TV en mode TV, un seul set_artmode est envoyé, jamais de touche
+  - [ ] Sans artMode, le comportement actuel (TV en mode TV = rien) est inchangé
+  - [ ] Une TV en veille ou à l'état inconnu ne reçoit aucune demande
+  - [ ] Le résultat de la tâche dit basculé, déjà en mode Art ou resté en mode TV
+  - [ ] Le comportement observé sur la Frame (carte cimaise) est cité dans la PR
+- **Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme** — backlog
+  - after: Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API
+
+  Aujourd'hui rien n'affiche une œuvre précise : artwork.todays prend toujours l'œuvre du jour (Library.choose). Ajouter une pause sur une œuvre : art_frames/rotation.py (Hold et Record portent un art_id), art_frames/artwork.py (compose avec l'œuvre imposée), art_frames/controller.py (show_artwork(art_id, until), comme show_app). Routes dans art_frames/api_web.py : POST /api/v1/show {tv, artwork|layout, hold: next-change|hour|resumed} → 202 {job} via la file existante (display_operation / Jobs) ; POST /api/v1/resume {tv} ; GET /api/v1/jobs/<id> (en file, en cours, affiché, refusé + motif). Comme show_app, ne réveille pas la TV et ne quitte pas un programme (la bascule en mode Art est la carte suivante). Tests : tests/test_api_show.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+
+  - [ ] POST /api/v1/show avec une œuvre l'affiche sur une TV en mode Art et pose la pause demandée
+  - [ ] POST /api/v1/show avec un écran fait comme « Show now »
+  - [ ] POST /api/v1/resume rend la main au programme (œuvre du jour)
+  - [ ] GET /api/v1/jobs/<id> dit si c'est affiché ou refusé, avec le motif (ex. quelqu'un regarde)
+  - [ ] La page web garde son comportement
+- **Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API** — backlog
+  - after: Ajouter des jetons d'appareil et le socle de l'API /api/v1
+
+  Routes de lecture dans art_frames/api_web.py : GET /api/v1/state?tv= (alimentation, mode Art, écran et œuvre affichés, pause en cours, œuvre du jour — à partir de Controller.rotation_status et du dernier statut, sans contacter la TV), GET /api/v1/artworks?cursor= (pages de 24 : id, titre, artiste, URL de vignette ; œuvres sélectionnées), GET /api/v1/artworks/<id>/tile.jpg (nouvelle variante 480×270 générée à la demande dans art_frames/library.py, Cache-Control immutable — choix de légèreté NON MESURÉ : cimaise pose que « la TV de 2019 est le goulot » (HANDOFF.md §2, docs/decisions.md) ; poids et décodage de 480×270 face à thumb 800×450 non mesurés, relever le poids des deux variantes sur quelques œuvres dans la PR), GET /api/v1/layouts (écrans installés, prêts = needs_setup faux). Documenter dans docs/api.md (nouveau). Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+
+  - [ ] GET /api/v1/state ne contacte jamais la TV et donne mode Art, affichage, pause et œuvre du jour
+  - [ ] GET /api/v1/artworks pagine par 24 avec URL de vignette
+  - [ ] tile.jpg fait 480×270 et est mis en cache immuable
+  - [ ] GET /api/v1/layouts liste les écrans installés et dit s'ils sont prêts
+  - [ ] docs/api.md décrit les routes et l'authentification
+- **Ajouter des jetons d'appareil et le socle de l'API /api/v1** — backlog
+
+  Ajouter des jetons d'appareil pour une API JSON, sans toucher aux pages. Nouveau blueprint art_frames/api_web.py (sur le modèle de sensor_web.py / server_web.py) monté sous /api/v1 ; contrôle Authorization: Bearer valable sur /api/v1 seulement (ni pages, ni réglages, ni Basic) ; pas de cookie donc exemption du CSRF pour /api/v1 dans before_request access() de art_frames/web.py ; échecs limités par le Throttle existant ; filtre lan_hosts conservé. Jetons gérés dans art_frames/auth.py : nom, empreinte SHA-256 seulement, créé le, dernière utilisation, révocation. Section « Appareils » dans la page Serveur (art_frames/server_web.py, templates/server.html) : créer (jeton montré une fois), révoquer. Pas de CORS. Écrit pour rester proposable à l'amont brianmuse/art-frames. Seule route de cette carte : GET /api/v1/ping (200 avec jeton valide). Tests : tests/test_device_tokens.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+
+  - [ ] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
+  - [ ] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
+  - [ ] Le jeton n'ouvre aucune page HTML ni route hors /api/v1
+  - [ ] Un POST /api/v1 avec jeton passe sans CSRF ; les formulaires gardent leur CSRF
+  - [ ] Les échecs répétés sont limités (429)
+- **Pilotage depuis la TV — API d'Art Frames (5 cartes)** — backlog
+
+  Cartes art-frames issues de l'étude du pilotage depuis la TV. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »). Ordre : AF1 → AF2 → AF3 → AF4 (AF4 attend l'observation C0 côté cimaise) ; AF5 en V1.1.
+
