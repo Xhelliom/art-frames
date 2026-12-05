@@ -83,7 +83,7 @@ def strip(page):
                                                                  html.unescape(part))]
 
 
-BASE_LAYER = "Artwork shows when no layout is scheduled."
+BASE_LAYER = "Outside scheduled layouts, the TV shows the daily artwork."
 
 
 STALE_TEXT = "This schedule changed after the page opened. Here is the latest version."
@@ -100,7 +100,7 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     _, configs, client = site
     plan(configs)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("All day", "Artwork")]
+    assert strip(page) == [("All day", "Daily artwork")]
     assert BASE_LAYER in page and "make them take turns.</span> Artwork shows the rest of the day." in page
     # No rest-of-the-time choice: Artwork is always the base layer.
     assert 'id="usually-shows"' not in page and "The rest of the time" not in page and "Over the day" not in page
@@ -126,11 +126,11 @@ def test_overlapping_blocks_take_turns_on_the_strip(site):
     _, configs, client = site
     plan(configs, [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("12:00–7:00 AM", "Artwork"), ("7:00–9:00 AM", "News"),
+    assert strip(page) == [("12:00–7:00 AM", "Daily artwork"), ("7:00–9:00 AM", "News"),
                            ("9:00–10:00 AM", "News + Photos take turns"), ("10:00 AM–12:00 PM", "Photos"),
-                           ("12:00 PM–12:00 AM", "Artwork")]
+                           ("12:00 PM–12:00 AM", "Daily artwork")]
     assert "Over the day" not in page and "they take turns every 5 min" in page
-    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: Artwork">', page)
+    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: Daily artwork">', page)
     # A lane for each app with blocks. Each block links to its edit form.
     assert re.search(r'<a class="block hue-\d" href="#block-0" data-left="29\.1667" data-width="12\.5" '
                      r'data-block="0" data-start="07:00" data-end="10:00"', page)
@@ -345,7 +345,8 @@ def test_schedule_with_no_app(tmp_path, monkeypatch):
     assert "Install a layout to choose what Frame 1 shows." in page and "How to install layouts" in page
     monkeypatch.setattr(apps, "supported", lambda: False)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "No layouts are installed, so Frame 1 shows the starter website." in html.unescape(page)
+    assert "No layouts are installed on Frame 1 yet. Add your first artwork" in html.unescape(page)
+    assert "starter website" not in page
     assert "How to install layouts" in page and "static profile" not in page
 
 
@@ -488,8 +489,9 @@ def test_household_cards_save_only_their_part(site):
     assert after.model_dump(exclude={"site"}) == before.model_dump(exclude={"site"})
     response = post(client, "/household/refresh", {"refresh": "nope"})
     assert response.status_code == 400 and configs.load().site.refresh_minutes == 30
-    response = post(client, "/household/artwork", {"order": "sequential", "change_at": "05:00", "sources": ["met"]})
+    response = post(client, "/household/artwork", {"order": "sequential", "change_at": "05:00"})
     assert response.status_code == 302
+    assert post(client, "/household/museums", {"sources": ["met"]}).status_code == 302
     art = configs.load().art
     assert (art.enabled, art.order, art.change_at, art.sources) == (False, "sequential", "05:00", ["met"])
     assert configs.load().site == after.site.model_copy(update={"refresh_minutes": 30})

@@ -91,7 +91,8 @@ def test_no_card_save_contacts_the_tv(site, monkeypatch):  # noqa: F811
             ("/tv/main/settings", {"tv_name": "Frame 1", "tv_ip": "192.168.1.50", "tv_mac": "AA:BB:CC:DD:EE:01"}),
             ("/household/timezone", {"timezone": "UTC"}),
             ("/household/refresh", {"refresh": "30"}),
-            ("/household/artwork", {"order": "shuffle", "change_at": "00:00", "sources": ["met"]}),
+            ("/household/artwork", {"order": "shuffle", "change_at": "00:00"}),
+            ("/household/museums", {"sources": ["met"]}),
             ("/household/website", {"path": "", "entry": "index.html", "data": "{}"}),
             ("/household/follow-shared", {"display": "nope"})):
         response = post(client, path, {"schedule_version": version(client), **data})
@@ -108,7 +109,7 @@ def test_follow_shared_links_a_tv_to_the_household_website(tmp_path):
     page = client.get("/household", headers=auth()).text
     assert "Den: every 5 min." in page and "Use household settings" in page
     page = client.get(f"/tv/{second}/schedule", headers=auth()).text
-    assert "Den uses its own website settings, so it refreshes every 5 min." in page
+    assert "Den uses its own website settings, so it is redrawn every 5 min." in page
     response = post(client, "/household/follow-shared", {"display": second})
     assert response.status_code == 302 and response.location.endswith("#website")
     assert next(item for item in displays.configs.load().displays if item.id == second).site is None

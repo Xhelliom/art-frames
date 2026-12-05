@@ -225,3 +225,6 @@
   <div class="preset-custom stack">{{ caller() }}</div>
 </fieldset>
 {% endmacro %}
+
+{# An empty library, or none of its works included: where to get some. #}
+{% macro find_art_note() %}{{ _('Add artwork from %(link)sFind art%(end)s.', link=('<a href="%s">' | safe) | format(url_for('discover')), end='</a>' | safe) }}{% endmacro %}

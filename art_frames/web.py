@@ -378,7 +378,7 @@ def day_timeline(day, available):
     """A day's timeline for schedule.html: a lane of blocks for each layout, and the strip of what the TV shows.
 
     `available` are the installed layouts. Lanes follow their order. Each layout keeps one tone (0-5) on every page.
-    Where no block is, or where every block's layout is missing, the strip shows Artwork. Neighbours that show
+    Where no block is, or where every block's layout is missing, the strip shows the daily artwork. Neighbours that show
     the same thing join into one segment.
     """
     names = {item.id: item.name for item in available}
@@ -409,7 +409,7 @@ def day_timeline(day, available):
         if kind == "turns":
             text = _("%(names)s take turns", names=" + ".join(shown))
         else:
-            text = names_text(shown) if ids else _("Artwork")
+            text = names_text(shown) if ids else _("Daily artwork")
         strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
                       "when": _("All day") if item["end"] - item["start"] == 1440 else
                       dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
@@ -701,7 +701,7 @@ def help_parts(text):
 REFRESH_PRESETS = (  # Household settings → Refresh: (value, label, minutes, line under it)
     ("often", lazy_gettext("Often"), 5, lazy_gettext("Every 5 min. For photos and clocks.")),
     ("normal", lazy_pgettext("refresh preset", "Normal"), 15, lazy_gettext("Every 15 min. Good for most layouts.")),
-    ("calm", lazy_gettext("Calm"), 60, lazy_gettext("Every hour. For art and dashboards that change slowly.")),
+    ("calm", lazy_gettext("Calm"), 60, lazy_gettext("Every hour. For dashboards that change slowly.")),
 )
 
 
@@ -1525,6 +1525,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         values.pop("tv", None)
         return redirect(url_for(endpoint, **values), code)
 
+    def included_artworks():
+        """How many works of Your artwork take part in the daily artwork. Every TV draws from them."""
+        return sum(bool(item["selected"]) for item in library.all())
+
+    def has_artwork():
+        return included_artworks() > 0
+
     def setup_checklist(available):
         """Home's first-run checklist for the first TV, or None once dismissed or a day after it was done."""
         if library.state(CHECKLIST_DISMISSED):
@@ -1551,6 +1558,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             {"label": _("Pair %(name)s", name=tv), "done": setup_paired(cfg), "href": url_for("tv_setup")},
             {"label": _("Set your timezone"), "done": shared.timezone != "UTC" or bool(library.state(TIMEZONE_OK)),
              "href": url_for("household", _anchor="timezone"), "timezone": True},
+            {"label": _("Add your first artwork"), "done": has_artwork(), "href": url_for("discover")},
         ]
         if usable:
             steps.append({"label": _("Choose when layouts show on %(tv)s", tv=tv), "done": chose, "href": url_for("tv_plans")})
@@ -1580,7 +1588,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return moved("tv_overview")
         available = apps.installed()  # each tile leaves them out for a TV with a custom website folder
         return render_template("home.html", home=True, tiles=[tile(item["id"], available) for item in displays.items()],
-                               checklist=None if demo else setup_checklist(available))
+                               checklist=None if demo else setup_checklist(available), no_artwork=not has_artwork())
 
     @app.post("/home/checklist/dismiss")
     def dismiss_checklist():
@@ -1648,6 +1656,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         stored picture since), "changed" (Check TV found a picture Art Frames did not send) or
         "unconfirmed". "app" names what the TV shows; "sent_app" the layout of the sent picture.
         None when Art Frames has not sent a picture to this TV, or its record is unreadable.
+        "title" and "label" name what the TV shows in a page's words (showing), and "since" says from when,
+        only for a picture the TV confirmed.
         """
         state, device = screen.library.state, cfg.tv.identity
         upload = state("last_upload") or {}
@@ -1663,7 +1673,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         name = made_by.name if made_by else ""
         result = {"revision": upload.get("image_sha256", ""), "app": name, "sent_app": name,
                   "sent": ago(sent_at, now), "state": "unconfirmed", "note": _("Not confirmed by the TV yet."),
-                  "tv_revision": "", "switched": "", "app_id": "", "app_revision": ""}
+                  "tv_revision": "", "switched": "", "app_id": "", "app_revision": "", "since": ""}
 
         def switched():
             note = (_("The TV now shows %(app)s's stored picture.", app=current.name) if current
@@ -1692,10 +1702,36 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             switched()
         elif shown_at and shown_at >= sent_at:
             if shown.get("image_sha256") == upload.get("image_sha256"):
-                result.update(state="confirmed", note=_("Confirmed by the TV."))
+                result.update(state="confirmed", note=_("Confirmed by the TV."),
+                              since=day_and_time(sent_at.astimezone(now.tzinfo), day=sent_at.astimezone(now.tzinfo).date() != now.date()))
             else:
                 switched()
+        shown_app = current if result["state"] == "switched" else made_by if result["state"] != "changed" else None
+        result["title"], result["label"] = showing(screen, cfg, now, shown_app, result["app"], status)
+        result["artwork"] = shown_app is not None and shown_app.id == apps.ARTWORK.id
         return result
+
+    def showing(screen, cfg, now, shown_app, name, status):
+        """What is on the TV, as (name, line): the daily artwork with its piece and next change, or a layout
+        with how often it is redrawn. Any other picture keeps `name`.
+
+        The piece is named only when the TV's picture is the artwork of now, never an earlier period's.
+        """
+        if shown_app is None:
+            return name, name
+        if shown_app.id != apps.ARTWORK.id:
+            minutes_between = cfg.site.refresh_minutes
+            return name, _("%(name)s (redrawn %(every)s)", name=name, every=every(minutes_between * 60))
+        title = line = _("Daily artwork")
+        piece = artwork.todays(cfg, screen.library, now)
+        if piece is None:  # a plain frame: the page's artwork hint says why
+            return title, line
+        record = (rotation.Rotation(screen.library, cfg.tv.identity).images().get(shown_app.id) or {}
+                  if status and status.rotate else {})
+        delivered = record.get("key") or screen.library.state("display_key:" + cfg.tv.identity)
+        if delivered == artwork.revision(cfg, screen.library, now):
+            line = _("Daily artwork: %(piece)s", piece=", ".join(filter(None, (piece["title"], piece["artist"]))))
+        return title, line + " · " + _("changes at %(time)s", time=clock(site.next_art_change(cfg, now)))
 
     # Why the schedule does not switch layouts now (Rotation.status "paused"), in plain words.
     PAUSED = {
@@ -3071,7 +3107,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             # The turns line shows only where layouts take turns: blocks that overlap.
             show_turns=shares_time(week),
             own_days=[day for day in range(7) if week.custom(day)],
-            artwork=artwork_note(cfg, library, now),
+            artwork=artwork_note(cfg, library, now), every=every,
+            art_seconds=0 if cfg.art.change_every == "day" else int(cfg.art.change_every.removesuffix("h")) * 3600,
             apps_supported=apps.supported(), own_site=own_site(g.screen.id) is not None,
             custom_site=bool(cfg.site.path),
         ), code
@@ -3535,7 +3572,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "language": {"language": shared.language},
             "refresh": {"refresh": shared.site.refresh_minutes},
             "artwork": {"enabled": shared.art.enabled, "order": shared.art.order, "change_at": shared.art.change_at,
-                        "change_every": shared.art.change_every, "sources": list(shared.art.sources), "supply": "art" in shared.site.providers},
+                        "change_every": shared.art.change_every, "supply": "art" in shared.site.providers},
+            "museum-sources": {"sources": list(shared.art.sources)},
             "website": {"path": shared.site.path, "entry": shared.site.entry,
                         "ready_selector": shared.site.ready_selector, "data": json.dumps(shared.site.data, indent=2)},
         }
@@ -3545,7 +3583,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 cards[edit["card"]] = edit["values"]
             errors[edit["card"]] = edit["error"]
         return render_template("household.html", cards=cards, errors=errors, own_site=own, shared=shared,
-                               household_apps=installed,
+                               household_apps=installed, included=included_artworks(),
                                timezone_ok=bool(displays.get("main").library.state(TIMEZONE_OK))), code
 
     @app.get("/household")
@@ -3587,14 +3625,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def save_artwork():
         form = request.form
         values = {"enabled": "enabled" in form, "order": form.get("order", "shuffle"),
-                  "change_at": form.get("change_at", ""), "sources": form.getlist("sources"),
+                  "change_at": form.get("change_at", ""),
                   "supply": "supply" in form,
                   # A page drawn before this setting existed posts no period: keep the saved one.
                   "change_every": form.get("change_every", displays.configs.load().art.change_every)}
 
         def change(raw):
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
-                              change_every=values["change_every"], sources=values["sources"])
+                              change_every=values["change_every"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():
@@ -3604,6 +3642,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             time = clock(site.next_art_change(cfg, datetime.now(ZoneInfo(cfg.timezone))))
             return _("Saved. The next artwork comes at %(time)s.", time=time)
         return save_household("artwork", values, change, message=message)
+
+    @app.post("/household/museums")
+    def save_museums():
+        """Which museums Find art searches."""
+        values = {"sources": request.form.getlist("sources")}
+        return save_household("museum-sources", values, lambda raw: raw["art"].update(sources=values["sources"]))
 
     @app.post("/household/website")
     def save_website():

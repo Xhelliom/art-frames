@@ -333,10 +333,6 @@ msgid "Once a day"
 msgstr "Une fois par jour"
 
 #: art_frames/templates/household.html
-msgid "New day starts at"
-msgstr "La nouvelle journée commence à"
-
-#: art_frames/templates/household.html
 msgid "Changes during the day are counted from this time."
 msgstr "Les changements dans la journée sont comptés à partir de cette heure."
 
@@ -461,11 +457,6 @@ msgid "Change the website"
 msgstr "Changer de site web"
 
 #: art_frames/templates/schedule.html
-#, python-format
-msgid "No layouts are installed, so %(name)s shows the starter website."
-msgstr "Aucun écran n’est installé : %(name)s affiche le site de démarrage."
-
-#: art_frames/templates/schedule.html
 msgid "How to install layouts ↗"
 msgstr "Comment installer des écrans ↗"
 
@@ -503,10 +494,6 @@ msgstr "A son propre planning"
 #, python-format
 msgid "Timeline of %(day)s"
 msgstr "Frise : %(day)s"
-
-#: art_frames/templates/schedule.html
-msgid "Artwork shows when no layout is scheduled."
-msgstr "Les œuvres s’affichent quand aucun écran n’est prévu."
 
 #: art_frames/templates/schedule.html
 msgid "No artwork is included yet."
@@ -600,7 +587,7 @@ msgstr "Après %(end)s, le téléviseur s’éteint 5 min après que la pièce s
 #: art_frames/templates/schedule.html
 #, python-format
 msgid "Where two or more layouts share a time, they take turns every %(duration)s."
-msgstr "Quand plusieurs écrans partagent un horaire, ils alternent à intervalle de %(duration)s."
+msgstr "Quand plusieurs vues partagent un créneau, elles alternent à intervalle de %(duration)s."
 
 #: art_frames/templates/schedule.html
 #, python-format
@@ -709,20 +696,42 @@ msgid "The TV shows the next layout's last picture. It does not refresh it."
 msgstr "Le téléviseur affiche la dernière image de l’écran suivant. Il ne l’actualise pas."
 
 #: art_frames/templates/schedule.html
-#, python-format
-msgid "%(name)s uses its own website settings, so it refreshes every %(duration)s."
-msgstr "%(name)s a ses propres réglages de site web : actualisation à intervalle de %(duration)s."
-
-#: art_frames/templates/schedule.html
 msgid "Use household settings"
 msgstr "Utiliser les réglages du foyer"
-
-#: art_frames/templates/schedule.html
-#, python-format
-msgid "Each layout refreshes every %(duration)s."
-msgstr "Chaque écran s’actualise à intervalle de %(duration)s."
 
 #: art_frames/templates/schedule.html
 msgid "Change it in Household settings"
 msgstr "Modifier dans les réglages du foyer"
 
+#: art_frames/templates/schedule.html
+msgid "What changes, and when"
+msgstr "Ce qui change, et quand"
+
+#: art_frames/templates/schedule.html
+msgid "Outside scheduled layouts, the TV shows the daily artwork."
+msgstr "Hors des vues prévues, la TV montre l’œuvre du jour."
+
+#: art_frames/templates/schedule.html
+#, python-format
+msgid "%(name)s uses its own website settings, so it is redrawn %(every)s. This does not change the daily artwork."
+msgstr "%(name)s a ses propres réglages de site web : l’image est redessinée %(every)s. Cela ne change pas l’œuvre du jour."
+
+#: art_frames/templates/schedule.html
+#, python-format
+msgid "Each layout is redrawn %(every)s. This does not change the daily artwork."
+msgstr "Chaque vue est redessinée %(every)s. Cela ne change pas l’œuvre du jour."
+
+#: art_frames/templates/schedule.html
+#, python-format
+msgid "The daily artwork changes at %(time)s."
+msgstr "L’œuvre du jour change à %(time)s."
+
+#: art_frames/templates/schedule.html
+#, python-format
+msgid "The daily artwork changes %(every)s, counted from %(time)s."
+msgstr "L’œuvre du jour change %(every)s, à compter de %(time)s."
+
+#: art_frames/templates/schedule.html
+#, python-format
+msgid "No layouts are installed on %(name)s yet. Add your first artwork, and install layouts to also show weather or news."
+msgstr "Aucune vue n’est encore installée sur %(name)s. Ajoutez vos premières œuvres, et installez des vues pour afficher aussi la météo ou les infos."

@@ -1512,14 +1512,6 @@ msgid "Search artist names only"
 msgstr "Chercher seulement les noms d’artistes"
 
 #: art_frames/templates/discover.html
-msgid "More collections are available."
-msgstr "D’autres collections sont disponibles."
-
-#: art_frames/templates/discover.html
-msgid "Turn on more museums in Household settings"
-msgstr "Activer d’autres musées dans les réglages du foyer"
-
-#: art_frames/templates/discover.html
 msgid "Collection temporarily unavailable."
 msgstr "Collection momentanément indisponible."
 
@@ -2307,3 +2299,48 @@ msgctxt "js"
 msgid "The search could not be completed. Refresh this page and try again."
 msgstr "La recherche n’a pas pu aboutir. Rechargez cette page, puis réessayez."
 
+#: art_frames/web.py
+msgid "Add your first artwork"
+msgstr "Ajoutez vos premières œuvres"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s (redrawn %(every)s)"
+msgstr "%(name)s (redessinée %(every)s)"
+
+#: art_frames/web.py
+#, python-format
+msgid "Daily artwork: %(piece)s"
+msgstr "Œuvre du jour : %(piece)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "changes at %(time)s"
+msgstr "change à %(time)s"
+
+#: art_frames/templates/home.html
+#, python-format
+msgid "on screen since %(time)s"
+msgstr "affiché depuis %(time)s"
+
+#: art_frames/templates/screen.html
+#, python-format
+msgid "On screen since %(time)s"
+msgstr "Affiché depuis %(time)s"
+
+#: art_frames/templates/discover.html
+msgctxt "before a link"
+msgid "More museums are available:"
+msgstr "D’autres musées sont disponibles :"
+
+#: art_frames/templates/discover.html
+msgid "turn them on"
+msgstr "les activer"
+
+#: art_frames/templates/setup.html
+msgid "Next, add your first artwork. Install layouts to also show weather or news."
+msgstr "Ajoutez maintenant vos premières œuvres. Installez des vues pour afficher aussi la météo ou les infos."
+
+#: art_frames/templates/screen.html
+msgid "Showing the daily artwork"
+msgstr "Affiche l’œuvre du jour"
