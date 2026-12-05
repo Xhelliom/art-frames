@@ -1019,6 +1019,10 @@ main a.app-chip { color: var(--foreground); }
 .picture-tests > section + section { margin-top: var(--space-5); }
 
 .page-tabs { margin: calc(-1 * var(--space-2)) 0 var(--space-6); }
+.library-tabs { display: flex; width: fit-content; margin-bottom: var(--space-3); }
+.discovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.discovery-actions form { margin: 0; }
+.discovery-actions .confirm-delete { margin: 0; padding: 0; border: 0; }
 
 .banner { display: flex; align-items: center; gap: var(--space-3); }
 .banner > .icon { flex-shrink: 0; color: var(--accent); }

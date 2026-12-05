@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import uuid
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from flask_babel import gettext as _
@@ -21,6 +22,9 @@ Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
 MAX_SIDE = 7680  # a stored original is reduced to this on its long side
 TILE_SIZE = (480, 270)  # the small picture of the JSON API (api_web.py)
+VARIANTS = ("original", "display", "thumb", "plain", "tile")  # every image file of one artwork
+KEEP_DISCOVERY = timedelta(days=30)  # a discovery not kept is removed this long after it was shown
+SHOWN_FORMAT = "%Y-%m-%d %H:%M:%S"  # UTC, as SQLite writes CURRENT_TIMESTAMP
 
 
 def _art_geometry(size, fit, zoom, border):
@@ -73,6 +77,8 @@ class Library:
                     mat_width REAL NOT NULL DEFAULT 0.0,
                     mat_color TEXT NOT NULL DEFAULT '#e9e2d7',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    kind TEXT NOT NULL DEFAULT 'selection' CHECK(kind IN ('selection', 'discovery')),
+                    search_id TEXT, shown_at TEXT,
                     UNIQUE(source, source_id)
                 );
                 CREATE TABLE IF NOT EXISTS art_days (
@@ -82,6 +88,9 @@ class Library:
                     display_id TEXT NOT NULL, day TEXT NOT NULL,
                     artwork_id TEXT NOT NULL REFERENCES artwork(id),
                     PRIMARY KEY(display_id, day)
+                );
+                CREATE TABLE IF NOT EXISTS blacklist(
+                    source TEXT NOT NULL, source_id TEXT NOT NULL, PRIMARY KEY(source, source_id)
                 );
                 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
@@ -96,6 +105,13 @@ class Library:
                 db.execute("ALTER TABLE artwork ADD COLUMN mat_width REAL NOT NULL DEFAULT 0.0")
             if "mat_color" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN mat_color TEXT NOT NULL DEFAULT '#e9e2d7'")
+            if "kind" not in columns:  # every artwork saved before discoveries is the owner's selection
+                db.execute("ALTER TABLE artwork ADD COLUMN kind TEXT NOT NULL DEFAULT 'selection' "
+                           "CHECK(kind IN ('selection', 'discovery'))")
+            if "search_id" not in columns:
+                db.execute("ALTER TABLE artwork ADD COLUMN search_id TEXT")
+            if "shown_at" not in columns:
+                db.execute("ALTER TABLE artwork ADD COLUMN shown_at TEXT")
         self.path.chmod(0o600)
 
     @contextmanager
@@ -119,7 +135,7 @@ class Library:
     def path_for(self, art_id: str, variant="display") -> Path:
         # Never interpolate arbitrary browser paths into filesystem operations.
         normalized = str(uuid.UUID(art_id))
-        if normalized != art_id or variant not in {"original", "display", "thumb", "plain", "tile"}:
+        if normalized != art_id or variant not in VARIANTS:
             raise ValueError("Invalid artwork path")
         return self.images / f"{art_id}-{variant}.jpg"
 
@@ -134,6 +150,8 @@ class Library:
         source_id: str | None = None,
         source_url="",
         rights="User supplied",
+        kind="selection",
+        search_id: str | None = None,
     ) -> str:
         if not title.strip() or len(title) > 300 or len(artist) > 300:
             raise ValueError(_("Give the artwork a title up to 300 characters"))
@@ -143,6 +161,8 @@ class Library:
                 "SELECT id FROM artwork WHERE source=? AND source_id=?", (source, source_id)
             ).fetchone()
             if existing:
+                if kind == "selection":  # chosen by hand: a discovery of the same work is now kept
+                    db.execute("UPDATE artwork SET kind='selection' WHERE id=? AND kind!='selection'", (existing[0],))
                 return existing[0]
         with Image.open(io.BytesIO(data)) as raw:
             if raw.format not in {"JPEG", "PNG", "WEBP"}:
@@ -159,9 +179,9 @@ class Library:
         try:
             with self.connection() as db:
                 db.execute(
-                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights)
-                              VALUES (?,?,?,?,?,?,?,?)""",
-                    (art_id, title.strip(), artist, year, source, source_id, source_url, rights),
+                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights,kind,search_id)
+                              VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                    (art_id, title.strip(), artist, year, source, source_id, source_url, rights, kind, search_id),
                 )
         except Exception:
             for variant in ("original", "display", "thumb", "plain"):
@@ -209,6 +229,64 @@ class Library:
             display.save(output, "JPEG", quality=90)
             private_write(path, output.getvalue())
         return path.read_bytes()
+
+    def keep(self, art_id):
+        """Move a discovery to the owner's selection. An unknown artwork raises ValueError."""
+        with self.connection() as db:
+            if not db.execute("UPDATE artwork SET kind='selection' WHERE id=?", (art_id,)).rowcount:
+                raise ValueError(_("Artwork was not found"))
+
+    def mark_shown(self, art_id, now=None):
+        """Record when a TV last showed this artwork. purge() counts from there."""
+        with self.connection() as db:
+            self._mark_shown(db, art_id, now)
+
+    @staticmethod
+    def _mark_shown(db, art_id, now=None):
+        shown = (now or datetime.now(UTC)).astimezone(UTC).strftime(SHOWN_FORMAT)
+        db.execute("UPDATE artwork SET shown_at=? WHERE id=?", (shown, art_id))
+
+    def delete(self, art_id):
+        """Remove an artwork: its row, its image files and the days it was chosen for."""
+        if not self._delete(art_id):
+            raise ValueError(_("Artwork was not found"))
+
+    def reject(self, art_id):
+        """Never show again: delete a discovery and blacklist its source. A kept artwork raises ValueError."""
+        if not self._delete(art_id, "kind='discovery'", blacklist=True):
+            raise ValueError(_("Artwork was not found"))
+
+    def purge(self, now=None):
+        """Delete the discoveries last shown more than KEEP_DISCOVERY ago. Returns their IDs."""
+        cutoff = ((now or datetime.now(UTC)) - KEEP_DISCOVERY).astimezone(UTC).strftime(SHOWN_FORMAT)
+        expired = "kind='discovery' AND shown_at<?"
+        with self.connection() as db:
+            found = [row[0] for row in db.execute(f"SELECT id FROM artwork WHERE {expired} ORDER BY shown_at,id", (cutoff,))]
+        # _delete checks again: the owner can keep a discovery meanwhile.
+        return [art_id for art_id in found if self._delete(art_id, expired, (cutoff,))]
+
+    def _delete(self, art_id, condition="1", args=(), *, blacklist=False):
+        with self.presentation_lock, self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            art = db.execute(f"SELECT * FROM artwork WHERE id=? AND {condition}", (art_id, *args)).fetchone()
+            if art is None:
+                return False
+            if blacklist:
+                db.execute("INSERT OR IGNORE INTO blacklist(source,source_id) VALUES (?,?)", (art["source"], art["source_id"]))
+            for table in ("art_days", "display_art_days"):
+                db.execute(f"DELETE FROM {table} WHERE artwork_id=?", (art_id,))
+            db.execute("DELETE FROM state WHERE key=?", ("art_revision:" + art_id,))
+            db.execute("DELETE FROM artwork WHERE id=?", (art_id,))
+            # Before the commit: a file that cannot be removed keeps the row, so a later call tries again.
+            for variant in VARIANTS:
+                self.path_for(art_id, variant).unlink(missing_ok=True)
+            return True
+
+    def is_blacklisted(self, source, source_id):
+        """True after "Never show again". Every automatic search must skip such a work."""
+        with self.connection() as db:
+            query = "SELECT 1 FROM blacklist WHERE source=? AND source_id=?"
+            return db.execute(query, (source, str(source_id))).fetchone() is not None
 
     def revision(self, art_id):
         """How many times the framing was saved. It changes whenever the artwork's pictures can change."""
@@ -347,6 +425,8 @@ class Library:
                 pool = [row for row in pool if row["id"] != previous[0]]
             picked = secrets.choice(pool) if order == "shuffle" else pool[0]
             cycle.append(picked["id"])
+            if picked["kind"] == "discovery":
+                self._mark_shown(db, picked["id"])
             db.execute(
                 "INSERT INTO state(key,value) VALUES ('art_cycle',?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",

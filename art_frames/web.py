@@ -10,6 +10,7 @@ import json
 import re
 import secrets
 import socket
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -2502,7 +2503,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/gallery")
     def gallery():
-        return render_template("gallery.html", artworks=library.all(), holds=artwork_holds())
+        view = "discovery" if request.args.get("view") == "discoveries" else "selection"
+        everything = library.all()
+        return render_template("gallery.html", view=view, holds=artwork_holds(),
+                               artworks=[art for art in everything if art["kind"] == view],
+                               counts=Counter(art["kind"] for art in everything))
 
     @app.post("/upload")
     def upload():
@@ -2549,6 +2554,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 return {"status": "failed", "message": _("Your changes could not be saved. Try again.")}, 500
             return {"status": "saved"}
         return operation(save)
+
+    def discovery_action(fn):
+        text, category = saved(fn, request.endpoint)
+        flash(str(text), category)
+        return redirect(url_for("gallery", view="discoveries"))
+
+    @app.post("/artwork/<art_id>/keep")
+    def keep_artwork(art_id):
+        return discovery_action(lambda: library.keep(art_id))
+
+    @app.post("/artwork/<art_id>/reject")
+    def reject_artwork(art_id):
+        return discovery_action(lambda: library.reject(art_id))
 
     @app.get("/discover/thumbnail/<source>/<int:object_id>")
     def discover_thumbnail(source, object_id):
