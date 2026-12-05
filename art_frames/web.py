@@ -2465,19 +2465,32 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         source = request.args.get("source", next(iter(cfg.art.sources), "met"))
         query = request.args.get("q", "").strip()[:120]
         artist = request.args.get("artist") == "1"
+        # The household's filters, unless this search chose its own: then they stay in the address.
+        chosen = "filtered" in request.args
+        excluded = {
+            kind: [c for c in providers.CATEGORIES
+                   if c in (request.args.getlist(f"hide_{kind}") if chosen else getattr(cfg.art, f"exclude_{kind}"))]
+            for kind in providers.WORK_TYPES
+        }
+        reveal = request.args.get("reveal") == "1"
+        filters = {"filtered": "1", **{f"hide_{kind}": values for kind, values in excluded.items()}} if chosen else {}
+        if reveal:
+            filters["reveal"] = "1"
         try:
             page = max(1, min(100, int(request.args.get("page", "1"))))
         except ValueError:
             abort(400)
         results = []
         has_more = False
+        hidden = 0
         unavailable = ""
         if source not in cfg.art.sources:
             abort(400, _("That museum is not enabled"))
         if query:
             try:
-                found = providers.search(source, query, page, artist=artist)
-                results, has_more = found.items, found.has_more
+                content = providers.ContentFilter(**{kind: frozenset(values) for kind, values in excluded.items()})
+                found = providers.search(source, query, page, artist=artist, content=content, reveal=reveal)
+                results, has_more, hidden = found.items, found.has_more, found.hidden
             except providers.nga.IndexNotReady:
                 unavailable = "The list of works is still downloading. Try again in a few minutes."
             except FetchError as error:
@@ -2500,6 +2513,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             collection_url=providers.COLLECTIONS[source],
             more_collections=any(key not in cfg.art.sources for key in providers.PROVIDERS),
             has_more=has_more,
+            hidden=hidden,
+            excluded=excluded,
+            reveal=reveal,
+            filters=filters,
         )
 
     @app.post("/import")
@@ -3512,7 +3529,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "language": {"language": shared.language},
             "refresh": {"refresh": shared.site.refresh_minutes},
             "artwork": {"enabled": shared.art.enabled, "order": shared.art.order, "change_at": shared.art.change_at,
-                        "sources": list(shared.art.sources), "supply": "art" in shared.site.providers},
+                        "sources": list(shared.art.sources), "supply": "art" in shared.site.providers,
+                        "exclude_painting": list(shared.art.exclude_painting),
+                        "exclude_photograph": list(shared.art.exclude_photograph)},
             "website": {"path": shared.site.path, "entry": shared.site.entry,
                         "ready_selector": shared.site.ready_selector, "data": json.dumps(shared.site.data, indent=2)},
         }
@@ -3565,10 +3584,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         values = {"enabled": "enabled" in form, "order": form.get("order", "shuffle"),
                   "change_at": form.get("change_at", ""), "sources": form.getlist("sources"),
                   "supply": "supply" in form}
+        saved = displays.configs.load().art
+        for key in ("exclude_painting", "exclude_photograph"):
+            values[key] = form.getlist(key) if "content_shown" in form else list(getattr(saved, key))
 
         def change(raw):
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
-                              sources=values["sources"])
+                              sources=values["sources"], exclude_painting=values["exclude_painting"],
+                              exclude_photograph=values["exclude_photograph"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():

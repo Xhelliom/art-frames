@@ -81,6 +81,7 @@ def test_candidates_follow_the_contract_with_sizes_from_info_json(monkeypatch):
         "artist": "Rembrandt van Rijn",
         "year": "1642",
         "work_type": "painting",
+        "subjects": [],
         "license": "PD",
         "rights": "Public domain · Rijksmuseum",
         "source_url": uri(NIGHT_WATCH),

@@ -7,6 +7,9 @@ checks the others on the candidates), OFFERS_4K (False: its images never pass th
 and ``artwork(object_id)``.
 
 Only public-domain and CC0 works are candidates, and no adapter needs an API key.
+Searches and automatic imports pass candidates through the content filter (see content): a candidate without
+subjects is left out there, as is one whose type, size or licence is unknown.
+
 A candidate is a dict: source, source_id, title, artist, year, work_type (one of WORK_TYPES, or None for anything
 else), license (one of LICENSES), rights, source_url, image, thumb, width, height, subjects. Subjects are the
 source's keywords and subject terms, as a list of strings, for the content filter: empty when the source gives none.
@@ -28,6 +31,22 @@ LICENSES = frozenset({"CC0", "PD"})
 WORK_TYPES = ("painting", "photograph")
 UHD = (3840, 2160)
 MAX_UPSCALE = 1.05
+CATEGORIES = ("nudity", "violence")  # of sensitive content
+
+
+@dataclass(frozen=True)
+class ContentFilter:
+    """The categories left out, chosen separately for paintings and photographs."""
+
+    painting: frozenset = frozenset({"nudity"})
+    photograph: frozenset = frozenset(CATEGORIES)
+
+    def excluded(self, work_type):
+        """Those of a work of this type; of any other or unknown type, those of both."""
+        return getattr(self, work_type) if work_type in WORK_TYPES else self.painting | self.photograph
+
+
+STRICT = ContentFilter()  # the default everywhere
 
 
 @dataclass(frozen=True)
@@ -40,6 +59,7 @@ class Criteria:
     orientation: str | None = None  # "landscape" or "portrait"
     sizes: bool = False  # find width and height even when that costs extra requests
     uhd: bool = False  # only works that pass covers_4k() are wanted; implies sizes
+    content: ContentFilter = STRICT  # applied by the caller, never by an adapter
 
     def __post_init__(self):
         if self.work_type is not None and self.work_type not in WORK_TYPES:

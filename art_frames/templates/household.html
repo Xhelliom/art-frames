@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from '_ui.html' import icon, page_header, card_notes, timezone_field, settings_card, fold_card, duration_select, preset_group with context %}
+{% from '_content.html' import content_choices %}
 {% block title %}Household settings{% endblock %}
 {% set crumbs = [('Household settings', none)] %}
 {# Each TV that keeps its own website settings, with a button that makes it use the household's again. #}
@@ -39,6 +40,8 @@
   <label class="check"><input type="checkbox" class="switch" name="enabled" {% if cards.artwork.enabled %}checked{% endif %}>{{ 'Show daily artwork on your TVs' if household_apps else 'Pick a new artwork each day' }}</label>
   <div class="form-grid"><label>Order<select name="order"><option value="shuffle" {% if cards.artwork.order == 'shuffle' %}selected{% endif %}>Shuffle</option><option value="sequential" {% if cards.artwork.order == 'sequential' %}selected{% endif %}>In order</option></select></label><label>New day starts at<input type="time" name="change_at" value="{{ cards.artwork.change_at }}" required></label></div>
   <details id="museum-sources" {% if errors.get('artwork') %}open{% endif %}><summary>Museums for Find art</summary>{% for key, label in providers.items() %}<label class="check"><input type="checkbox" name="sources" value="{{ key }}" {% if key in cards.artwork.sources %}checked{% endif %}>{{ label }}</label>{% endfor %}</details>
+  <input type="hidden" name="content_shown" value="1">
+  <details id="content-filters" {% if errors.get('artwork') %}open{% endif %}><summary>{{ _('Content filters') }}</summary><p class="small">{{ _('Checked categories are left out of searches. Works whose content, type, size or licence is uncertain are always left out.') }}</p>{{ content_choices('exclude', {'painting': cards.artwork.exclude_painting, 'photograph': cards.artwork.exclude_photograph}) }}</details>
   {% endif %}
 {% endcall %}
 

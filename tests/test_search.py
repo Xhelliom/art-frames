@@ -21,6 +21,8 @@ def work(source, number, **fields):
         "work_type": "painting",
         "width": 4000,
         "height": 2500,
+        "license": "CC0",
+        "subjects": ["landscapes"],
     }
     return item | fields
 
@@ -187,8 +189,8 @@ def test_criteria_the_api_does_not_filter_are_checked_afterwards(criteria, name,
     page = [work("a", 1, title="Kept", **good), work("a", 2, **rejected)]
     results = Searcher({"a": Fake(page)}).search(criteria, ["a"])
     assert ids(results) == ["a:1"]
-    # An adapter that declares the criterion is trusted.
-    trusted = Searcher({"a": Fake(page, filters=[name])}).search(criteria, ["a"])
+    # An adapter that declares the criterion is trusted. Shown despite doubts: an unknown size or type is one.
+    trusted = Searcher({"a": Fake(page, filters=[name])}).search(criteria, ["a"], reveal=True)
     assert ids(trusted) == ["a:1", "a:2"]
 
 

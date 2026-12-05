@@ -55,6 +55,14 @@ LICENCE_DOUBT = re.compile(
     r"^(CC[ -]BY|GFDL)|deletion requests|disputed|licen[cs]e review|copyright violation", re.IGNORECASE
 )
 PAINTING = re.compile(r"\bpaintings\b", re.IGNORECASE)  # topic categories use the plural
+# Categories that say what a painting shows. Without one, its content is unknown.
+DEPICTS = re.compile(
+    r"\b(paintings|portraits) of\b|\b(in|on) art\b|\bin (history )?paintings\b"
+    r"|\b(landscape|portrait|still[ -]life|marine|genre|history|religious|animal|flower|nude|battle|mytholog\w*)"
+    r" paintings\b|^(landscapes|portraits|still lifes|seascapes) (in|by|of)\b",
+    re.IGNORECASE,
+)
+LICENCE_MARK = re.compile(r"^(CC-|PD[ -])")
 OWN_WORK = re.compile(r"\bown (work|photo\w*)|self[ -]photographed", re.IGNORECASE)
 # Quality marks, best first: Commons or Wikipedia featured pictures, quality or valued images, then
 # the Google Art Project scans.
@@ -162,6 +170,12 @@ def _rank(page):
     return len(MARKS)
 
 
+def _subjects(categories):
+    if not any(DEPICTS.search(text) for text in categories):
+        return []
+    return [text for text in categories if not LICENCE_MARK.match(text)]
+
+
 def _candidate(page):
     info = page["imageinfo"][0]
     meta = _metadata(page)
@@ -191,6 +205,7 @@ def _candidate(page):
         "artist": _plain(meta.get("Artist", "")) or "Unknown artist",
         "year": _plain(meta.get("DateTimeOriginal", "")),
         "work_type": "painting",
+        "subjects": _subjects(categories),
         "image": _image(info, rendering),
         "thumb": rendering.replace(f"/{RENDERING}px-", f"/{THUMBNAIL}px-"),
         "source_url": _url(info["descriptionurl"], {"commons.wikimedia.org"}),
