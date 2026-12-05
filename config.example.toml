@@ -2,6 +2,7 @@
 # Browser changes are saved in data/settings.json and override this entire snapshot.
 # Timezone names: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
 timezone = "UTC"
+language = "auto" # The web pages: "auto" (follow the browser), "en" or "fr".
 [site]
 path = "" # Bundled Astro build; or a relative folder under the sites mount.
 entry = "index.html"
@@ -19,7 +20,7 @@ grace_minutes = 5 # One event per day, only in this window. No late catch-up wak
 enabled = true
 order = "shuffle" # shuffle or sequential
 change_at = "00:00" # Daily selection boundary; never requests a screen wake.
-sources = ["cleveland", "met", "artic"]
+sources = ["cleveland", "met", "artic"] # Add "nga" for the National Gallery of Art: a weekly download of about 175 MB. Also available: "rijks" (Rijksmuseum), "commons" (Wikimedia Commons), "nasa" (NASA photographs) and "getty" (J. Paul Getty Museum paintings).
 
 [tv]
 ip = "" # Private LAN address, e.g. 192.168.1.50

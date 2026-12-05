@@ -1185,6 +1185,9 @@ main a.app-chip { color: var(--foreground); }
 .server-signout { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media (max-width: 640px) { .address-card { flex-direction: column; align-items: flex-start; } }
 .error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-4); }
+.device-token { margin-bottom: var(--space-4); }
+.device-token .copy-command code { min-width: 0; overflow-wrap: anywhere; user-select: all; }
+.device-list { margin-bottom: var(--space-4); }
 .copy-command { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .copy-command code { padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); }
 .apps-empty { display: grid; gap: var(--space-3); }

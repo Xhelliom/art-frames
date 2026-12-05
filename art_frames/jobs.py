@@ -15,6 +15,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from time import monotonic
 
+from flask_babel import gettext as _
+from flask_babel import lazy_gettext
+
 from .controller import CALLER
 
 log = logging.getLogger(__name__)
@@ -23,15 +26,15 @@ JOB_WAIT = 10 * 60
 QUEUE_LIMIT, HISTORY = 10, 100
 # The controller's stage, in plain words.
 STEPS = {
-    "status": "Reading the TV status",
-    "wake": "Waking the TV",
-    "render": "Rendering the website",
-    "publish": "Sending the image to the TV",
+    "status": lazy_gettext("Reading the TV status"),
+    "wake": lazy_gettext("Waking the TV"),
+    "render": lazy_gettext("Rendering the website"),
+    "publish": lazy_gettext("Sending the image to the TV"),
 }
-WAITING = "Waiting for another TV update to finish"
+WAITING = lazy_gettext("Waiting for another TV update to finish")
 # Result data a job may add to its entry. A run can also say "skipped": nothing happened (asleep, busy).
 EXTRA = ("pending", "revision")
-BUSY_TEXT = "Another TV update ran for too long. Try again."
+BUSY_TEXT = lazy_gettext("Another TV update ran for too long. Try again.")
 
 
 class QueueFull(ValueError):
@@ -51,7 +54,7 @@ class Job:
     source: str = "you"
     run: object = None
     controller: object = None
-    step_text: str = "Talking to the TV"
+    step_text: str = lazy_gettext("Talking to the TV")
     staged: bool = False  # the controller's _stage describes the step
     place: str = "notice"  # where the result shows: a page notice or the Art Mode panel
     id: str = field(default_factory=lambda: secrets.token_urlsafe(9))
@@ -80,13 +83,17 @@ class Job:
         return self.step_text
 
     def public(self):
-        """Only fixed labels, the TV's own name, times and result text; never addresses or tokens."""
+        """Only fixed labels, the TV's own name, times and result text; never addresses or tokens.
+
+        A label or a result can be a lazy text (flask_babel): str() puts it in the language of the page
+        that reads the record. Pages get these plain strings, which templates escape.
+        """
         stamp = lambda value: value.isoformat(timespec="seconds") if value else None  # noqa: E731
         return {
-            "id": self.id, "tv": self.tv, "tv_name": self.tv_name, "label": self.label, "source": self.source,
-            "state": self.state, "step": self.step(), "queued_at": stamp(self.queued_at),
+            "id": self.id, "tv": self.tv, "tv_name": self.tv_name, "label": str(self.label), "source": self.source,
+            "state": self.state, "step": str(self.step()), "queued_at": stamp(self.queued_at),
             "started_at": stamp(self.started_at), "finished_at": stamp(self.finished_at),
-            "duration": self.duration, "message": self.message, "category": self.category,
+            "duration": self.duration, "message": str(self.message), "category": self.category,
             "place": self.place, **{key: self.extra[key] for key in EXTRA if key in self.extra},
         }
 
@@ -117,7 +124,8 @@ class Jobs:
                 queue[-1].place = job.place
                 return queue[-1], False
             if len(queue) >= QUEUE_LIMIT:
-                raise QueueFull(f"This TV already has {QUEUE_LIMIT} commands waiting. Wait for one to finish, then try again.")
+                raise QueueFull(_("This TV already has %(count)s commands waiting. Wait for one to finish, then try again.",
+                                  count=QUEUE_LIMIT))
             queue.append(job)
             self.cond.notify_all()
             if self.mode == "thread" and job.tv not in self.workers:
@@ -136,7 +144,7 @@ class Jobs:
                     if job.id == job_id:
                         queue.remove(job)
                         job.state, job.finished_at, job.category = "cancelled", _now(), "info"
-                        job.message = "Cancelled before it started."
+                        job.message = lazy_gettext("Cancelled before it started.")
                         self.history.appendleft(job)
                         self.cond.notify_all()
                         return True
@@ -206,7 +214,7 @@ class Jobs:
             text, category, *extra = job.run()
         except Exception as error:
             log.warning("TV %s: queued command failed: %s", job.tv, type(error).__name__)
-            text, category, extra = "That command could not be completed. Try again.", "error", []
+            text, category, extra = lazy_gettext("That command could not be completed. Try again."), "error", []
         finally:
             timed_out = vars(CALLER).pop("timed_out", False)
             vars(CALLER).pop("wait", None), vars(CALLER).pop("locked", None)
