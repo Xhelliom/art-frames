@@ -276,6 +276,10 @@ class Library:
             for table in ("art_days", "display_art_days"):
                 db.execute(f"DELETE FROM {table} WHERE artwork_id=?", (art_id,))
             db.execute("DELETE FROM state WHERE key=?", ("art_revision:" + art_id,))
+            cycle = db.execute("SELECT value FROM state WHERE key='art_cycle'").fetchone()
+            if cycle:
+                left = [item for item in json.loads(cycle[0]) if item != art_id]
+                db.execute("UPDATE state SET value=? WHERE key='art_cycle'", (json.dumps(left),))
             db.execute("DELETE FROM artwork WHERE id=?", (art_id,))
             # Before the commit: a file that cannot be removed keeps the row, so a later call tries again.
             for variant in VARIANTS:
