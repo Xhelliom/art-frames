@@ -134,7 +134,7 @@ Toute l'interface web d'Art Frames est disponible en français.
 
 ### Lot — Socle de traduction (launched, one at a time)
 
-- **Socle de traduction et réglage de langue** — working
+- **Socle de traduction et réglage de langue** — done
 
   Poser le socle de traduction de l'interface web avec Flask-Babel, d'après l'étude publiée sur la carte « Choisir comment traduire l'interface d'Art Frames » (livrable `traduction-interface.md`, à lire d'abord : sections 1 à 5).
   
@@ -154,12 +154,12 @@ Toute l'interface web d'Art Frames est disponible en français.
   ## ⚠ Tests
   Ne lance pas en local le test d'installation `test_stopped_update_puts_back_env_so_later_runs_save_the_right_one` tant que la carte « Empêcher un test d'installation de tuer la session de la machine » n'est pas fusionnée : `uv run pytest --deselect "tests/test_app_install.py::test_stopped_update_puts_back_env_so_later_runs_save_the_right_one"`. Il a tué deux fois la session de la machine.
 
-  - [ ] Avec la langue fr, la carte Language, l'heure (24 h) et les jours de la frise s'affichent en français
-  - [ ] Avec en, ou auto et un navigateur anglais, l'interface est identique à aujourd'hui
-  - [ ] Le choix auto suit la langue du navigateur
-  - [ ] Une doc courte explique aux cartes suivantes comment marquer, extraire et compiler
-  - [ ] uv run ruff check . et pytest (sans le test dangereux) passent ; les fichiers requirements.lock restent cohérents avec uv.lock
-  - [ ] L'image Docker contient les traductions compilées
+  - [x] Avec la langue fr, la carte Language, l'heure (24 h) et les jours de la frise s'affichent en français
+  - [x] Avec en, ou auto et un navigateur anglais, l'interface est identique à aujourd'hui
+  - [x] Le choix auto suit la langue du navigateur
+  - [x] Une doc courte explique aux cartes suivantes comment marquer, extraire et compiler
+  - [x] uv run ruff check . et pytest (sans le test dangereux) passent ; les fichiers requirements.lock restent cohérents avec uv.lock
+  - [x] L'image Docker contient les traductions compilées
 
 ### Not in a lot
 
@@ -417,6 +417,21 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] Découpage en cartes art-frames et cimaise avec leurs fichiers
   - [x] Livrable pilotage-tv.md publié sur la carte
 
+### Lot — Jetons d’appareil et API v1 (planned, one at a time)
+
+- **Ajouter des jetons d'appareil et le socle de l'API /api/v1** — ready
+
+  Ajouter des jetons d'appareil pour une API JSON, sans toucher aux pages. Nouveau blueprint art_frames/api_web.py (sur le modèle de sensor_web.py / server_web.py) monté sous /api/v1 ; contrôle Authorization: Bearer valable sur /api/v1 seulement (ni pages, ni réglages, ni Basic) ; pas de cookie donc exemption du CSRF pour /api/v1 dans before_request access() de art_frames/web.py ; échecs limités par le Throttle existant ; filtre lan_hosts conservé. Jetons gérés dans art_frames/auth.py : nom, empreinte SHA-256 seulement, créé le, dernière utilisation, révocation. Section « Appareils » dans la page Serveur (art_frames/server_web.py, templates/server.html) : créer (jeton montré une fois), révoquer. Pas de CORS. Écrit pour rester proposable à l'amont brianmuse/art-frames. Seule route de cette carte : GET /api/v1/ping (200 avec jeton valide). Tests : tests/test_device_tokens.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+
+  - [ ] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
+  - [ ] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
+  - [ ] Le jeton n'ouvre aucune page HTML ni route hors /api/v1
+  - [ ] Un POST /api/v1 avec jeton passe sans CSRF ; les formulaires gardent leur CSRF
+  - [ ] Les échecs répétés sont limités (429)
+
 ### Not in a lot
 
 - **Garder / Ne plus montrer une découverte par l'API** — backlog
@@ -458,15 +473,6 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [ ] tile.jpg fait 480×270 et est mis en cache immuable
   - [ ] GET /api/v1/layouts liste les écrans installés et dit s'ils sont prêts
   - [ ] docs/api.md décrit les routes et l'authentification
-- **Ajouter des jetons d'appareil et le socle de l'API /api/v1** — backlog
-
-  Ajouter des jetons d'appareil pour une API JSON, sans toucher aux pages. Nouveau blueprint art_frames/api_web.py (sur le modèle de sensor_web.py / server_web.py) monté sous /api/v1 ; contrôle Authorization: Bearer valable sur /api/v1 seulement (ni pages, ni réglages, ni Basic) ; pas de cookie donc exemption du CSRF pour /api/v1 dans before_request access() de art_frames/web.py ; échecs limités par le Throttle existant ; filtre lan_hosts conservé. Jetons gérés dans art_frames/auth.py : nom, empreinte SHA-256 seulement, créé le, dernière utilisation, révocation. Section « Appareils » dans la page Serveur (art_frames/server_web.py, templates/server.html) : créer (jeton montré une fois), révoquer. Pas de CORS. Écrit pour rester proposable à l'amont brianmuse/art-frames. Seule route de cette carte : GET /api/v1/ping (200 avec jeton valide). Tests : tests/test_device_tokens.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-
-  - [ ] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
-  - [ ] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
-  - [ ] Le jeton n'ouvre aucune page HTML ni route hors /api/v1
-  - [ ] Un POST /api/v1 avec jeton passe sans CSRF ; les formulaires gardent leur CSRF
-  - [ ] Les échecs répétés sont limités (429)
 - **Pilotage depuis la TV — API d'Art Frames (5 cartes)** — backlog
 
   Cartes art-frames issues de l'étude du pilotage depuis la TV. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »). Ordre : AF1 → AF2 → AF3 → AF4 (AF4 attend l'observation C0 côté cimaise) ; AF5 en V1.1.
