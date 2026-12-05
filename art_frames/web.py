@@ -135,10 +135,10 @@ SESSION_DAYS = 30  # a sign-in lasts this long after the last visit
 MAX_TVS = 8
 OWN_ERRORS = (ValueError, WebsitePending, WakeError, TimeoutError, ConnectionError)
 # Results that mean the TV did nothing; the activity record shows them as "Not done".
-NOTHING_DONE = {"asleep", "watching", "unpaired", "unknown", "busy", "blanked", "room-empty"}
+NOTHING_DONE = {"asleep", "watching", "tv-mode", "unpaired", "unknown", "busy", "blanked", "room-empty"}
 SKIPPED = {"skipped": True}
 # Results where the TV may have done something but did not confirm it; also shown as "Not done", with the caveat.
-UNCONFIRMED = {"unconfirmed"}
+UNCONFIRMED = {"unconfirmed", "no-reply"}
 # Places on the TV's Picture page that show a job's result inside a panel: place -> panel id.
 # A flashed note for a panel has the category "<place>:<category>"; see panel_notes.
 PANELS = {"look": "look", "display": "art-display", "options": "art-mode-options", "power": "screen-power", "standby": "standby-test",
@@ -1279,8 +1279,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "same-origin",
                 "X-Frame-Options": "DENY",
-                # The tile image URL carries its SHA-256, so its content never changes.
-                "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else "no-store",
+                # The tile image URL carries its SHA-256, so its content never changes. The API sets
+                # g.cache_control for its own picture addresses (api_web.py).
+                "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
                 "img-src 'self' https://images.metmuseum.org https://www.artic.edu https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
                 "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu; "
@@ -2843,6 +2844,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "unknown": lazy_gettext("Could not confirm the TV’s viewing state. No image was sent. If the screen "
                                         "is asleep, use Wake TV, then show the preview again."),
                 "watching": lazy_gettext("A TV programme is playing. Switch to Art Mode before sending an image."),
+                "tv-mode": lazy_gettext("The TV stayed in TV mode, so nothing new is on screen."),
+                "no-reply": lazy_gettext("The TV stopped replying, so Art Frames did not ask it to switch to Art "
+                                         "Mode."),
                 "asleep": lazy_gettext("The TV is asleep. Use Wake TV, then show the preview again."),
                 "blanked": lazy_gettext("The screen is blanked for a test. Use Undo blank in Display settings, "
                                         "Tests. No image was sent."),
@@ -2855,9 +2859,35 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "success" if result in {"published", "same-image", "selected"} else "info",
                 SKIPPED if result in NOTHING_DONE or result in UNCONFIRMED else {})
 
+    def delivery_run(ctl, action, name, report=None):
+        """A job's run for a send. Its record also keeps the delivery's result code, which the API reports."""
+        def run():
+            outcome = {"result": "failed"}
+
+            def attempt():
+                try:
+                    outcome["result"] = action(ctl)
+                except WebsitePending:
+                    outcome["result"] = "pending"
+                    raise
+                return outcome["result"]
+
+            text, category, *extra = delivery_note(attempt, name, ctl.library)
+            return text, category, {**(extra[0] if extra else {}), **outcome, **(report or {})}
+        return run
+
     def display_operation(label, key, action, endpoint="tv_overview", **options):
-        ctl, name = g.screen.controller, request.endpoint
-        return queue(label, key, lambda: delivery_note(lambda: action(ctl), name, ctl.library), endpoint, **options)
+        run = delivery_run(g.screen.controller, action, request.endpoint)
+        return queue(label, key, run, endpoint, **options)
+
+    def tv_command(screen, label, key, action, report=None):
+        """Queue a send for one TV, as display_operation does, for a request without a page (api_web.py).
+        The job keeps what `action` writes into the dict `report`. Returns the job; raises QueueFull."""
+        run = delivery_run(screen.controller, action, request.endpoint, report)
+        job = Job(screen.id, screen.configs.load().tv_name, label, (screen.id, *key), run=run,
+                  controller=screen.controller, staged=True)
+        return jobs.submit(job)[0]
+    app.extensions["tv_command"] = tv_command
 
     def pass_note(kind, result, ctl, failed):
         """A scheduler pass in the activity record: only a wake, a delivery or a new failure."""
