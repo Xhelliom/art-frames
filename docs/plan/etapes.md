@@ -480,9 +480,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   Vocabulaire (décision du 05/12) : en français, un layout est une « vue » ; « écran » désigne la dalle de la TV.
 
 
-### Lot — C. Ma sélection / Découvertes (planned, one at a time)
+### Lot — C. Ma sélection / Découvertes (launched, one at a time)
 
-- **Réparer les images de l’Art Institute of Chicago (bloquées par Cloudflare)** — ready
+- **Réparer les images de l’Art Institute of Chicago (bloquées par Cloudflare)** — done
 
   Bug vu par l'opérateur (05/12, wl.10+) : Trouver des œuvres, Art Institute of Chicago, « Christmas » → vignettes cassées (icône d'image brisée), carte « Type inconnu ».
   Constat : https://www.artic.edu/iiif/2/<image_id>/full/843,/0/default.jpg répond 403 avec une page Cloudflare « Just a moment... » (vérification anti-robot), quelle que soit la taille. La CSP autorise bien www.artic.edu (web.py:1268). Les vignettes sont prises directement par le navigateur (discover.html:28, referrerpolicy no-referrer) et l'import passe par le serveur : les deux sont probablement bloqués.
@@ -494,7 +494,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   4. Plus généralement : une œuvre dont la vignette ne charge pas ne s'affiche pas en résultat (dans le doute, on ne prend pas).
   Tests : adaptateur artic avec config.iiif_url ; résultat sans image écarté.
 
-- **Rendre clair le menu « Afficher maintenant » (pendant combien de temps)** — ready
+- **Rendre clair le menu « Afficher maintenant » (pendant combien de temps)** — working
 
   Le menu « Afficher maintenant » (templates/_ui.html:136-150, show_now) n'est pas compris par un nouvel utilisateur.
   Le premier choix (hold=next-change) affiche « Pendant 4 heures (jusqu'à 21:01) » alors qu'il veut dire « jusqu'au prochain changement du planning, au plus 4 h » (rotation.py hold_until_next_change, MAX_HOLD). Quand le prochain créneau est loin, seul le plafond s'affiche et on ne comprend pas d'où viennent ces 4 h.
@@ -797,7 +797,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Lot — API de pilotage : état, affichage, mode Art (launched, one at a time)
 
-- **Basculer en mode Art sur une demande d'affichage explicite de l'API** — ready
+- **Basculer en mode Art sur une demande d'affichage explicite de l'API** — done
   - after: Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme
 
   Quand Cimaise est ouverte, Television.status() lit « allumée + mode Art éteint » = playing et publish()/select() ne font rien : un « Afficher » depuis la TV resterait sans effet. Ajouter artMode: true à POST /api/v1/show : envoyer l'image et la sélectionner sans l'afficher si la TV l'accepte en mode TV, puis un seul set_artmode(True) après relecture de l'état sur la même connexion (garde-fous de _art_mode_after_wake : jamais de touche, jamais depuis la veille ou un état inconnu), puis attendre la confirmation et sélectionner. Exception explicite à « on ne quitte pas un programme », seulement sur demande API (défaut false). Fichiers : art_frames/television.py (switch_to_art), art_frames/controller.py, art_frames/api_web.py, tests/test_api_art_mode.py. ATTEND l'observation sur la Frame de la carte cimaise « Observer sur la Frame le passage en mode Art avec cimaise ouverte » (docs/tv-status.md de cimaise) : si set_artmode n'y bascule pas, réduire la carte au repli « afficher au prochain passage en mode Art ». Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
@@ -808,11 +808,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
   - Garder / Ne plus montrer : V1.1.
 
-  - [ ] Avec artMode: true et la TV en mode TV, un seul set_artmode est envoyé, jamais de touche
-  - [ ] Sans artMode, le comportement actuel (TV en mode TV = rien) est inchangé
-  - [ ] Une TV en veille ou à l'état inconnu ne reçoit aucune demande
-  - [ ] Le résultat de la tâche dit basculé, déjà en mode Art ou resté en mode TV
-  - [ ] Le comportement observé sur la Frame (carte cimaise) est cité dans la PR
+  - [x] Avec artMode: true et la TV en mode TV, un seul set_artmode est envoyé, jamais de touche
+  - [x] Sans artMode, le comportement actuel (TV en mode TV = rien) est inchangé
+  - [x] Une TV en veille ou à l'état inconnu ne reçoit aucune demande
+  - [x] Le résultat de la tâche dit basculé, déjà en mode Art ou resté en mode TV
+  - [x] Le comportement observé sur la Frame (carte cimaise) est cité dans la PR
 - **Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme** — done
   - after: Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API
 
