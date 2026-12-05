@@ -46,7 +46,7 @@
       <div class="activity-filters">
         <label>{{ _('TV') }}<select data-activity-tv><option value="">{{ _('All TVs') }}</option></select></label>
         <div class="tabs" role="group" aria-label="{{ _('Outcome') }}"><button type="button" class="tab" data-activity-outcome="all" aria-pressed="true">{{ pgettext('outcome', 'All') }}</button><button type="button" class="tab" data-activity-outcome="problems" aria-pressed="false">{{ _('Problems') }}</button></div>
-        <label class="check"><input type="checkbox" class="switch" role="switch" data-activity-schedule>{{ _('Include automatic updates') }}<span class="small" data-activity-hidden></span></label>
+        <label class="check"><input type="checkbox" class="switch" role="switch" data-activity-schedule>{{ _('Include scheduled sends') }}<span class="small" data-activity-hidden></span></label>
       </div>
       <p class="small" data-activity-status role="status" aria-live="polite"></p>
       {% for key, title, empty in [('now', pgettext('activity', 'Now'), _('Nothing is running. Each TV runs one command at a time.')), ('yours', _('Recent commands'), _('No commands yet.')), ('schedule', _('Schedule'), _('No scheduled updates to show.'))] %}

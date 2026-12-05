@@ -477,7 +477,7 @@ def percentile(values, share):
 FAILURE_WORDS = {
     "status": lazy_gettext("Art Frames could not check the TV."),
     "wake": lazy_gettext("The scheduled wake did not finish."),
-    "render": lazy_gettext("The website could not be turned into an image."),
+    "render": lazy_gettext("The page could not be turned into an image."),
     "publish": lazy_gettext("The TV did not accept the new image."),
 }
 PROBLEM_WORDS = {
@@ -666,7 +666,7 @@ class Finding:
     steps_intro: str = ""
     steps: tuple[str, ...] = ()
     note: str = ""
-    # {"label", "anchor"}: a link to a part of the TV's Picture page; {"label", "page": "settings", "anchor"}: a
+    # {"label", "anchor"}: a link to a part of the TV's Display settings page; {"label", "page": "settings", "anchor"}: a
     # section of its TV settings page (the anchor is optional).
     action: dict | None = field(default=None, hash=False, compare=False)
 
@@ -857,7 +857,7 @@ def _brightness_sensor(readings, start, tz):
         steps=(_("Put the TV in Art Mode."), _("Open Art Mode Options."),
                _("Set Brightness Sensor to Off.") if on else _("Set Brightness Sensor to On.")),
         note=_("On some models, the setting is in Settings → General → Eco Solution → Brightness Optimization. "
-               "You can also set the light sensor in the Brightness card on this TV's Picture page."))
+               "You can also set the light sensor in the Brightness card on this TV's Display settings page."))
 
 
 def diagnose(transitions, readings, events, now, tz, *, days=DIAGNOSE_DAYS, display=None, sleep_set_at=None):

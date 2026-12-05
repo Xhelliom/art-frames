@@ -37,7 +37,7 @@
         <ul class="sidebar-menu" aria-label="{{ current_tv.name }}">
           {{ item('tv_overview', _('Now'), 'tv') }}
           {{ item('tv_schedule', _('Schedule'), 'schedule') }}
-          {{ item('tv_picture', _('Picture'), 'display') }}
+          {{ item('tv_picture', _('Display settings'), 'display') }}
           {{ item('sensors.sensor_page', _('Sensor'), 'sensor', note='' if cfg.sensor.host else _('Add')) }}
           {{ item('tv_health', _('Health'), 'health', count=health_count) }}
           {{ item('tv_settings', _('TV settings'), 'settings') }}

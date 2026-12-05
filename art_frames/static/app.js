@@ -345,6 +345,7 @@ document.querySelectorAll('[data-range-value]').forEach((output) => {
   update();
 });
 
+document.querySelectorAll('[data-autosave-note]').forEach((note) => { note.hidden = false; });
 document.querySelectorAll("[data-fit-form]").forEach((form) => {
   const image = form.closest(".art-card").querySelector("[data-art-preview]");
   const stage = form.closest(".art-card").querySelector("[data-art-stage]");
@@ -353,7 +354,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
   const retry = form.querySelector('button[type="submit"]');
   let version = 0, savedVersion = 0, saving = false, timer;
   retry.hidden = true;
-  status.textContent = '';  // the page header says changes save automatically; a card speaks only while saving or after an error
+  status.textContent = '';  // the page says changes save automatically; a card speaks only while saving or after an error
   const save = async () => {
     clearTimeout(timer);
     timer = null;
@@ -526,7 +527,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         }
         if (data.status === 'pending') {
           status.textContent = layout() ? t('Waiting for your layout’s data… Your preview will update automatically.')
-            : t('Waiting for your website’s data… Your preview will update automatically.');
+            : t('Waiting for your page’s data… Your preview will update automatically.');
           await new Promise(resolve => setTimeout(resolve, 2000));
           continue;
         }
@@ -544,7 +545,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         return;
       }
       status.textContent = layout() ? t('Your layout is still preparing data. Check its settings and try again.')
-        : t('Your website is still preparing data. Check its settings and try again.');
+        : t('Your page is still preparing data. Check its settings and try again.');
     } catch {
       status.textContent = t('The preview could not be completed. Check your connection and the layout’s settings, then try again.');
     } finally {

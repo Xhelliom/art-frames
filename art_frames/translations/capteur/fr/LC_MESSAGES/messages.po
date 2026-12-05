@@ -23,10 +23,6 @@ msgid "The scheduled wake did not finish."
 msgstr "L’allumage programmé ne s’est pas terminé."
 
 #: art_frames/analytics.py
-msgid "The website could not be turned into an image."
-msgstr "Impossible de transformer le site web en image."
-
-#: art_frames/analytics.py
 msgid "The TV did not accept the new image."
 msgstr "Le téléviseur n’a pas accepté la nouvelle image."
 
@@ -300,15 +296,6 @@ msgstr "Réglez le capteur de luminosité sur Désactivé."
 msgid "Set Brightness Sensor to On."
 msgstr "Réglez le capteur de luminosité sur Activé."
 
-#: art_frames/analytics.py
-msgid ""
-"On some models, the setting is in Settings → General → Eco Solution → Brightness Optimization. You can also"
-" set the light sensor in the Brightness card on this TV's Picture page."
-msgstr ""
-"Sur certains modèles, le réglage se trouve dans Réglages → Général → Solution Éco → Optimisation de la "
-"luminosité. Vous pouvez aussi régler le capteur de lumière dans la carte Luminosité de la page Image de ce "
-"téléviseur."
-
 #: art_frames/analytics_web.py art_frames/templates/_charts.html
 msgid "Off (deep standby)"
 msgstr "Éteint (veille profonde)"
@@ -446,7 +433,7 @@ msgstr "Jamais"
 #: art_frames/room_presets.py
 #, python-format
 msgid "Now: %(value)s"
-msgstr "Maintenant : %(value)s"
+msgstr "En ce moment : %(value)s"
 
 #: art_frames/sensor_control.py
 msgid "Encryption key needed"
@@ -1628,7 +1615,7 @@ msgstr "Lumière de la pièce"
 #: art_frames/templates/sensor.html
 msgctxt "sensor"
 msgid "Now"
-msgstr "Actuellement"
+msgstr "En ce moment"
 
 #: art_frames/templates/sensor.html
 #, python-format
@@ -1671,7 +1658,7 @@ msgstr "L’appliquer à ce téléviseur"
 #: art_frames/templates/sensor.html
 msgctxt "sensor room"
 msgid "Now:"
-msgstr "Actuellement :"
+msgstr "En ce moment :"
 
 #: art_frames/templates/sensor.html
 #, python-format
@@ -2000,4 +1987,17 @@ msgstr "Retirer le capteur"
 #: art_frames/templates/sensor.html
 msgid "Remove the sensor? Art Frames forgets its brightness points."
 msgstr "Retirer le capteur ? Art Frames oubliera ses points de luminosité."
+
+#: art_frames/analytics.py
+msgid "The page could not be turned into an image."
+msgstr "Impossible de transformer la page en image."
+
+#: art_frames/analytics.py
+msgid ""
+"On some models, the setting is in Settings → General → Eco Solution → Brightness Optimization. You can also"
+" set the light sensor in the Brightness card on this TV's Display settings page."
+msgstr ""
+"Sur certains modèles, le réglage se trouve dans Réglages → Général → Solution Éco → Optimisation de la "
+"luminosité. Vous pouvez aussi régler le capteur de lumière dans la carte Luminosité de la page Réglages "
+"d’affichage de ce téléviseur."
 

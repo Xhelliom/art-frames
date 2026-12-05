@@ -879,7 +879,8 @@ def health_checks(screen, cfg, now, available, *, alive, demo, settings_root=Non
     if paired:
         if not checked:
             checks.append({"id": "answer", "tone": INFO, "title": _("Art Frames has not checked %(name)s yet", name=name),
-                           "detail": _("Check TV asks the TV what it shows. It never wakes the TV."), "fixes": ["check"]})
+                           "detail": _("Checking never wakes the TV. Only the turn-on time or the sensor turns it on."),
+                           "fixes": ["check"]})
         elif status.get("known"):
             checks.append({"id": "answer", "tone": OK, "title": _("%(name)s answered · %(state)s", name=name, state=tv_state(status, demo)["word"]),
                            "when": ago(checked, now)})
@@ -1412,7 +1413,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                                 "and try again."), "error"
         except Exception as error:
             app.logger.warning("%s failed: %s", name, failure(error))
-            return lazy_gettext("That action could not be completed. Your existing library is unchanged."), "error"
+            return lazy_gettext("That action could not be completed. Your artwork is unchanged."), "error"
 
     def operation(fn, destination="gallery"):
         text, category = saved(fn, request.endpoint)
@@ -1486,8 +1487,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         until = rotation.hold_until_next_change(plan, now)
         nearest = plan.next_change is not None and until == plan.next_change
         hours = int(rotation.MAX_HOLD.total_seconds() // 3600)
-        following = (_("Until %(time)s (next change)", time=when(until, now)) if nearest else
-                     ngettext("For %(num)s hour (until %(time)s)", "For %(num)s hours (until %(time)s)", hours,
+        following = (_("At the next change (%(time)s)", time=when(until, now)) if nearest else
+                     ngettext("In %(num)s hour (%(time)s)", "In %(num)s hours (%(time)s)", hours,
                               time=when(until, now)))
         return {"tv": screen.id, "apps": available,
                 # Layouts with an empty private setting cannot show anything yet: the menu links to their settings.
@@ -1763,7 +1764,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         shown = apps.sources(cfg, available)  # the installed layouts and Artwork
         plan, status, line = now_line(cfg, now, shown, screen)
         if not plan.apps:
-            why = _("Custom website") if plan.custom_site else ""
+            why = _("Custom page") if plan.custom_site else ""
         elif plan.key != "default":
             start, end = apps.stretch(cfg.app_schedule.week, now)
             why = _("Schedule: %(times)s", times=span_label(hhmm(start), hhmm(end)) if start is not None else _("all day"))
@@ -1868,7 +1869,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/tv/<tv>/display")
     def tv_display(tv):
-        """The older Display page URL; the page is now Picture. The browser keeps the #anchor."""
+        """The older Display page URL; the page is now Display settings. The browser keeps the #anchor."""
         return moved("tv_picture", 301)
 
     def picture_page(edit=None, code=200):
@@ -2396,7 +2397,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             try:
                 image = render(app_id=app_id, test=test)
             except WebsitePending:
-                return (lazy_gettext("Your website is preparing data. Try again in a moment."), "info",
+                return (lazy_gettext("Your page is preparing data. Try again in a moment."), "info",
                         {"pending": True, **SKIPPED})
             except Busy:
                 return lazy_gettext("Another update is running. Try again in a moment."), "info", SKIPPED
@@ -2814,7 +2815,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return messages.get(str(error), lazy_gettext("The wake request could not be confirmed. Check the TV’s "
                                                          "network settings.")), "error"
         except WebsitePending:
-            return lazy_gettext("Your website is preparing data. The scheduled update will retry "
+            return lazy_gettext("Your page is preparing data. The scheduled update will retry "
                                 "automatically."), "info"
         except Exception as error:
             app.logger.warning("%s failed: %s", name, failure(error))
@@ -2843,8 +2844,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                                         "is asleep, use Wake TV, then show the preview again."),
                 "watching": lazy_gettext("A TV programme is playing. Switch to Art Mode before sending an image."),
                 "asleep": lazy_gettext("The TV is asleep. Use Wake TV, then show the preview again."),
-                "blanked": lazy_gettext("The screen is blanked for a test. Use Undo blank in Picture, Tests. "
-                                        "No image was sent."),
+                "blanked": lazy_gettext("The screen is blanked for a test. Use Undo blank in Display settings, "
+                                        "Tests. No image was sent."),
                 "busy": lazy_gettext("Another update is running. Try again when it finishes."),
                 "changed": lazy_gettext("The TV left Art Mode during the update. Its current viewing was preserved."),
                 "no-preview": lazy_gettext("Make a preview first. Nothing was sent."),
@@ -3453,7 +3454,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(STALE, "card-timeline:error")
             return redirect(url_for("tv_plans", day=day, plan=plan.key))
         except (ValidationError, ValueError) as error:
-            flash(plain(error) if isinstance(error, ValidationError) else _("The plan could not be applied. Try again."),
+            flash(plain(error) if isinstance(error, ValidationError) else _("The template could not be applied. Try again."),
                   "card-timeline:error")
             return redirect(url_for("tv_plans", day=day, plan=plan.key))
         undo["version"] = schedule_version(configs.load().app_schedule.model_dump())
@@ -3493,7 +3494,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         def too_late():
             library.delete_state(STARTER_UNDO)
-            flash(_("The schedule changed since, or the plan is more than a day old, so Art Frames can't undo it."),
+            flash(_("The schedule changed since, or the template is more than a day old, so Art Frames can't undo it."),
                   "card-timeline:error")
             return redirect(url_for("tv_schedule", _anchor="timeline"))
         if not undo_fresh(undo, cfg):
@@ -3737,7 +3738,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return _("Add the TV's address. Find TVs fills it in.")
         return ""
 
-    # Guided setup of one TV: find it, name it, pair it, then choose what it shows (the Plans page).
+    # Guided setup of one TV: find it, name it, pair it, then choose what it shows (the Templates page).
 
     def setup_paired(cfg):
         """The TV is paired: its status says so, or the setup's Pair step worked for its current address."""

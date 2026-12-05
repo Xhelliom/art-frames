@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% from '_ui.html' import page_header, panel_results, card_notes, settings_card, fold_card, advanced_section with context %}
-{% block title %}{{ _('Picture') }} · {{ cfg.tv_name }}{% endblock %}
-{% set crumbs = [(cfg.tv_name, url_for('tv_overview')), (_('Picture'), none)] %}
+{% block title %}{{ _('Display settings') }} · {{ cfg.tv_name }}{% endblock %}
+{% set crumbs = [(cfg.tv_name, url_for('tv_overview')), (_('Display settings'), none)] %}
 {% block content %}
 {# An Advanced fold opens while one of its results shows, so the result is in view. #}
 {% set options_open = panel_notes('options') or (job_note and job_note.place == 'options') %}
 {% set testing = panel_notes('power') or panel_notes('standby') or panel_notes('blank') or (job_note and job_note.place in ('power', 'standby', 'blank')) %}
-{% call page_header(_('Picture'), _('How %(name)s looks in Art Mode.', name=cfg.tv_name) ~ (' ' ~ _('Read %(when)s.', when=display_checked) if display else '')) %}
+{% call page_header(_('Display settings'), _('How %(name)s looks in Art Mode.', name=cfg.tv_name) ~ (' ' ~ _('Read %(when)s.', when=display_checked) if display else '')) %}
   {% if display %}<form method="post" action="{{ url_for('refresh_display') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline" type="submit">{{ _('Read from TV') }}</button></form>{% endif %}
 {% endcall %}
   <div class="settings-sections">
@@ -14,7 +14,7 @@
     {# One empty state instead of a note in every card. #}
     <section class="card settings-panel empty-state-card" id="unread" aria-labelledby="unread-title">
       <div class="card-header"><h2 class="card-title" id="unread-title">{{ _('No settings read yet') }}</h2>
-      <p class="card-description">{{ _('Turn the TV on in Art Mode, then read its settings. Art Frames never wakes it.') }}</p></div>
+      <p class="card-description">{{ _('Turn the TV on in Art Mode, then read its settings.') }} {{ _('Checking never wakes the TV. Only the turn-on time or the sensor turns it on.') }}</p></div>
       {{ panel_results('display') }}
       <form method="post" action="{{ url_for('refresh_display') }}" class="card-footer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button" type="submit">{{ _('Read from TV') }}</button></form>
     </section>
@@ -38,7 +38,7 @@
       </form>
     </section>
 
-    {% call(part) settings_card('mats', _('Mats'), _('The border around each artwork on this TV.'), url_for('save_mats'), errors.get('mats')) %}
+    {% call(part) settings_card('mats', _('Mats'), _('This choice applies to the whole TV. The mat of one artwork is set in Your artwork.'), url_for('save_mats'), errors.get('mats')) %}
       {% if part == 'fields' %}
       <fieldset class="stack"><legend class="sr-only">{{ _('Mats on %(name)s', name=cfg.tv_name) }}</legend>
         <label class="check"><input type="radio" name="mats" value="show" {% if mats != 'never' %}checked{% endif %}>{{ _("Use each artwork's mat") }}</label>
@@ -48,7 +48,7 @@
     {% endcall %}
     <section class="card settings-panel art-display" id="art-display" aria-labelledby="art-display-title">
       <div class="card-header"><h2 class="card-title" id="art-display-title">{{ _('Brightness') }}</h2>
-      <p class="card-description">{% if sensor_on %}{{ _('The sensor sets the brightness from the room light.') }}{% else %}{{ _('The TV must be on in Art Mode. Art Frames never wakes it.') }}{% endif %}</p></div>
+      <p class="card-description">{% if sensor_on %}{{ _('The sensor sets the brightness from the room light.') }}{% else %}{{ _('The TV must be on in Art Mode.') }} {{ _('Checking never wakes the TV. Only the turn-on time or the sensor turns it on.') }}{% endif %}</p></div>
       {% if display %}{{ panel_results('display') }}{% endif %}
       {% if sensor_on %}
       {# The sensor owns the brightness: a change here would pause it for 2 hours, so the page shows it only. #}

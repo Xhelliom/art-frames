@@ -1,0 +1,160 @@
+"""One word for each thing on the pages, in English and in French (docs/translating.md, Glossary)."""
+
+import importlib.util
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from test_app_schedule import rest, three_apps  # noqa: F401  (a fixture)
+from test_artwork import at
+from test_health_page import paired
+from test_i18n import ENGLISH, FRENCH
+from test_i18n_tv import IP, MAC, make, read
+
+from art_frames import artwork
+from art_frames.config import Config
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("translations", ROOT / "scripts/translations.py")
+translations = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(translations)
+
+
+def first(value):
+    return value if isinstance(value, str) else value[0]
+
+
+def marked():
+    return [(first(m.id), m.context or "") for m in translations.sources(ROOT) if m.id]
+
+
+def french():
+    return [(first(m.id), m.context or "", first(m.string))
+            for path in translations.catalogs(ROOT, "fr") for m in translations.load(path) if m.id]
+
+
+@pytest.fixture
+def site(three_apps, tmp_path):  # noqa: F811
+    app, client = make(tmp_path)
+    app.extensions["configs"].mutate(lambda raw: raw.update(app_schedule=rest("morning")))
+    app.extensions["configs"].mutate(lambda raw: raw["tv"].update(ip=IP, mac=MAC))
+    paired(app.extensions["library"])
+    return app, app.extensions["library"], client
+
+
+def test_the_library_has_one_name():
+    old = re.compile(r"\blibrary\b|your (own )?collection|add to collection", re.I)
+    assert [text for text, _ in marked() if old.search(text)] == []
+    assert [done for _, _, done in french() if re.search(r"bibliothèque|(votre|la) collection\b", done, re.I)] == []
+    assert ("Add to your artwork", "", "Ajouter à vos œuvres") in french()
+
+
+def test_now_and_next_have_one_translation():
+    assert {done for text, _, done in french() if text in ("Now", "Now:")} == {"En ce moment", "En ce moment :"}
+    assert {done for text, _, done in french() if text.startswith(("Now: %", "Now: <"))
+            and not done.startswith("En ce moment")} == set()
+    assert ("Next", "upcoming", "Ensuite") in french()
+
+
+def test_website_stays_in_the_advanced_settings():
+    advanced = {"Ready selector and page data. For custom websites.",
+                "Website folder, ready selector and page data. For custom websites.", "Website build folder",
+                "Inside the sites folder. Leave it blank for the default website.",
+                "Your website reads it from /dayframe.json.", "TVs with their own website settings",
+                "Use a page inside the website folder, such as index.html."}
+    assert {text for text, _ in marked() if re.search(r"websites?\b", text, re.I)} - advanced == set()
+    assert {text for text, _, done in french() if re.search(r"\bsites? (web|personnalisé)", done, re.I)} - advanced == set()
+
+
+def test_a_french_layout_is_a_vue_and_ecran_is_the_panel():
+    layout_as_screen = re.compile(
+        r"\b(un|d’un|des|les|aucun|chaque|autre|deux|plusieurs|de l’|vos) (autre )?écrans?\b(?! noir)", re.I)
+    assert [done for text, _, done in french() if "layout" in text.lower() and layout_as_screen.search(done)] == []
+    words = {(text, context): done for text, context, done in french()}
+    assert words["Layouts", ""] == words["Layouts", "layouts page"] == "Vues"
+    assert words["Pick a layout", ""] == "Choisissez une vue"
+    assert words["Layout", ""] == "Vue"
+    assert words["No layout is scheduled now", ""] == "Aucune vue n’est prévue en ce moment"
+    assert words["Turn screen on", ""] == "Allumer l’écran"
+    assert "vue" in (ROOT / "docs/translating.md").read_text(encoding="utf-8").split("## Glossary")[1]
+
+
+def test_a_plan_is_for_a_day_and_a_template_is_a_starter():
+    texts = [text for text, _ in marked()]
+    assert {"Templates", "Choose a template", "Apply template", "Change template", "All templates"} <= set(texts)
+    assert [text for text in texts if re.search(r"ready-made plan|from a plan|apply (the )?plan|\bplans\b(?!\.)", text, re.I)
+            and "own plans" not in text] == []
+
+
+@pytest.mark.parametrize(("headers", "menu", "sends", "tokens"), [
+    (ENGLISH, "Display settings", "Include scheduled sends", "API access tokens"),
+    (FRENCH, "Réglages d’affichage", "Inclure les envois du planning", "Jetons d’accès (API)"),
+])
+def test_picture_activity_and_devices_are_renamed(site, headers, menu, sends, tokens):
+    _, _, client = site
+    page = read(client, "/tv/main/picture", headers)
+    assert f"<h1>{menu}</h1>" in page and f"<span>{menu}</span>" in page and sends in page
+    assert f">{tokens}</h2>" in read(client, "/server", headers)
+
+
+@pytest.mark.parametrize(("headers", "button", "label"), [
+    (ENGLISH, "Add to your artwork", "Add to your artwork: Lilies"),
+    (FRENCH, "Ajouter à vos œuvres", "Ajouter à vos œuvres : Lilies"),
+])
+def test_find_art_adds_from_a_button_and_from_the_picture(site, monkeypatch, headers, button, label):
+    _, _, client = site
+    from art_frames import web
+    art = {"source": "met", "source_id": "1", "title": "Lilies", "artist": "Monet", "year": "1906",
+           "thumb": "https://example.org/a.jpg", "rights": "CC0", "source_url": "https://example.org/a"}
+    monkeypatch.setattr(web.providers, "search", lambda *a, **k: SimpleNamespace(items=[SimpleNamespace(**art)], has_more=False))
+    page = read(client, "/discover?q=monet", headers)
+    card = re.search(r'<article class="card art-card">.*?</article>', page, re.S).group(0)
+    assert re.search(rf'<button class="discovery-image" type="submit"[^>]*aria-label="{label}"', card)
+    assert re.search(rf'<button class="button outline sm" type="submit"><svg.*?</svg>{button}</button>', card, re.S)
+    assert card.count("<form") == 1
+
+
+def test_the_now_page_has_a_visible_check_button(site):
+    _, _, client = site
+    page = read(client, "/tv/main", FRENCH)
+    actions = page.split('class="page-header-actions"')[1].split('class="dropdown more-menu"')[0]
+    assert re.search(r'action="/[^"]*check-tv[^"]*"', actions)
+    assert ">Vérifier</button>" in re.sub(r"<svg.*?</svg>", "", actions, flags=re.S)
+    assert "Vérifier ne réveille jamais le téléviseur ; seule l’heure d’allumage ou le capteur l’allume." in page
+
+
+def test_the_artwork_page_says_works_are_included_and_shows_one_way_to_save(site, image_bytes):
+    _, library, client = site
+    library.add(image_bytes, title="Piece")
+    page = read(client, "/gallery", FRENCH)
+    assert "Chaque œuvre ajoutée a « Inclure dans l’œuvre du jour » coché par défaut." in page
+    # Without JavaScript only the button shows; app.js hides it and shows the note instead.
+    assert re.search(r"<span data-autosave-note hidden>[^<]+</span>", page)
+    assert "[data-autosave-note]" in (ROOT / "art_frames/static/app.js").read_text(encoding="utf-8")
+    assert "Ce passe-partout vaut pour cette œuvre." in page
+    assert "vaut pour ce téléviseur" in read(client, "/tv/main/picture", FRENCH)
+
+
+def test_show_now_asks_when_the_schedule_resumes_and_add_tv_says_what_is_shared(site):
+    _, _, client = site
+    page = read(client, "/tv/main", FRENCH)
+    menu = re.search(r'<fieldset class="show-now-hold">.*?</fieldset>', page, re.S).group(0)
+    for words in ("Le planning reprend", "Dans 1 h", "Quand je le décide"):
+        assert words in menu
+    # The first choice depends on the time of day: the next change, or the longest hold.
+    assert re.search(r"Au prochain changement \(|Dans 4 h \(", menu)
+    assert ("Chaque téléviseur a son planning ; vues, œuvres et réglages du foyer sont communs."
+            in read(client, "/tvs/new", FRENCH))
+
+
+@pytest.mark.parametrize(("enabled", "line"), [(True, "Ajoutez des œuvres dans Art Frames pour les voir ici."),
+                                               (False, "Activez l’œuvre du jour dans Art Frames pour la voir ici.")])
+def test_the_plain_frame_on_the_tv_speaks_the_household_language(library, enabled, line):
+    french_home, english_home = (Config(language=language, art={"enabled": enabled}) for language in ("fr", "en"))
+    assert artwork.compose(french_home, library, at("08:00")) == artwork.placeholder(line)
+    original = artwork.EMPTY if enabled else artwork.OFF
+    assert artwork.compose(english_home, library, at("08:00")) == artwork.placeholder(original)
+    assert artwork.revision(french_home, library, at("08:00")) != artwork.revision(english_home, library, at("08:00"))
+    automatic = Config(art={"enabled": enabled})
+    assert artwork.revision(automatic, library, at("08:00")) == artwork.revision(english_home, library, at("08:00"))

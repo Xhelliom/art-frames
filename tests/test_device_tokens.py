@@ -185,5 +185,5 @@ def test_a_damaged_token_file_opens_nothing_and_is_kept(app, browser):
 def test_the_devices_card_in_french(app, browser):
     create(browser)
     page = html.unescape(browser.get("/server", headers={"Accept-Language": "fr"}).text)
-    for words in ("Appareils", "Nom de l’appareil", "Créer un jeton", "Jamais utilisé", "Révoquer"):
+    for words in ("Jetons d’accès (API)", "Nom de l’appareil", "Créer un jeton", "Jamais utilisé", "Révoquer"):
         assert words in page

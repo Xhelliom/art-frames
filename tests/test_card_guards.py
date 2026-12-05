@@ -109,7 +109,7 @@ def test_follow_shared_links_a_tv_to_the_household_website(tmp_path):
     page = client.get("/household", headers=auth()).text
     assert "Den: every 5 min." in page and "Use household settings" in page
     page = client.get(f"/tv/{second}/schedule", headers=auth()).text
-    assert "Den uses its own website settings, so it is redrawn every 5 min." in page
+    assert "Den has its own refresh setting, so it is redrawn every 5 min." in page
     response = post(client, "/household/follow-shared", {"display": second})
     assert response.status_code == 302 and response.location.endswith("#website")
     assert next(item for item in displays.configs.load().displays if item.id == second).site is None
