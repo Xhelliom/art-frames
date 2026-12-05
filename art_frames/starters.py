@@ -10,6 +10,13 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 
+
+def N_(text):
+    """Marks a plan's name or line for the catalogs. It stays English here: web.py and the templates
+    translate it when a page is drawn, and the undo record stores the English name."""
+    return text
+
+
 MORNING, NEWS, PHOTOS = "morning", "news", "photos"
 WEEKEND = ("sat", "sun")
 
@@ -32,20 +39,21 @@ class Plan:
 
 MORNING_HOURS = ((MORNING, "06:00", "09:00"),)
 PLANS = (
-    Plan("art", "Art all day", "The daily artwork, with no layouts.", (), art=True),
-    Plan("morning", "Morning info, art the rest of the day",
-         "Your calendar and the weather from 6 to 9 AM. Art the rest of the day.", (MORNING,), MORNING_HOURS,
+    Plan("art", N_("Art all day"), N_("The daily artwork, with no layouts."), (), art=True),
+    Plan("morning", N_("Morning info, art the rest of the day"),
+         N_("Your calendar and the weather from 6 to 9 AM. Art the rest of the day."), (MORNING,), MORNING_HOURS,
          wake="06:30", art=True),
-    Plan("news", "News in the morning, art after", "Headlines from 6 to 9 AM. Art the rest of the day.",
+    Plan("news", N_("News in the morning, art after"), N_("Headlines from 6 to 9 AM. Art the rest of the day."),
          (NEWS,), ((NEWS, "06:00", "09:00"),), options={NEWS: {"show_art": True}}, art=True),
-    Plan("evening-photos", "Art by day, photos at night", "Your photos from 6 to 10 PM. Art the rest of the day.",
+    Plan("evening-photos", N_("Art by day, photos at night"),
+         N_("Your photos from 6 to 10 PM. Art the rest of the day."),
          (PHOTOS,), ((PHOTOS, "18:00", "22:00"),), album=True, art=True),
-    Plan("photo-frame", "Photo frame", "Your photos all day, a new one every 15 minutes.", (PHOTOS,),
+    Plan("photo-frame", N_("Photo frame"), N_("Your photos all day, a new one every 15 minutes."), (PHOTOS,),
          ((PHOTOS, "00:00", "24:00"),), options={PHOTOS: {"show_caption": True, "show_clock": False}},
          settings={PHOTOS: {"photo_interval": "15 minutes", "order": "Shuffle", "fit": "contain"}},
          refresh=15, album=True),
-    Plan("weekdays", "Weekday mornings only",
-         "Turns on at 6:30 AM on weekdays, with your calendar from 6 to 9 AM. No turn-on time on weekends.",
+    Plan("weekdays", N_("Weekday mornings only"),
+         N_("Turns on at 6:30 AM on weekdays, with your calendar from 6 to 9 AM. No turn-on time on weekends."),
          (MORNING,), MORNING_HOURS, wake="06:30", weekdays_only=True, art=True),
 )
 

@@ -213,7 +213,7 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : capteur et statistiques** — working
+- **Interface en français : capteur et statistiques** — done
   - after: Interface en français : activité, santé et serveur
 
   Traduire la page capteur et les graphiques.
@@ -475,6 +475,45 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Cartes proposées avec leurs fichiers
   - [x] Livrable fournisseurs-photos.md publié
 
+### Lot — NASA puis Getty (launched, one at a time)
+
+- **Ajouter le fournisseur Getty (si la CC0 couvre l’image)** — ready
+  - after: Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)
+
+  Commencer par vérifier, sur quelques objets, que la licence CC0 de Getty couvre bien l’image et pas seulement les métadonnées (« License for Collection Metadata », bouton « Download » de la page de l’objet). Si ce n’est pas le cas : s’arrêter, l’écrire sur la carte, ne rien coder. Sinon, adaptateur `art_frames/providers/getty.py` au contrat (Linked Art + IIIF), peinture et photo, 4K seulement, tests avec réponses enregistrées.
+  
+  ## Exigence de qualité (opérateur, 05/12)
+  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
+
+  - [ ] La licence de l’image est vérifiée et notée avant tout code
+  - [ ] Si la CC0 couvre l’image : adaptateur et tests sans réseau
+- **Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)** — working
+
+  Nouvel adaptateur `art_frames/providers/nasa.py` (images.nasa.gov, sans clé). Type « photographie ». Écarter les images créditées à un tiers (ESA, « © », photographe nommé hors NASA) en lisant les métadonnées. Taille réelle lue avant import (le fichier `~orig`), 4K paysage seulement. Sujets ou mots-clés reportés pour le filtre de contenu. Tests avec réponses enregistrées, sans réseau.
+  
+  ## Exigence de qualité (opérateur, 05/12)
+  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
+
+  - [ ] Seules des images NASA sans crédit tiers arrivent
+  - [ ] Seulement du 4K paysage
+  - [ ] Tests sans appel réseau
+
 ### Not in a lot
 
 - **Créer des playlists par thème, avec période de saison qui remplace les autres sources** — backlog
@@ -513,41 +552,6 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
   - [ ] Le critère filtre les photos selon leur date
   - [ ] Libellés traduits en français
-- **Ajouter le fournisseur Getty (si la CC0 couvre l’image)** — backlog
-
-  Commencer par vérifier, sur quelques objets, que la licence CC0 de Getty couvre bien l’image et pas seulement les métadonnées (« License for Collection Metadata », bouton « Download » de la page de l’objet). Si ce n’est pas le cas : s’arrêter, l’écrire sur la carte, ne rien coder. Sinon, adaptateur `art_frames/providers/getty.py` au contrat (Linked Art + IIIF), peinture et photo, 4K seulement, tests avec réponses enregistrées.
-  
-  ## Exigence de qualité (opérateur, 05/12)
-  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [ ] La licence de l’image est vérifiée et notée avant tout code
-  - [ ] Si la CC0 couvre l’image : adaptateur et tests sans réseau
-- **Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)** — backlog
-
-  Nouvel adaptateur `art_frames/providers/nasa.py` (images.nasa.gov, sans clé). Type « photographie ». Écarter les images créditées à un tiers (ESA, « © », photographe nommé hors NASA) en lisant les métadonnées. Taille réelle lue avant import (le fichier `~orig`), 4K paysage seulement. Sujets ou mots-clés reportés pour le filtre de contenu. Tests avec réponses enregistrées, sans réseau.
-  
-  ## Exigence de qualité (opérateur, 05/12)
-  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [ ] Seules des images NASA sans crédit tiers arrivent
-  - [ ] Seulement du 4K paysage
-  - [ ] Tests sans appel réseau
 - **Remonter les sujets des œuvres dans le contrat des fournisseurs** — backlog
 
   Le filtre de contenu (nus, violence) a besoin des mots-clés et sujets que donnent les musées, mais `art_frames/providers/base.py` n’a aucun champ pour eux. Ajouter au contrat un champ de candidat `subjects` : liste de chaînes, vide quand la source n’en donne pas. Le documenter dans la docstring de `base.py`.
@@ -839,7 +843,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [ ] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
   - [ ] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
   - [ ] tests/test_library.py couvre migration, delete et purge
-- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — backlog
+- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — working
 
   Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
   

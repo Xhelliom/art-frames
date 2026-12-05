@@ -458,7 +458,7 @@ def parse_schedule(raw):
     elif loc[-1:] == ["blocks"]:
         raise ScheduleError(f"Use at most {MAX_STORED_BLOCKS} blocks on a day.")
     elif loc[-1:] == ["swap_seconds"]:
-        raise ScheduleError(f"Take turns: {SCHEDULE_FIELDS['swap_seconds']}")
+        raise ScheduleError(_("Take turns: switch every 30 seconds to 1 hour."))
     else:  # a block, or the whole schedule, such as two older rules that overlap
         raise ScheduleError(text)
     field = next((part for part in loc[1:] if part in SCHEDULE_FIELDS), None)
