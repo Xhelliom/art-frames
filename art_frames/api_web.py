@@ -21,6 +21,8 @@ PAGE_SIZE = 24
 HOLDS = ("next-change", "hour", "resumed")
 # The delivery results after which the TV shows what was asked.
 SHOWN = {"published", "same-image", "selected"}
+# The results of an artMode command that are neither a success nor a failure: the TV did not reply.
+UNCONFIRMED = {"unconfirmed", "no-reply"}
 # A tile address names the framing's revision, so what it serves never changes.
 TILE_CACHE = "private, max-age=31536000, immutable"
 pages = Blueprint("api", __name__, url_prefix=PREFIX)
@@ -163,7 +165,8 @@ def _body():
 @pages.post("/show")
 def show():
     """Queue one artwork or one layout for a TV, then hold it. As "Show now" on the pages, it never wakes
-    the TV or leaves a programme; the job says why nothing was shown."""
+    the TV or leaves a programme; the job says why nothing was shown. With "artMode": true, and only then,
+    a TV in TV mode is switched to Art Mode."""
     from .web import missing_secrets  # web.py imports this module
 
     body = _body()
@@ -176,6 +179,10 @@ def show():
     hold = body.get("hold", "next-change")
     if hold not in HOLDS:
         return {"status": "bad-hold"}, 400
+    switch = body.get("artMode", False)
+    if not isinstance(switch, bool):
+        return {"status": "bad-request"}, 400
+    report = {"art_mode": None} if switch else None
     screen = _screen(body.get("tv", "main"))
     if screen is None:
         return {"status": "unknown-tv"}, 404
@@ -188,22 +195,23 @@ def show():
             title = screen.library.get(art_id)["title"]
         except ValueError:
             return {"status": "unknown-artwork"}, 404
-        key = ("show-artwork", art_id, hold)
+        key = ("show-artwork", art_id, hold, switch)
 
         def action(ctl):
-            return ctl.show_artwork(art_id, until)
+            return ctl.show_artwork(art_id, until, art_mode=report)
     else:
         chosen = apps.find(layout, apps.sources(cfg))
         if chosen is None:
             return {"status": "unknown-layout"}, 404
         if missing_secrets(chosen, current_app.extensions["configs"].root):
             return {"status": "needs-setup"}, 409
-        title, key = chosen.name, ("show-app", chosen.id, hold)
+        title, key = chosen.name, ("show-app", chosen.id, hold, switch)
 
         def action(ctl):
-            return ctl.show_app(chosen.id, until)
+            return ctl.show_app(chosen.id, until, art_mode=report)
     try:
-        job = current_app.extensions["tv_command"](screen, lazy_gettext("Show %(app)s now", app=title), key, action)
+        label = lazy_gettext("Show %(app)s now", app=title)
+        job = current_app.extensions["tv_command"](screen, label, key, action, report)
     except QueueFull:
         return {"status": "queue-full"}, 429
     return {"job": job.id}, 202
@@ -224,16 +232,23 @@ def resume():
 
 @pages.get("/jobs/<job_id>")
 def job(job_id):
-    """Where a queued command is: "queued", "running", "shown" or "refused", with the reason."""
+    """Where a queued command is: "queued", "running", "shown" or "refused", with the reason. A finished
+    command with artMode also says what happened to Art Mode, and can end "unconfirmed": no reply."""
     found = current_app.extensions["jobs"].get(job_id)
     if found is None:
         return {"status": "unknown-job"}, 404
     record = found.public()
     state, reason = record["state"], None
+    asked = "art_mode" in found.extra
     if found.finished:
         result = found.extra.get("result")
         if state != "cancelled" and (result in SHOWN or result is None and state == "done"):
             state = "shown"
+        elif asked and result in UNCONFIRMED:
+            state, reason = "unconfirmed", result
         else:
             state, reason = "refused", "cancelled" if state == "cancelled" else result or "failed"
-    return {"id": found.id, "tv": found.tv, "state": state, "reason": reason, "message": record["message"]}
+    answer = {"id": found.id, "tv": found.tv, "state": state, "reason": reason, "message": record["message"]}
+    if asked:
+        answer["art_mode"] = found.extra["art_mode"]
+    return answer

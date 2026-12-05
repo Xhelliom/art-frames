@@ -116,16 +116,29 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 | `artwork` | An artwork's `id`. Send this or `layout`, not both |
 | `layout` | A layout's `id`, as "Show now" on the pages |
 | `hold` | `next-change` (default: until the schedule changes next, 4 hours at most), `hour`, or `resumed` (until you resume) |
+| `artMode` | `false` (default), or `true`: switch a TV in TV mode to Art Mode to show the choice |
 
-The answer is 202 `{"job": "…"}`: the command waits in the TV's queue. Follow it with `jobs`. Like "Show now", it never wakes the TV and never leaves a programme. The hold starts only when the TV takes the picture.
+The answer is 202 `{"job": "…"}`: the command waits in the TV's queue. Follow it with `jobs`. Like "Show now", it never wakes the TV and, without `artMode`, never leaves a programme. The hold starts only when the TV takes the picture.
 
 | Code | `status` | Why |
 | --- | --- | --- |
-| 400 | `bad-request` | Not a JSON object, or not exactly one of `artwork` and `layout` |
+| 400 | `bad-request` | Not a JSON object, not exactly one of `artwork` and `layout`, or `artMode` that is not `true` or `false` |
 | 400 | `bad-hold` | An unknown `hold` |
 | 404 | `unknown-tv`, `unknown-artwork`, `unknown-layout` | No such TV, artwork or layout on this TV |
 | 409 | `needs-setup` | The layout still needs a private setting |
 | 429 | `queue-full` | This TV already has too many commands waiting |
+
+#### `artMode`
+
+Send `"artMode": true` when the person asks to see the choice now, even over a programme or an app. For a TV that is on and in TV mode, Art Frames:
+
+1. sends the picture and selects it without showing it,
+2. reads power and Art Mode again, then asks for Art Mode once,
+3. waits up to 15 seconds for Art Mode, then shows the picture.
+
+It never sends a remote key. A TV in standby, off or in an unknown state gets no request. Art Frames sends nothing before the TV's art channel says it is ready, and does not repeat a request that got no reply.
+
+Selecting a picture turns the TV's own artwork rotation off (seen on a 2019 Frame: `auto_rotation_changed: off`).
 
 ### `POST /api/v1/resume`
 
@@ -137,11 +150,23 @@ Ends the hold of a TV: `{"tv": "main"}` gets `{"status": "resumed"}`. It sends n
 {"id": "…", "tv": "main", "state": "refused", "reason": "watching", "message": "A TV programme is playing. Switch to Art Mode before sending an image."}
 ```
 
-`state` is `queued`, `running`, `shown` or `refused`. `reason` is set for `refused` only, and `message` says the result in the household's language.
+`state` is `queued`, `running`, `shown`, `refused` or, with `artMode` only, `unconfirmed`: the TV did not reply, so this is neither a success nor a failure. `reason` is set for `refused` and `unconfirmed`, and `message` says the result in the household's language.
+
+A finished command that asked for `artMode` also has `art_mode`:
+
+| `art_mode` | Meaning |
+| --- | --- |
+| `switched` | Art Frames switched the TV to Art Mode |
+| `already` | The TV was already in Art Mode |
+| `tv-mode` | The TV stayed in TV mode. No hold started |
+| `unconfirmed` | The TV did not reply. With `reason` `unconfirmed`, the request went out and the hold started. With `no-reply`, no Art Mode request went out and no hold started |
+| `null` | Art Mode was not reached: see `reason` |
 
 | `reason` | Why nothing is confirmed on screen |
 | --- | --- |
 | `watching` | A TV programme is playing |
+| `tv-mode` | `artMode`: the TV stayed in TV mode, or took no picture there |
+| `no-reply` | `artMode`: the TV stopped replying before the Art Mode request |
 | `asleep` | The TV is in standby or off |
 | `unknown` | The TV's viewing state could not be confirmed |
 | `unpaired` | The TV is not paired |
