@@ -372,7 +372,7 @@ def test_facade_keeps_page_numbers_and_limits(monkeypatch):
         providers.search("nowhere", "Monet")
     with pytest.raises(ValueError):
         providers.import_artwork(None, "nowhere", 1)
-    assert list(providers.PROVIDERS) == ["cleveland", "met", "artic", "nga", "rijks", "commons"]
+    assert list(providers.PROVIDERS) == ["cleveland", "met", "artic", "nga", "rijks", "commons", "nasa", "getty"]
     assert providers.COLLECTIONS["artic"] == "https://www.artic.edu/collection"
 
 
