@@ -1,5 +1,6 @@
 import { cached, fetchText } from './fetch.mjs';
 import { createStateFile } from './state-file.mjs';
+import { languageOf, texts } from './i18n.mjs';
 
 // The last good forecast per location/units/timezone, kept in memory and on disk.
 // An outage shows it for up to six hours, marked stale; failures are cached five minutes.
@@ -23,12 +24,12 @@ export function createWeatherMemory(file) {
 }
 export const weatherMemory=createWeatherMemory(createStateFile(process.env.DAYFRAME_SITE_STATE,'weather.json',{maxBytes:2_000_000}));
 
-export function weatherData(raw, day, clock, location, units) {
+export function weatherData(raw, day, clock, location, units, language) {
   const current=raw.current || {}, daily=raw.daily || {}, hourly=raw.hourly || {};
   const first=key => daily[key]?.[0];
   const number=value => typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null;
   const code=current.weather_code ?? first('weather_code');
-  const label=code == null ? 'Conditions unavailable' : code===0 ? 'Clear skies' : code<3 ? 'Partly cloudy' : code===3 ? 'Overcast' : code<50 ? 'Foggy' : code<70 ? 'Rain' : code<80 ? 'Snow' : code<95 ? 'Showers' : 'Thunderstorms';
+  const condition=code == null ? 'unknown' : code===0 ? 'clear' : code<3 ? 'partly-cloudy' : code===3 ? 'overcast' : code<50 ? 'fog' : code<70 ? 'rain' : code<80 ? 'snow' : code<95 ? 'showers' : 'storm';
   const windows=[]; const future=[]; let active;
   for (let index=0; index<(hourly.time || []).length; index++) {
     const end=hourly.time[index];
@@ -43,7 +44,7 @@ export function weatherData(raw, day, clock, location, units) {
   const peak=future.sort((a,b)=>b.chance-a.chance)[0];
   return {
     current:number(current.temperature_2m), high:number(first('temperature_2m_max')), low:number(first('temperature_2m_min')),
-    label, location, humidity:number(current.relative_humidity_2m), sunset:first('sunset')?.slice(11,16) || null,
+    condition, label:texts(language).conditions[condition], location, humidity:number(current.relative_humidity_2m), sunset:first('sunset')?.slice(11,16) || null,
     rain_probability:number(first('precipitation_probability_max')),
     rain_peak_time:peak?.chance>0 ? peak.time : null,
     rain_windows:windows.map(window=>({start:window.start.slice(11),end:window.end.slice(11),ongoing:window.start<=`${day}T${clock}`})),
@@ -51,22 +52,34 @@ export function weatherData(raw, day, clock, location, units) {
   };
 }
 
+const states={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',DC:'District of Columbia'};
+const frenchCountries=new Intl.DisplayNames('fr',{type:'region',fallback:'none'});
+const countryName=code=>/^[A-Z]{2}$/i.test(code || '') ? frenchCountries.of(code.toUpperCase()) : undefined;
+// Case, accents, hyphens and apostrophes do not tell two places apart.
+const plain=value=>value?.normalize('NFD').replace(/\p{M}/gu,'').replace(/[-'’\s]+/g,' ').trim().toLowerCase();
+
+// `City, precision`: a US state, region, department or country (English or French name, or code).
+// The screen's language is searched first, then the other one, so both spellings of a place work.
+async function geocode(city, language) {
+  const [name,suffix]=city.split(',').map(part=>part.trim());
+  const region=plain(states[suffix?.toUpperCase()] || suffix);
+  for (const code of languageOf(language)==='English' ? ['en','fr'] : ['fr','en']) {
+    const params=new URLSearchParams({name,count:region ? '100' : '10',language:code,format:'json'});
+    const result=JSON.parse(await fetchText('https://geocoding-api.open-meteo.com/v1/search?'+params,['geocoding-api.open-meteo.com']));
+    const match=(result.results || []).find(item => !region || [item.admin1,item.admin1_code,item.admin2,item.country,item.country_code,countryName(item.country_code)].some(value=>plain(value)===region));
+    if (match) return match;
+  }
+  throw new Error('Location unavailable');
+}
+
 export async function weather(settings, day, clock, timezone, {memory=weatherMemory}={}) {
   if (!settings.city) return null;
-  const units=settings.units || 'fahrenheit';
+  const units=settings.units || 'celsius';
+  const language=languageOf(settings.language);
   const key=JSON.stringify([settings.city,units,timezone]);
   let raw;
   try {
-    const location=await cached('city:'+settings.city,3600, async()=>{
-      const params=new URLSearchParams({name:settings.city.split(',')[0].trim(),count:'10',language:'en',format:'json'});
-      const result=JSON.parse(await fetchText('https://geocoding-api.open-meteo.com/v1/search?'+params,['geocoding-api.open-meteo.com']));
-      const states={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',DC:'District of Columbia'};
-      const suffix=settings.city.split(',')[1]?.trim();
-      const region=(states[suffix?.toUpperCase()] || suffix)?.toLowerCase();
-      const match=(result.results || []).find(item => !region || [item.admin1,item.admin1_code,item.country,item.country_code].some(value=>value?.toLowerCase()===region));
-      if (!match) throw new Error('Location unavailable');
-      return match;
-    },{failSeconds});
+    const location=await cached(`city:${language}:${settings.city}`,3600,()=>geocode(settings.city,language),{failSeconds});
     const next=new Date(Date.parse(day+'T12:00:00Z')+86400000).toISOString().slice(0,10);
     const params=new URLSearchParams({latitude:String(location.latitude),longitude:String(location.longitude),timezone,temperature_unit:units,daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset',current:'temperature_2m,relative_humidity_2m,weather_code',hourly:'precipitation_probability,rain,showers',start_date:day,end_date:next});
     raw=await cached('weather:'+params,600,async()=>JSON.parse(await fetchText('https://api.open-meteo.com/v1/forecast?'+params,['api.open-meteo.com'])),{failSeconds});
@@ -74,9 +87,9 @@ export async function weather(settings, day, clock, timezone, {memory=weatherMem
     // Daily values are indexed by date, so only reuse a forecast for the same day.
     const saved=await memory.get(key).catch(()=>null);
     if (!saved || saved.day!==day || Date.now()-saved.at>staleMs) throw error;
-    return {...weatherData(saved.raw,day,clock,settings.city,units),stale:true,updated_at:new Date(saved.at).toISOString()};
+    return {...weatherData(saved.raw,day,clock,settings.city,units,language),stale:true,updated_at:new Date(saved.at).toISOString()};
   }
   const saved=await memory.get(key).catch(()=>null);
   if (saved?.raw!==raw) await memory.set(key,{day,at:Date.now(),raw}).catch(()=>{});
-  return weatherData(raw,day,clock,settings.city,units);
+  return weatherData(raw,day,clock,settings.city,units,language);
 }

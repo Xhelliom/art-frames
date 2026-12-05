@@ -7,7 +7,7 @@ import http from 'node:http';
 
 test('a slow calendar stays in the background and the real screen response shows loading',async()=>{
  const dir=await fs.mkdtemp('/tmp/art-frames-background-'),socket=path.join(dir,'site.sock'),config=path.join(dir,'config.json'),mock=path.join(dir,'mock.mjs');
- await fs.writeFile(config,JSON.stringify({calendars:[{id:'work',title:'Work',url:'https://calendar.google.com/SYNTHETIC-PRIVATE-SLOW',color:'#af2842'}]}));
+ await fs.writeFile(config,JSON.stringify({language:'English',calendar_timezone:'America/New_York',calendars:[{id:'work',title:'Work',url:'https://calendar.google.com/SYNTHETIC-PRIVATE-SLOW',color:'#af2842'}]}));
  await fs.writeFile(mock,`import dns from 'node:dns/promises';import https from 'node:https';import {EventEmitter} from 'node:events';dns.lookup=async()=>[{address:'8.8.8.8',family:4}];https.get=(url,options)=>{const request=new EventEmitter();options.signal.addEventListener('abort',()=>request.emit('error',new Error('synthetic abort')));return request;};`);
  const child=spawn(process.execPath,['--import',mock,'server.mjs'],{env:{...process.env,DAYFRAME_SITE_SOCKET:socket,DAYFRAME_SITE_CONFIG:config},stdio:['ignore','pipe','pipe']});
  try {
@@ -30,7 +30,7 @@ test('slow processing keeps the screen responsive and a later render uses the co
  // The background sync validates with the real date, so render that same day.
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date()),compact=day.replaceAll('-','');
  const text=`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:slow-processing\r\nDTSTART:${compact}T130000Z\r\nDTEND:${compact}T140000Z\r\nSUMMARY:Completed work event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
- await fs.writeFile(config,JSON.stringify({calendars:[{id:'work',title:'Work',url:'https://calendar.google.com/SYNTHETIC-PRIVATE-PROCESSING',color:'#af2842'}]}));
+ await fs.writeFile(config,JSON.stringify({calendar_timezone:'America/New_York',calendars:[{id:'work',title:'Work',url:'https://calendar.google.com/SYNTHETIC-PRIVATE-PROCESSING',color:'#af2842'}]}));
  await fs.writeFile(worker,`await new Promise(resolve=>setTimeout(resolve,4000));await import(${JSON.stringify(new URL('../server/calendar-worker.mjs',import.meta.url).href)});`);
  await fs.writeFile(mock,`import dns from 'node:dns/promises';import https from 'node:https';import {EventEmitter} from 'node:events';import {createRequire,syncBuiltinESMExports} from 'node:module';const require=createRequire(import.meta.url),children=require('node:child_process'),original=children.fork;children.fork=(_file,args,options)=>original(${JSON.stringify(worker)},args,options);syncBuiltinESMExports();dns.lookup=async()=>[{address:'8.8.8.8',family:4}];https.get=(url,options,receive)=>{const request=new EventEmitter();queueMicrotask(()=>{const response=new EventEmitter();response.statusCode=200;response.complete=true;receive(response);response.emit('data',Buffer.from(${JSON.stringify(text)}));response.emit('end');});return request;};`);
  const child=spawn(process.execPath,['--import',mock,'server.mjs'],{env:{...process.env,DAYFRAME_SITE_SOCKET:socket,DAYFRAME_SITE_CONFIG:config},stdio:['ignore','pipe','pipe']});
