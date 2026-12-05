@@ -1,4 +1,4 @@
-"""The Server page (/server): the address for other devices, the password and sign-in, updates and backups.
+"""The Server page (/server): the address for other devices, the password and sign-in, device tokens, updates and backups.
 
 These settings belong to the Art Frames server, not to a TV, so the page is the same for every TV.
 """
@@ -6,9 +6,11 @@ These settings belong to the Art Frames server, not to a TV, so the page is the 
 from __future__ import annotations
 
 import io
+import time
 from datetime import datetime
 from urllib.parse import urlsplit
 
+from babel.dates import format_date
 from flask import (
     Blueprint,
     current_app,
@@ -24,6 +26,8 @@ from flask_babel import gettext as _
 from flask_babel import ngettext
 
 from . import apps, auth, backup, qr
+from .i18n import current_locale
+from .timewords import ago
 
 pages = Blueprint("server", __name__)
 EXPORT_LIMIT = 25_000_000
@@ -52,11 +56,26 @@ def address_view():
     }
 
 
-def page(errors=None, code=200):
+def device_rows():
+    """The devices of the JSON API, with the day each was created and how long ago it last asked."""
+    now = time.time()
+    rows = []
+    for record in _ext("auth").devices.list():
+        created = record.get("created")
+        rows.append({
+            "id": record["id"], "name": record["name"],
+            "created": format_date(datetime.fromtimestamp(created), locale=current_locale())
+            if isinstance(created, (int, float)) else "",
+            "last_used": ago(record.get("last_used"), now),
+        })
+    return rows
+
+
+def page(errors=None, code=200, new_device=None):
     signin = _ext("auth")
     return render_template(
         "server.html", address=address_view(), password_mode=signin.mode, minimum=auth.MINIMUM,
-        updates=_ext("updates").view(), errors=errors or {},
+        updates=_ext("updates").view(), errors=errors or {}, devices=device_rows(), new_device=new_device,
     ), code
 
 
@@ -85,6 +104,28 @@ def change_password():
     session["auth"] = signin.mark()
     flash(_("Password changed. Other devices must sign in again."), "card-password:success")
     return redirect(url_for("server.server_page", _anchor="password"))
+
+
+@pages.post("/server/devices")
+def create_device():
+    name = request.form.get("name", "")
+    try:
+        token = _ext("auth").devices.create(name)
+    except auth.DeviceError as error:
+        return page({"devices": str(error)}, 400)
+    # No redirect: the token goes into this one answer, never into the session cookie or an address.
+    return page(new_device={"name": name.strip(), "token": token})
+
+
+@pages.post("/server/devices/<device_id>/revoke")
+def revoke_device(device_id):
+    try:
+        revoked = _ext("auth").devices.revoke(device_id)
+    except auth.DeviceError as error:
+        return page({"devices": str(error)}, 400)
+    if revoked:
+        flash(_("Device revoked. Its token no longer works."), "card-devices:success")
+    return redirect(url_for("server.server_page", _anchor="devices"))
 
 
 @pages.post("/server/updates")

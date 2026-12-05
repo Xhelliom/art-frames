@@ -16,7 +16,7 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
   - **Layouts:** see the installed layouts and change their settings.
   - **Artwork:** your artwork and the **Find art** tab.
   - **Household settings:** the timezone, the refresh speed and the daily artwork.
-  - **Server:** how you reach Art Frames, your password, updates and backups.
+  - **Server:** how you reach Art Frames, your password, device tokens, updates and backups.
 
 ## Layouts
 
