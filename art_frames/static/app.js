@@ -361,7 +361,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     const submitted = version;
     saving = true;
     retry.hidden = true;
-    status.textContent = 'Saving…';
+    status.textContent = t('Saving…');
     try {
       const response = await fetch(form.action, {
         method: 'POST', body: new FormData(form), headers: {'Accept': 'application/json'}
@@ -369,10 +369,10 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
       const result = await response.json();
       if (!response.ok || result.status !== 'saved') throw new Error('Save failed');
       savedVersion = submitted;
-      status.textContent = version === savedVersion ? 'Saved.' : 'Saving…';
+      status.textContent = version === savedVersion ? t('Saved.') : t('Saving…');
     } catch {
-      status.textContent = 'Couldn’t save your changes. Please retry.';
-      retry.textContent = 'Retry saving →';
+      status.textContent = t('Couldn’t save your changes. Please retry.');
+      retry.textContent = t('Retry saving →');
       retry.hidden = false;
     } finally {
       saving = false;
@@ -426,7 +426,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
   new ResizeObserver(() => { if (editing) preview(); }).observe(stage);
   form.addEventListener("input", () => {
     version += 1;
-    status.textContent = 'Saving…';
+    status.textContent = t('Saving…');
     retry.hidden = true;
     clearTimeout(timer);
     timer = setTimeout(save, 600);
@@ -1176,8 +1176,10 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
   const dialog = document.createElement('dialog');
   dialog.className = 'confirm-dialog';
   dialog.innerHTML = '<p class="confirm-dialog-text"></p><div class="confirm-dialog-actions">'
-    + '<button class="button outline" type="button" data-keep-editing>Keep editing</button>'
-    + '<button class="button destructive" type="button" data-discard>Discard changes</button></div>';
+    + '<button class="button outline" type="button" data-keep-editing></button>'
+    + '<button class="button destructive" type="button" data-discard></button></div>';
+  dialog.querySelector('[data-keep-editing]').textContent = t('Keep editing');
+  dialog.querySelector('[data-discard]').textContent = t('Discard changes');
   document.body.append(dialog);
   let pending = null;  // {form, submitter, changed}
   dialog.querySelector('[data-keep-editing]').addEventListener('click', () => {
@@ -1203,7 +1205,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
     event.stopImmediatePropagation();
     pending = {form, submitter: event.submitter, changed};
     dialog.querySelector('.confirm-dialog-text').textContent =
-      `You have unsaved changes in "${changed.dataset.cardLabel}". Leave them unsaved?`;
+      t('You have unsaved changes in "{name}". Leave them unsaved?', {name: changed.dataset.cardLabel});
     dialog.showModal();
   }, true);
   // A submit that no check stopped leaves the page on purpose.
