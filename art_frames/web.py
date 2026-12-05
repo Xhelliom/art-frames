@@ -477,6 +477,7 @@ FIELD_ERRORS = {
     "language": lazy_gettext("Pick a language from the list."),
     "refresh_minutes": lazy_gettext("Refresh every 1 minute to 24 hours."),
     "change_at": lazy_gettext("Pick a time for the new day of artwork."),
+    "change_every": lazy_gettext("Pick how often the artwork changes."),
     "entry": lazy_gettext("Use a page inside the website folder, such as index.html."),
     "path": lazy_gettext("Use a folder inside the sites folder, such as my-site/dist."),
     "ready_selector": lazy_gettext("Use a ready selector of up to 200 characters."),
@@ -3512,7 +3513,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "language": {"language": shared.language},
             "refresh": {"refresh": shared.site.refresh_minutes},
             "artwork": {"enabled": shared.art.enabled, "order": shared.art.order, "change_at": shared.art.change_at,
-                        "sources": list(shared.art.sources), "supply": "art" in shared.site.providers},
+                        "change_every": shared.art.change_every, "sources": list(shared.art.sources), "supply": "art" in shared.site.providers},
             "website": {"path": shared.site.path, "entry": shared.site.entry,
                         "ready_selector": shared.site.ready_selector, "data": json.dumps(shared.site.data, indent=2)},
         }
@@ -3564,16 +3565,21 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         form = request.form
         values = {"enabled": "enabled" in form, "order": form.get("order", "shuffle"),
                   "change_at": form.get("change_at", ""), "sources": form.getlist("sources"),
-                  "supply": "supply" in form}
+                  "supply": "supply" in form,
+                  # A page drawn before this setting existed posts no period: keep the saved one.
+                  "change_every": form.get("change_every", displays.configs.load().art.change_every)}
 
         def change(raw):
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
-                              sources=values["sources"])
+                              change_every=values["change_every"], sources=values["sources"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():
-            art = displays.configs.load().art
-            return f"Saved. The next artwork comes at {clock(art.change_at)}." if art.enabled else "Saved."
+            cfg = displays.configs.load()
+            if not cfg.art.enabled:
+                return _("Saved.")
+            time = clock(site.next_art_change(cfg, datetime.now(ZoneInfo(cfg.timezone))))
+            return _("Saved. The next artwork comes at %(time)s.", time=time)
         return save_household("artwork", values, change, message=message)
 
     @app.post("/household/website")

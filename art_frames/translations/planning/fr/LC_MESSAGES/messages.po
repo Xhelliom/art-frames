@@ -137,6 +137,10 @@ msgid "%(names)s take turns"
 msgstr "%(names)s en alternance"
 
 #: art_frames/web.py
+msgid "Pick how often the artwork changes."
+msgstr "Choisissez à quelle fréquence l’œuvre change."
+
+#: art_frames/web.py
 msgid "every day"
 msgstr "tous les jours"
 
@@ -261,6 +265,11 @@ msgstr "Modèle « %(plan)s » annulé."
 msgid "These changed since, so Art Frames kept them: %(names)s."
 msgstr "Ces éléments ont changé depuis, Art Frames les a donc gardés : %(names)s."
 
+#: art_frames/web.py
+#, python-format
+msgid "Saved. The next artwork comes at %(time)s."
+msgstr "Enregistré. La prochaine œuvre arrive à %(time)s."
+
 #: art_frames/templates/_starters.html
 #, python-format
 msgid "%(name)s uses “%(plan)s”."
@@ -286,6 +295,51 @@ msgstr "Ou partez d’un modèle :"
 msgid "All plans"
 msgstr "Tous les modèles"
 
+#: art_frames/templates/activity.html art_frames/templates/schedule.html art_frames/templates/sensor.html
+#: art_frames/templates/server.html
+msgid "Cancel"
+msgstr "Annuler"
+
+#: art_frames/templates/household.html
+msgid "Order"
+msgstr "Ordre"
+
+#: art_frames/templates/household.html
+msgid "Shuffle"
+msgstr "Aléatoire"
+
+#: art_frames/templates/household.html
+msgid "In order"
+msgstr "Dans l’ordre"
+
+#: art_frames/templates/household.html
+msgid "Artwork changes"
+msgstr "Changement d’œuvre"
+
+#: art_frames/templates/household.html
+msgid "Every hour"
+msgstr "Toutes les heures"
+
+#: art_frames/templates/household.html
+msgid "Every 3 hours"
+msgstr "Toutes les 3 h"
+
+#: art_frames/templates/household.html
+msgid "Every 6 hours"
+msgstr "Toutes les 6 h"
+
+#: art_frames/templates/household.html
+msgid "Once a day"
+msgstr "Une fois par jour"
+
+#: art_frames/templates/household.html
+msgid "New day starts at"
+msgstr "La nouvelle journée commence à"
+
+#: art_frames/templates/household.html
+msgid "Changes during the day are counted from this time."
+msgstr "Les changements dans la journée sont comptés à partir de cette heure."
+
 #: art_frames/templates/plans.html
 msgid "Plans"
 msgstr "Modèles"
@@ -304,7 +358,7 @@ msgstr "Pour %(name)s, partez d’un modèle tout prêt pour %(day)s. Vous pourr
 msgid "%(name)s is paired. Choose what it shows, or %(link)sskip this for now%(end)s."
 msgstr "%(name)s est associé. Choisissez ce qu’il affiche, ou %(link)spassez cette étape pour l’instant%(end)s."
 
-#: art_frames/templates/plans.html
+#: art_frames/templates/plans.html art_frames/templates/sensor.html
 msgid "Custom"
 msgstr "Personnalisé"
 
@@ -365,11 +419,7 @@ msgstr "Appliquer le modèle"
 msgid "Back to plans"
 msgstr "Retour aux modèles"
 
-#: art_frames/templates/schedule.html
-msgid "Cancel"
-msgstr "Annuler"
-
-#: art_frames/templates/schedule.html
+#: art_frames/templates/schedule.html art_frames/templates/sensor.html
 msgid "Remove"
 msgstr "Retirer"
 
@@ -609,7 +659,7 @@ msgstr ""
 msgid "Copy to"
 msgstr "Copier vers"
 
-#: art_frames/templates/schedule.html
+#: art_frames/templates/schedule.html art_frames/templates/server.html
 msgid "Copy"
 msgstr "Copier"
 
