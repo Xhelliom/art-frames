@@ -545,8 +545,8 @@ msgid "%(count)s days"
 msgstr "%(count)s jours"
 
 #: art_frames/templates/server.html
-msgid "How you reach Art Frames, your password, your devices, updates and backups."
-msgstr "Comment joindre Art Frames, votre mot de passe, vos appareils, les mises à jour et les sauvegardes."
+msgid "How you reach Art Frames, your password, updates and backups."
+msgstr "Comment joindre Art Frames, votre mot de passe, les mises à jour et les sauvegardes."
 
 #: art_frames/templates/server.html
 msgid "Open on another device"
