@@ -20,7 +20,7 @@ from urllib.parse import quote, unquote, urlencode, urlsplit
 from PIL import Image
 
 from ..network import FetchError, fetch, get_json
-from .base import LIMIT, Criteria, covers_4k, resolve
+from .base import LIMIT, Criteria, covers_4k, photo_era, resolve
 
 NAME = "NASA"
 COLLECTION_URL = "https://images.nasa.gov/"
@@ -264,6 +264,7 @@ def _candidate(row):
         "artist": artist,
         "year": year,
         "work_type": "photograph",
+        "era": photo_era("photograph", year, year),
         "subjects": subjects,
         "license": "PD",
         "rights": f"Credit: {artist} · NASA Image and Video Library (US government work)",
@@ -291,18 +292,19 @@ def artwork(object_id):
 
 def search(criteria: Criteria, cursor: int | None = None):
     words = criteria.query.strip()
+    begin, end = criteria.period()
     if (
         not words
         or criteria.work_type == "painting"
         or criteria.orientation == "portrait"
-        or (criteria.date_end is not None and criteria.date_end < FIRST_YEAR)
+        or (end is not None and end < FIRST_YEAR)
     ):
         return [], None
     page = cursor or 1
     params = {"q": words, "media_type": "image", "page": page, "page_size": LIMIT}
-    params["year_start"] = max(FIRST_YEAR, criteria.date_begin or FIRST_YEAR)
-    if criteria.date_end is not None:
-        params["year_end"] = criteria.date_end
+    params["year_start"] = max(FIRST_YEAR, begin or FIRST_YEAR)
+    if end is not None:
+        params["year_end"] = end
     found = _rows(**params)
     items = resolve(found.get("items", [])[:LIMIT], _candidate)
     if criteria.artist:

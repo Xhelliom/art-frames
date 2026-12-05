@@ -88,6 +88,8 @@ def test_candidate_follows_the_contract(monkeypatch):
         "artist": "Willem Kalf",
         "year": "mid-1640s",
         "work_type": "painting",
+        "era": None,
+        "subjects": [],
         "license": "CC0",
         "rights": "Public domain · J. Paul Getty Museum (CC0, Open Content)",
         "source_url": "https://www.getty.edu/art/collection/object/103R9A",

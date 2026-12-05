@@ -1,0 +1,40 @@
+# French translations for art-frames.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the art-frames project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: art-frames VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-05 17:59+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: fr\n"
+"Language-Team: fr <LL@li.org>\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: art_frames/templates/discover.html
+msgid "Photograph period"
+msgstr "Époque des photos"
+
+#: art_frames/templates/discover.html
+msgid "Any work"
+msgstr "Toutes les œuvres"
+
+#: art_frames/templates/discover.html
+msgid "Old photographs (before 1950)"
+msgstr "Photos anciennes (avant 1950)"
+
+#: art_frames/templates/discover.html
+msgid "Modern photographs (1950 and later)"
+msgstr "Photos modernes (depuis 1950)"
+
+#: art_frames/templates/discover.html
+msgid "A period shows photographs only. Photographs with an uncertain date are left out."
+msgstr "Une époque n’affiche que des photos. Les photos dont la date est incertaine sont écartées."
+

@@ -412,11 +412,12 @@ def test_a_queued_show_reloads_the_page_when_it_ends(house):
 
 
 FOUND = {"source": "met", "source_id": "7", "title": "Green", "artist": "A", "year": "1900",
-         "thumb": "https://images.metmuseum.org/t.jpg", "source_url": "https://example.org/7", "rights": "CC0"}
+         "thumb": "https://images.metmuseum.org/t.jpg", "source_url": "https://example.org/7", "rights": "CC0",
+         "flagged": []}
 
 
 def search(monkeypatch, library, failing=False):
-    monkeypatch.setattr(providers, "search", lambda *args, **kwargs: SimpleNamespace(items=[FOUND], has_more=False))
+    monkeypatch.setattr(providers, "search", lambda *args, **kwargs: SimpleNamespace(items=[FOUND], has_more=False, hidden=0))
 
     def import_artwork(target, source, source_id):
         if failing:
@@ -474,3 +475,15 @@ def test_a_tv_without_installed_layouts_still_offers_to_resume(tmp_path):
     browser = app.test_client()
     post(browser, WEB_SHOW, {"artwork": ids["blue"], "back": "gallery"})
     assert ">Resume the schedule now</button>" in read(browser, "/tv/main")
+
+
+def test_show_now_from_a_filtered_search_returns_to_the_same_search(house, monkeypatch):
+    app, _, screen, _ = house
+    search(monkeypatch, app.extensions["library"])
+    browser = app.test_client()
+    page = read(browser, "/discover?source=met&q=green&era=old&filtered=1&hide_painting=nudity&hide_painting=violence")
+    action = re.search(r'formaction="(/screen/show-artwork\?[^"]+)"', page).group(1)
+    response = post(browser, action, {"source": "met", "source_id": "7", "back": "discover"})
+    assert len(screen.publications) == 1
+    for kept in ("era=old", "filtered=1", "hide_painting=nudity", "hide_painting=violence", "q=green"):
+        assert kept in response.location, kept

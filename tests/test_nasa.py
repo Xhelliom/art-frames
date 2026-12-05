@@ -471,3 +471,12 @@ def test_management_pages_may_show_nasa_thumbnails(tmp_path):
     policy = response.headers["Content-Security-Policy"]
     images = next(part for part in policy.split(";") if part.strip().startswith("img-src"))
     assert "https://images-assets.nasa.gov" in images.split()
+
+
+# Old and modern photographs
+
+
+def test_nasa_photographs_are_modern_and_no_old_one_is_asked_for(monkeypatch):
+    calls, _ = answer(monkeypatch)
+    assert nasa.search(Criteria("mars", era="old")) == ([], None) and calls == []
+    assert [item["era"] for item in nasa.search(Criteria("mars", era="modern"))[0]] == ["modern"]

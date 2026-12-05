@@ -5,18 +5,19 @@ import threading
 import time
 from datetime import date
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
 from art_frames import library as library_module
 from art_frames import providers
 from art_frames.network import FetchError
-from art_frames.providers import Criteria, rijks
+from art_frames.providers import Criteria, content, rijks
 from art_frames.web import create_app
 
 RECORDS = json.loads((Path(__file__).parent / "fixtures" / "providers" / "rijks_records.json").read_text())
 NIGHT_WATCH, MISTY_SEA, PHOTOGRAPH, IN_COPYRIGHT = "200107928", "200100988", "200100950", "200496110"
+PDM_PHOTOGRAPH, IN_COPYRIGHT_PHOTOGRAPH = "200354709", "200400322"
 
 
 def uri(object_id):
@@ -81,6 +82,15 @@ def test_candidates_follow_the_contract_with_sizes_from_info_json(monkeypatch):
         "artist": "Rembrandt van Rijn",
         "year": "1642",
         "work_type": "painting",
+        "era": None,
+        "subjects": [
+            "Iconclass 45D12: war",
+            "Iconclass 31D11222",
+            "Iconclass 48C7341",
+            "Iconclass 45C1: war",
+            "Iconclass 45(+26): war",
+            "Iconclass 34B11",
+        ],
         "license": "PD",
         "rights": "Public domain · Rijksmuseum",
         "source_url": uri(NIGHT_WATCH),
@@ -128,7 +138,59 @@ def test_photograph_type_and_attributed_maker(monkeypatch):
     replay(monkeypatch)
     item = rijks.artwork(PHOTOGRAPH)
     assert item["work_type"] == "photograph" and item["year"] == "1913"
+    assert item["license"] == "PD" and item["subjects"] == ["Iconclass 41D132"]
     assert "Séeberger" in item["artist"]
+
+
+def depicting(monkeypatch, *subjects):
+    """The work's image carries these subject entries."""
+    replay(monkeypatch)
+    replayed = rijks.get_json
+
+    def get(url, *, hosts):
+        data = replayed(url, hosts=hosts)
+        if data.get("type") == "VisualItem":
+            data["represents_instance_of_type"] = list(subjects)
+        return data
+
+    monkeypatch.setattr(rijks, "get_json", get)
+
+
+def iconclass(code):
+    return {"id": "x", "type": "Type", "equivalent": [{"id": f"https://iconclass.org/{code}", "type": "Type"}]}
+
+
+@pytest.mark.parametrize(
+    "code, flags",
+    [
+        ("31A", ("nudity",)),  # the (nude) human figure
+        ("31AA14", ("nudity",)),  # academic nude, female
+        ("31A%28%2B89%29", ("nudity",)),  # with the key "nude human being"
+        ("31A22362", ("nudity",)),
+        ("31AA22623", ("nudity",)),
+        ("41D92", ("nudity",)),  # undressed
+        ("48B1242", ("nudity",)),  # nude model
+        ("45H3", ("violence",)),  # battle
+        ("45%28%2B26%29", ("violence",)),
+        ("31A235", ()),  # a sitting figure
+        ("31A71", ()),  # a man
+        ("25H133", ()),
+        ("48C7341", ()),
+    ],
+)
+def test_iconclass_codes_tell_the_content_filter_about_nudes_and_war(monkeypatch, code, flags):
+    depicting(monkeypatch, iconclass(code))
+    item = rijks.artwork(MISTY_SEA)
+    assert item["subjects"][0].startswith(f"Iconclass {unquote(code)}")
+    assert content.flags({**item, "title": ""}) == flags
+
+
+def test_only_iconclass_codes_become_subjects(monkeypatch):
+    other = {"id": "x", "equivalent": [{"id": "http://vocab.getty.edu/aat/300015636"}]}
+    depicting(monkeypatch, other, {"id": "y"}, iconclass("25H133"), iconclass("25H133"))
+    assert rijks.artwork(MISTY_SEA)["subjects"] == ["Iconclass 25H133"]
+    depicting(monkeypatch)
+    assert rijks.artwork(MISTY_SEA)["subjects"] == []  # none: the content filter keeps its doubt
 
 
 def test_a_small_image_is_never_enlarged(monkeypatch):
@@ -230,6 +292,7 @@ def test_empty_query_asks_nothing(monkeypatch):
             {"creator": "Rembrandt van Rijn", "type": "painting", "imageAvailable": "true"},
         ),
         (Criteria("sea", work_type="painting"), {"title": "sea", "type": "painting", "imageAvailable": "true"}),
+        (Criteria("sea", work_type="photograph"), {"title": "sea", "type": "photograph", "imageAvailable": "true"}),
     ],
 )
 def test_artist_title_and_type_are_sent_to_the_api(monkeypatch, criteria, expected):
@@ -430,17 +493,57 @@ def test_only_an_unambiguous_type_is_recognised(monkeypatch, labels, expected):
         ["painting", "print"],
         ["cabinet photograph"],
         ["carte-de-visite", "photograph"],
-        ["photograph"],  # the museum scans photographs with their margins or mounts
+        ["photograph"],  # only a search for photographs shows them
     ],
 )
-def test_search_hides_works_of_a_doubtful_type_or_scan(monkeypatch, labels):
+def test_a_search_without_a_type_shows_paintings_only(monkeypatch, labels):
     classified(monkeypatch, *labels)
     assert rijks.search(Criteria("night")) == ([], None)
 
 
-def test_a_search_for_photographs_shows_none(monkeypatch):
-    monkeypatch.setattr(rijks, "get_json", lambda *args, **kwargs: pytest.fail("Queried"))
-    assert rijks.search(Criteria("sea", work_type="photograph")) == ([], None)
+def photographs(url):
+    assert query(url)["type"] == "photograph"
+    return RECORDS["photograph_search"]
+
+
+def test_a_photograph_search_shows_public_domain_photographs_only(monkeypatch):
+    calls = replay(monkeypatch, search=photographs)
+    items, cursor = rijks.search(Criteria("Compositie", work_type="photograph"))
+    assert cursor is None
+    assert [item["source_id"] for item in items] == [PDM_PHOTOGRAPH]  # the other one is in copyright
+    item = items[0]
+    assert (item["work_type"], item["license"], item["rights"]) == ("photograph", "PD", "Public domain · Rijksmuseum")
+    assert item["title"] == "Abstract Composition (Luminogram)" and item["subjects"] == []
+    assert uri(IN_COPYRIGHT_PHOTOGRAPH) in calls  # looked at, then refused before its image
+    assert len([url for url in calls if url.endswith("info.json")]) == 1
+    with pytest.raises(ValueError, match="public-domain"):
+        rijks.artwork(IN_COPYRIGHT_PHOTOGRAPH)
+
+
+def test_a_cc0_photograph_is_accepted(monkeypatch):
+    replay(monkeypatch, search=lambda url: listing([PHOTOGRAPH]))
+    replayed = rijks.get_json
+
+    def get(url, *, hosts):
+        data = replayed(url, hosts=hosts)
+        if data.get("type") == "VisualItem":
+            data["subject_to"] = [{"classified_as": [{"id": "https://creativecommons.org/publicdomain/zero/1.0/"}]}]
+        return data
+
+    monkeypatch.setattr(rijks, "get_json", get)
+    items = rijks.search(Criteria("Longchamp", work_type="photograph"))[0]
+    assert [(item["source_id"], item["license"], item["subjects"]) for item in items] == [
+        (PHOTOGRAPH, "CC0", ["Iconclass 41D132"])
+    ]
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [[], ["painting"], ["print"], ["cabinet photograph"], ["carte-de-visite", "photograph"], ["page", "photograph"]],
+)
+def test_a_photograph_search_hides_works_of_a_doubtful_type(monkeypatch, labels):
+    classified(monkeypatch, *labels, search=lambda url: listing([PHOTOGRAPH]))
+    assert rijks.search(Criteria("Longchamp", work_type="photograph")) == ([], None)
 
 
 @pytest.mark.parametrize(
@@ -463,3 +566,27 @@ def test_an_attributed_maker_loses_the_note_on_the_evidence(monkeypatch, text, e
 
     monkeypatch.setattr(rijks, "get_json", get)
     assert rijks.artwork(NIGHT_WATCH)["artist"] == expected
+
+
+# Old and modern photographs
+
+
+@pytest.mark.parametrize("timespan, expected", [
+    ({}, "old"),  # as recorded: 1913
+    ({"begin_of_the_begin": "1970-01-01T00:00:00Z", "end_of_the_end": "1970-12-31T23:59:59Z"}, "modern"),
+    ({"begin_of_the_begin": "1940-01-01T00:00:00Z", "end_of_the_end": "1960-12-31T23:59:59Z"}, None),
+    ({"begin_of_the_begin": None}, None),
+    ({"end_of_the_end": "unknown"}, None),
+])
+def test_rijksmuseum_records_give_the_era(monkeypatch, timespan, expected):
+    replay(monkeypatch)
+    replayed = rijks.get_json
+
+    def get(url, *, hosts):
+        data = replayed(url, hosts=hosts)
+        if "produced_by" in data:
+            data["produced_by"]["timespan"].update(timespan)
+        return data
+
+    monkeypatch.setattr(rijks, "get_json", get)
+    assert rijks.artwork(PHOTOGRAPH)["era"] == expected

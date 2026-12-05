@@ -26,6 +26,8 @@ Each layout has its own page with the fields that the layout declares. After you
 
 - **Your artwork** lists your pieces. Use **Upload artwork** to add an image.
 - **Find art** imports public-domain images from museums.
+- **Photograph period** in **Find art** keeps **Old photographs (before 1950)** or **Modern photographs (1950 and later)**, by the date of the work. It shows photographs only. A photograph whose date is unknown, unclear or on both sides of 1950 is left out. A page may then hold few works, or none: try the next one.
+- **Content filters** hide **Nudes** and **Violence and macabre**, chosen separately for paintings and photographs. By default, paintings hide nudes, and photographs hide both. Set them on the Household settings page (**Daily artwork**) or for one search in **Find art**. A work whose content, type, size or licence is uncertain is hidden too; **Show filtered works** shows it with the reason. The filter reads titles and museum subjects, not the picture. Cleveland and Getty give no subjects, so all their works are hidden, as are the Rijksmuseum works that have none.
 - Turn on **Include in daily artwork** for each piece that Art Frames can pick.
 - Open **Framing** to set the crop, the zoom and the **Mat**. A mat is a border of up to 10% of the screen height, in any color.
 
