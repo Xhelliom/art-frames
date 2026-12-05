@@ -5,7 +5,6 @@ import io
 import json
 import re
 from datetime import datetime, timedelta
-from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -413,11 +412,13 @@ def test_a_queued_show_reloads_the_page_when_it_ends(house):
 
 FOUND = {"source": "met", "source_id": "7", "title": "Green", "artist": "A", "year": "1900",
          "thumb": "https://images.metmuseum.org/t.jpg", "source_url": "https://example.org/7", "rights": "CC0",
-         "flagged": []}
+         "license": "CC0", "subjects": ["Landscapes"], "width": 5000, "height": 3000}
 
 
 def search(monkeypatch, library, failing=False):
-    monkeypatch.setattr(providers, "search", lambda *args, **kwargs: SimpleNamespace(items=[FOUND], has_more=False, hidden=0))
+    # The record is of the type and era asked for, so that it passes the filters.
+    monkeypatch.setattr(providers.ADAPTERS["met"], "search", lambda criteria, cursor: (
+        [{**FOUND, "work_type": criteria.work_type or "painting", "era": criteria.era}], None))
 
     def import_artwork(target, source, source_id):
         if failing:
@@ -437,7 +438,7 @@ def test_show_now_on_a_search_result_imports_it_then_shows_it(house, monkeypatch
     assert "</svg>Afficher maintenant</button>" in read(browser, "/discover?source=met&q=green", FRENCH)
     response = post(browser, action, {"source": "met", "source_id": "7", "back": "discover"})
     assert response.status_code == 302 and response.location.startswith("/discover?")
-    assert "q=green" in response.location and "source=met" in response.location
+    assert "q=green" in response.location and "museum=met" in response.location
     added = next(art for art in library.all() if art["title"] == "Green")
     assert hold_of(app).art_id == added["id"] and len(screen.publications) == 1
     assert "Shown on " in read(browser, response.location)

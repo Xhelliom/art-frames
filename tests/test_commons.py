@@ -269,7 +269,7 @@ def test_contract_and_registration(monkeypatch):
     assert Art(sources=["commons"]).sources == ["commons"]
     assert "commons" not in Art().sources  # opt-in
     answer(monkeypatch)
-    assert providers.search("commons", "Monet").items
+    assert commons.search(Criteria("Monet"))[0]
 
 
 def test_import_revalidates_and_downloads_from_wikimedia(monkeypatch, library, image_bytes):

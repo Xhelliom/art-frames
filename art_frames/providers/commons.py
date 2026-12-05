@@ -34,6 +34,7 @@ API = "https://commons.wikimedia.org/w/api.php"
 IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 HOSTS = {"commons.wikimedia.org", *IMAGE_HOSTS}
 FILTERS = frozenset({"work_type", "uhd"})  # every search is limited to 4K files of one type
+OFFERS = ("painting", "photograph")
 OFFERS_4K = True
 UNAVAILABLE = None
 # extmetadata "License" values: our code, then the "LicenseShortName" and "Copyrighted" that must agree.

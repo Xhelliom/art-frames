@@ -1404,3 +1404,77 @@ document.querySelectorAll("[data-discovery-results]").forEach((grid) => {
     else image.addEventListener("error", () => drop(image));
   });
 });
+
+// Search filters (_filters.html [data-filters]). The page works without this: each chip is a <details> or a
+// button of the search form. Here one panel is open at a time, it closes on Escape or an outside click,
+// and what was changed in it is then searched.
+document.querySelectorAll("[data-filters]").forEach((filters) => {
+  const form = filters.closest("form");
+  const panels = [...filters.querySelectorAll("details[data-filter]")];
+  const state = (panel) => [...panel.querySelectorAll("input[name]")]
+    .map((field) => (field.type === "checkbox" ? field.checked : field.value)).join("|");
+  const opened = new Map(panels.map((panel) => [panel, state(panel)]));
+  // A popover that would leave the window hangs from the chip's right side instead.
+  const place = (panel) => {
+    const box = panel.querySelector(".filter-panel");
+    box.classList.remove("align-end");
+    if (box.getBoundingClientRect().right > document.documentElement.clientWidth) box.classList.add("align-end");
+  };
+  const close = (panel) => {
+    panel.open = false;
+    if (state(panel) !== opened.get(panel)) form.requestSubmit();
+  };
+  panels.forEach((panel) => {
+    if (panel.open) place(panel);
+    panel.addEventListener("toggle", () => {
+      if (!panel.open) return;
+      opened.set(panel, state(panel));
+      panels.filter((other) => other !== panel && other.open).forEach(close);
+      place(panel);
+    });
+    panel.querySelector("summary").addEventListener("click", (event) => {
+      if (!panel.open) return;
+      event.preventDefault();
+      close(panel);
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    const panel = panels.find((item) => item.open);
+    if (event.key !== "Escape" || !panel) return;
+    panel.querySelector("summary").focus();
+    close(panel);
+  });
+  document.addEventListener("click", (event) => {
+    panels.filter((panel) => panel.open && !panel.contains(event.target)).forEach(close);
+  });
+});
+
+// A list to choose several of (_filters.html [data-multiselect]): a search that narrows it as one types,
+// "Select all" and "None", and the arrow keys between its boxes. Space checks, as in any form.
+document.querySelectorAll("[data-multiselect]").forEach((list) => {
+  const search = list.querySelector("[data-multiselect-search]");
+  const items = [...list.querySelectorAll("[data-multiselect-item]")];
+  const plain = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const shown = () => items.filter((item) => !item.hidden).map((item) => item.querySelector("input"));
+  search.hidden = false;
+  list.querySelector("[data-multiselect-actions]").hidden = false;
+  search.addEventListener("input", () => {
+    const wanted = plain(search.value.trim());
+    items.forEach((item) => { item.hidden = !plain(item.dataset.multiselectItem).includes(wanted); });
+  });
+  // Every box, those the search hides too: "All" and "None" mean the whole list.
+  const check = (checked) => items.forEach((item) => { item.querySelector("input").checked = checked; });
+  list.querySelector("[data-multiselect-all]").addEventListener("click", () => check(true));
+  list.querySelector("[data-multiselect-none]").addEventListener("click", () => check(false));
+  list.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target === search) { event.preventDefault(); return; }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const boxes = shown();
+    if (!boxes.length) return;
+    event.preventDefault();
+    const at = boxes.indexOf(event.target);
+    const next = at + (event.key === "ArrowDown" ? 1 : -1);
+    if (next < 0) search.focus();
+    else boxes[Math.min(next, boxes.length - 1)].focus();
+  });
+});

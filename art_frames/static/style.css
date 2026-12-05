@@ -572,9 +572,63 @@ details > .small { margin-top: 8px; }
 .upload-panel { padding: 8px 20px; }
 .upload-panel > summary { min-height: 36px; }
 .upload-panel form { margin: 12px 0; max-width: 720px; }
-.search-bar { display: grid; grid-template-columns: minmax(0, 1fr) 280px auto; gap: 12px; padding: 16px; align-items: center; }
+.search-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 16px; align-items: center; }
 .search-bar label { margin: 0; }
 .search-bar .check { margin: 0; }
+/* Search filters (_filters.html): a bar of chips. A pressed or chosen chip is filled with the accent colour.
+   A chip with a choice opens .filter-panel: a popover on a wide screen, a sheet from the bottom on a phone. */
+.filters { margin-top: var(--space-3); }
+.filters-summary { display: none; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.chip-group { position: relative; display: inline-flex; flex-shrink: 0; align-items: center; border-radius: 999px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0; padding: 6px 14px; border: 1px solid var(--input); border-radius: 999px; background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); font-weight: 600; line-height: 20px; white-space: nowrap; cursor: pointer; }
+summary.chip { list-style: none; }
+summary.chip::-webkit-details-marker { display: none; }
+summary.chip::marker { content: ''; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed='true'], .chip-group.active:not(.segmented) > .chip, .chip-group.active:not(.segmented) > details > .chip { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
+.chip-group.segmented { gap: 0; }
+.segmented > .chip { border-radius: 0; }
+.segmented > .chip:first-of-type { border-radius: 999px 0 0 999px; }
+.segmented > .chip:nth-of-type(2) { margin-left: -1px; border-radius: 0 999px 999px 0; }
+.segmented > .chip[aria-pressed='true'] + .chip[aria-pressed='true'] { border-left-color: var(--accent-foreground); }
+.chip-remove { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 2px; border-radius: 999px; color: var(--muted-foreground); }
+.chip-remove:hover { background: var(--muted); color: var(--foreground); }
+.clear-filters { flex-shrink: 0; }
+.filter-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: var(--z-dropdown); display: grid; gap: var(--space-3); width: 360px; max-height: min(70vh, 520px); padding: var(--space-4); overflow-y: auto; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); text-align: left; }
+.filter-panel.align-end { right: 0; left: auto; }
+.filter-panel p { margin: 0; }
+.filter-panel label { margin: 0; }
+.filter-panel-title { font-size: var(--text-base); font-weight: 600; }
+.filter-apply { justify-self: end; }
+.chip-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.filter-years { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.multiselect { display: grid; gap: var(--space-2); min-width: 0; }
+.multiselect [hidden] { display: none; }
+.multiselect-actions { display: flex; gap: var(--space-4); }
+.multiselect-list { display: grid; gap: 2px; max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.filter-panel .multiselect-item { display: flex; flex-direction: row; align-items: center; gap: var(--space-3); min-height: 44px; padding: 4px var(--space-2); border-radius: var(--radius-md); cursor: pointer; }
+.multiselect-item:hover, .multiselect-item:focus-within { background: var(--muted); }
+.multiselect-item input { flex-shrink: 0; }
+.multiselect-initial { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: var(--radius-md); background: var(--secondary); font-weight: 600; }
+.multiselect-name, .multiselect-note { display: block; font-size: var(--text-sm); }
+.multiselect-note { color: var(--muted-foreground); font-weight: 400; }
+.content-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.content-table th { padding: 4px; text-align: left; font-weight: 600; }
+.content-table td { padding: 4px; }
+.eye-chip { padding-inline: 10px; }
+@media (max-width: 767px) {
+  .filters-summary { display: flex; align-items: baseline; gap: var(--space-2); list-style: none; cursor: pointer; }
+  .filters-summary .icon { align-self: center; flex-shrink: 0; }
+  .filters-summary::-webkit-details-marker { display: none; }
+  .filter-summary-text { min-width: 0; color: var(--muted-foreground); font-weight: 400; }
+  .filter-bar { flex-wrap: nowrap; padding: 4px 2px 8px; overflow-x: auto; scroll-padding-inline: 2px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .filter-bar > * { scroll-snap-align: start; }
+  /* Fixed, so the scrolling bar does not clip it. */
+  .filter-panel, .filter-panel.align-end { position: fixed; top: auto; right: 0; bottom: 0; left: 0; z-index: var(--z-sheet); width: auto; max-height: 75vh; padding-bottom: max(var(--space-5, 20px), env(safe-area-inset-bottom)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: 0 0 0 100vmax var(--overlay), var(--shadow-lg); }
+}
+/* A wide screen has room for the bar: it never folds there. */
+@media (min-width: 768px) { .filters:not([open]) .filters-summary { display: flex; align-items: center; gap: var(--space-2); } }
 .discovery-intro { padding: 24px 0; }
 .discovery-intro h2 { font-size: 14px; font-weight: 400; color: var(--muted-foreground); }
 .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }

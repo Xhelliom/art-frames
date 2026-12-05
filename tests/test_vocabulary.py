@@ -3,7 +3,6 @@
 import importlib.util
 import re
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from test_app_schedule import rest, three_apps  # noqa: F401  (a fixture)
@@ -104,12 +103,12 @@ def test_picture_activity_and_devices_are_renamed(site, headers, menu, sends, to
 ])
 def test_find_art_adds_from_a_button_and_from_the_picture(site, monkeypatch, headers, button, label):
     _, _, client = site
-    from art_frames import web
+    from art_frames.providers import met
     art = {"source": "met", "source_id": "1", "title": "Lilies", "artist": "Monet", "year": "1906",
-           "thumb": "https://example.org/a.jpg", "rights": "CC0", "source_url": "https://example.org/a", "flagged": []}
-    found = SimpleNamespace(items=[SimpleNamespace(**art)], has_more=False, hidden=0)
-    monkeypatch.setattr(web.providers, "search", lambda *a, **k: found)
-    page = read(client, "/discover?q=monet", headers)
+           "work_type": "painting", "subjects": ["Flowers"], "width": 5000, "height": 3000, "license": "CC0",
+           "thumb": "https://example.org/a.jpg", "rights": "CC0", "source_url": "https://example.org/a"}
+    monkeypatch.setattr(met, "search", lambda criteria, cursor: ([art], None))
+    page = read(client, "/discover?q=monet&source=met", headers)
     card = re.search(r'<article class="card art-card">.*?</article>', page, re.S).group(0)
     assert re.search(rf'<button class="discovery-image" type="submit"[^>]*aria-label="{label}"', card)
     assert re.search(rf'<button class="button outline sm" type="submit"><svg.*?</svg>{button}</button>', card, re.S)

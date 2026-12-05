@@ -1,0 +1,128 @@
+{# The search filters, the same wherever works are looked for. Python side: filters.py (SearchFilters).
+
+   search_filters() goes inside the caller's <form>, after the form's own submit button (so Enter does that).
+   It posts the names SearchFilters.from_args() reads. A chip that is a single button sends "toggle":
+   the caller applies SearchFilters.toggled() to what it read. Nothing here needs a script; app.js
+   [data-filters] adds the popover behaviour and the museum list's search and keys.
+
+   museums   the enabled ones: {key, name, initial, types, uhd}
+   remove    {filter name: address without it}, for the crosses; clear: the address without any filter
+   focus     the "toggle" just used: its button takes the focus again, in its open panel
+#}
+{% from '_ui.html' import icon %}
+
+{% macro toggle_button(value, pressed, focus='', class='chip') -%}
+<button type="submit" class="{{ class }}" name="toggle" value="{{ value }}" aria-pressed="{{ 'true' if pressed else 'false' }}"{% if focus == value %} autofocus{% endif %}>{{ caller() }}</button>
+{%- endmacro %}
+
+{% macro cross(remove, name, label) -%}
+{% if remove and name in remove %}<a class="chip-remove" href="{{ remove[name] }}" aria-label="{{ _('Remove filter: %(name)s', name=label) }}">{{ icon('close') }}</a>{% endif %}
+{%- endmacro %}
+
+{# A chip that opens a panel: a popover on a wide screen, a sheet from the bottom on a phone. #}
+{% macro choice_chip(key, label, title, active, remove=none, open=false) -%}
+<span class="chip-group{% if active %} active{% endif %}">
+  <details class="filter-choice" data-filter="{{ key }}"{% if open %} open{% endif %}>
+    <summary class="chip">{{ label }}{{ icon('down') }}</summary>
+    <div class="filter-panel" role="group" aria-label="{{ title }}">
+      <p class="filter-panel-title">{{ title }}</p>
+      {{ caller() }}
+    </div>
+  </details>{% if active %}{{ cross(remove, key, title) }}{% endif %}
+</span>
+{%- endmacro %}
+
+{% macro apply_button() %}<button type="submit" class="button sm filter-apply">{{ _('Apply') }}</button>{% endmacro %}
+
+{# A list to choose several of, with a search above it. `options`: {key, name, initial, note}.
+   Every box checked, or none, means all of them. #}
+{% macro multiselect(name, options, selected, search_label) -%}
+<div class="multiselect" data-multiselect>
+  <input type="search" data-multiselect-search placeholder="{{ search_label }}" aria-label="{{ search_label }}" autocomplete="off" hidden>
+  <div class="multiselect-actions" data-multiselect-actions hidden><button type="button" class="text-button" data-multiselect-all>{{ _('Select all') }}</button><button type="button" class="text-button" data-multiselect-none>{{ pgettext('selection', 'None') }}</button></div>
+  <ul class="multiselect-list">{% for option in options %}
+    <li data-multiselect-item="{{ option.name }}"><label class="multiselect-item"><input type="checkbox" name="{{ name }}" value="{{ option.key }}"{% if not selected or option.key in selected %} checked{% endif %}><span class="multiselect-initial" aria-hidden="true">{{ option.initial }}</span><span><span class="multiselect-name">{{ option.name }}</span><span class="multiselect-note">{{ option.note }}</span></span></label></li>{% endfor %}
+  </ul>
+  <p class="small">{{ _('With none checked, all of them are searched.') }}</p>
+</div>
+{%- endmacro %}
+
+{% macro search_filters(filters, museums, remove=none, clear=none, focus='') -%}
+{% set type_names = {'painting': pgettext('type of work', 'Painting'), 'photograph': pgettext('type of work', 'Photo')} %}
+{% set summary_types = {'painting': pgettext('filter summary', 'painting'), 'photograph': pgettext('filter summary', 'photo')} %}
+{% set category_names = {'nudity': _('Nudes'), 'violence': _('Violence and macabre')} %}
+{% set kind_names = {'painting': _('Paintings'), 'photograph': _('Photographs')} %}
+{% set era_names = {'old': _('Old (before 1950)'), 'modern': _('Modern (1950 and later)')} %}
+{% set orientation_names = {'landscape': pgettext('orientation', 'Landscape'), 'portrait': pgettext('orientation', 'Portrait'), 'any': pgettext('orientation', 'Any')} %}
+{% set chosen = museums | selectattr('key', 'in', filters.museums) | list %}
+{% if not filters.museums %}{% set museum_label = _('All museums') %}{% elif chosen | length == 1 %}{% set museum_label = chosen[0].name %}{% else %}{% set museum_label = ngettext('%(num)s museum', '%(num)s museums', chosen | length) %}{% endif %}
+{% if filters.date_begin is not none and filters.date_end is not none %}{% set period = filters.date_begin ~ '–' ~ filters.date_end %}{% elif filters.date_begin is not none %}{% set period = _('from %(year)s', year=filters.date_begin) %}{% elif filters.date_end is not none %}{% set period = _('until %(year)s', year=filters.date_end) %}{% else %}{% set period = '' %}{% endif %}
+{% set summary = [museum_label] %}
+{% for kind in filters.types %}{% set _x = summary.append(summary_types[kind]) %}{% endfor %}
+{% if filters.era %}{% set _x = summary.append({'old': pgettext('filter summary', 'old photos'), 'modern': pgettext('filter summary', 'modern photos')}[filters.era]) %}{% endif %}
+{% if period %}{% set _x = summary.append(period) %}{% endif %}
+{% if filters.artist %}{% set _x = summary.append(pgettext('filter summary', 'artist name')) %}{% endif %}
+{% if filters.uhd %}{% set _x = summary.append('4K') %}{% endif %}
+{% if filters.orientation %}{% set _x = summary.append({'landscape': pgettext('filter summary', 'landscape'), 'portrait': pgettext('filter summary', 'portrait')}[filters.orientation]) %}{% endif %}
+
+{# The state of the single buttons: they send only what they change. #}
+{% for kind in filters.types %}<input type="hidden" name="type" value="{{ kind }}">{% endfor %}
+{% if filters.era %}<input type="hidden" name="era" value="{{ filters.era }}">{% endif %}
+{% if filters.artist %}<input type="hidden" name="artist" value="1">{% endif %}
+<input type="hidden" name="uhd" value="{{ '1' if filters.uhd else '0' }}">
+<input type="hidden" name="orientation" value="{{ filters.orientation or 'any' }}">
+<input type="hidden" name="filtered" value="1">
+{% for kind in ('painting', 'photograph') %}{% for category in ('nudity', 'violence') if category in filters.content[kind] %}<input type="hidden" name="hide_{{ kind }}" value="{{ category }}">{% endfor %}{% endfor %}
+
+<details class="filters" open data-filters>
+  <summary class="filters-summary">{{ icon('settings') }}<strong>{{ _('Filters') }}</strong> <span class="filter-summary-text">{{ summary | join(' · ') }}</span></summary>
+  <div class="filter-bar">
+    {% call choice_chip('museums', museum_label if filters.museums else _('Museums'), _('Museums'), filters.museums | length > 0, remove) %}
+      {% set options = [] %}
+      {% for museum in museums %}{% set notes = [] %}{% for kind in museum.types %}{% set _x = notes.append(summary_types[kind]) %}{% endfor %}{% if not museum.uhd %}{% set _x = notes.append(_('no 4K')) %}{% endif %}{% set _x = options.append({'key': museum.key, 'name': museum.name, 'initial': museum.initial, 'note': notes | join(' · ')}) %}{% endfor %}
+      {{ multiselect('museum', options, filters.museums, _('Search a museum')) }}
+      {{ apply_button() }}
+    {% endcall %}
+
+    <span class="chip-group segmented{% if filters.types %} active{% endif %}" role="group" aria-label="{{ _('Type of work') }}">
+      {% for kind in ('painting', 'photograph') %}{% call toggle_button('type:' ~ kind, kind in filters.types, focus) %}{{ type_names[kind] }}{% endcall %}{% endfor %}{% if filters.types %}{{ cross(remove, 'types', _('Type of work')) }}{% endif %}
+    </span>
+
+    {% if 'photograph' in filters.types %}
+      {% call choice_chip('era', era_names[filters.era] if filters.era else _('Photograph period'), _('Photograph period'), filters.era is not none) %}
+        <div class="chip-choices">{% for era, label in era_names.items() %}{% call toggle_button('era:' ~ era, filters.era == era, focus) %}{{ label }}{% endcall %}{% endfor %}</div>
+        <p class="small">{{ _('Photographs with an uncertain date are left out.') }}</p>
+      {% endcall %}
+    {% endif %}
+
+    {% call choice_chip('period', period or _('Period'), _('Period'), period != '', remove) %}
+      <div class="filter-years"><label>{{ pgettext('years', 'From') }}<input type="number" name="from" value="{{ filters.date_begin if filters.date_begin is not none }}" min="-10000" max="3000" inputmode="numeric" placeholder="1850"></label><label>{{ pgettext('years', 'To') }}<input type="number" name="to" value="{{ filters.date_end if filters.date_end is not none }}" min="-10000" max="3000" inputmode="numeric" placeholder="1900"></label></div>
+      <p class="small">{{ _('Works with an unknown date are left out.') }}</p>
+      {{ apply_button() }}
+    {% endcall %}
+
+    <span class="chip-group{% if filters.artist %} active{% endif %}">{% call toggle_button('artist', filters.artist, focus) %}{{ _('Artist name') }}{% endcall %}{% if filters.artist %}{{ cross(remove, 'artist', _('Artist name')) }}{% endif %}</span>
+
+    <span class="chip-group{% if filters.uhd %} active{% endif %}">{% call toggle_button('uhd', filters.uhd, focus) %}4K{% endcall %}{% if filters.uhd %}{{ cross(remove, 'uhd', '4K') }}{% endif %}</span>
+
+    {% call choice_chip('orientation', orientation_names[filters.orientation] if filters.orientation else _('Orientation'), _('Orientation'), filters.orientation is not none, remove) %}
+      <div class="chip-choices">{% for value, label in orientation_names.items() %}{% call toggle_button('orientation:' ~ value, (filters.orientation or 'any') == value, focus) %}{{ label }}{% endcall %}{% endfor %}</div>
+    {% endcall %}
+
+    {% set content_label = _('Content') ~ ' · ' ~ (ngettext('%(num)s hidden', '%(num)s hidden', filters.masked) if filters.masked else _('nothing hidden')) %}
+    <span class="chip-group{% if filters.masked %} active{% endif %}">
+      <details class="filter-choice" data-filter="content"{% if focus.startswith('hide:') %} open{% endif %}>
+        <summary class="chip">{{ content_label }}{{ icon('down') }}</summary>
+        <div class="filter-panel" role="group" aria-label="{{ _('Content filters') }}">
+          <p class="filter-panel-title">{{ _('Content filters') }}</p>
+          <table class="content-table"><thead><tr><td></td>{% for kind in ('painting', 'photograph') %}<th scope="col">{{ kind_names[kind] }}</th>{% endfor %}</tr></thead>
+            <tbody>{% for category in ('nudity', 'violence') %}<tr><th scope="row">{{ category_names[category] }}</th>{% for kind in ('painting', 'photograph') %}{% set hidden = category in filters.content[kind] %}<td>{% call toggle_button('hide:' ~ kind ~ ':' ~ category, hidden, focus, 'chip eye-chip') %}<span class="sr-only">{{ category_names[category] }}, {{ kind_names[kind] }} : </span>{{ icon('eye-off' if hidden else 'eye') }}{{ pgettext('content', 'Hidden') if hidden else pgettext('content', 'Shown') }}{% endcall %}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+          <p class="small">{{ _('By default, we hide what could shock. Works with uncertain content are always hidden.') }}</p>
+        </div>
+      </details>{% if remove %}{{ cross(remove, 'content', _('Content filters')) }}{% endif %}
+    </span>
+
+    {% if clear %}<a class="text-button clear-filters" href="{{ clear }}">{{ _('Clear all') }}</a>{% endif %}
+  </div>
+</details>
+{%- endmacro %}

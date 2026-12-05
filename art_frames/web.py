@@ -87,6 +87,7 @@ from .config import (
 from .controller import ERRORS, Busy, Controller, app_copy, shown_error, shown_wake
 from .displays import Displays
 from .env import env
+from .filters import SearchFilters
 from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
 from .jobs import Job, Jobs, QueueFull
@@ -94,6 +95,7 @@ from .layouts import REFRESH_CHOICES, apply_presets, choice_words, display_value
 from .library import Library
 from .network import FetchError
 from .reach import Reach, host_allowed
+from .search import PARTIAL, UNAVAILABLE, Results, Searcher
 from .sensor_control import SensorHub
 from .sensor_control import health_check as sensor_health
 from .site_service import WebsitePending
@@ -131,6 +133,7 @@ BROKEN_PASSWORD = lazy_gettext(
     "setup code from the log. Your TVs and settings stay as they are.")
 # The files signin.html loads before the browser signs in: the only static files served without a password.
 SIGNIN_FILES = frozenset({"style.css", "favicon.svg", "Inter-Regular.ttf", "Inter-SemiBold.ttf"})
+MAX_SEARCH_PAGE = 20  # Find art: a page is reached by asking for the ones before it
 SESSION_DAYS = 30  # a sign-in lasts this long after the last visit
 # The main TV and Config.displays (at most 7).
 MAX_TVS = 8
@@ -1029,6 +1032,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     from .sensor_web import now_status, room_view
     from .sensor_web import pages as sensor_pages
 
+    app.extensions["searcher"] = Searcher()  # Find art's searches share its cache
     app.extensions["sensors"] = SensorHub(displays, demo=demo)
     app.register_blueprint(sensor_pages)
     from .server_web import pages as server_pages
@@ -2582,70 +2586,71 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         g.cache_control = "private, max-age=86400"
         return send_file(io.BytesIO(image), mimetype="image/jpeg")
 
+    def museum_choices(enabled):
+        """The enabled museums as the filters show them (templates/_filters.html)."""
+        return [{"key": key, "name": providers.PROVIDERS[key], "initial": providers.PROVIDERS[key].removeprefix("The ")[:1],
+                 "types": providers.ADAPTERS[key].OFFERS, "uhd": providers.ADAPTERS[key].OFFERS_4K} for key in enabled]
+
+    def unavailable_reason(error):
+        if isinstance(error, providers.nga.IndexNotReady):
+            return "The list of works is still downloading. Try again in a few minutes."
+        if isinstance(error, FetchError) and error.status == 403:
+            return _("This museum is blocking automated access right now.")
+        return _("This museum could not be reached right now.")
+
     @app.get("/discover")
     def discover():
         cfg = configs.load()
-        source = request.args.get("source", next(iter(cfg.art.sources), "met"))
-        query = request.args.get("q", "").strip()[:120]
-        artist = request.args.get("artist") == "1"
-        era = request.args.get("era", "")
-        if era not in ("", *providers.ERAS):
-            abort(400)
-        # The household's filters, unless this search chose its own: then they stay in the address.
-        chosen = "filtered" in request.args
-        excluded = {
-            kind: [c for c in providers.CATEGORIES
-                   if c in (request.args.getlist(f"hide_{kind}") if chosen else getattr(cfg.art, f"exclude_{kind}"))]
-            for kind in providers.WORK_TYPES
-        }
-        reveal = request.args.get("reveal") == "1"
-        filters = {"filtered": "1", **{f"hide_{kind}": values for kind, values in excluded.items()}} if chosen else {}
-        if reveal:
-            filters["reveal"] = "1"
-        if era:
-            filters["era"] = era
+        enabled = list(cfg.art.sources)
+        # The household's content filter, unless this search chose its own: then it stays in the address.
+        household = providers.ContentFilter(**{kind: frozenset(getattr(cfg.art, f"exclude_{kind}"))
+                                               for kind in providers.WORK_TYPES})
         try:
-            page = max(1, min(100, int(request.args.get("page", "1"))))
+            filters = SearchFilters.from_args(request.args, household)
+            toggle = request.args.get("toggle")
+            changed = filters.toggled(toggle) if toggle else None
+            page = max(1, min(MAX_SEARCH_PAGE, int(request.args.get("page", "1"))))
         except ValueError:
             abort(400)
-        results = []
-        has_more = False
-        hidden = 0
-        unavailable = ""
-        if source not in cfg.art.sources:
+        if any(key not in enabled for key in filters.museums):
             abort(400, _("That museum is not enabled"))
-        if query:
-            try:
-                content = providers.ContentFilter(**{kind: frozenset(values) for kind, values in excluded.items()})
-                found = providers.search(source, query, page, artist=artist, era=era or None, content=content, reveal=reveal)
-                results, has_more, hidden = found.items, found.has_more, found.hidden
-            except providers.nga.IndexNotReady:
-                unavailable = "The list of works is still downloading. Try again in a few minutes."
-            except FetchError as error:
-                unavailable = (
-                    _("This museum is blocking automated access right now.")
-                    if error.status == 403
-                    else _("This museum could not be reached right now.")
-                )
-            except Exception as error:
-                app.logger.warning("Museum search failed: %s", failure(error))
-                unavailable = _("This museum could not be reached right now.")
+        if changed:
+            # A filter's button: open the address that says the new filters, from the first page.
+            tv = {"tv": request.args["tv"]} if "tv" in request.args else {}
+            return redirect(url_for("discover", focus=toggle, **tv, **changed.narrowed(enabled).to_args(household)))
+        filters = filters.narrowed(enabled)
+        reveal = request.args.get("reveal") == "1"
+        found, unavailable = Results([], {}, None), ""
+        if filters.query:
+            found = app.extensions["searcher"].page(filters, enabled, page, reveal=reveal)
+        failed = {key: unavailable_reason(found.errors[key]) for key, state in found.status.items()
+                  if state == UNAVAILABLE}
+        if failed and len(failed) == len(found.status):
+            unavailable = next(iter(failed.values()))
+        asked = filters.sources(enabled)
+        values = filters.to_args(household)
+        removable = ("museums", "types", "period", "artist", "orientation", "uhd")
+        remove = {name: url_for("discover", **filters.without(name, household).to_args(household)) for name in removable}
+        if filters.content != household:
+            remove["content"] = url_for("discover", **filters.without("content", household).to_args(household))
         return render_template(
             "discover.html",
-            results=results,
-            source=source,
-            query=query,
-            page=page,
-            artist=artist,
-            era=era,
-            unavailable=unavailable,
-            collection_url=providers.COLLECTIONS[source],
-            more_collections=any(key not in cfg.art.sources for key in providers.PROVIDERS),
-            has_more=has_more,
-            hidden=hidden,
-            excluded=excluded,
-            reveal=reveal,
+            results=found.items,
             filters=filters,
+            museums=museum_choices(enabled),
+            values={**values, **({"reveal": "1"} if reveal else {})},
+            remove=remove,
+            clear=url_for("discover", q=filters.query or None),
+            focus=request.args.get("focus", ""),
+            page=page,
+            unavailable=unavailable,
+            failed={} if unavailable else failed,
+            slow=[providers.PROVIDERS[key] for key, state in found.status.items() if state == PARTIAL],
+            collection_url=providers.COLLECTIONS[asked[0]] if len(asked) == 1 else None,
+            more_collections=any(key not in enabled for key in providers.PROVIDERS),
+            has_more=found.cursor is not None and page < MAX_SEARCH_PAGE,
+            hidden=found.hidden,
+            reveal=reveal,
             holds=artwork_holds(),
             proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
         )
@@ -3082,9 +3087,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         default, the TV's Now page."""
         back = request.form.get("back", "")
         if back in ("gallery", "discover"):
-            # Find art keeps its search, period and content filters (hide_* are lists).
-            kept = (("q", "source", "page", "artist", "era", "filtered", "reveal",
-                     *(f"hide_{kind}" for kind in providers.WORK_TYPES)) if back == "discover" else ())
+            # Find art keeps its search and filters (museum, type and hide_* are lists).
+            kept = (("q", "museum", "source", "page", "artist", "type", "era", "from", "to", "orientation", "uhd",
+                     "filtered", "reveal", *(f"hide_{kind}" for kind in providers.WORK_TYPES))
+                    if back == "discover" else ())
             values = {key: request.args.getlist(key) for key in kept if key in request.args}
             # Resume on another TV's banner names the page's TV in "current", so the page stays on it.
             if "current" in request.args:
