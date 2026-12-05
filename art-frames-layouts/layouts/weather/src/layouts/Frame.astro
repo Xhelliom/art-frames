@@ -1,9 +1,9 @@
 ---
-interface Props { title?: string; serverRendered?: boolean }
-const { title = 'Art Frames', serverRendered = false } = Astro.props;
+interface Props { title?: string; lang?: string; serverRendered?: boolean }
+const { title = 'Art Frames', lang = 'fr', serverRendered = false } = Astro.props;
 ---
 <!doctype html>
-<html lang="en" data-dayframe-ready={serverRendered ? 'true' : undefined} data-dayframe-server-rendered={serverRendered ? 'true' : undefined}>
+<html lang={lang} data-dayframe-ready={serverRendered ? 'true' : undefined} data-dayframe-server-rendered={serverRendered ? 'true' : undefined}>
   <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{title}</title></head>
   <body><slot /></body>
 </html>
