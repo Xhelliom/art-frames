@@ -36,7 +36,7 @@ Depuis le canapé, avec la télécommande de la Frame 2019 et sans téléphone :
 |---|---|
 | `GET /api/v1/state?tv=main` | Allumée ou non, mode Art, ce qui est affiché (écran, œuvre), pause en cours, œuvre du jour |
 | `GET /api/v1/artworks?kind=selection&cursor=` | Pages de 24 : `id`, titre, artiste, URL de la vignette |
-| `GET /api/v1/artworks/<id>/tile.jpg` | Nouvelle variante de 480×270, environ 30 Ko, `immutable`. La variante `thumb` (800×450) coûte trop cher à décoder sur la Frame : `tv-status.md` note que le décodage logiciel y est un goulot. |
+| `GET /api/v1/artworks/<id>/tile.jpg` | Nouvelle variante de 480×270, `immutable`. **Choix de légèreté, non mesuré** : Cimaise pose que « la TV de 2019 est le goulot » (`HANDOFF.md` §2 et `docs/decisions.md`, décisions initiales) et que chaque image doit justifier son coût (`HANDOFF.md` §1). Le poids et le temps de décodage de 480×270 face à `thumb` (800×450) n'ont été mesurés ni l'un ni l'autre. |
 | `GET /api/v1/layouts` | Écrans installés et prêts (`needs_setup` faux) |
 | `POST /api/v1/show` `{tv, artwork \| layout, hold, artMode}` | `202` avec l'identifiant de la tâche. Passe par la file existante (`display_operation`, `Jobs`) |
 | `POST /api/v1/resume` `{tv}` | Retour au programme |
@@ -51,7 +51,7 @@ Depuis le canapé, avec la télécommande de la Frame 2019 et sans téléphone :
 - Pas de cookie, donc pas de CSRF à vérifier. Les échecs sont limités par le `Throttle` existant. Le filtre `lan_hosts` reste actif.
 - C'est ce qu'on attend d'une API domotique (Home Assistant, Stream Deck, scripts). Cela devrait rester **acceptable pour l'amont** (`brianmuse/art-frames`), car rien n'y est propre à Cimaise.
 
-**CORS : non.** Une app Tizen empaquetée qui déclare l'origine (`<access origin>`) n'est pas bloquée par l'absence de CORS. Cimaise l'a observé avec Overseerr, qui n'envoie aucun en-tête CORS et répond 405 au pré-vol (`tv-status.md`, 30/10). Pour l'aperçu `npm run dev` dans un navigateur, le serveur de développement de Cimaise fournit une maquette, comme il le fait déjà pour Plex.
+**CORS : non.** Cimaise a appelé Overseerr depuis la Frame avec un paquet qui déclare son origine (`<access origin>`). Le serveur n'envoie aucun en-tête CORS, et Stéphane a répondu « Tout 200 » aux trois appels de la sonde, dont un XHR avec `X-Api-Key`. Le document en déduit que l'app empaquetée n'est bloquée ni par l'absence de CORS ni par le pré-vol 405 (`tv-status.md`, 30/10, « Overseerr en HTTPS depuis la Frame »). Le même appel **sans** `<access origin>` est noté non testé (`tv-status.md`, « Non testé ») : le module Art Frames déclare donc l'origine. Pour l'aperçu `npm run dev` dans un navigateur, il faudra une maquette de l'API côté serveur de développement de Cimaise. Celui-ci sert déjà des fichiers `/__mocks/…`, par exemple la session Plex (`decisions.md`, « Écrans du module Plex »).
 
 **Côté Cimaise**, le module reprend le modèle d'Overseerr : client XHR à rappels, chunk chargé à la demande, entrée dans `modules/registry.ts`. L'URL et le jeton sont pré-remplis dans le paquet par `local-config.mjs` (`artframes.env`), comme pour Home Assistant. Le jeton est alors en clair dans le `.wgt` : c'est le compromis déjà accepté pour Home Assistant (`decisions.md`, 29/10).
 
@@ -65,11 +65,16 @@ Depuis le canapé, avec la télécommande de la Frame 2019 et sans téléphone :
 - Le préréveil envoie déjà une image en veille sans l'afficher. Un envoi hors mode Art est donc possible ; reste à savoir s'il l'est aussi pendant qu'une app est au premier plan.
 
 **Ce que Cimaise a observé** :
-- La Frame lance Cimaise par le réseau (`POST :8001/api/v2/applications/cimaise001.Cimaise`, sans jeton). Cimaise revient avec son état depuis Netflix ou le Smart Hub en moins de 2 s, et l'appel ne fait rien si elle est déjà affichée (`tv-status.md`, 07/11).
+- La Frame lance Cimaise par le réseau (`POST :8001/api/v2/applications/cimaise001.Cimaise`, sans jeton). Cimaise revient avec son état depuis Netflix ou le Smart Hub en « moins de 2 s » (ressenti de Stéphane, non chronométré ; appels envoyés depuis le PC), et l'appel ne fait rien si elle est déjà affichée (`tv-status.md`, 07/11, « Bouton cimaise » par le réseau).
 - Home Assistant (`samsungtv_smart`) expose `art_mode_status` et `samsungtv_smart.set_art_mode`, mais voit `source = TV/HDMI` quelle que soit l'app, Cimaise comprise (`tv-status.md`, 07/11).
-- Aucune touche ne ramène au mode Art depuis une app : Home et Retour ne peuvent pas être enregistrés par l'app, et aucune API web connue ne bascule en mode Art (`home-button.md`, tableau des pistes). `hide()` ramène au Smart Hub, d'après un forum ; ce n'est pas vérifié (`decisions.md`, 29/10).
-- **Jamais observé** (`tv-status.md`, « À vérifier ») : un `POST` en mode Art, l'autorun après le mode Art, la persistance de Cimaise après le mode Art. La carte « Vérifier que l'autorun « dernière application » rouvre cimaise (mode Art, coupure courant) » est au backlog.
-- Contrainte du HANDOFF : *le mode Art natif est conservé* ; et piloter le mode Art depuis le homelab avec `samsungtvws` est déjà noté comme idée (§ Idées).
+- Home, Retour, Volume et les touches dédiées ne peuvent pas être enregistrés par l'app (`home-button.md`, piste 1 du tableau des pistes, qui porte sur le retour vers Cimaise). Le document ne dit rien d'un passage d'une app au mode Art.
+- Que `hide()` ramène au Smart Hub vient d'un avis de forum ; ce n'est pas testé sur la Frame (`decisions.md`, « Pastille Smart Hub et indicateur Réseau », 29/10).
+- **Jamais observé** (`tv-status.md`, section « Non testé ») : un `POST` Smart View en mode Art, l'autorun après le mode Art, la persistance de l'app après le mode Art. La carte « Vérifier que l'autorun « dernière application » rouvre cimaise (mode Art, coupure courant) » est au backlog.
+- Contrainte du HANDOFF : *le mode Art natif de la Frame est conservé* (§1). Et le §7 (« Phase 2 — widgets du homelab ») note déjà une idée : piloter le mode Art (choix d'œuvre, bascule) avec `samsungtvws` depuis le homelab, côté Home Assistant et non dans l'app.
+
+**Non vérifié (mes hypothèses)** :
+- **Power depuis une app.** Aucun document de Cimaise n'en parle. Le seul texte à ce sujet est un commentaire d'Art Frames (`television.py`, « Screen off and on »), selon lequel un appui court sur `KEY_POWER` *envoyé par le réseau* fait passer une Frame allumée du mode Art au mode TV. Que Power à la télécommande, avec Cimaise au premier plan, mène au mode Art est une **hypothèse** (le comportement habituel de la Frame), à observer en C0.
+- Je ne connais aucune API web Tizen qui bascule en mode Art depuis l'app. Je n'en ai pas trouvé dans Cimaise, mais je n'ai pas fait de recherche exhaustive.
 
 **Options pour revenir au mode Art après le choix**
 
@@ -77,15 +82,16 @@ Depuis le canapé, avec la télécommande de la Frame 2019 et sans téléphone :
 |---|---|---|
 | **A. Art Frames bascule, sur demande** (`artMode: true` dans `POST /show`). Ordre : envoyer l'image, la sélectionner sans l'afficher, puis `set_artmode` une fois. L'œuvre choisie apparaît directement. | Un seul acteur parle au canal Art. Réutilise le garde-fou de `_art_mode_after_wake` (relecture juste avant, une seule demande, jamais de touche). Utile aussi pour Home Assistant et les scripts. | Comportement à observer sur la LS03R avec une app au premier plan. C'est une exception explicite à la règle « on ne quitte pas un programme ». |
 | B. Cimaise appelle Home Assistant (`set_art_mode`) | Cimaise parle déjà à Home Assistant | Deux clients sur le canal Art, ce qui risque une course avec Art Frames. Un intermédiaire de plus. L'autorisation WebSocket de Home Assistant a été redemandée deux fois à l'écran. |
-| C. Cimaise se ferme (`exit` / `hide`) | Rien côté serveur | On arrive sur le Smart Hub ou la source TV, **pas** en mode Art. Ne règle rien. |
+| C. Cimaise se ferme (`exit` / `hide`) | Rien côté serveur | D'après un avis de forum, non testé, `hide()` mène au Smart Hub (`decisions.md`, 29/10). Rien n'indique qu'on arrive en mode Art ; à mon avis, cela ne règle rien. |
 
-**Recommandation : option A**, après une observation sur la Frame (carte C0 ci-dessous) qui répond à quatre questions :
+**Recommandation : option A**, après une observation sur la Frame (carte C0 ci-dessous) qui répond à cinq questions :
 1. `set_artmode(True)` passe-t-il en mode Art pendant que Cimaise est affichée, et en combien de temps ?
 2. Cimaise reste-t-elle en mémoire, pour revenir avec son état au prochain appui ?
 3. Un envoi d'image avec `select(show=False)` est-il accepté en mode TV ?
 4. L'autorun de Cimaise se déclenche-t-il à la sortie du mode Art ?
+5. Power à la télécommande, avec Cimaise au premier plan, mène-t-il au mode Art ?
 
-Si le point 1 échoue, il n'y a **pas de V1 « afficher tout de suite »**. Le repli est « afficher au prochain passage en mode Art » : on change d'œuvre maintenant, puis l'utilisateur appuie sur Power.
+Si le point 1 échoue, il n'y a **pas de V1 « afficher tout de suite »**. Le repli est « afficher au prochain passage en mode Art » : on change d'œuvre maintenant, puis l'utilisateur passe lui-même en mode Art. Ce repli suppose que le point 5 soit vérifié.
 
 ## 4. Découpage en cartes
 
@@ -103,7 +109,7 @@ Si le point 1 échoue, il n'y a **pas de V1 « afficher tout de suite »**. Le r
 
 | # | Carte | Fichiers | Dépend de |
 |---|---|---|---|
-| C0 | Observer sur la Frame le passage en mode Art avec Cimaise ouverte (les 4 questions du §3) | `docs/tv-status.md`. Un script ponctuel `samsungtvws` lancé depuis le serveur, sans code dans l'app. | — |
+| C0 | Observer sur la Frame le passage en mode Art avec Cimaise ouverte (les 5 questions du §3) | `docs/tv-status.md`. Un script ponctuel `samsungtvws` lancé depuis le serveur, sans code dans l'app. | — |
 | C1 | Module Art Frames : client, réglages, pré-remplissage | `packages/artframes/src/api/{client,config,xhr,types}.ts`, `packages/launcher/src/settings/artframes.ts`, `packages/launcher/src/modules/registry.ts`, `scripts/build/local-config.mjs` (`artframes.env`, `<access origin>`), `tests/artframes-api.test.mjs`, `tests/local-config.test.mjs`, `docs/decisions.md` | AF2 |
 | C2 | Écran Art Frames : rangées Ma sélection et Écrans, Afficher, Revenir à l'œuvre du jour | `packages/artframes/src/ui/home.ts`, `packages/artframes/src/artframes.css`, `apps/tv/src/chunks/artframes.ts`, `packages/launcher/src/catalog/defaults.ts`, `tests/artframes-ui.test.mjs` | C1, AF3 (et AF4 pour la bascule) |
 | C3 | *(V1.1)* Rangée Découvertes, Garder / Ne plus montrer | `packages/artframes/src/ui/*.ts`, `tests/artframes-ui.test.mjs` | C2, AF5 |
