@@ -95,6 +95,36 @@ Les écrans Morning, News et Weather s'affichent en français, pour une ville fr
   - [x] `npm --prefix art-frames-layouts/layouts/weather test` passe, avec des tests pour le français et pour English
   - [x] Une capture du rendu français est publiée sur la carte
 
+### Lot — Ville de la météo (launched, one at a time)
+
+- **Trouver la ville de la météo avec un code postal, un département ou une ancienne région** — done
+
+  Le lieu de la météo n'est pas trouvé pour des saisies françaises courantes. Testé sur homelab le 2026-12-05 avec la vraie API Open-Meteo (`fetchForecast` de l'écran Weather) :
+  
+  - marchent : « Paris », « Lyon, FR », « Nantes, Loire-Atlantique », « Saint-Etienne », « L'Haÿ-les-Roses », « Lille, Hauts-de-France » ;
+  - **échouent (`unknown-city`)** : « 75011 Paris », « Paris 75011 », « Annecy, 74 », « Strasbourg, Alsace ».
+  
+  À corriger dans les trois écrans, chacun garde son propre code (pas de code partagé, chaque écran se construit seul) : `art-frames-layouts/layouts/weather/src/server/weather.mjs`, `art-frames-layouts/layouts/news/src/server/weather.mjs`, `art-frames-layouts/layouts/morning/src/server/weather.mjs`.
+  
+  - Code postal français (5 chiffres, avant ou après la ville, ou seul) : le reconnaître et l'utiliser pour trouver le bon lieu (Open-Meteo renvoie `postcodes` ; vérifier ce que son API accepte en recherche).
+  - Numéro de département (« 74 », « 2A ») comme précision : le faire correspondre au département (`admin2`), par une table des départements.
+  - Anciennes régions (Alsace, Lorraine, Bourgogne, Rhône-Alpes…) : les accepter comme précision, par une table vers les régions actuelles.
+  - Si plusieurs lieux restent possibles, prendre le plus peuplé, comme aujourd'hui.
+  - Garder ce qui marche déjà, y compris les formes américaines (`Boston, MA`).
+  - Quand le lieu reste introuvable, le message affiché doit dire quoi essayer (« Essayez « Ville, département » ou un code postal »), en français et en anglais.
+  - Mettre à jour la description du réglage `city` dans chaque `layout.json` avec un exemple français.
+  
+  Tests : les cas ci-dessus, en réponses Open-Meteo enregistrées (pas d'appel réseau dans les tests).
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+  - [x] « 75011 Paris », « Paris 75011 », « Annecy, 74 » et « Strasbourg, Alsace » donnent la bonne ville dans les trois écrans
+  - [x] Les saisies qui marchaient marchent toujours, « Boston, MA » compris
+  - [x] Un lieu introuvable affiche quoi essayer
+  - [x] npm test passe dans les trois écrans
+  - [x] « Saint-Savin, 38300, france » donne Saint-Savin en Isère, pas un autre Saint-Savin
+
 ## Phase 2 — Interface en français
 
 Toute l'interface web d'Art Frames est disponible en français.
@@ -161,9 +191,10 @@ Toute l'interface web d'Art Frames est disponible en français.
   - [x] uv run ruff check . et pytest (sans le test dangereux) passent ; les fichiers requirements.lock restent cohérents avec uv.lock
   - [x] L'image Docker contient les traductions compilées
 
-### Not in a lot
+### Lot — Traduire les pages (launched, one at a time)
 
-- **Interface en français : activité, santé et serveur** — backlog
+- **Interface en français : activité, santé et serveur** — ready
+  - after: Interface en français : planning
 
   Traduire les pages Activité, Santé et Serveur.
   
@@ -179,8 +210,11 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   ## Git
   Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
+  
+  Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : capteur et statistiques** — backlog
+- **Interface en français : capteur et statistiques** — ready
+  - after: Interface en français : activité, santé et serveur
 
   Traduire la page capteur et les graphiques.
   
@@ -196,26 +230,11 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   ## Git
   Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
-
-- **Interface en français : foyer, réglages des écrans et galerie** — backlog
-
-  Traduire les paramètres du foyer, les pages d'écrans (layouts) et la galerie, y compris les libellés venus des `layout.json`.
   
-  Fichiers : `art_frames/templates/household.html` (hors carte Langue du socle), `site-settings.html`, `apps.html`, `gallery.html`, `_starters.html`, `_suggested_fixes.html` ; leurs routes dans `art_frames/web.py` et `choice_label()` ; `art_frames/starters.py`, `layouts.py`, `library.py`, `sources.py`, `timezones.py`.
-  Libellés des écrans : passer à l'affichage `name`, `description`, `label`, `badge`, `item_label` et `choice_label(valeur)` par `pgettext("layout:<id>", …)` ; un script extrait ces textes de `art-frames-layouts/layouts/*/layout.json` vers le catalogue. Ne pas modifier `art-frames-layouts/` ni le schéma `Manifest` ; les valeurs enregistrées des choix ne changent pas. Catalogue : `translations/reglages/`.
-  
-  ## Règles communes (voir le livrable traduction-interface.md de la carte « Choisir comment traduire l'interface d'Art Frames »)
-  - Flask-Babel, le texte anglais est la clé (msgid) : `_()` / `ngettext()` / `pgettext()` autour des phrases, sans les reformuler. Sans traduction, l'affichage anglais ne change pas.
-  - Catalogue propre à la carte : `art_frames/translations/<groupe>/fr/LC_MESSAGES/messages.po` (+ .mo compilé ou compilé au build, comme décidé par le socle). Ne pas éditer le catalogue d'une autre carte.
-  - Ne toucher dans `art_frames/web.py` et `art_frames/static/app.js` qu'aux routes/fonctions des pages de la carte.
-  - Traduire à l'affichage, jamais ce qui est stocké (ex. `WAKE_TEXT` dans analytics.py relit les phrases anglaises du controller).
-  - Dates/heures via les helpers Babel du socle (24 h en français), pluriels via `ngettext`.
-  - Vérifier chaque page en français et en anglais ; publier sur la carte une capture PNG de chaque page traduite. Ne jamais lancer en local `tests/test_app_install.py::test_stopped_update_puts_back_env_so_later_runs_save_the_right_one`.
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
+  Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : planning** — backlog
+- **Interface en français : planning** — ready
+  - after: Interface en français : accueil, TV et ajout de TV
 
   Traduire les pages du planning.
   
@@ -231,8 +250,11 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   ## Git
   Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
+  
+  Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : accueil, TV et ajout de TV** — backlog
+- **Interface en français : accueil, TV et ajout de TV** — ready
+  - after: Interface en français : connexion, mise en route, navigation et erreurs
 
   Traduire l'accueil et les pages d'une TV.
   
@@ -248,12 +270,37 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   ## Git
   Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
+  
+  Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : connexion, mise en route, navigation et erreurs** — backlog
+- **Interface en français : connexion, mise en route, navigation et erreurs** — working
 
   Traduire les pages hors session et le cadre commun.
   
   Fichiers : `art_frames/templates/signin.html`, `first_run.html`, `setup.html`, `error.html`, `_sidebar.html`, `_ui.html` (57 phrases passées aux macros), `base.html` (textes) ; dans `art_frames/web.py` la connexion, la première mise en route, les pages d'erreur (`error_page`), `save_card` et les messages communs (`STALE`, `COOKIES_OFF`…) ; `art_frames/auth.py` ; dans `art_frames/static/app.js` l'enregistrement automatique (« Saved. », « Couldn’t save your changes… ») et la confirmation « unsaved changes ». Catalogue : `translations/commun/`.
+  
+  ## Règles communes (voir le livrable traduction-interface.md de la carte « Choisir comment traduire l'interface d'Art Frames »)
+  - Flask-Babel, le texte anglais est la clé (msgid) : `_()` / `ngettext()` / `pgettext()` autour des phrases, sans les reformuler. Sans traduction, l'affichage anglais ne change pas.
+  - Catalogue propre à la carte : `art_frames/translations/<groupe>/fr/LC_MESSAGES/messages.po` (+ .mo compilé ou compilé au build, comme décidé par le socle). Ne pas éditer le catalogue d'une autre carte.
+  - Ne toucher dans `art_frames/web.py` et `art_frames/static/app.js` qu'aux routes/fonctions des pages de la carte.
+  - Traduire à l'affichage, jamais ce qui est stocké (ex. `WAKE_TEXT` dans analytics.py relit les phrases anglaises du controller).
+  - Dates/heures via les helpers Babel du socle (24 h en français), pluriels via `ngettext`.
+  - Vérifier chaque page en français et en anglais ; publier sur la carte une capture PNG de chaque page traduite. Ne jamais lancer en local `tests/test_app_install.py::test_stopped_update_puts_back_env_so_later_runs_save_the_right_one`.
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
+  
+  Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+
+### Not in a lot
+
+- **Interface en français : foyer, réglages des écrans et galerie** — backlog
+
+  Traduire les paramètres du foyer, les pages d'écrans (layouts) et la galerie, y compris les libellés venus des `layout.json`.
+  
+  Fichiers : `art_frames/templates/household.html` (hors carte Langue du socle), `site-settings.html`, `apps.html`, `gallery.html`, `_starters.html`, `_suggested_fixes.html` ; leurs routes dans `art_frames/web.py` et `choice_label()` ; `art_frames/starters.py`, `layouts.py`, `library.py`, `sources.py`, `timezones.py`.
+  Libellés des écrans : passer à l'affichage `name`, `description`, `label`, `badge`, `item_label` et `choice_label(valeur)` par `pgettext("layout:<id>", …)` ; un script extrait ces textes de `art-frames-layouts/layouts/*/layout.json` vers le catalogue. Ne pas modifier `art-frames-layouts/` ni le schéma `Manifest` ; les valeurs enregistrées des choix ne changent pas. Catalogue : `translations/reglages/`.
   
   ## Règles communes (voir le livrable traduction-interface.md de la carte « Choisir comment traduire l'interface d'Art Frames »)
   - Flask-Babel, le texte anglais est la clé (msgid) : `_()` / `ngettext()` / `pgettext()` autour des phrases, sans les reformuler. Sans traduction, l'affichage anglais ne change pas.
@@ -299,9 +346,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Découpage en cartes avec leurs fichiers
   - [x] Livrable fournisseurs-oeuvres.md publié sur la carte
 
-### Lot — Contrat des fournisseurs (planned, one at a time)
+### Lot — Contrat des fournisseurs (launched, one at a time)
 
-- **Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres** — ready
+- **Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres** — working
 
   Transformer art_frames/sources.py en paquet art_frames/providers/ (__init__.py, met.py, cleveland.py, artic.py). Chaque adaptateur expose search(criteria, cursor) -> candidats normalisés (source, source_id, titre, artiste, année, licence, vignette, width/height si connus) + curseur suivant, et déclare les critères qu'il filtre côté API (artiste, époque, orientation). Met : dateBegin/dateEnd ; isPublicDomain est ignoré par l'API, filtrer après coup ; taille par lecture Range 256 Ko du JPEG, seulement si demandé. Cleveland : dimensions dans images.print (plafond 3400 px, donc jamais 4K). Chicago : dimensions dans thumbnail.width/height ; le serveur IIIF renvoie 403 Cloudflare : le signaler comme indisponible. Garder les garde-fous réseau existants (network.fetch, hôtes approuvés) et l'API utilisée par web.py.
   
@@ -312,17 +359,145 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   
   ## ⚠ Tests
   Tant que la carte « Empêcher un test d’installation de tuer la session de la machine » n’est pas fusionnée, lance pytest avec `--deselect "tests/test_app_install.py::test_stopped_update_puts_back_env_so_later_runs_save_the_right_one"`.
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
 
   - [ ] Les trois musées actuels passent par le même contrat et renvoient largeur/hauteur quand elles sont connues
   - [ ] Recherche et import existants (/discover, /import) inchangés pour l utilisateur
   - [ ] Tests des adaptateurs sans réseau (réponses enregistrées)
 
+### Lot — Nouveaux fournisseurs et recherche unique (planned, 3 at a time)
+
+- **Construire la recherche unique multi-fournisseurs** — ready
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  art_frames/search.py (nouveau) : interroge en parallèle les adaptateurs cochés, délai 6 s par fournisseur, statut par fournisseur (ok / partiel / indisponible), curseur composite (position de chacun), entrelacement à tour de rôle, critères non filtrables par l'API appliqués après coup, dédoublonnage (source, source_id) puis artiste+titre+année normalisés (préférer le musée à Commons), cache 1 h par (fournisseur, critères, curseur). Critère 4K = largeur ≥ 3840 et hauteur ≥ 2160 (seuil à confirmer par l'opérateur). Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
+
+  - [ ] Un fournisseur lent ou en panne n empêche pas les autres résultats
+  - [ ] Charger plus avance chaque fournisseur encore actif sans doublon
+  - [ ] Tests avec faux adaptateurs (lent, en panne, doublons)
+- **Ajouter le fournisseur Rijksmuseum (Linked Art + IIIF)** — ready
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  art_frames/providers/rijks.py. Recherche data.rijksmuseum.nl/search/collection (title, creator, type, creationDate, description, imageAvailable ; pagination par lien next), puis objet → shows (VisualItem) → digitally_shown_by (DigitalObject) → access_point iiif.micr.io → info.json (width/height, maxArea 20,25 Mpx). ~0,7 s par œuvre : résolution en parallèle bornée et cache. Licence CC0 lue sur l'objet. Sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
+
+  - [ ] Recherche par artiste, type et époque
+  - [ ] Taille connue avant import via info.json
+  - [ ] Résolution d une page en parallèle avec cache
+  - [ ] Import en 3840 px
+- **Ajouter le fournisseur National Gallery of Art (index local)** — ready
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  art_frames/providers/nga.py. NGA n'a pas d'API de recherche : télécharger chaque semaine objects.csv et published_images.csv (github.com/NationalGalleryOfArt/opendata, ~175 Mo) et en tirer un index SQLite filtré (openaccess=1, viewtype=primary : titre, artiste, dates, classification, width/height, iiifurl). Images via IIIF api.nga.gov/iiif/<uuid>/full/3840,/0/default.jpg. Mesure : 1 401/1 417 peintures paysage ≥ 3840×2160, CC0, sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
+
+  - [ ] Recherche par artiste, époque, classification et orientation sur l index local
+  - [ ] Taille connue avant import
+  - [ ] Index rafraîchi sans bloquer l application ; échec du rafraîchissement = index précédent gardé
+  - [ ] Import d une œuvre NGA en 3840 px
+
+### Lot — Étudier les sources de photos (launched, one at a time)
+
+- **Étudier les sources de photographies** — working
+
+  Étudier les sources de **photographies** pour Art Frames, sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `fournisseurs-photos.md`), dans la même forme que l'étude des fournisseurs d'œuvres (livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d'œuvres et la recherche multi-sources »).
+  
+  L'opérateur veut de la peinture et de la photo, le plus de fournisseurs possible, des images propres (rien d'obscène ni de perturbant), en 4K (couvre 3840×2160 avec au plus 5 % d'agrandissement), en paysage.
+  
+  Choix déjà faits : licences domaine public et CC0 seulement ; pas de fournisseur à clé pour l'instant, mais un fournisseur à clé gratuite peut être prévu désactivé tant que la clé n'est pas saisie ; Unsplash écarté côté API (règles « wallpaper applications » et hotlinking). Art Frames télécharge l'image, la cadre et l'envoie à la TV : vérifier pour chaque source que ses règles d'API le permettent.
+  
+  À évaluer par des appels réels (curl) : collections photo des musées déjà prévus (Met, Chicago, Cleveland, NGA, Rijksmuseum), Wikimedia Commons (photos PD/CC0), Library of Congress, Flickr Commons (« no known copyright restrictions »), Smithsonian, Pexels et Pixabay (licence, règles de l'API sur le téléchargement, le stockage et les applications de fond d'écran), et toute autre source sérieuse. Pour chacune : licence, clé, critères, part d'images 4K en paysage, qualité, risques de contenu sensible et métadonnées utiles pour le filtrer.
+  
+  Proposer les cartes (adaptateurs au contrat `art_frames/providers/`) avec leurs fichiers. Ne rien modifier dans le dépôt. Ne pas lancer les tests Python.
+
+  - [ ] Chaque source évaluée par des appels réels : licence, clé, règles d'API, part 4K paysage
+  - [ ] Recommandation des sources à brancher
+  - [ ] Cartes proposées avec leurs fichiers
+  - [ ] Livrable fournisseurs-photos.md publié
+
 ### Not in a lot
 
+- **Filtrer les contenus sensibles dans les découvertes et la recherche** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  Les œuvres importées automatiquement (Découvertes) ne doivent jamais être obscènes ou perturbantes. Ajouter un filtre de contenu sensible, actif par défaut, au contrat des fournisseurs (`art_frames/providers/`) : mots-clés et sujets fournis par les musées (tags du Met, `subject_titles` de Chicago, classification NGA, catégories Commons…) et une liste de termes à écarter, en français et en anglais. Le filtre s’applique aux recherches enregistrées et masque par défaut les résultats signalés dans la recherche à la main (avec un interrupteur pour les afficher). « Ne plus montrer » reste le dernier recours. Décision de l’opérateur : les filtres sont sélectionnables dans l’interface, par catégorie (au moins « Nus » et « Violence et macabre » : batailles sanglantes, martyres, crucifixions…), dans les réglages des œuvres et dans la recherche. Par défaut, nus et violence sont écartés, même dans la peinture classique et en photo. Les catégories s’appliquent aux recherches enregistrées et à la recherche à la main. Textes de l’interface marqués pour la traduction (docs/translating.md). Tests avec des fiches réelles enregistrées.
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
+
+  - [ ] Une recherche enregistrée n’importe aucune œuvre signalée
+  - [ ] La recherche à la main masque les œuvres signalées, avec un interrupteur pour les afficher
+  - [ ] Tests sur des fiches réelles de plusieurs musées
+  - [ ] Les catégories de filtre se cochent dans l’interface ; par défaut « Nus » et « Violence et macabre » sont écartés
+- **Ajouter le fournisseur Europeana (HTTPS et domaine public seulement)** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  Nouvel adaptateur `art_frames/providers/europeana.py`. Europeana demande une clé gratuite : ce fournisseur reste désactivé tant qu’aucune clé n’est saisie, et la saisie passe par un champ secret dans les réglages du foyer (comme la clé du capteur). Filtres `reusability=open`, `qf=TYPE:IMAGE`, `IMAGE_ASPECTRATIO:landscape` ; écarter les hôtes non HTTPS ; taille vérifiée avant import. Tests avec réponses enregistrées.
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
+
+  - [ ] Sans clé, le fournisseur n’apparaît pas
+  - [ ] Avec une clé, seules des images HTTPS du domaine public arrivent
+  - [ ] Tests sans appel réseau
+- **Ajouter le fournisseur Wikimedia Commons (domaine public et CC0 seulement)** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  Nouvel adaptateur `art_frames/providers/commons.py` au contrat commun. Recherche CirrusSearch avec filtre de taille côté serveur (`filew:>3839 fileh:>2159`), `incategory:` pour rester sur des peintures, licences lues dans `imageinfo` : garder seulement domaine public et CC0. User-Agent identifiable exigé par Wikimedia (générique, sans donnée personnelle). Écarter les photos de salle (cadres, reflets) autant que possible. Dédoublonner face aux musées (Commons recopie souvent NGA et le Met). Tests avec réponses enregistrées.
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
+
+  - [ ] Une recherche ne renvoie que des images PD/CC0
+  - [ ] Le filtre 4K est appliqué côté serveur
+  - [ ] Tests sans appel réseau
 - **Garantir par un test la suppression des découvertes sur la Frame** — backlog
   - after: Faire choisir « Daily artwork » entre Ma sélection et les recherches
 
   tests/test_controller.py (ou tests/test_discoveries.py). Art Frames supprime déjà ses anciens envois (Controller._remove_old, TV._delete_old, état owned_images:). Écrire le test : jour J une découverte est envoyée, jour J+1 une œuvre de Ma sélection ; l'envoi de la découverte est supprimé de la TV ; après la purge serveur à 30 jours, la découverte n'est plus jamais renvoyée ni référencée. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
 
   - [ ] Le test échoue si la découverte reste sur la TV après le changement suivant
   - [ ] Le test échoue si une découverte purgée est renvoyée
@@ -330,6 +505,14 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - after: Enregistrer des recherches
 
   art_frames/config.py (Art : sources cochées « selection » et/ou ids de recherches, sous un nouveau nom distinct de art.sources), templates/household.html, art_frames/web.py, art_frames/controller.py, art_frames/library.py (choose), art_frames/artwork.py, art_frames/site.py, art_frames/displays.py. Quelques heures avant change_at, une tâche choisit la source du jour à tour de rôle ; si c'est une recherche, elle importe et cadre AU PLUS UNE nouvelle œuvre (découverte) marquée prête pour le jour J, par écran. Au changement, choose() prend l'œuvre prête ; en cas d'échec, une œuvre de Ma sélection. Une découverte n'est montrée qu'une fois ; shown_at est renseigné pour la purge à 30 jours. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
 
   - [ ] La carte Daily artwork permet de cocher Ma sélection et une ou plusieurs recherches
   - [ ] Au plus une nouvelle œuvre importée par changement et par écran
@@ -339,6 +522,14 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - after: Afficher les résultats multi-sources en galerie avec import en masse
 
   art_frames/library.py (table searches : nom, fournisseurs, critères JSON, curseurs), art_frames/web.py, templates/discover.html : « Enregistrer cette recherche », liste des recherches (renommer, supprimer). Une recherche enregistrée sait donner le prochain candidat non vu, hors liste noire, conforme à ses critères. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
 
   - [ ] Enregistrer, renommer et supprimer une recherche
   - [ ] Le prochain candidat d une recherche n est jamais déjà vu ni en liste noire
@@ -347,48 +538,46 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - after: Construire la recherche unique multi-fournisseurs
 
   art_frames/web.py (/discover, /import), templates/discover.html, static/app.js, art_frames/jobs.py. Une seule recherche sur tous les fournisseurs (search.py), critères artiste, époque, thème, orientation paysage, 4K minimum ; plusieurs modes d'affichage (grille, mosaïque, liste) ; puces d'état par fournisseur ; cases à cocher et « Importer (N) » exécuté en tâche de fond avec progression, un échec n'arrêtant pas les autres ; revalidation côté serveur conservée. Les imports vont dans « Ma sélection ». Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
 
   - [ ] Une recherche renvoie les résultats de tous les fournisseurs actifs
   - [ ] Les critères 4K et paysage filtrent les résultats
   - [ ] Cocher plusieurs résultats et les importer en une fois, avec progression
   - [ ] Au moins deux modes d affichage
-- **Construire la recherche unique multi-fournisseurs** — backlog
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  art_frames/search.py (nouveau) : interroge en parallèle les adaptateurs cochés, délai 6 s par fournisseur, statut par fournisseur (ok / partiel / indisponible), curseur composite (position de chacun), entrelacement à tour de rôle, critères non filtrables par l'API appliqués après coup, dédoublonnage (source, source_id) puis artiste+titre+année normalisés (préférer le musée à Commons), cache 1 h par (fournisseur, critères, curseur). Critère 4K = largeur ≥ 3840 et hauteur ≥ 2160 (seuil à confirmer par l'opérateur). Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-
-  - [ ] Un fournisseur lent ou en panne n empêche pas les autres résultats
-  - [ ] Charger plus avance chaque fournisseur encore actif sans doublon
-  - [ ] Tests avec faux adaptateurs (lent, en panne, doublons)
-- **Ajouter le fournisseur Rijksmuseum (Linked Art + IIIF)** — backlog
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  art_frames/providers/rijks.py. Recherche data.rijksmuseum.nl/search/collection (title, creator, type, creationDate, description, imageAvailable ; pagination par lien next), puis objet → shows (VisualItem) → digitally_shown_by (DigitalObject) → access_point iiif.micr.io → info.json (width/height, maxArea 20,25 Mpx). ~0,7 s par œuvre : résolution en parallèle bornée et cache. Licence CC0 lue sur l'objet. Sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-
-  - [ ] Recherche par artiste, type et époque
-  - [ ] Taille connue avant import via info.json
-  - [ ] Résolution d une page en parallèle avec cache
-  - [ ] Import en 3840 px
-- **Ajouter le fournisseur National Gallery of Art (index local)** — backlog
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  art_frames/providers/nga.py. NGA n'a pas d'API de recherche : télécharger chaque semaine objects.csv et published_images.csv (github.com/NationalGalleryOfArt/opendata, ~175 Mo) et en tirer un index SQLite filtré (openaccess=1, viewtype=primary : titre, artiste, dates, classification, width/height, iiifurl). Images via IIIF api.nga.gov/iiif/<uuid>/full/3840,/0/default.jpg. Mesure : 1 401/1 417 peintures paysage ≥ 3840×2160, CC0, sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-
-  - [ ] Recherche par artiste, époque, classification et orientation sur l index local
-  - [ ] Taille connue avant import
-  - [ ] Index rafraîchi sans bloquer l application ; échec du rafraîchissement = index précédent gardé
-  - [ ] Import d une œuvre NGA en 3840 px
 - **Séparer « Ma sélection » et « Découvertes » dans la bibliothèque** — backlog
 
   art_frames/library.py : colonne kind (selection|discovery), search_id, shown_at ; table de liste noire (source, source_id) ; méthode delete(art_id) qui efface la ligne, ses 4 variantes (original, display, thumb, plain) et ses lignes art_days/display_art_days ; purge des découvertes non gardées 30 jours après leur affichage. art_frames/web.py (/gallery) et templates/gallery.html : onglets Ma sélection / Découvertes, actions « Garder » (passe en sélection) et « Ne plus montrer » (efface + liste noire). Migration du catalogue : les œuvres existantes deviennent « selection ». Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
 
   - [ ] Garder fait passer une découverte dans Ma sélection
   - [ ] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
   - [ ] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
   - [ ] tests/test_library.py couvre migration, delete et purge
-- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — backlog
+- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — working
 
   Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
+  
+  ## Choix de l'opérateur (05/12)
+  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
+  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
+  - Licences : domaine public et CC0 seulement.
+  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
+  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
+  - Pas de fournisseur à clé pour l'instant.
 
 
 ## Phase 4 — Pilotage depuis la TV
@@ -425,6 +614,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   ## Git
   Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
 
   - [ ] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
   - [ ] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
@@ -438,6 +633,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
 
   V1.1. Une fois « Ma sélection » et « Découvertes » séparées dans la bibliothèque (carte dont dépend celle-ci), exposer dans art_frames/api_web.py : GET /api/v1/artworks?kind=selection|discovery, POST /api/v1/artworks/<id>/keep (la découverte passe dans Ma sélection), POST /api/v1/artworks/<id>/hide (Ne plus montrer : effacée + liste noire), avec les mêmes méthodes que la galerie web. Dépend aussi de « Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API ». Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
 
   - [ ] kind=discovery liste les découvertes
   - [ ] keep fait passer l'œuvre dans Ma sélection
@@ -447,6 +648,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - after: Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme
 
   Quand Cimaise est ouverte, Television.status() lit « allumée + mode Art éteint » = playing et publish()/select() ne font rien : un « Afficher » depuis la TV resterait sans effet. Ajouter artMode: true à POST /api/v1/show : envoyer l'image et la sélectionner sans l'afficher si la TV l'accepte en mode TV, puis un seul set_artmode(True) après relecture de l'état sur la même connexion (garde-fous de _art_mode_after_wake : jamais de touche, jamais depuis la veille ou un état inconnu), puis attendre la confirmation et sélectionner. Exception explicite à « on ne quitte pas un programme », seulement sur demande API (défaut false). Fichiers : art_frames/television.py (switch_to_art), art_frames/controller.py, art_frames/api_web.py, tests/test_api_art_mode.py. ATTEND l'observation sur la Frame de la carte cimaise « Observer sur la Frame le passage en mode Art avec cimaise ouverte » (docs/tv-status.md de cimaise) : si set_artmode n'y bascule pas, réduire la carte au repli « afficher au prochain passage en mode Art ». Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
 
   - [ ] Avec artMode: true et la TV en mode TV, un seul set_artmode est envoyé, jamais de touche
   - [ ] Sans artMode, le comportement actuel (TV en mode TV = rien) est inchangé
@@ -457,6 +664,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - after: Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API
 
   Aujourd'hui rien n'affiche une œuvre précise : artwork.todays prend toujours l'œuvre du jour (Library.choose). Ajouter une pause sur une œuvre : art_frames/rotation.py (Hold et Record portent un art_id), art_frames/artwork.py (compose avec l'œuvre imposée), art_frames/controller.py (show_artwork(art_id, until), comme show_app). Routes dans art_frames/api_web.py : POST /api/v1/show {tv, artwork|layout, hold: next-change|hour|resumed} → 202 {job} via la file existante (display_operation / Jobs) ; POST /api/v1/resume {tv} ; GET /api/v1/jobs/<id> (en file, en cours, affiché, refusé + motif). Comme show_app, ne réveille pas la TV et ne quitte pas un programme (la bascule en mode Art est la carte suivante). Tests : tests/test_api_show.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
 
   - [ ] POST /api/v1/show avec une œuvre l'affiche sur une TV en mode Art et pose la pause demandée
   - [ ] POST /api/v1/show avec un écran fait comme « Show now »
@@ -467,6 +680,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - after: Ajouter des jetons d'appareil et le socle de l'API /api/v1
 
   Routes de lecture dans art_frames/api_web.py : GET /api/v1/state?tv= (alimentation, mode Art, écran et œuvre affichés, pause en cours, œuvre du jour — à partir de Controller.rotation_status et du dernier statut, sans contacter la TV), GET /api/v1/artworks?cursor= (pages de 24 : id, titre, artiste, URL de vignette ; œuvres sélectionnées), GET /api/v1/artworks/<id>/tile.jpg (nouvelle variante 480×270 générée à la demande dans art_frames/library.py, Cache-Control immutable — choix de légèreté NON MESURÉ : cimaise pose que « la TV de 2019 est le goulot » (HANDOFF.md §2, docs/decisions.md) ; poids et décodage de 480×270 face à thumb 800×450 non mesurés, relever le poids des deux variantes sur quelques œuvres dans la PR), GET /api/v1/layouts (écrans installés, prêts = needs_setup faux). Documenter dans docs/api.md (nouveau). Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
 
   - [ ] GET /api/v1/state ne contacte jamais la TV et donne mode Art, affichage, pause et œuvre du jour
   - [ ] GET /api/v1/artworks pagine par 24 avec URL de vignette
@@ -476,4 +695,10 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 - **Pilotage depuis la TV — API d'Art Frames (5 cartes)** — backlog
 
   Cartes art-frames issues de l'étude du pilotage depuis la TV. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »). Ordre : AF1 → AF2 → AF3 → AF4 (AF4 attend l'observation C0 côté cimaise) ; AF5 en V1.1.
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
 
