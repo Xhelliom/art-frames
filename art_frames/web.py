@@ -62,7 +62,6 @@ from .activity import view as activity_lines
 from .activity import when as activity_time
 from .config import (
     DAY_FULL_LABELS,
-    DAY_FULL_NAMES,
     DAY_KEYS,
     DAY_LABELS,
     DAY_NAMES,
@@ -225,6 +224,13 @@ def names_text(names):
     return _("%(first)s and %(last)s", first=", ".join(names[:-1]), last=names[-1])
 
 
+# The full weekdays in the middle of a sentence: French writes them with a small letter.
+DAY_IN_SENTENCE = (lazy_pgettext("in a sentence", "Monday"), lazy_pgettext("in a sentence", "Tuesday"),
+                   lazy_pgettext("in a sentence", "Wednesday"), lazy_pgettext("in a sentence", "Thursday"),
+                   lazy_pgettext("in a sentence", "Friday"), lazy_pgettext("in a sentence", "Saturday"),
+                   lazy_pgettext("in a sentence", "Sunday"))
+
+
 # Why the TV shows Artwork now, in people's words: no block is at this time.
 NO_BLOCK = lazy_gettext("No layout is scheduled now")
 
@@ -273,8 +279,7 @@ def tight_span(start, end):
 
 def full_day_names(days):
     """Weekdays (0 is Monday) in full words: "Sunday", "Saturday and Sunday", "Monday, Tuesday and Friday"."""
-    names = [DAY_FULL_NAMES[day] for day in sorted(days)]
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+    return names_text(DAY_IN_SENTENCE[day] for day in sorted(days))
 
 
 def block_values(form):
@@ -286,11 +291,11 @@ def block_values(form):
 def check_block(values):
     """A block's times, checked before the schedule is: a plain sentence for a missing or wrong time."""
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", values["start"]):
-        raise CardError("Pick a start time.")
+        raise CardError(_("Pick a start time."))
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d|24:00", values["end"]):
-        raise CardError("Pick an end time.")
+        raise CardError(_("Pick an end time."))
     if minutes(values["end"]) <= minutes(values["start"]):
-        raise CardError("Pick an end time after the start time. A block ends at midnight at the latest.")
+        raise CardError(_("Pick an end time after the start time. A block ends at midnight at the latest."))
 
 
 def wake_words(week, between=", "):
@@ -323,16 +328,23 @@ def shares_time(week):
     return any(len(plan.apps_at(edge)) > 1 for plan in plans for edge in plan.edges())
 
 
+def own_plan_words(days, count):
+    """ "Saturday has its own plan." or "Sat and Sun have their own plans." for `count` days named `days`."""
+    return ngettext("%(days)s has its own plan.", "%(days)s have their own plans.", count, days=days)
+
+
 def plan_use(week, weekday):
     """Which days use a tab's plan, in plain words, for the line under the day tabs. weekday None: every day's plan."""
     own = [day for day in range(7) if week.custom(day)]
     if weekday is not None:
-        return f"{DAY_FULL_NAMES[weekday]} has its own plan." if week.custom(weekday) else ""
+        return own_plan_words(DAY_FULL_LABELS[weekday], 1) if week.custom(weekday) else ""
     if not own:
         return ""  # the Every day tab needs no note when every day uses it
     used = [day for day in range(7) if day not in own]
-    owners = day_names(own) + (" has its own plan." if len(own) == 1 else " have their own plans.")
-    return f"Used on {day_names(used)}. {owners}" if used else f"Not used: {owners[0].lower()}{owners[1:]}"
+    owners = own_plan_words(day_names(own), len(own))
+    if used:
+        return _("Used on %(days)s. %(owners)s", days=day_names(used), owners=owners)
+    return _("Not used: %(owners)s", owners=owners[0].lower() + owners[1:])
 
 
 def artwork_note(cfg, library, now):
@@ -391,7 +403,10 @@ def day_timeline(day, available):
         ids = item["ids"]
         shown = [names[app_id] for app_id in ids]
         kind = "artwork" if not ids else "turns" if len(ids) > 1 else "one"
-        text = "Artwork" if not ids else " + ".join(shown) + " take turns" if kind == "turns" else names_text(shown)
+        if kind == "turns":
+            text = _("%(names)s take turns", names=" + ".join(shown))
+        else:
+            text = names_text(shown) if ids else _("Artwork")
         strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
                       "when": _("All day") if item["end"] - item["start"] == 1440 else
                       dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
@@ -2963,6 +2978,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             abort(404)
         return day
 
+    def day_words(weekday):
+        """A tab's days in the middle of a sentence: "every day" or "Monday". weekday None: every day's plan."""
+        return _("every day") if weekday is None else DAY_IN_SENTENCE[weekday]
+
     def schedule_page(edit=None, code=200):
         """The Schedule page. `edit` is {"card", "values", "error"} after a failed save."""
         cfg = configs.load()
@@ -3001,7 +3020,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         shown = apps.sources(cfg, available)
         return render_template(
             "schedule.html", cards=cards, errors=errors, now_line=line, tab=tab, tabs=tabs, custom=custom,
-            day_name="every day" if weekday is None else DAY_FULL_NAMES[weekday], editable=editable,
+            day_name=day_words(weekday), day_title="" if weekday is None else DAY_FULL_LABELS[weekday],
+            editable=editable,
             wake_editable=wake_editable,
             timeline=day_timeline(plan_day, available) if available and not cfg.site.path
             else {"lanes": [], "strip": []}, wake=plan_day.wake,
@@ -3021,7 +3041,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def tv_schedule(tv):
         return schedule_page()
 
-    def save_schedule(card, values, change, *, day="every", message="Saved.", needs_apps=True):
+    def save_schedule(card, values, change, *, day="every", message=None, needs_apps=True):
         """Save one change of the schedule. change(saved schedule dict, apps) returns the new schedule dict.
         A change of blocks or layouts needs an installed layout (else 404). A turn-on time or a day's plan does not."""
         available = schedule_apps() if needs_apps else apps.usable(configs.load())
@@ -3045,8 +3065,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return week.setdefault("default", {"blocks": [], "wake": None})
         plan = (week.get("days") or {}).get(day)
         if plan is None:
-            raise StaleForm("timeline", f"{DAY_FULL_NAMES[DAY_KEYS.index(day)]} uses every day's plan. "
-                                        "Customize it first.")
+            raise StaleForm("timeline", _("%(day)s uses every day's plan. Customize it first.",
+                                          day=DAY_FULL_LABELS[DAY_KEYS.index(day)]))
         return plan
 
     @app.post("/tv/<tv>/schedule/turns")
@@ -3071,15 +3091,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(saved, available):
             same_version(saved)
             if not apps.find(values["app"], available):
-                raise ScheduleError("Choose an installed layout.")
+                raise ScheduleError(_("Choose an installed layout."))
             check_block(values)
             blocks = day_of(saved, day)["blocks"]
             if len(blocks) >= MAX_BLOCKS:
-                raise CardError(f"This day has {len(blocks)} blocks. Use at most {MAX_BLOCKS}. Remove a block first.")
+                raise CardError(_("This day has %(count)s blocks. Use at most %(max)s. Remove a block first.",
+                                  count=len(blocks), max=MAX_BLOCKS))
             blocks.append(dict(values))
             return saved
         return save_schedule(card, values, change, day=day,
-                             message=lambda: f"Added {chosen.name}, {span_text(values['start'], values['end'])}.")
+                             message=lambda: _("Added %(name)s, %(times)s.", name=chosen.name,
+                                               times=span_text(values["start"], values["end"])))
 
     @app.post("/tv/<tv>/schedule/<day>/blocks/<int:index>")
     def save_block(tv, day, index):
@@ -3097,13 +3119,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if values["app"]:
                 chosen = apps.find(values["app"], available)
                 if not chosen:
-                    raise ScheduleError("Choose an installed layout.")
+                    raise ScheduleError(_("Choose an installed layout."))
                 app_id = chosen.id
             blocks[index] = {"app": app_id, "start": values["start"], "end": values["end"]}
             values["app"] = app_id
             return saved
         return save_schedule(f"block-{index}", values, change, day=day,
-                             message=lambda: f"Saved: {first_upper(span_text(values['start'], values['end']))}.")
+                             message=lambda: _("Saved: %(times)s.",
+                                               times=first_upper(span_text(values["start"], values["end"]))))
 
     @app.post("/tv/<tv>/schedule/<day>/blocks/<int:index>/delete")
     def delete_block(tv, day, index):
@@ -3116,7 +3139,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 raise StaleForm("timeline")
             blocks.pop(index)
             return saved
-        return save_schedule("timeline", None, change, day=day, message="Removed the block.")
+        return save_schedule("timeline", None, change, day=day, message=_("Removed the block."))
 
     @app.post("/tv/<tv>/schedule/<day>/wake")
     def save_wake(tv, day):
@@ -3127,11 +3150,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(saved, available):
             same_version(saved)
             if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", values["at"]):
-                raise CardError("Pick a turn-on time.")
+                raise CardError(_("Pick a turn-on time."))
             day_of(saved, day)["wake"] = values["at"]
             return saved
         return save_schedule("wake-form", values, change, day=day, needs_apps=False,
-                             message=lambda: f"{configs.load().tv_name} turns on at {clock(values['at'])}.")
+                             message=lambda: _("%(name)s turns on at %(time)s.", name=configs.load().tv_name,
+                                               time=clock(values["at"])))
 
     @app.post("/tv/<tv>/schedule/<day>/wake/delete")
     def delete_wake(tv, day):
@@ -3141,7 +3165,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             same_version(saved)
             day_of(saved, day)["wake"] = None
             return saved
-        return save_schedule("timeline", None, change, day=day, needs_apps=False, message="Removed the turn-on time.")
+        return save_schedule("timeline", None, change, day=day, needs_apps=False,
+                             message=_("Removed the turn-on time."))
 
     @app.post("/tv/<tv>/schedule/<day>/customize")
     def customize_day(tv, day):
@@ -3155,7 +3180,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(saved, available):
             same_version(saved)
             if not picked:
-                raise CardError("Pick at least one day.")
+                raise CardError(_("Pick at least one day."))
             week = parse_schedule(saved).week
             for weekday in picked:
                 if not week.custom(weekday):
@@ -3163,10 +3188,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return saved
         # The page opens on the started day, or on the first picked day when the started day is not picked.
         shown = day if not picked or DAY_KEYS.index(day) in picked else DAY_KEYS[picked[0]]
-        owners = DAY_FULL_NAMES[picked[0]] if len(picked) == 1 else day_names(picked)
-        return save_schedule("customize", values, change, day=shown, needs_apps=False,
-                             message=f"{owners} {'has its' if len(picked) == 1 else 'have their'} own plan now. "
-                                     "It starts as a copy of every day's plan.")
+
+        def started():
+            owners = DAY_FULL_LABELS[picked[0]] if len(picked) == 1 else day_names(picked)
+            return ngettext("%(days)s has its own plan now. It starts as a copy of every day's plan.",
+                            "%(days)s have their own plan now. It starts as a copy of every day's plan.",
+                            len(picked), days=owners)
+        return save_schedule("customize", values, change, day=shown, needs_apps=False, message=started)
 
     @app.post("/tv/<tv>/schedule/<day>/copy")
     def copy_day(tv, day):
@@ -3178,14 +3206,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(saved, available):
             same_version(saved)
             if not values["days"]:
-                raise CardError("Pick at least one other day.")
+                raise CardError(_("Pick at least one other day."))
             plan = day_of(saved, day)
             for weekday in values["days"]:
                 saved["week"]["days"][DAY_KEYS[weekday]] = json.loads(json.dumps(plan))
             return saved
         return save_schedule("copy-plan", values, change, day=day, needs_apps=False,
-                             message=lambda: f"Copied {DAY_FULL_NAMES[DAY_KEYS.index(day)]}'s plan to "
-                                             f"{full_day_names(values['days'])}. Change each day on its own.")
+                             message=lambda: _("Copied %(day)s's plan to %(days)s. Change each day on its own.",
+                                               day=DAY_IN_SENTENCE[DAY_KEYS.index(day)],
+                                               days=full_day_names(values["days"])))
 
     @app.post("/tv/<tv>/schedule/turns-note")
     def dismiss_turns_note(tv):
@@ -3204,7 +3233,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             saved["week"]["days"][day] = None
             return saved
         return save_schedule("timeline", None, change, day=day, needs_apps=False,
-                             message=f"{DAY_FULL_NAMES[DAY_KEYS.index(day)]} uses every day's plan again.")
+                             message=_("%(day)s uses every day's plan again.", day=DAY_FULL_LABELS[DAY_KEYS.index(day)]))
 
     # Starter plans (starters.py): a ready-made schedule for this TV. The page shows what changes first,
     # and Undo puts the old values back while the schedule has not changed since.
@@ -3212,16 +3241,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def plan_day_words(day_plan, available):
         """One day's plan in words: "News 6:00 to 9:00 AM · turns on at 6:30 AM"."""
         if day_plan is None:
-            return "Same as every day"
+            return _("Same as every day")
         parts = [f"{app_name(block['app'], available)} {span_label(block['start'], block['end'])}"
-                 for block in day_plan["blocks"]] or ["Artwork all day"]
+                 for block in day_plan["blocks"]] or [_("Artwork all day")]
         if day_plan.get("wake"):
-            parts.append(f"turns on at {clock(day_plan['wake'])}")
+            parts.append(_("turns on at %(time)s", time=clock(day_plan["wake"])))
         return " · ".join(parts)
 
     def app_name(app_id, available):
         found = apps.find(app_id, available)
         return found.name if found else app_id
+
+    def switch_word(value):
+        return on_off("on" if value else "off")
 
     def starter_preview(plan, day):
         """What the plan changes on this TV: {"lines": [{label, before, after}], "notes": [...], "after": dict}."""
@@ -3249,18 +3281,20 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             current = display_values(chosen.manifest, cfg.app_settings.get(chosen.scope, {}))
             labels = {item.key: item.label for item in chosen.manifest.display_settings}
             for key, value in values.items():
-                line(f"{chosen.name} on this TV: {labels[key]}", "On" if current[key] else "Off", "On" if value else "Off")
+                line(_("%(name)s on this TV: %(setting)s", name=chosen.name, setting=labels[key]),
+                     switch_word(current[key]), switch_word(value))
         for app_id, values in settings.items():
             chosen = apps.find(app_id, available)
             store = chosen.store(root)
             public, _private = store.public_values(store.manifest())
             labels = {item.key: item.label for item in chosen.manifest.settings}
             for key, value in values.items():
-                line(f"{chosen.name} on every TV: {labels[key]}", str(public.get(key, "")), str(value))
+                line(_("%(name)s on every TV: %(setting)s", name=chosen.name, setting=labels[key]),
+                     str(public.get(key, "")), str(value))
         if plan.art:
-            line("Daily artwork on every TV", "On" if shared.art.enabled else "Off", "On")
+            line(_("Daily artwork on every TV"), switch_word(shared.art.enabled), switch_word(True))
         if plan.refresh and shared.site.refresh_minutes > plan.refresh:
-            line("Refresh on every TV", duration(shared.site.refresh_minutes * 60), duration(plan.refresh * 60))
+            line(_("Refresh on every TV"), duration(shared.site.refresh_minutes * 60), duration(plan.refresh * 60))
         album = None
         if plan.album and (photos := apps.find(starters.PHOTOS, available)):
             store = photos.store(root)
@@ -3294,7 +3328,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         preview = starter_preview(chosen, day) if chosen else None
         return render_template(
             "plans.html", plans=[{"plan": plan, "bar": starter_bar(plan)} for plan in offered], chosen=chosen,
-            preview=preview, day=day, day_name="every day" if day == "every" else DAY_FULL_NAMES[DAY_KEYS.index(day)],
+            preview=preview, day=day, day_name=day_words(None if day == "every" else DAY_KEYS.index(day)),
             schedule_version=schedule_version(cfg.app_schedule.model_dump()), first_run=request.args.get("from") == "setup")
 
     class PlanStale(Exception):
@@ -3341,7 +3375,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(STALE, "card-timeline:error")
             return redirect(url_for("tv_plans", day=day, plan=plan.key))
         except (ValidationError, ValueError) as error:
-            flash(plain(error) if isinstance(error, ValidationError) else "The plan could not be applied. Try again.",
+            flash(plain(error) if isinstance(error, ValidationError) else _("The plan could not be applied. Try again."),
                   "card-timeline:error")
             return redirect(url_for("tv_plans", day=day, plan=plan.key))
         undo["version"] = schedule_version(configs.load().app_schedule.model_dump())
@@ -3371,7 +3405,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 raw["art"].update(enabled=True) if "art" in changes else None,
                 raw["site"].update(refresh_minutes=changes["refresh"]) if "refresh" in changes else None))
         library.set_state(PLAN_CHOSEN, True)
-        flash(f"Applied “{plan.name}”.", "card-timeline:success")
+        flash(_("Applied “%(plan)s”.", plan=_(plan.name)), "card-timeline:success")
         return redirect(url_for("tv_schedule", day=day, _anchor="timeline"))
 
     @app.post("/tv/<tv>/plans/undo")
@@ -3381,7 +3415,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         def too_late():
             library.delete_state(STARTER_UNDO)
-            flash("The schedule changed since, or the plan is more than a day old, so Art Frames can't undo it.",
+            flash(_("The schedule changed since, or the plan is more than a day old, so Art Frames can't undo it."),
                   "card-timeline:error")
             return redirect(url_for("tv_schedule", _anchor="timeline"))
         if not undo_fresh(undo, cfg):
@@ -3422,16 +3456,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             shared = displays.configs.load()
             now = {"art": shared.art.enabled, "refresh": shared.site.refresh_minutes}
             back = {key: change["before"] for key, change in shared_undo.items() if now[key] == change["after"]}
-            kept += [{"art": "Daily artwork", "refresh": "Refresh"}[key] for key, change in shared_undo.items()
+            kept += [{"art": _("Daily artwork"), "refresh": _("Refresh")}[key] for key, change in shared_undo.items()
                      if key not in back and now[key] != change["before"]]
             if back:
                 displays.configs.mutate(lambda raw: (
                     raw["art"].update(enabled=back["art"]) if "art" in back else None,
                     raw["site"].update(refresh_minutes=back["refresh"]) if "refresh" in back else None))
         library.delete_state(STARTER_UNDO)
-        message = f"Undid “{undo['plan']}”."
+        message = _("Undid “%(plan)s”.", plan=_(undo["plan"]))
         if kept:
-            message += f" These changed since, so Art Frames kept them: {', '.join(kept)}."
+            message += " " + _("These changed since, so Art Frames kept them: %(names)s.", names=", ".join(kept))
         flash(message, "card-timeline:success")
         return redirect(url_for("tv_schedule", day=undo.get("day", "every"), _anchor="timeline"))
 
