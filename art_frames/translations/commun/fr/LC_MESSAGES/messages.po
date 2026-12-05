@@ -1,0 +1,847 @@
+# French translations for Art Frames: the pages before sign-in and the common frame (docs/translating.md).
+msgid ""
+msgstr ""
+"Project-Id-Version: art-frames VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-05 09:02+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: fr\n"
+"Language-Team: fr <LL@li.org>\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: art_frames/auth.py
+msgid "This password comes from a file. Change the file, then restart Art Frames."
+msgstr "Ce mot de passe vient d’un fichier. Modifiez le fichier, puis redémarrez Art Frames."
+
+#: art_frames/auth.py
+msgid "The saved password is damaged. Start Art Frames with ART_FRAMES_RESET_PASSWORD=1 to create a new one."
+msgstr ""
+"Le mot de passe enregistré est endommagé. Démarrez Art Frames avec ART_FRAMES_RESET_PASSWORD=1 pour en "
+"créer un nouveau."
+
+#: art_frames/auth.py
+msgid "Someone already created the password. Sign in with it."
+msgstr "Le mot de passe a déjà été créé. Connectez-vous avec."
+
+#: art_frames/auth.py
+msgid "Your current password is not right."
+msgstr "Votre mot de passe actuel n’est pas le bon."
+
+#: art_frames/auth.py
+#, python-format
+msgid "Use at least %(count)s characters."
+msgstr "Utilisez au moins %(count)s caractères."
+
+#: art_frames/auth.py
+#, python-format
+msgid "Use at most %(count)s characters."
+msgstr "Utilisez au maximum %(count)s caractères."
+
+#: art_frames/auth.py
+msgid "The two passwords are not the same."
+msgstr "Les deux mots de passe sont différents."
+
+#: art_frames/web.py
+msgid "Allow cookies for this address, then sign in."
+msgstr "Autorisez les cookies pour cette adresse, puis connectez-vous."
+
+#: art_frames/web.py
+msgid "Art Frames does not answer to this address. Use the IP address, or add this name to ART_FRAMES_HOSTS."
+msgstr "Art Frames ne répond pas à cette adresse. Utilisez l’adresse IP, ou ajoutez ce nom à ART_FRAMES_HOSTS."
+
+#: art_frames/web.py
+msgid ""
+"Art Frames cannot read its saved password: auth.json in the data folder is damaged, or Art Frames may not "
+"read it. Start Art Frames with ART_FRAMES_RESET_PASSWORD=1, then create a new password with the setup code "
+"from the log. Your TVs and settings stay as they are."
+msgstr ""
+"Art Frames ne peut pas lire son mot de passe enregistré : le fichier auth.json du dossier de données est "
+"endommagé, ou Art Frames n’a pas le droit de le lire. Démarrez Art Frames avec ART_FRAMES_RESET_PASSWORD=1,"
+" puis créez un nouveau mot de passe avec le code d’installation du journal. Vos téléviseurs et vos réglages"
+" sont conservés."
+
+#: art_frames/web.py
+msgid ""
+"This schedule changed after the page opened. Here is the latest version. Make your change again if you "
+"still need it."
+msgstr ""
+"Ce planning a changé depuis l’ouverture de la page. Voici la dernière version. Refaites votre modification "
+"si elle est encore utile."
+
+#: art_frames/web.py
+msgid "Use the TV's local IP address, such as 192.168.1.50."
+msgstr "Utilisez l’adresse IP locale du téléviseur, par exemple 192.168.1.50."
+
+#: art_frames/web.py
+msgid "Use a MAC address such as AA:BB:CC:DD:EE:FF."
+msgstr "Utilisez une adresse MAC comme AA:BB:CC:DD:EE:FF."
+
+#: art_frames/web.py
+msgid "Use a private broadcast address, such as 192.168.1.255."
+msgstr "Utilisez une adresse de diffusion privée, par exemple 192.168.1.255."
+
+#: art_frames/web.py
+msgid "Give the TV a name of 1 to 60 characters."
+msgstr "Donnez au téléviseur un nom de 1 à 60 caractères."
+
+#: art_frames/web.py
+msgid "Pick a timezone from the list, such as America/New_York."
+msgstr "Choisissez un fuseau horaire dans la liste, par exemple America/New_York."
+
+#: art_frames/web.py
+msgid "Pick a language from the list."
+msgstr "Choisissez une langue dans la liste."
+
+#: art_frames/web.py
+msgid "Refresh every 1 minute to 24 hours."
+msgstr "Actualisez à un intervalle de 1 minute à 24 heures."
+
+#: art_frames/web.py
+msgid "Pick a time for the new day of artwork."
+msgstr "Choisissez l’heure du changement d’œuvre du jour."
+
+#: art_frames/web.py
+msgid "Use a page inside the website folder, such as index.html."
+msgstr "Utilisez une page située dans le dossier du site web, par exemple index.html."
+
+#: art_frames/web.py
+msgid "Use a folder inside the sites folder, such as my-site/dist."
+msgstr "Utilisez un dossier situé dans le dossier des sites, par exemple my-site/dist."
+
+#: art_frames/web.py
+msgid "Use a ready selector of up to 200 characters."
+msgstr "Utilisez un sélecteur « prêt » de 200 caractères au maximum."
+
+#: art_frames/web.py
+msgid "Pick a turn-on time."
+msgstr "Choisissez une heure d’allumage."
+
+#: art_frames/web.py
+msgid "A turn-on time needs the TV's IP and MAC address. Add them in TV settings, or remove the turn-on time."
+msgstr ""
+"Une heure d’allumage nécessite les adresses IP et MAC du téléviseur. Ajoutez-les dans les réglages du "
+"téléviseur, ou supprimez l’heure d’allumage."
+
+#: art_frames/web.py
+msgid "Each TV needs its own name and IP address."
+msgstr "Chaque téléviseur doit avoir son propre nom et sa propre adresse IP."
+
+#: art_frames/web.py
+msgid "Check the values and try again."
+msgstr "Vérifiez les valeurs et réessayez."
+
+#: art_frames/web.py
+msgid "The settings could not be saved. Try again."
+msgstr "Les réglages n’ont pas pu être enregistrés. Réessayez."
+
+#: art_frames/templates/_sidebar.html art_frames/web.py
+msgid "Demo"
+msgstr "Démo"
+
+#: art_frames/web.py
+msgid "Watching TV"
+msgstr "Télévision en cours"
+
+#: art_frames/web.py
+msgid "Art Mode"
+msgstr "Mode Art"
+
+#: art_frames/web.py
+msgid "Standby"
+msgstr "En veille"
+
+#: art_frames/web.py
+msgid "Status unknown"
+msgstr "État inconnu"
+
+#: art_frames/web.py
+msgid "Not paired"
+msgstr "Non associé"
+
+#: art_frames/templates/signin.html art_frames/web.py
+msgid "Sign in to Art Frames"
+msgstr "Connexion à Art Frames"
+
+#: art_frames/web.py
+msgid "Too many sign-in tries. Wait a minute."
+msgstr "Trop de tentatives de connexion. Attendez une minute."
+
+#: art_frames/web.py
+#, python-format
+msgid "Too many tries. Wait %(num)s seconds, then try again."
+msgid_plural "Too many tries. Wait %(num)s seconds, then try again."
+msgstr[0] "Trop de tentatives. Attendez %(num)s seconde, puis réessayez."
+msgstr[1] "Trop de tentatives. Attendez %(num)s secondes, puis réessayez."
+msgstr[2] "Trop de tentatives. Attendez %(num)s secondes, puis réessayez."
+
+#: art_frames/web.py
+msgid "Open Art Frames again, then sign in."
+msgstr "Rouvrez Art Frames, puis connectez-vous."
+
+#: art_frames/web.py
+msgid "That password is not right. Try again."
+msgstr "Ce mot de passe n’est pas le bon. Réessayez."
+
+#: art_frames/web.py
+msgid "Open the setup page again, then try again."
+msgstr "Rouvrez la page d’installation, puis réessayez."
+
+#: art_frames/web.py
+msgid "That setup code expired. Art Frames made a new one. Find it in the log, then try again."
+msgstr ""
+"Ce code d’installation a expiré. Art Frames en a créé un nouveau. Trouvez-le dans le journal, puis "
+"réessayez."
+
+#: art_frames/web.py
+msgid "That setup code is not right. Copy it from the log again."
+msgstr "Ce code d’installation n’est pas le bon. Copiez-le à nouveau depuis le journal."
+
+#: art_frames/web.py
+#, python-format
+msgid "Your password is saved. This device stays signed in for %(days)s days after each visit."
+msgstr "Votre mot de passe est enregistré. Cet appareil reste connecté %(days)s jours après chaque visite."
+
+#: art_frames/web.py
+msgid "Upload an image smaller than 25 MB."
+msgstr "Envoyez une image de moins de 25 Mo."
+
+#: art_frames/web.py
+msgid "We can't find that TV"
+msgstr "Téléviseur introuvable"
+
+#: art_frames/web.py
+msgid "It may have been removed."
+msgstr "Il a peut-être été supprimé."
+
+#: art_frames/web.py
+msgid "We can't find that page"
+msgstr "Page introuvable"
+
+#: art_frames/web.py
+msgid "It may have moved, or it was removed."
+msgstr "Elle a peut-être été déplacée ou supprimée."
+
+#: art_frames/web.py
+msgid "This page was open too long"
+msgstr "Cette page est restée ouverte trop longtemps"
+
+#: art_frames/web.py
+msgid "Reload it and try again."
+msgstr "Rechargez-la et réessayez."
+
+#: art_frames/web.py
+msgid "Check the address and try again."
+msgstr "Vérifiez l’adresse et réessayez."
+
+#: art_frames/web.py
+msgid "Give this TV a name."
+msgstr "Donnez un nom à ce téléviseur."
+
+#: art_frames/web.py
+msgid "Choose your TV, or enter its address yourself."
+msgstr "Choisissez votre téléviseur ou saisissez son adresse vous-même."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(owner)s already uses %(ip)s. Each TV needs its own address."
+msgstr "%(owner)s utilise déjà %(ip)s. Chaque téléviseur doit avoir sa propre adresse."
+
+#: art_frames/templates/_sidebar.html
+#, python-format
+msgid "%(count)s to fix"
+msgstr "%(count)s à corriger"
+
+#: art_frames/templates/_sidebar.html
+msgid "to fix"
+msgstr "à corriger"
+
+#: art_frames/templates/_sidebar.html
+msgid "Close menu"
+msgstr "Fermer le menu"
+
+#: art_frames/templates/_sidebar.html
+msgid "Main navigation"
+msgstr "Navigation principale"
+
+#: art_frames/templates/_sidebar.html art_frames/templates/error.html art_frames/templates/setup.html
+msgid "Home"
+msgstr "Accueil"
+
+#: art_frames/templates/_sidebar.html
+msgid "Switch TV"
+msgstr "Changer de téléviseur"
+
+#: art_frames/templates/_sidebar.html
+msgid "TVs"
+msgstr "Téléviseurs"
+
+#: art_frames/templates/_sidebar.html
+msgid "Add TV"
+msgstr "Ajouter un téléviseur"
+
+#: art_frames/templates/_sidebar.html
+msgid "Now"
+msgstr "En direct"
+
+#: art_frames/templates/_sidebar.html art_frames/templates/base.html
+msgid "Schedule"
+msgstr "Planning"
+
+#: art_frames/templates/_sidebar.html
+msgid "Picture"
+msgstr "Image"
+
+#: art_frames/templates/_sidebar.html
+msgid "Sensor"
+msgstr "Capteur"
+
+#: art_frames/templates/_sidebar.html
+msgid "Add"
+msgstr "Ajouter"
+
+#: art_frames/templates/_sidebar.html
+msgid "Health"
+msgstr "Santé"
+
+#: art_frames/templates/_sidebar.html
+msgid "TV settings"
+msgstr "Réglages du téléviseur"
+
+#: art_frames/templates/_sidebar.html
+msgid "Household"
+msgstr "Foyer"
+
+#: art_frames/templates/_sidebar.html
+msgid "Layouts"
+msgstr "Écrans"
+
+#: art_frames/templates/_sidebar.html
+msgid "Artwork"
+msgstr "Œuvres"
+
+#: art_frames/templates/_sidebar.html
+msgid "Household settings"
+msgstr "Réglages du foyer"
+
+#: art_frames/templates/_sidebar.html
+msgid "Server"
+msgstr "Serveur"
+
+#: art_frames/templates/_sidebar.html
+msgctxt "sidebar"
+msgid "Update"
+msgstr "Mise à jour"
+
+#: art_frames/templates/_sidebar.html
+msgid "Scheduler stopped · Restart Art Frames"
+msgstr "Planificateur arrêté · Redémarrez Art Frames"
+
+#: art_frames/templates/_sidebar.html
+#, python-format
+msgid "Art Frames %(version)s is out"
+msgstr "Art Frames %(version)s est disponible"
+
+#: art_frames/templates/_sidebar.html
+msgid "Docs ↗"
+msgstr "Documentation ↗"
+
+#: art_frames/templates/_ui.html
+msgid "Timezone"
+msgstr "Fuseau horaire"
+
+#: art_frames/templates/_ui.html
+msgid "Search: EST, Tokyo, UTC+1"
+msgstr "Rechercher : EST, Tokyo, UTC+1"
+
+#: art_frames/templates/_ui.html
+msgid "Unsaved"
+msgstr "Non enregistré"
+
+#: art_frames/templates/_ui.html
+msgid "Edit"
+msgstr "Modifier"
+
+#: art_frames/templates/_ui.html
+msgid "Tools for unusual setups. Most homes never need them."
+msgstr "Des outils pour les installations particulières. La plupart des foyers n’en ont jamais besoin."
+
+#: art_frames/templates/_ui.html
+msgid "Advanced"
+msgstr "Réglages avancés"
+
+#: art_frames/templates/_ui.html
+msgctxt "days"
+msgid "On"
+msgstr "Jours"
+
+#: art_frames/templates/_ui.html
+msgid "Show now"
+msgstr "Afficher maintenant"
+
+#: art_frames/templates/_ui.html
+msgid "For how long?"
+msgstr "Pendant combien de temps ?"
+
+#: art_frames/templates/_ui.html
+msgid "For 1 hour"
+msgstr "Pendant 1 heure"
+
+#: art_frames/templates/_ui.html
+msgid "Until I resume"
+msgstr "Jusqu’à ce que je reprenne"
+
+#: art_frames/templates/_ui.html
+msgid "Pick a layout"
+msgstr "Choisissez un écran"
+
+#: art_frames/templates/_ui.html
+msgid "Set up first"
+msgstr "À configurer d’abord"
+
+#: art_frames/templates/_ui.html
+msgid "Preview first…"
+msgstr "Aperçu d’abord…"
+
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "Holding %(app)s %(until)s."
+msgstr "%(app)s reste affiché %(until)s."
+
+#: art_frames/templates/_ui.html
+msgid "The schedule waits."
+msgstr "Le planning attend."
+
+#: art_frames/templates/_ui.html
+msgid "Resume schedule"
+msgstr "Reprendre le planning"
+
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "+%(count)s more"
+msgstr "+%(count)s autres"
+
+#: art_frames/templates/_ui.html
+msgid "All good"
+msgstr "Tout va bien"
+
+#: art_frames/templates/_ui.html
+msgid "Pair TV"
+msgstr "Associer le téléviseur"
+
+#: art_frames/templates/_ui.html
+msgid "Open TV settings"
+msgstr "Ouvrir les réglages du téléviseur"
+
+#: art_frames/templates/_ui.html
+msgid "Add artwork"
+msgstr "Ajouter des œuvres"
+
+#: art_frames/templates/_ui.html
+msgid "Turn it on"
+msgstr "L’activer"
+
+#: art_frames/templates/_ui.html
+msgid "Open sensor settings"
+msgstr "Ouvrir les réglages du capteur"
+
+#: art_frames/templates/_ui.html
+msgid "Remove the key"
+msgstr "Supprimer la clé"
+
+#: art_frames/templates/_ui.html
+msgid "Enter the key"
+msgstr "Saisir la clé"
+
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "Open %(name)s settings"
+msgstr "Ouvrir les réglages de %(name)s"
+
+#: art_frames/templates/_ui.html art_frames/templates/setup.html
+#, python-format
+msgid "Set up %(name)s"
+msgstr "Configurer %(name)s"
+
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "Test %(name)s"
+msgstr "Tester %(name)s"
+
+#: art_frames/templates/_ui.html
+msgid "Check TV"
+msgstr "Vérifier le téléviseur"
+
+#: art_frames/templates/_ui.html
+msgid "Turn on now"
+msgstr "Allumer maintenant"
+
+#: art_frames/templates/_ui.html
+msgid "Hosting docs ↗"
+msgstr "Documentation d’hébergement ↗"
+
+#: art_frames/templates/_ui.html art_frames/templates/setup.html
+msgid "Try again"
+msgstr "Réessayer"
+
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "%(num)s changed"
+msgid_plural "%(num)s changed"
+msgstr[0] "%(num)s modifié"
+msgstr[1] "%(num)s modifiés"
+msgstr[2] "%(num)s modifiés"
+
+#: art_frames/templates/_ui.html
+msgid "Choose each value yourself."
+msgstr "Choisissez chaque valeur vous-même."
+
+#: art_frames/templates/_ui.html
+msgid "Custom…"
+msgstr "Personnalisé…"
+
+#: art_frames/templates/base.html
+msgid "Skip to content"
+msgstr "Aller au contenu"
+
+#: art_frames/templates/base.html
+msgid "Open menu"
+msgstr "Ouvrir le menu"
+
+#: art_frames/templates/base.html
+msgid "Breadcrumb"
+msgstr "Fil d’Ariane"
+
+#: art_frames/templates/base.html
+msgid "Activity"
+msgstr "Activité"
+
+#: art_frames/templates/base.html
+#, python-format
+msgid ": %(count)s running or queued"
+msgstr " : %(count)s en cours ou en attente"
+
+#: art_frames/templates/base.html
+msgid "What Art Frames did on your TVs, and what it is doing now."
+msgstr "Ce qu’Art Frames a fait sur vos téléviseurs et ce qu’il fait en ce moment."
+
+#: art_frames/templates/base.html
+msgid "Close"
+msgstr "Fermer"
+
+#: art_frames/templates/base.html
+msgid "TV"
+msgstr "Téléviseur"
+
+#: art_frames/templates/base.html
+msgid "All TVs"
+msgstr "Tous les téléviseurs"
+
+#: art_frames/templates/base.html
+msgid "Outcome"
+msgstr "Résultat"
+
+#: art_frames/templates/base.html
+msgctxt "outcome"
+msgid "All"
+msgstr "Tous"
+
+#: art_frames/templates/base.html
+msgid "Problems"
+msgstr "Problèmes"
+
+#: art_frames/templates/base.html
+msgid "Include automatic updates"
+msgstr "Inclure les mises à jour automatiques"
+
+#: art_frames/templates/base.html
+msgctxt "activity"
+msgid "Now"
+msgstr "En cours"
+
+#: art_frames/templates/base.html
+msgid "Nothing is running. Each TV runs one command at a time."
+msgstr "Rien n’est en cours. Chaque téléviseur exécute une commande à la fois."
+
+#: art_frames/templates/base.html
+msgid "Recent commands"
+msgstr "Commandes récentes"
+
+#: art_frames/templates/base.html
+msgid "No commands yet."
+msgstr "Aucune commande pour l’instant."
+
+#: art_frames/templates/base.html
+msgid "No scheduled updates to show."
+msgstr "Aucune mise à jour planifiée à afficher."
+
+#: art_frames/templates/base.html
+msgid "Open the activity page"
+msgstr "Ouvrir la page Activité"
+
+#: art_frames/templates/error.html
+msgid "That didn't work"
+msgstr "Cela n’a pas fonctionné"
+
+#: art_frames/templates/error.html
+msgid "Reload"
+msgstr "Recharger"
+
+#: art_frames/templates/error.html
+msgid "Go to Home"
+msgstr "Aller à l’accueil"
+
+#: art_frames/templates/error.html
+msgid "Go back"
+msgstr "Retour"
+
+#: art_frames/templates/first_run.html
+msgctxt "page title"
+msgid "Set up"
+msgstr "Installation"
+
+#: art_frames/templates/first_run.html
+msgid "Welcome to Art Frames"
+msgstr "Bienvenue dans Art Frames"
+
+#: art_frames/templates/first_run.html
+msgid "Create a password for your home. Everyone who changes the TVs uses it."
+msgstr "Créez un mot de passe pour votre foyer. Toute personne qui modifie les téléviseurs l’utilise."
+
+#: art_frames/templates/first_run.html
+msgid "Setup code accepted."
+msgstr "Code d’installation accepté."
+
+#: art_frames/templates/first_run.html
+msgid "Setup code"
+msgstr "Code d’installation"
+
+#: art_frames/templates/first_run.html
+#, python-format
+msgid ""
+"Art Frames prints it in its log when it starts. If you can open the data folder, it is also in the file "
+"%(file)s there."
+msgstr ""
+"Art Frames l’écrit dans son journal au démarrage. Si vous pouvez ouvrir le dossier de données, il se trouve"
+" aussi dans le fichier %(file)s."
+
+#: art_frames/templates/first_run.html
+msgid "New password"
+msgstr "Nouveau mot de passe"
+
+#: art_frames/templates/first_run.html
+#, python-format
+msgid "At least %(count)s characters. A short sentence is easy to remember."
+msgstr "Au moins %(count)s caractères. Une courte phrase est facile à retenir."
+
+#: art_frames/templates/first_run.html
+msgid "Type it again"
+msgstr "Saisissez-le à nouveau"
+
+#: art_frames/templates/first_run.html
+msgid "Create password"
+msgstr "Créer le mot de passe"
+
+#: art_frames/templates/first_run.html
+msgid "Where is the log?"
+msgstr "Où est le journal ?"
+
+#: art_frames/templates/first_run.html
+#, python-format
+msgid "Docker Compose: run %(command)s in the Art Frames folder."
+msgstr "Docker Compose : exécutez %(command)s dans le dossier d’Art Frames."
+
+#: art_frames/templates/first_run.html
+msgid "Docker Desktop: Containers, then art-frames, then art-frames-art-frames-1, then Logs."
+msgstr "Docker Desktop : Containers, puis art-frames, puis art-frames-art-frames-1, puis Logs."
+
+#: art_frames/templates/first_run.html
+msgid "Synology Container Manager: Container, then art-frames, then Log."
+msgstr "Synology Container Manager : Conteneur, puis art-frames, puis Journal."
+
+#: art_frames/templates/first_run.html
+msgid "Unraid: Docker, then the art-frames icon, then Logs."
+msgstr "Unraid : Docker, puis l’icône art-frames, puis Logs."
+
+#: art_frames/templates/first_run.html
+msgid "Portainer: Containers, then art-frames, then Logs."
+msgstr "Portainer : Containers, puis art-frames, puis Logs."
+
+#: art_frames/templates/first_run.html
+#, python-format
+msgid "The container is named %(name)s."
+msgstr "Le conteneur s’appelle %(name)s."
+
+#: art_frames/templates/setup.html
+#, python-format
+msgid "Set up · %(name)s"
+msgstr "Configurer · %(name)s"
+
+#: art_frames/templates/setup.html
+msgid "Find the TV"
+msgstr "Trouver le téléviseur"
+
+#: art_frames/templates/setup.html
+msgid "Pair"
+msgstr "Associer"
+
+#: art_frames/templates/setup.html
+msgid "Choose what it shows"
+msgstr "Choisir ce qu’il affiche"
+
+#: art_frames/templates/setup.html
+msgid "Three steps. Keep the TV on while you set it up."
+msgstr "Trois étapes. Laissez le téléviseur allumé pendant la configuration."
+
+#: art_frames/templates/setup.html
+msgid "Art Frames looks for TVs on your network. Choose yours."
+msgstr "Art Frames cherche les téléviseurs sur votre réseau. Choisissez le vôtre."
+
+#: art_frames/templates/setup.html
+msgid "Name"
+msgstr "Nom"
+
+#: art_frames/templates/setup.html
+msgid "Find TVs fills in the name the TV reports."
+msgstr "La recherche de téléviseurs remplit le nom annoncé par le téléviseur."
+
+#: art_frames/templates/setup.html
+msgid "Enter the address yourself"
+msgstr "Saisir l’adresse vous-même"
+
+#: art_frames/templates/setup.html
+msgid "IP address"
+msgstr "Adresse IP"
+
+#: art_frames/templates/setup.html
+msgid "MAC address"
+msgstr "Adresse MAC"
+
+#: art_frames/templates/setup.html
+msgid "Needed to turn the TV on at a set time."
+msgstr "Nécessaire pour allumer le téléviseur à une heure donnée."
+
+#: art_frames/templates/setup.html
+msgid "Next"
+msgstr "Suivant"
+
+#: art_frames/templates/setup.html
+#, python-format
+msgid "Pair %(name)s"
+msgstr "Associer %(name)s"
+
+#: art_frames/templates/setup.html
+msgid "Select Pair. Then select Allow on the TV within 30 seconds."
+msgstr "Choisissez Associer. Puis choisissez Autoriser sur le téléviseur dans les 30 secondes."
+
+#: art_frames/templates/setup.html
+msgid "Address"
+msgstr "Adresse"
+
+#: art_frames/templates/setup.html
+msgid "Change the address"
+msgstr "Changer l’adresse"
+
+#: art_frames/templates/setup.html
+#, python-format
+msgid "%(name)s is paired"
+msgstr "%(name)s est associé"
+
+#: art_frames/templates/setup.html
+msgid "Next, choose what it shows. A plan sets the schedule for you."
+msgstr "Choisissez ensuite ce qu’il affiche. Un modèle règle le planning pour vous."
+
+#: art_frames/templates/setup.html
+msgid "It shows the starter website. Install layouts to choose what it shows."
+msgstr "Il affiche le site de démarrage. Installez des écrans pour choisir ce qu’il affiche."
+
+#: art_frames/templates/setup.html
+#, python-format
+msgid "Open %(name)s"
+msgstr "Ouvrir %(name)s"
+
+#: art_frames/templates/signin.html
+msgctxt "page title"
+msgid "Sign in"
+msgstr "Connexion"
+
+#: art_frames/templates/signin.html
+msgid "You signed out on every device."
+msgstr "Vous êtes déconnecté sur tous les appareils."
+
+#: art_frames/templates/signin.html
+msgid "You signed out on this device."
+msgstr "Vous êtes déconnecté sur cet appareil."
+
+#: art_frames/templates/signin.html
+msgid "Password"
+msgstr "Mot de passe"
+
+#: art_frames/templates/signin.html
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: art_frames/templates/signin.html
+msgid "This device stays signed in for 30 days after each visit."
+msgstr "Cet appareil reste connecté 30 jours après chaque visite."
+
+#: art_frames/templates/signin.html
+msgid "Forgot the password?"
+msgstr "Mot de passe oublié ?"
+
+#: art_frames/templates/signin.html
+#, python-format
+msgid "It is in your Art Frames password file on the server, for example %(example)s."
+msgstr "Il se trouve dans le fichier de mot de passe d’Art Frames sur le serveur, par exemple %(example)s."
+
+#: art_frames/templates/signin.html
+#, python-format
+msgid ""
+"Add the setting %(setting)s to Art Frames, then restart it. The log shows a new setup code, and you create "
+"a new password. Your TVs and settings stay as they are. Then remove the setting: each start with it resets "
+"the password again."
+msgstr ""
+"Ajoutez le réglage %(setting)s à Art Frames, puis redémarrez-le. Le journal affiche un nouveau code "
+"d’installation et vous créez un nouveau mot de passe. Vos téléviseurs et vos réglages sont conservés. "
+"Retirez ensuite ce réglage : chaque démarrage avec lui réinitialise à nouveau le mot de passe."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Saving…"
+msgstr "Enregistrement…"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Saved."
+msgstr "Enregistré."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Couldn’t save your changes. Please retry."
+msgstr "Impossible d’enregistrer vos modifications. Réessayez."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Retry saving →"
+msgstr "Réessayer d’enregistrer →"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Keep editing"
+msgstr "Continuer à modifier"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Discard changes"
+msgstr "Abandonner les modifications"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "You have unsaved changes in \"{name}\". Leave them unsaved?"
+msgstr "Des modifications ne sont pas enregistrées dans « {name} ». Les laisser sans les enregistrer ?"
+

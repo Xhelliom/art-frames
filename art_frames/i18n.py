@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from babel.numbers import get_decimal_symbol
 from flask import has_request_context, request
 from flask_babel import Babel, get_locale, get_translations
 
@@ -48,6 +49,11 @@ def hour24():
     """Whether this page's language writes times on a 24-hour clock. False outside a request."""
     locale = get_locale()
     return locale is not None and "H" in locale.time_formats["short"].pattern
+
+
+def decimal(text):
+    """A number already written in English, such as "3.1", with this page's decimal sign ("3,1")."""
+    return text.replace(".", get_decimal_symbol(current_locale()))
 
 
 def script_catalog():

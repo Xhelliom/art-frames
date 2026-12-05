@@ -27,6 +27,9 @@ from itertools import pairwise
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from flask_babel import gettext as _
+from flask_babel import lazy_gettext, ngettext
+
 from .television import MOTION_TIMER_CHOICES, OPTION_SETTERS, SLEEP_AFTER_MINUTES
 
 log = logging.getLogger(__name__)
@@ -472,20 +475,21 @@ def percentile(values, share):
 
 
 FAILURE_WORDS = {
-    "status": "Art Frames could not check the TV.",
-    "wake": "The scheduled wake did not finish.",
-    "render": "The website could not be turned into an image.",
-    "publish": "The TV did not accept the new image.",
+    "status": lazy_gettext("Art Frames could not check the TV."),
+    "wake": lazy_gettext("The scheduled wake did not finish."),
+    "render": lazy_gettext("The website could not be turned into an image."),
+    "publish": lazy_gettext("The TV did not accept the new image."),
 }
 PROBLEM_WORDS = {
-    ("wake", "failed"): "The TV did not confirm Art Mode after the scheduled wake.",
-    ("delivery", "unconfirmed"): "The TV got the new image but did not confirm it shows it.",
+    ("wake", "failed"): lazy_gettext("The TV did not confirm Art Mode after the scheduled wake."),
+    ("delivery", "unconfirmed"): lazy_gettext("The TV got the new image but did not confirm it shows it."),
 }
 PROBLEMS_SQL = "(kind = 'failure' OR (kind = 'wake' AND outcome = 'failed') OR (kind = 'delivery' AND outcome = 'unconfirmed'))"
 
 
 def _problem(kind, outcome):
-    return FAILURE_WORDS.get(outcome) if kind == "failure" else PROBLEM_WORDS.get((kind, outcome))
+    words = FAILURE_WORDS.get(outcome) if kind == "failure" else PROBLEM_WORDS.get((kind, outcome))
+    return None if words is None else str(words)
 
 
 def _nth_latency(db, start, now, index):
@@ -637,18 +641,18 @@ SLEEP_TOLERANCE_MINUTES = 1.5  # an Art Mode span matches a timer length within 
 SLEEP_TOLERANCE_SHARE = .08  # or within this share of the length, whichever is larger
 MIN_READINGS = 12  # brightness samples, about 3 hours of Art Mode
 # A checklist, not a fix: many Frame TVs leave the network in standby even with these set right.
-NETWORK_CHECK = "Check these settings. If they already match, nothing needs fixing."
+NETWORK_CHECK = lazy_gettext("Check these settings. If they already match, nothing needs fixing.")
 NETWORK_STEPS = (
-    "Power On with Mobile: On. On the TV, open Settings → General → Network → Expert Settings.",
-    "Auto Power Off: Off. Open Settings → General → Power and Energy Saving. "
-    "On older models, the menu is Settings → General → Eco Solution.",
+    lazy_gettext("Power On with Mobile: On. On the TV, open Settings → General → Network → Expert Settings."),
+    lazy_gettext("Auto Power Off: Off. Open Settings → General → Power and Energy Saving. "
+                 "On older models, the menu is Settings → General → Eco Solution."),
 )
-NETWORK_NOTE = "Art Frames cannot read or change these settings. Menu names differ a little between models."
+NETWORK_NOTE = lazy_gettext("Art Frames cannot read or change these settings. Menu names differ a little between models.")
 # When the morning wake fails, matching TV settings do not mean that nothing needs fixing.
-WAKE_CHECK = ("If these match, check the MAC address and wake broadcast address in this TV's Art Frames settings. "
-              "The MAC must be for the TV's active connection (Wi-Fi or Ethernet).")
-OFF_NETWORK = ("Your TV stops answering on the network a while after it goes to standby. "
-               "Many Frame TVs do this to save power, even with the right settings.")
+WAKE_CHECK = lazy_gettext("If these match, check the MAC address and wake broadcast address in this TV's Art Frames "
+                          "settings. The MAC must be for the TV's active connection (Wi-Fi or Ethernet).")
+OFF_NETWORK = lazy_gettext("Your TV stops answering on the network a while after it goes to standby. "
+                           "Many Frame TVs do this to save power, even with the right settings.")
 
 
 @dataclass(frozen=True)
@@ -689,12 +693,14 @@ def _night(at, tz):
     return (datetime.fromtimestamp(at, tz) - timedelta(hours=12)).date()
 
 
-def _plural(count, word):
-    return f"{count} {word}{'' if count == 1 else 's'}"
-
-
 def _duration(minutes):
-    return _plural(minutes // 60, "hour") if minutes >= 60 and minutes % 60 == 0 else _plural(minutes, "minute")
+    if minutes >= 60 and minutes % 60 == 0:
+        return ngettext("%(num)s hour", "%(num)s hours", minutes // 60)
+    return ngettext("%(num)s minute", "%(num)s minutes", minutes)
+
+
+def _network_steps():
+    return tuple(str(step) for step in NETWORK_STEPS)
 
 
 def _deep_standby(spans, events, start, now, tz):
@@ -714,13 +720,14 @@ def _deep_standby(spans, events, start, now, tz):
         dropped.setdefault(_night(span["at"], tz), span)
     if len(nights) < MIN_DAYS or len(dropped) < MIN_REPEATS or len(dropped) / len(nights) < MIN_SHARE:
         return None
-    seen = f"Seen on {len(dropped)} of the last {_plural(len(nights), 'night')}."
+    seen = ngettext("Seen on %(count)s of the last %(num)s night.", "Seen on %(count)s of the last %(num)s nights.",
+                    len(nights), count=len(dropped))
     waits = [round((span["at"] - span["since"]) / 60) for span in dropped.values() if span["before"] == "standby"]
     if len(waits) * 2 >= len(dropped):
-        seen += (f" Each time, the TV answered in standby for about {_duration(round(statistics.median(waits)))}, "
-                 "then stopped answering.")
+        seen += " " + _("Each time, the TV answered in standby for about %(duration)s, then stopped answering.",
+                        duration=_duration(round(statistics.median(waits))))
     else:
-        seen += " Each time, the TV stopped answering soon after it turned off."
+        seen += " " + _("Each time, the TV stopped answering soon after it turned off.")
     attempted = worked = 0
     for span in dropped.values():
         if span["until"] is None:
@@ -733,24 +740,29 @@ def _deep_standby(spans, events, start, now, tz):
     if attempted >= 2 and worked / attempted >= WAKE_WORKS_SHARE:
         return Finding(
             id="deep-standby-normal", kind="info", confidence=confidence,
-            title="The TV leaves the network overnight. This is normal.",
-            summary=(f"{OFF_NETWORK} The morning wake still works: Wake-on-LAN still reaches the TV, "
-                     "so Art Frames can turn it on in the morning."),
-            evidence=(f"{seen} The next morning, Art Frames woke the TV or sent an image on "
-                      f"{worked} of {_plural(attempted, 'morning')}."),
-            steps_intro=NETWORK_CHECK, steps=NETWORK_STEPS, note=NETWORK_NOTE)
-    summary = f"{OFF_NETWORK} While the TV is off the network, Art Frames cannot check it or send it a new image."
+            title=_("The TV leaves the network overnight. This is normal."),
+            summary=f"{OFF_NETWORK} " + _("The morning wake still works: Wake-on-LAN still reaches the TV, so Art "
+                                          "Frames can turn it on in the morning."),
+            evidence=f"{seen} " + ngettext(
+                "The next morning, Art Frames woke the TV or sent an image on %(count)s of %(num)s morning.",
+                "The next morning, Art Frames woke the TV or sent an image on %(count)s of %(num)s mornings.",
+                attempted, count=worked),
+            steps_intro=str(NETWORK_CHECK), steps=_network_steps(), note=str(NETWORK_NOTE))
+    summary = f"{OFF_NETWORK} " + _("While the TV is off the network, Art Frames cannot check it or send it a new image.")
+    title = _("The TV leaves the network in standby")
     if attempted and worked < attempted:
-        seen += f" The morning wake or image did not work on {attempted - worked} of {_plural(attempted, 'morning')}."
+        seen += " " + ngettext("The morning wake or image did not work on %(count)s of %(num)s morning.",
+                               "The morning wake or image did not work on %(count)s of %(num)s mornings.",
+                               attempted, count=attempted - worked)
         return Finding(
-            id="deep-standby", kind="fix", confidence=confidence, title="The TV leaves the network in standby",
-            summary=summary, evidence=seen, steps_intro="Check these settings.", steps=NETWORK_STEPS,
+            id="deep-standby", kind="fix", confidence=confidence, title=title,
+            summary=summary, evidence=seen, steps_intro=_("Check these settings."), steps=_network_steps(),
             note=f"{NETWORK_NOTE} {WAKE_CHECK}",
             # WAKE_CHECK names the MAC and wake broadcast addresses, which the Connection section holds.
-            action={"label": "Open TV settings", "page": "settings", "anchor": "connection"})
+            action={"label": _("Open TV settings"), "page": "settings", "anchor": "connection"})
     return Finding(
-        id="deep-standby", kind="fix", confidence=confidence, title="The TV leaves the network in standby",
-        summary=summary, evidence=seen, steps_intro=NETWORK_CHECK, steps=NETWORK_STEPS, note=NETWORK_NOTE)
+        id="deep-standby", kind="fix", confidence=confidence, title=title,
+        summary=summary, evidence=seen, steps_intro=str(NETWORK_CHECK), steps=_network_steps(), note=str(NETWORK_NOTE))
 
 
 def _sleep_after(spans, start, tz, *, timer=None, since=None):
@@ -775,27 +787,35 @@ def _sleep_after(spans, start, tz, *, timer=None, since=None):
     if len(hits) < MIN_REPEATS or len(days) < 2 or len(hits) / len(endings) < MIN_SHARE:
         return None
     label = _duration(preset)
-    summary = (f"Art Mode keeps turning off about {label} after it starts. "
-               f"The Art Mode Sleep After timer is probably set to {label}.")
+    summary = _("Art Mode keeps turning off about %(duration)s after it starts. "
+                "The Art Mode Sleep After timer is probably set to %(duration)s.", duration=label)
     if preset not in SLEEP_AFTER_MINUTES:
         closest = min(SLEEP_AFTER_MINUTES, key=lambda minutes: (abs(minutes - preset), minutes))
-        summary += f" Art Frames cannot set {label}; its closest Sleep After choice is {_duration(closest)}."
+        summary += " " + _("Art Frames cannot set %(duration)s; its closest Sleep After choice is %(closest)s.",
+                           duration=label, closest=_duration(closest))
     low, high = round(min(minutes for minutes, _ in hits)), round(max(minutes for minutes, _ in hits))
-    lasted = f"{low} minutes" if low == high else f"{low} to {high} minutes"
+    lasted = (ngettext("Each time, Art Mode lasted %(num)s minute.", "Each time, Art Mode lasted %(num)s minutes.", low)
+              if low == high else
+              ngettext("Each time, Art Mode lasted %(low)s to %(num)s minute.",
+                       "Each time, Art Mode lasted %(low)s to %(num)s minutes.", high, low=low))
     return Finding(
         id="sleep-after", kind="fix", confidence=_confidence(len(hits), len(endings)),
-        title=f"Art Mode turns off after {label}",
+        title=_("Art Mode turns off after %(duration)s", duration=label),
         summary=summary,
-        evidence=(f"Seen {len(hits)} of the {len(endings)} times Art Mode turned off in the last {DIAGNOSE_DAYS} days, "
-                  f"on {_plural(len(days), 'different day')}. Each time, Art Mode lasted {lasted}."),
-        steps_intro="To keep Art Mode on:",
-        steps=("Put the TV in Art Mode.", "Open Art Mode Options. On some models, open Settings → Art Mode instead.",
-               "Set Sleep After to Off."),
-        note=("Motion Detection and Night Mode can also turn Art Mode off. "
-              "Motion Detection turns it off when nobody moves nearby. Night Mode turns it off when the room is dark. "
-              "Turn them off in the same menu to keep Art Mode on."),
+        evidence=ngettext(
+            "Seen %(hits)s of the %(total)s times Art Mode turned off in the last %(window)s days, on %(num)s "
+            "different day.",
+            "Seen %(hits)s of the %(total)s times Art Mode turned off in the last %(window)s days, on %(num)s "
+            "different days.", len(days), hits=len(hits), total=len(endings), window=DIAGNOSE_DAYS) + f" {lasted}",
+        steps_intro=_("To keep Art Mode on:"),
+        steps=(_("Put the TV in Art Mode."),
+               _("Open Art Mode Options. On some models, open Settings → Art Mode instead."),
+               _("Set Sleep After to Off.")),
+        note=_("Motion Detection and Night Mode can also turn Art Mode off. "
+               "Motion Detection turns it off when nobody moves nearby. Night Mode turns it off when the room is dark. "
+               "Turn them off in the same menu to keep Art Mode on."),
         # The TV page shows a Sleep After control only after a read that reports it.
-        action={"label": "Set Sleep After to Off", "anchor": "art-mode-options"} if timer is not None else None)
+        action={"label": _("Set Sleep After to Off"), "anchor": "art-mode-options"} if timer is not None else None)
 
 
 def _brightness_sensor(readings, start, tz):
@@ -806,29 +826,38 @@ def _brightness_sensor(readings, start, tz):
     values = [value for _, value, _ in rows]
     changes = [at for (_, before, _), (at, value, _) in pairwise(rows) if value != before]
     reported = next((sensor for at, _, sensor in reversed(readings) if sensor is not None and at >= start), None)
-    count = f"{len(rows)} Art Mode samples on {len(days)} days"
-    seen = (f"Brightness stayed at {values[0]} in all {count}." if len(set(values)) == 1
-            else f"Brightness changed {_plural(len(changes), 'time')} in {count}, from {min(values)} to {max(values)}.")
+    count = _("%(samples)s on %(days)s",
+              samples=ngettext("%(num)s Art Mode sample", "%(num)s Art Mode samples", len(rows)),
+              days=ngettext("%(num)s day", "%(num)s days", len(days)))
+    seen = (_("Brightness stayed at %(level)s in all %(samples)s.", level=values[0], samples=count)
+            if len(set(values)) == 1 else
+            ngettext("Brightness changed %(num)s time in %(samples)s, from %(low)s to %(high)s.",
+                     "Brightness changed %(num)s times in %(samples)s, from %(low)s to %(high)s.",
+                     len(changes), samples=count, low=min(values), high=max(values)))
     if reported is not None:
         on, confidence = bool(reported), "high"
-        evidence = f"The TV reported the sensor {'on' if on else 'off'} in its last sample. {seen}"
+        evidence = (_("The TV reported the sensor on in its last sample.") if on
+                    else _("The TV reported the sensor off in its last sample.")) + f" {seen}"
     elif len(set(values)) == 1:
         on, evidence, confidence = False, seen, "medium"
     elif len(changes) >= MIN_REPEATS and len({datetime.fromtimestamp(at, tz).date() for at in changes}) >= 2:
         on, evidence, confidence = True, seen, "medium"
     else:
         return None
-    verb = "is" if reported is not None else "looks"
+    if reported is not None:
+        title = _("The brightness sensor is on") if on else _("The brightness sensor is off")
+    else:
+        title = _("The brightness sensor looks on") if on else _("The brightness sensor looks off")
     return Finding(
-        id="brightness-sensor", kind="info", confidence=confidence,
-        title=f"The brightness sensor {verb} {'on' if on else 'off'}",
-        summary=("The TV changes Art Mode brightness by itself to match the room light." if on
-                 else "The TV keeps Art Mode at one brightness. It does not change it for the room light."),
+        id="brightness-sensor", kind="info", confidence=confidence, title=title,
+        summary=(_("The TV changes Art Mode brightness by itself to match the room light.") if on
+                 else _("The TV keeps Art Mode at one brightness. It does not change it for the room light.")),
         evidence=evidence,
-        steps_intro=f"To turn the brightness sensor {'off' if on else 'on'}:",
-        steps=("Put the TV in Art Mode.", "Open Art Mode Options.", f"Set Brightness Sensor to {'Off' if on else 'On'}."),
-        note=("On some models, the setting is in Settings → General → Eco Solution → Brightness Optimization. "
-              "You can also set the light sensor in the Brightness card on this TV's Picture page."))
+        steps_intro=_("To turn the brightness sensor off:") if on else _("To turn the brightness sensor on:"),
+        steps=(_("Put the TV in Art Mode."), _("Open Art Mode Options."),
+               _("Set Brightness Sensor to Off.") if on else _("Set Brightness Sensor to On.")),
+        note=_("On some models, the setting is in Settings → General → Eco Solution → Brightness Optimization. "
+               "You can also set the light sensor in the Brightness card on this TV's Picture page."))
 
 
 def diagnose(transitions, readings, events, now, tz, *, days=DIAGNOSE_DAYS, display=None, sleep_set_at=None):
