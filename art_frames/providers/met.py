@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from PIL import Image
 
 from ..network import fetch, get_json
-from .base import LIMIT, Criteria, pixels, positive_id, resolve
+from .base import LIMIT, Criteria, photo_era, pixels, positive_id, resolve
 
 NAME = "The Metropolitan Museum of Art"
 COLLECTION_URL = "https://www.metmuseum.org/art/collection"
@@ -35,13 +35,16 @@ def artwork(object_id):
     data = get_json(f"{API}/v1/objects/{object_id}", hosts=HOSTS)
     if not data.get("isPublicDomain") or not data.get("primaryImage"):
         raise ValueError("This artwork has no public-domain image available")
+    work_type = _work_type(data)
     return {
         "source": "met",
         "source_id": str(object_id),
         "title": data["title"],
         "artist": data.get("artistDisplayName", ""),
         "year": data.get("objectDate", ""),
-        "work_type": _work_type(data),
+        "work_type": work_type,
+        "era": photo_era(work_type, data.get("objectBeginDate"), data.get("objectEndDate")),
+        "subjects": [tag["term"] for tag in data.get("tags") or [] if tag.get("term")],
         "image": data["primaryImage"],
         "thumb": data.get("primaryImageSmall") or data["primaryImage"],
         "source_url": f"https://www.metmuseum.org/art/collection/search/{object_id}",
@@ -72,10 +75,11 @@ def search(criteria: Criteria, cursor: int | None = None):
         "limit": LIMIT,
         "offset": (page - 1) * LIMIT,
     }
-    if criteria.date_begin is not None or criteria.date_end is not None:
+    begin, end = criteria.period()
+    if begin is not None or end is not None:
         # The API applies a period only when it gets both bounds.
-        params["dateBegin"] = -100000 if criteria.date_begin is None else criteria.date_begin
-        params["dateEnd"] = 3000 if criteria.date_end is None else criteria.date_end
+        params["dateBegin"] = -100000 if begin is None else begin
+        params["dateEnd"] = 3000 if end is None else end
     if criteria.work_type:
         params["medium"] = MEDIUM[criteria.work_type]
     # v1 search retired in October 2026; v1.1 supplies bounded pagination.

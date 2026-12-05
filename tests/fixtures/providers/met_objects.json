@@ -8,7 +8,24 @@
   "primaryImage": "https://images.metmuseum.org/CRDImages/ep/original/DP-42549-001.jpg",
   "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP-42549-001.jpg",
   "classification": "Paintings",
-  "objectName": "Painting"
+  "objectName": "Painting",
+  "tags": [
+   {
+    "term": "Landscapes",
+    "AAT_URL": "http://vocab.getty.edu/page/aat/300132294",
+    "Wikidata_URL": "https://www.wikidata.org/wiki/Q191163"
+   },
+   {
+    "term": "Cypresses",
+    "AAT_URL": "http://vocab.getty.edu/page/aat/300343641",
+    "Wikidata_URL": "https://www.wikidata.org/wiki/Q146911"
+   },
+   {
+    "term": "Summer",
+    "AAT_URL": "http://vocab.getty.edu/page/aat/300133099",
+    "Wikidata_URL": "https://www.wikidata.org/wiki/Q1313"
+   }
+  ]
  },
  "335537": {
   "objectID": 335537,
@@ -19,7 +36,14 @@
   "primaryImage": "https://images.metmuseum.org/CRDImages/dp/original/DP108507.jpg",
   "primaryImageSmall": "https://images.metmuseum.org/CRDImages/dp/web-large/DP108507.jpg",
   "classification": "Drawings",
-  "objectName": "Drawing"
+  "objectName": "Drawing",
+  "tags": [
+   {
+    "term": "Landscapes",
+    "AAT_URL": "http://vocab.getty.edu/page/aat/300132294",
+    "Wikidata_URL": "https://www.wikidata.org/wiki/Q191163"
+   }
+  ]
  },
  "12162": {
   "objectID": 12162,
@@ -30,6 +54,18 @@
   "primaryImage": "https://images.metmuseum.org/CRDImages/ad/original/DT5587.jpg",
   "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ad/web-large/DT5587.jpg",
   "classification": "",
-  "objectName": "Painting"
+  "objectName": "Painting",
+  "tags": [
+   {
+    "term": "Men",
+    "AAT_URL": "http://vocab.getty.edu/page/aat/300025928",
+    "Wikidata_URL": "https://www.wikidata.org/wiki/Q8441"
+   },
+   {
+    "term": "Landscapes",
+    "AAT_URL": "http://vocab.getty.edu/page/aat/300132294",
+    "Wikidata_URL": "https://www.wikidata.org/wiki/Q191163"
+   }
+  ]
  }
 }

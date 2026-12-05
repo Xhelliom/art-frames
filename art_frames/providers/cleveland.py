@@ -5,7 +5,7 @@ from __future__ import annotations
 from urllib.parse import quote, urlencode, urlsplit
 
 from ..network import get_json
-from .base import LIMIT, Criteria, pixels, positive_id
+from .base import LIMIT, Criteria, photo_era, pixels, positive_id
 
 NAME = "Cleveland Museum of Art"
 COLLECTION_URL = "https://www.clevelandart.org/art/collection"
@@ -34,13 +34,16 @@ def _candidate(data):
             raise ValueError("This artwork has no approved museum image available")
     if data.get("share_license_status") != "CC0":
         raise ValueError("This artwork has no public-domain image available")
+    work_type = next((key for key, value in TYPES.items() if value == data.get("type")), None)
     return {
         "source": "cleveland",
         "source_id": str(positive_id(data["id"])),
         "title": data["title"],
         "artist": "; ".join(creator.get("description", "") for creator in data.get("creators", [])),
         "year": data.get("creation_date", ""),
-        "work_type": next((key for key, value in TYPES.items() if value == data.get("type")), None),
+        "work_type": work_type,
+        "era": photo_era(work_type, data.get("creation_date_earliest"), data.get("creation_date_latest")),
+        "subjects": [],  # the records have no subject field
         "image": image,
         "thumb": thumb,
         "source_url": "https://www.clevelandart.org/art/" + quote(str(data["accession_number"]), safe=""),
@@ -64,12 +67,14 @@ def search(criteria: Criteria, cursor: int | None = None):
         "has_image": 1,
         "limit": LIMIT,
         "skip": (page - 1) * LIMIT,
-        "fields": "id,accession_number,title,type,creators,creation_date,share_license_status,images",
+        "fields": "id,accession_number,title,type,creators,creation_date,creation_date_earliest,"
+        "creation_date_latest,share_license_status,images",
     }
-    if criteria.date_begin is not None:
-        params["created_after"] = criteria.date_begin
-    if criteria.date_end is not None:
-        params["created_before"] = criteria.date_end
+    begin, end = criteria.period()
+    if begin is not None:
+        params["created_after"] = begin
+    if end is not None:
+        params["created_before"] = end
     if criteria.work_type:
         params["type"] = TYPES[criteria.work_type]
     raw = get_json(f"{API}/?{urlencode(params)}", hosts=HOSTS)

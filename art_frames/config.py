@@ -491,6 +491,9 @@ class Art(Model):
     sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty"]] = Field(
         default_factory=lambda: ["cleveland", "met", "artic"]
     )
+    # Categories of sensitive content left out of searches, for paintings and for photographs.
+    exclude_painting: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
+    exclude_photograph: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity", "violence"])
     _time = field_validator("change_at")(clock)
 
     @model_serializer(mode="wrap")

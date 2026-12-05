@@ -106,8 +106,9 @@ def test_find_art_adds_from_a_button_and_from_the_picture(site, monkeypatch, hea
     _, _, client = site
     from art_frames import web
     art = {"source": "met", "source_id": "1", "title": "Lilies", "artist": "Monet", "year": "1906",
-           "thumb": "https://example.org/a.jpg", "rights": "CC0", "source_url": "https://example.org/a"}
-    monkeypatch.setattr(web.providers, "search", lambda *a, **k: SimpleNamespace(items=[SimpleNamespace(**art)], has_more=False))
+           "thumb": "https://example.org/a.jpg", "rights": "CC0", "source_url": "https://example.org/a", "flagged": []}
+    found = SimpleNamespace(items=[SimpleNamespace(**art)], has_more=False, hidden=0)
+    monkeypatch.setattr(web.providers, "search", lambda *a, **k: found)
     page = read(client, "/discover?q=monet", headers)
     card = re.search(r'<article class="card art-card">.*?</article>', page, re.S).group(0)
     assert re.search(rf'<button class="discovery-image" type="submit"[^>]*aria-label="{label}"', card)

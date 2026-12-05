@@ -13,7 +13,7 @@ from art_frames.network import FetchError
 from art_frames.providers import Criteria, artic, cleveland, met
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
-KEYS = {"source", "source_id", "title", "artist", "year", "work_type", "license", "thumb", "width", "height"}
+KEYS = {"source", "source_id", "title", "artist", "year", "work_type", "license", "thumb", "width", "height", "subjects", "era"}
 
 
 def recorded(name):
@@ -61,6 +61,7 @@ def test_every_museum_follows_the_contract(monkeypatch, module):
         assert KEYS <= item.keys()
         assert item["source"] in providers.PROVIDERS and item["license"] in providers.LICENSES
         assert item["width"] > 0 and item["height"] > 0
+        assert isinstance(item["subjects"], list) and all(isinstance(word, str) for word in item["subjects"])
     expected = ["painting", None, "painting"] if module is met else ["painting", "painting"]  # one Met drawing
     assert [item["work_type"] for item in items] == expected
     assert module.FILTERS <= {"artist", "period", "work_type", "orientation", "uhd"}
@@ -128,6 +129,45 @@ def test_candidates_carry_their_work_type(monkeypatch, module, record, expected)
 def test_unknown_work_type_is_refused():
     with pytest.raises(ValueError):
         Criteria("water", work_type="sculpture")
+
+
+# Subjects: what the content filter reads
+
+
+def test_met_subjects_are_its_tags(monkeypatch):
+    replay(monkeypatch, met)
+    assert met.artwork(436535)["subjects"] == ["Landscapes", "Cypresses", "Summer"]
+    assert met.artwork(12162)["subjects"] == ["Men", "Landscapes"]
+
+
+def test_artic_subjects_join_its_subjects_and_terms_once_each(monkeypatch):
+    replay(monkeypatch, artic)
+    subjects = artic.artwork(16568)["subjects"]
+    assert subjects[:3] == ["landscapes", "Nymphaea", "blue"]  # subject_titles first
+    assert {"water lilies", "oil on canvas", "Impressionism"} <= set(subjects)  # then term_titles
+    assert len(subjects) == len(set(subjects))
+
+
+def test_cleveland_gives_no_subjects(monkeypatch):
+    replay(monkeypatch, cleveland)
+    assert cleveland.artwork(135382)["subjects"] == []
+
+
+@pytest.mark.parametrize(
+    "module, empty",
+    [
+        (met, {"tags": None}),
+        (met, {"tags": []}),
+        (artic, {"subject_titles": [], "term_titles": None}),
+    ],
+)
+def test_a_record_without_subjects_gives_an_empty_list(monkeypatch, module, empty):
+    name = module.__name__.rsplit(".", 1)[1]
+    record = next(iter(recorded(f"{name}_objects").values()))
+    bare = {key: value for key, value in record.items() if key not in empty}
+    for data in (bare, {**bare, **empty}):
+        monkeypatch.setattr(module, "get_json", lambda *args, data=data, **kwargs: data if module is met else {"data": data})
+        assert module.artwork(1)["subjects"] == []
 
 
 # 4K: covers 3840×2160 with at most 5 % enlargement
@@ -367,7 +407,7 @@ def test_facade_keeps_page_numbers_and_limits(monkeypatch):
     monkeypatch.setattr(cleveland, "search", lambda criteria, cursor: seen.append((criteria, cursor)) or ([], 3))
     page = providers.search("cleveland", "  " + "x" * 200, 500, artist=True)
     assert page.has_more and seen[0][1] == 100
-    assert seen[0][0] == Criteria("x" * 120, artist=True)
+    assert seen[0][0] == Criteria("x" * 120, artist=True, sizes=True)  # an unknown size is a doubt
     with pytest.raises(ValueError):
         providers.search("nowhere", "Monet")
     with pytest.raises(ValueError):
