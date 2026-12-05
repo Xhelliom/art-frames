@@ -477,7 +477,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — NASA puis Getty (launched, one at a time)
 
-- **Ajouter le fournisseur Getty (si la CC0 couvre l’image)** — ready
+- **Ajouter le fournisseur Getty (si la CC0 couvre l’image)** — working
   - after: Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)
 
   Commencer par vérifier, sur quelques objets, que la licence CC0 de Getty couvre bien l’image et pas seulement les métadonnées (« License for Collection Metadata », bouton « Download » de la page de l’objet). Si ce n’est pas le cas : s’arrêter, l’écrire sur la carte, ne rien coder. Sinon, adaptateur `art_frames/providers/getty.py` au contrat (Linked Art + IIIF), peinture et photo, 4K seulement, tests avec réponses enregistrées.
@@ -495,7 +495,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
   - [ ] La licence de l’image est vérifiée et notée avant tout code
   - [ ] Si la CC0 couvre l’image : adaptateur et tests sans réseau
-- **Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)** — working
+- **Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)** — done
 
   Nouvel adaptateur `art_frames/providers/nasa.py` (images.nasa.gov, sans clé). Type « photographie ». Écarter les images créditées à un tiers (ESA, « © », photographe nommé hors NASA) en lisant les métadonnées. Taille réelle lue avant import (le fichier `~orig`), 4K paysage seulement. Sujets ou mots-clés reportés pour le filtre de contenu. Tests avec réponses enregistrées, sans réseau.
   
@@ -510,9 +510,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Dans le doute, on ne prend pas (opérateur, 05/12)
   On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
 
-  - [ ] Seules des images NASA sans crédit tiers arrivent
-  - [ ] Seulement du 4K paysage
-  - [ ] Tests sans appel réseau
+  - [x] Seules des images NASA sans crédit tiers arrivent
+  - [x] Seulement du 4K paysage
+  - [x] Tests sans appel réseau
 
 ### Not in a lot
 
@@ -882,9 +882,9 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] Découpage en cartes art-frames et cimaise avec leurs fichiers
   - [x] Livrable pilotage-tv.md publié sur la carte
 
-### Lot — Jetons d’appareil et API v1 (planned, one at a time)
+### Lot — Jetons d’appareil et API v1 (launched, one at a time)
 
-- **Ajouter des jetons d'appareil et le socle de l'API /api/v1** — ready
+- **Ajouter des jetons d'appareil et le socle de l'API /api/v1** — done
 
   Ajouter des jetons d'appareil pour une API JSON, sans toucher aux pages. Nouveau blueprint art_frames/api_web.py (sur le modèle de sensor_web.py / server_web.py) monté sous /api/v1 ; contrôle Authorization: Bearer valable sur /api/v1 seulement (ni pages, ni réglages, ni Basic) ; pas de cookie donc exemption du CSRF pour /api/v1 dans before_request access() de art_frames/web.py ; échecs limités par le Throttle existant ; filtre lan_hosts conservé. Jetons gérés dans art_frames/auth.py : nom, empreinte SHA-256 seulement, créé le, dernière utilisation, révocation. Section « Appareils » dans la page Serveur (art_frames/server_web.py, templates/server.html) : créer (jeton montré une fois), révoquer. Pas de CORS. Écrit pour rester proposable à l'amont brianmuse/art-frames. Seule route de cette carte : GET /api/v1/ping (200 avec jeton valide). Tests : tests/test_device_tokens.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
   
@@ -897,11 +897,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
   - Garder / Ne plus montrer : V1.1.
 
-  - [ ] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
-  - [ ] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
-  - [ ] Le jeton n'ouvre aucune page HTML ni route hors /api/v1
-  - [ ] Un POST /api/v1 avec jeton passe sans CSRF ; les formulaires gardent leur CSRF
-  - [ ] Les échecs répétés sont limités (429)
+  - [x] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
+  - [x] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
+  - [x] Le jeton n'ouvre aucune page HTML ni route hors /api/v1
+  - [x] Un POST /api/v1 avec jeton passe sans CSRF ; les formulaires gardent leur CSRF
+  - [x] Les échecs répétés sont limités (429)
 
 ### Not in a lot
 

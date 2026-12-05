@@ -11,49 +11,36 @@ from __future__ import annotations
 import hashlib
 from datetime import timedelta
 
-from babel.dates import format_date
-from flask_babel import gettext as _
-from flask_babel import lazy_pgettext, pgettext
-
-from .i18n import current_locale, hour24
-
 # Status in words, with a tone the page shows as a colored dot. The words always show.
 STATUS = {
-    "queued": (lazy_pgettext("activity status", "Waiting"), "waiting"),
-    "running": (lazy_pgettext("activity status", "Running"), "running"),
-    "done": (lazy_pgettext("activity status", "Done"), "done"),
-    "skipped": (lazy_pgettext("activity status", "Not done"), "not-done"),
-    "failed": (lazy_pgettext("activity status", "Failed"), "failed"),
-    "cancelled": (lazy_pgettext("activity status", "Cancelled"), "not-done"),
+    "queued": ("Waiting", "waiting"),
+    "running": ("Running", "running"),
+    "done": ("Done", "done"),
+    "skipped": ("Not done", "not-done"),
+    "failed": ("Failed", "failed"),
+    "cancelled": ("Cancelled", "not-done"),
 }
 PROBLEMS = {"failed", "skipped"}
 OUTCOMES = ("all", "problems")
 
 
 def status(state):
-    """The status word, in the page's language, and the tone for a job state."""
-    word, tone = STATUS.get(state, (state.capitalize(), "not-done"))
-    return str(word), tone
+    """The status word and tone for a job state."""
+    return STATUS.get(state, (state.capitalize(), "not-done"))
 
 
 def when(moment, now):
     """A time for people: "9:40 PM" today, "yesterday 9:40 PM", or "Oct 30, 9:40 PM".
 
-    In a language with a 24-hour clock: "21:40", "hier à 21:40", "30 oct., 21:40".
-
     moment and now are aware datetimes; the day comes from moment's own timezone.
     """
     now = now.astimezone(moment.tzinfo)
-    if hour24():
-        clock = f"{moment.hour:02d}:{moment.minute:02d}"
-    else:
-        clock = f"{moment.hour % 12 or 12}:{moment.minute:02d} {'AM' if moment.hour < 12 else 'PM'}"
+    clock = f"{moment.hour % 12 or 12}:{moment.minute:02d} {'AM' if moment.hour < 12 else 'PM'}"
     if moment.date() == now.date():
         return clock
     if moment.date() == now.date() - timedelta(days=1):
-        return _("yesterday %(time)s", time=clock)
-    date = format_date(moment, pgettext("date format", "MMM d"), locale=current_locale())
-    return _("%(day)s, %(time)s", day=date, time=clock)
+        return f"yesterday {clock}"
+    return f"{moment:%b} {moment.day}, {clock}"
 
 
 def _line(entries, *, key=None):
@@ -65,7 +52,7 @@ def _line(entries, *, key=None):
     newest, oldest = entries[0], entries[-1]
     word, tone = status(newest["state"])
     count = len(entries)
-    repeat = _("%(count)s× since %(time)s", count=count, time=oldest["time"]) if count > 1 else ""
+    repeat = f"{count}× since {oldest['time']}" if count > 1 else ""
     return {
         "id": key or newest["id"],
         "tv": newest["tv"], "tv_name": newest["tv_name"], "label": newest["label"], "source": newest["source"],
@@ -112,8 +99,8 @@ def _run_key(run):
 
 def _empty(filter_tv, outcome):
     if outcome == "problems":
-        return _("No problems for this TV.") if filter_tv else _("No problems.")
-    return _("No commands for this TV.") if filter_tv else _("No commands yet.")
+        return "No problems for this TV." if filter_tv else "No problems."
+    return "No commands for this TV." if filter_tv else "No commands yet."
 
 
 def view(record, *, schedule=False, filter_tv="", outcome="all"):
@@ -146,7 +133,7 @@ def view(record, *, schedule=False, filter_tv="", outcome="all"):
         yours = group(shown)
         for line in yours:
             if line["source"] == "schedule":
-                line["badge"] = pgettext("activity badge", "Scheduled")
+                line["badge"] = "Scheduled"
         scheduled = []
         hidden = len(recent) - len(shown)
     return {

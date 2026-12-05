@@ -27,8 +27,6 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from flask_babel import lazy_gettext
-
 from .config import MAC_SUFFIX, without_mac  # noqa: F401  (pages and discovery use them from here)
 
 log = logging.getLogger(__name__)
@@ -60,16 +58,16 @@ DOMAINS = ("binary_sensor", "sensor")
 DEVICE_FIELDS = ("name", "friendly_name", "manufacturer", "model", "project_name", "project_version")
 PRESENCE_CLASSES = {"occupancy": 4, "presence": 3, "motion": 1}
 LIGHT_UNITS = {"lx", "lux"}
-NO_ANSWER = lazy_gettext("The sensor does not answer. Check that it has power and Wi-Fi. "
-                         "If its address changed, use Find sensors.")
+NO_ANSWER = ("The sensor does not answer. Check that it has power and Wi-Fi. "
+             "If its address changed, use Find sensors.")
 # Why a link is not live, in plain words for pages. A code goes to the log; a library message never does.
 LINK_ERRORS = {
-    "": lazy_gettext("Not connected yet."),
+    "": "Not connected yet.",
     "no-answer": NO_ANSWER,
-    "key-needed": lazy_gettext("The sensor needs its encryption key."),
-    "key-wrong": lazy_gettext("The encryption key does not match the sensor."),
-    "key-not-used": lazy_gettext("The sensor does not use an encryption key. Remove the key."),
-    "web-failed": lazy_gettext("The sensor's web server does not answer."),
+    "key-needed": "The sensor needs its encryption key.",
+    "key-wrong": "The encryption key does not match the sensor.",
+    "key-not-used": "The sensor does not use an encryption key. Remove the key.",
+    "web-failed": "The sensor's web server does not answer.",
     "lost": NO_ANSWER,
 }
 
@@ -170,11 +168,6 @@ def profile_for(project_name):
     return max(matches, key=lambda item: len(item.prefix), default=None)
 
 
-# What pages call a device that names neither its project nor itself. Search results keep it in English;
-# pages translate it when they draw it.
-GENERIC_NAME = "ESPHome sensor"
-
-
 def product_name(project_name, friendly_name=""):
     """What pages call the device: "Akamatis Smart Home Device". Without a project name, its friendly name."""
     profile = profile_for(project_name)
@@ -182,7 +175,7 @@ def product_name(project_name, friendly_name=""):
         return profile.name
     vendor, product = parse_project(project_name)
     words = " ".join(part for part in (vendor, product) if part)
-    return words or _text(friendly_name) or GENERIC_NAME
+    return words or _text(friendly_name) or "ESPHome sensor"
 
 
 def _words(entity):

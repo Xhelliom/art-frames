@@ -29,7 +29,7 @@ Art Frames was called Dayframe. You still see that name in two places. When you 
 
 ![The Artwork page, with a mat and framing for each piece](docs/images/ui-artwork.webp)
 
-Search the open-access collections of the Cleveland Museum of Art, the Met, the Art Institute of Chicago, the National Gallery of Art and the Rijksmuseum, or upload your own images. Wikimedia Commons (public-domain and CC0 paintings in 4K) can be turned on in the household settings. Art Frames picks a new piece each day, in order or shuffled, at the time you set. Give each piece a mat: choose fit or zoom, the focal point, and the mat's width and color. The art is the background on every TV.
+Search the open-access collections of the Cleveland Museum of Art, the Met and the Art Institute of Chicago, or upload your own images. Art Frames picks a new piece each day, in order or shuffled, at the time you set. Give each piece a mat: choose fit or zoom, the focal point, and the mat's width and color. The art is the background on every TV.
 
 <p align="center"><img src="docs/images/readme-mat.webp" width="600" alt="The Harvesters by Pieter Bruegel the Elder on a Frame TV, with an even warm-white mat on all four sides"></p>
 

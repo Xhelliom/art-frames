@@ -6,70 +6,47 @@ from datetime import datetime, timedelta
 from itertools import pairwise
 from zoneinfo import ZoneInfo
 
-from babel.dates import format_date
 from flask import redirect, request, url_for
-from flask_babel import gettext as _
-from flask_babel import lazy_gettext, ngettext, pgettext
 
 from . import analytics
-from .config import DAY_LABELS
-from .i18n import current_locale, decimal
 
 RANGES = (7, 30, 90)
-LABELS = {"awake": lazy_gettext("Art Mode"), "playing": lazy_gettext("Watching TV"), "standby": lazy_gettext("Standby"),
-          "deep": lazy_gettext("Off (deep standby)"), "unknown": lazy_gettext("Unknown")}
+LABELS = {"awake": "Art Mode", "playing": "Watching TV", "standby": "Standby",
+          "deep": "Off (deep standby)", "unknown": "Unknown"}
 BAR_HEIGHT, LINE_HEIGHT, CELL = 160, 140, 20
 GAP = 2  # px of surface between touching marks
 BAR_WIDTH = 20
 # Heatmap steps: average whole minutes of Art Mode per hour. One hue, light to dark; 0 has its own neutral.
 HEAT = ((1, 12, "heat-1"), (13, 24, "heat-2"), (25, 36, "heat-3"), (37, 48, "heat-4"), (49, 60, "heat-5"))
-HEAT_LEGEND = [(lazy_gettext("No data"), "heat-none"), (lazy_gettext("%(num)s min", num=0), "heat-zero"),
-               *[(lazy_gettext("%(low)s–%(high)s min", low=low, high=high), css) for low, high, css in HEAT]]
+HEAT_LEGEND = [("No data", "heat-none"), ("0 min", "heat-zero"),
+               *[(f"{low}–{high} min", css) for low, high, css in HEAT]]
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 MAX_POINTS = 400
 
 
 def day(value):
-    """"Nov 1", or "1 nov." in French."""
-    return format_date(value, pgettext("date format", "MMM d"), locale=current_locale())
-
-
-def long_date(value):
-    """"November 1, 2026", or "1 novembre 2026" in French."""
-    return format_date(value, pgettext("date format", "MMMM d, y"), locale=current_locale())
+    return value.strftime("%b %-d")
 
 
 def moment(value):
-    from .web import day_and_time  # web imports this module; a top import would loop
-
-    return day_and_time(value)
+    return value.strftime("%b %-d, %-I:%M %p")
 
 
 def hour_label(hour):
-    from .web import scale_label
-
-    return scale_label(hour)
-
-
-def clock_label(value):
-    from .web import clock
-
-    return clock(value.strftime("%H:%M"))
+    return f"{hour % 12 or 12} {'AM' if hour < 12 else 'PM'}"
 
 
 def hours(value):
-    return "—" if value is None else decimal(f"{value:.1f} h")
-
-
-def seconds(milliseconds):
-    return decimal(f"{milliseconds / 1000:.1f} s")
+    return "—" if value is None else f"{value:.1f} h"
 
 
 def amount(tracked_hours):
     """How much data an average is based on, in plain words."""
     if tracked_hours >= 24:
         days = round(tracked_hours / 24, 1)
-        return ngettext("%(amount)s day", "%(amount)s days", 1 if days == 1 else 2, amount=decimal(f"{days:g}"))
-    return ngettext("%(num)s hour", "%(num)s hours", max(1, round(tracked_hours)))
+        return f"{days:g} day{'s' if days != 1 else ''}"
+    whole = max(1, round(tracked_hours))
+    return f"{whole} hour{'s' if whole != 1 else ''}"
 
 
 def bar_chart(daily):
@@ -96,11 +73,11 @@ def bar_chart(daily):
             segments.append({"state": state, "y": round(top, 1), "height": round(max(drawn, .5), 1),
                              "last": position == len(present) - 1})
             bottom += height
-        tip = "; ".join(f"{LABELS[state]} {hours(row[state])}" for state in analytics.STATES if row[state] >= .05)
+        tip = "; ".join(f"{LABELS[state]} {row[state]:.1f} h" for state in analytics.STATES if row[state] >= .05)
         if not row["collected"]:
-            tip = _("before Art Frames started collecting")
+            tip = "before Art Frames started collecting"
         columns.append({"segments": segments, "slot_x": round(index * slot, 3), "slot": round(slot, 3),
-                        "title": _("%(day)s: %(text)s", day=day(row["date"]), text=tip or _("no data"))})
+                        "title": f"{day(row['date'])}: {tip or 'no data'}"})
     ticks = sorted({0, count // 2, count - 1})
     return {"columns": columns, "height": BAR_HEIGHT, "bar": bar,
             "grid": [{"y": round(BAR_HEIGHT - value * BAR_HEIGHT / scale, 1), "label": f"{value} h"} for value in (0, 6, 12, 18, 24)],
@@ -115,19 +92,17 @@ def heat_class(minutes):
 
 def heatmap(cells):
     rows = []
-    for weekday, label in enumerate(DAY_LABELS):
-        name = str(label)
+    for weekday, name in enumerate(DAYS):
         row = []
         for hour in range(24):
             cell = cells.get((weekday, hour))
             if not cell or cell["tracked"] < 60:
                 row.append({"x": round(hour * 100 / 24, 3), "class": "heat-none", "minutes": None,
-                            "title": _("%(day)s %(hour)s: no data", day=name, hour=hour_label(hour))})
+                            "title": f"{name} {hour_label(hour)}: no data"})
                 continue
             minutes = min(60, round(cell["art"] / cell["tracked"] * 60))
             row.append({"x": round(hour * 100 / 24, 3), "class": heat_class(minutes), "minutes": minutes,
-                        "title": _("%(day)s %(hour)s: %(minutes)s min of Art Mode per hour, on average",
-                                   day=name, hour=hour_label(hour), minutes=minutes)})
+                        "title": f"{name} {hour_label(hour)}: {minutes} min of Art Mode per hour, on average"})
         rows.append({"name": name, "y": weekday * CELL, "cells": row})
     table = [{"hour": hour_label(hour), "cells": [rows[weekday]["cells"][hour]["minutes"] for weekday in range(7)]}
              for hour in range(24)]
@@ -164,17 +139,14 @@ def line_chart(report, tz):
     joined = analytics.SAMPLE_SECONDS * 2.5  # a longer gap means the TV left Art Mode: break the line
     limit = joined if len(points) == len(raw) else max(joined, 2.5 * span / MAX_POINTS)
     segments = [{"x1": x(a), "y1": y(va), "x2": x(b), "y2": y(vb)} for (a, va), (b, vb) in pairwise(points) if b - a <= limit]
-    marks = [{"x": x(at), "y": y(value),
-              "title": _("%(time)s: brightness %(level)s", time=moment(datetime.fromtimestamp(at, tz)), level=value)}
+    marks = [{"x": x(at), "y": y(value), "title": f"{moment(datetime.fromtimestamp(at, tz))}: brightness {value}"}
              for at, value in points]
     bands, changes, previous = [], [], None
     sensor = [(at, value) for at, value in report["sensor"] if start <= at <= end]
     for index, (at, value) in enumerate(sensor):
         if previous is not None and value != previous[1]:
-            between = {"start": moment(datetime.fromtimestamp(previous[0], tz)),
-                       "end": moment(datetime.fromtimestamp(at, tz))}
-            changes.append(_("Turned on between %(start)s and %(end)s", **between) if value
-                           else _("Turned off between %(start)s and %(end)s", **between))
+            changes.append(f"Turned {'on' if value else 'off'} between {moment(datetime.fromtimestamp(previous[0], tz))} "
+                           f"and {moment(datetime.fromtimestamp(at, tz))}")
         previous = (at, value)
         if value:
             following = sensor[index + 1][0] if index + 1 < len(sensor) else None
@@ -184,7 +156,7 @@ def line_chart(report, tz):
             else:
                 bands.append({"from": at, "until": until})
     if zoomed:
-        ticks = [{"x": x(at), "label": clock_label(datetime.fromtimestamp(at, tz))} for at in (start, (start + end) / 2, end)]
+        ticks = [{"x": x(at), "label": datetime.fromtimestamp(at, tz).strftime("%-I:%M %p")} for at in (start, (start + end) / 2, end)]
     else:
         # Day centers, like the bar chart; today's center can lie past now, so it is clamped to the edge.
         days = report["dates"]
@@ -219,9 +191,9 @@ def chart_context(screen, cfg, days):
     if not report["unreadable"]:
         tz = ZoneInfo(cfg.timezone)
         context.update(
-            labels=LABELS, heat_legend=HEAT_LEGEND, days_of_week=DAY_LABELS, amount=amount(report["tracked_hours"]),
+            labels=LABELS, heat_legend=HEAT_LEGEND, days_of_week=DAYS, amount=amount(report["tracked_hours"]),
             bars=bar_chart(report["daily"]), heat=heatmap(report["cells"]), line=line_chart(report, tz),
-            day=day, long_date=long_date, hours=hours, seconds=seconds, decimal=decimal, problems=[(moment(when), text) for when, text in report["problems"]],
+            day=day, hours=hours, problems=[(moment(when), text) for when, text in report["problems"]],
         )
     return context
 

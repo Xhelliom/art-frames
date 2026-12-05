@@ -18,7 +18,6 @@ from .config import private_write
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
-MAX_SIDE = 7680  # a stored original is reduced to this on its long side
 
 
 def _art_geometry(size, fit, zoom, border):
@@ -148,7 +147,7 @@ class Library:
             if raw.width * raw.height > Image.MAX_IMAGE_PIXELS:
                 raise ValueError("Image exceeds the 40 megapixel limit")
             image = ImageOps.exif_transpose(raw).convert("RGB")
-            image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+            image.thumbnail((7680, 7680), Image.Resampling.LANCZOS)
         art_id = str(uuid.uuid4())
         output = io.BytesIO()
         image.save(output, "JPEG", quality=95)  # drops EXIF and other embedded metadata

@@ -290,7 +290,7 @@ def test_museum_import_cannot_accept_arbitrary_url(app, monkeypatch):
     client = app.test_client()
     token = csrf(client)
     calls = []
-    monkeypatch.setattr("art_frames.web.providers.import_artwork", lambda *args: calls.append(args))
+    monkeypatch.setattr("art_frames.web.sources.import_artwork", lambda *args: calls.append(args))
     response = client.post(
         "/import", headers=auth(), data={"csrf": token, "source": "https://192.168.1.70", "source_id": "123"}
     )
@@ -304,7 +304,7 @@ def test_blocked_collection_is_not_presented_as_empty_search(app, monkeypatch):
     def blocked(*args, **kwargs):
         raise FetchError("Source returned HTTP 403", status=403)
 
-    monkeypatch.setattr("art_frames.web.providers.search", blocked)
+    monkeypatch.setattr("art_frames.web.sources.search", blocked)
     response = app.test_client().get("/discover?source=artic&q=Monet&artist=1", headers=auth())
     assert b"blocking automated access" in response.data
     assert b"No downloadable images on this page" not in response.data
@@ -312,11 +312,11 @@ def test_blocked_collection_is_not_presented_as_empty_search(app, monkeypatch):
 
 
 def test_museum_artist_search_and_empty_page_keep_pagination(app, monkeypatch):
-    from art_frames.providers import SearchPage
+    from art_frames.sources import SearchPage
 
     calls = []
     monkeypatch.setattr(
-        "art_frames.web.providers.search",
+        "art_frames.web.sources.search",
         lambda *args, **kwargs: calls.append((args, kwargs)) or SearchPage([], True),
     )
     page = app.test_client().get("/discover?source=met&q=Monet&artist=1", headers=auth())
@@ -327,7 +327,7 @@ def test_museum_artist_search_and_empty_page_keep_pagination(app, monkeypatch):
 def test_existing_museum_choices_remain_opt_in(app, monkeypatch):
     app.extensions["configs"].save(Config(art={"sources": ["met", "artic"]}))
     monkeypatch.setattr(
-        "art_frames.web.providers.search", lambda *args, **kwargs: pytest.fail("Disabled provider queried")
+        "art_frames.web.sources.search", lambda *args, **kwargs: pytest.fail("Disabled provider queried")
     )
     client = app.test_client()
     assert client.get("/discover?source=cleveland&q=Monet", headers=auth()).status_code == 400

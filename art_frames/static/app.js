@@ -1,14 +1,3 @@
-// Texts in the page's language (docs/translating.md). base.html injects the catalog, except on English
-// pages. The English text is the key: t('{start} to {end}', {start: '7', end: '9'}).
-// BEGIN i18n
-const i18n = (() => {
-  const node = document.getElementById('i18n');
-  return node ? JSON.parse(node.textContent) : {hour24: false, messages: {}};
-})();
-const t = (message, values = {}) => (i18n.messages[message] || message)
-  .replace(/\{(\w+)\}/g, (found, name) => (name in values ? values[name] : found));
-// END i18n
-
 // A sign-in that ended (signed out elsewhere, or 30 days without a visit) makes each page poll get 401
 // with X-Sign-In. Reload once, so the page shows the sign-in form instead of stale data.
 (() => {
@@ -104,23 +93,23 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
         method: 'POST', headers: {Accept: 'application/json'}, body: new URLSearchParams({csrf: drawer.dataset.csrf}),
       });
       const data = await response.json();
-      status.textContent = response.ok ? t('Cancelled: {label}.', {label: entry.label}) : data.message;
+      status.textContent = response.ok ? `Cancelled: ${entry.label}.` : data.message;
     } catch {
-      status.textContent = t('The command could not be cancelled. Try again.');
+      status.textContent = 'The command could not be cancelled. Try again.';
       button.disabled = false;
     }
     poll();
   };
   const when = (entry) => {
     const line = text('p', entry.status, 'small');
-    if (!finished(entry)) line.append(' ', t('since {time}', {time: entry.time}));
+    if (!finished(entry)) line.append(` since ${entry.time}`);
     else {
       const ago = text('span', ` ${entry.ago}`);
       ago.title = entry.time;
       line.append(ago);
-      if (entry.took) line.append(' · ', t('took {duration}', {duration: entry.took}));
+      if (entry.took) line.append(` · took ${entry.took}`);
     }
-    if (entry.source === 'schedule') line.append(' · ', t('From the schedule'));
+    if (entry.source === 'schedule') line.append(' · From the schedule');
     return line;
   };
   // One line: status dot · time · TV · action · result. The line is a button that shows the details.
@@ -146,14 +135,14 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     if (entry.message) detail.append(text('p', entry.message, `alert notice ${tone(entry)}`));
     if (line.count > 1) {
       const times = text('ul', '', 'activity-repeats small');
-      times.setAttribute('aria-label', t('Times'));
+      times.setAttribute('aria-label', 'Times');
       line.entries.forEach(item => times.append(text('li', item.time)));
       detail.append(times);
     }
     if (entry.state === 'queued') {
-      const stop = text('button', t('Cancel'), 'button outline sm');
+      const stop = text('button', 'Cancel', 'button outline sm');
       stop.type = 'button';
-      stop.setAttribute('aria-label', t('Cancel {label} on {tv}', {label: entry.label, tv: entry.tv_name}));
+      stop.setAttribute('aria-label', `Cancel ${entry.label} on ${entry.tv_name}`);
       stop.addEventListener('click', () => cancel(entry, stop));
       detail.append(stop);
     }
@@ -196,14 +185,14 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     empty.hidden = lines.length > 0;
   };
   const drawFilters = (view) => {
-    const options = [['', t('All TVs')], ...view.tvs.map(tv => [tv.id, tv.name])];
+    const options = [['', 'All TVs'], ...view.tvs.map(tv => [tv.id, tv.name])];
     const shown = [...tvFilter.options].map(option => [option.value, option.textContent]);
     if (JSON.stringify(options) !== JSON.stringify(shown)) {
       tvFilter.replaceChildren(...options.map(([value, label]) => Object.assign(document.createElement('option'), {value, textContent: label})));
     }
     filters.filter_tv = view.filters.filter_tv;  // a removed TV falls back to all TVs
     showFilters();
-    drawer.querySelector('[data-activity-hidden]').textContent = view.hidden ? ' ' + t('({count} hidden)', {count: view.hidden}) : '';
+    drawer.querySelector('[data-activity-hidden]').textContent = view.hidden ? ` (${view.hidden} hidden)` : '';
     drawer.querySelector('[data-activity-section="schedule"]').hidden = !view.filters.schedule;
   };
   const mine = () => latest ? [...latest.running, ...latest.queued].filter(entry => entry.source === 'you').length : 0;
@@ -212,7 +201,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     const badge = toggle.querySelector('[data-activity-count]');
     badge.textContent = String(count);
     badge.hidden = !count;
-    toggle.querySelector('[data-activity-count-text]').textContent = count ? t(': {count} running or queued', {count}) : '';
+    toggle.querySelector('[data-activity-count-text]').textContent = count ? `: ${count} running or queued` : '';
     if (!drawer.hidden && latest.view) {
       drawFilters(latest.view);
       ['now', 'yours', 'schedule'].forEach(draw);
@@ -269,7 +258,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
       failed = true;
       // Keep the last rows; an empty message next to this error would contradict it.
       drawer.querySelectorAll('[data-activity-empty]').forEach(empty => { empty.hidden = true; });
-      if (!drawer.hidden) status.textContent = loaded ? t('Activity could not be updated. Art Frames tries again.') : t('Activity could not be loaded. Art Frames tries again.');
+      if (!drawer.hidden) status.textContent = loaded ? 'Activity could not be updated. Art Frames tries again.' : 'Activity could not be loaded. Art Frames tries again.';
     }
     schedule();
   }
@@ -361,7 +350,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     const submitted = version;
     saving = true;
     retry.hidden = true;
-    status.textContent = t('Saving…');
+    status.textContent = 'Saving…';
     try {
       const response = await fetch(form.action, {
         method: 'POST', body: new FormData(form), headers: {'Accept': 'application/json'}
@@ -369,10 +358,10 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
       const result = await response.json();
       if (!response.ok || result.status !== 'saved') throw new Error('Save failed');
       savedVersion = submitted;
-      status.textContent = version === savedVersion ? t('Saved.') : t('Saving…');
+      status.textContent = version === savedVersion ? 'Saved.' : 'Saving…';
     } catch {
-      status.textContent = t('Couldn’t save your changes. Please retry.');
-      retry.textContent = t('Retry saving →');
+      status.textContent = 'Couldn’t save your changes. Please retry.';
+      retry.textContent = 'Retry saving →';
       retry.hidden = false;
     } finally {
       saving = false;
@@ -426,7 +415,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
   new ResizeObserver(() => { if (editing) preview(); }).observe(stage);
   form.addEventListener("input", () => {
     version += 1;
-    status.textContent = t('Saving…');
+    status.textContent = 'Saving…';
     retry.hidden = true;
     clearTimeout(timer);
     timer = setTimeout(save, 600);
@@ -472,7 +461,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
   const choice = form.querySelector('select[name="app"]');
   // The status lines name a layout when one is chosen, else the custom website.
   const picked = form.querySelector('[name="app"]');
-  const layout = () => Boolean(picked && picked.value && picked.value !== 'artwork');
+  const source = () => (picked && picked.value && picked.value !== 'artwork' ? 'layout' : 'website');
   const needsSetup = () => Boolean(choice && choice.selectedOptions[0] && 'setup' in choice.selectedOptions[0].dataset);
   const enableSend = () => sendFields.forEach(field => {
     field.closest('form').querySelector('button').disabled = needsSetup() || !field.value;
@@ -486,7 +475,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
   const initialImage = panel.querySelector('[data-preview-stage] img');
   const imageFailed = () => {
     disableSend();
-    form.querySelector('[data-preview-status]').textContent = t('The saved preview changed or could not load. Make a new preview, then show it.');
+    form.querySelector('[data-preview-status]').textContent = 'The saved preview changed or could not load. Make a new preview, then show it.';
   };
   if (initialImage) {
     initialImage.addEventListener('error', imageFailed);
@@ -503,7 +492,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
     disableSend();
     const button = form.querySelector('button');
     const status = form.querySelector('[data-preview-status]');
-    status.textContent = t('Preparing your preview…');
+    status.textContent = 'Preparing your preview…';
     const deadline = Date.now() + 300000;
     try {
       while (Date.now() < deadline) {
@@ -514,10 +503,10 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         let data = await response.json();
         if (response.status === 202 && data.status === 'queued') {
           // The render waits in this TV's queue; the activity record carries its result.
-          status.textContent = t('Queued. Your preview starts when the TV is free.');
+          status.textContent = 'Queued. Your preview starts when the TV is free.';
           const job = await window.artFramesJob(data.job, deadline);
           if (!job) {
-            status.textContent = t('Your preview is still queued or running. Open Activity to follow it.');
+            status.textContent = 'Your preview is still queued or running. Open Activity to follow it.';
             return;
           }
           if (job.pending) data = {status: 'pending'};
@@ -525,8 +514,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
           else { status.textContent = job.message; return; }
         }
         if (data.status === 'pending') {
-          status.textContent = layout() ? t('Waiting for your layout’s data… Your preview will update automatically.')
-            : t('Waiting for your website’s data… Your preview will update automatically.');
+          status.textContent = `Waiting for your ${source()}’s data… Your preview will update automatically.`;
           await new Promise(resolve => setTimeout(resolve, 2000));
           continue;
         }
@@ -534,19 +522,18 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         if (data.status !== 'ready') throw new Error('Preview failed');
         const frame = panel.querySelector('[data-preview-stage]');
         const image = new Image();
-        image.alt = t('Latest preview');
+        image.alt = 'Latest preview';
         image.src = data.image;
         await image.decode();
         frame.replaceChildren(image);
         panel.querySelectorAll('[data-preview-revision]').forEach((field) => {field.value = data.revision;});
         enableSend();
-        status.textContent = t('Preview updated.');
+        status.textContent = 'Preview updated.';
         return;
       }
-      status.textContent = layout() ? t('Your layout is still preparing data. Check its settings and try again.')
-        : t('Your website is still preparing data. Check its settings and try again.');
+      status.textContent = `Your ${source()} is still preparing data. Check its settings and try again.`;
     } catch {
-      status.textContent = t('The preview could not be completed. Check your connection and the layout’s settings, then try again.');
+      status.textContent = 'The preview could not be completed. Check your connection and the layout’s settings, then try again.';
     } finally {
       running = false; button.disabled = false; button.removeAttribute('aria-busy');
     }
@@ -568,7 +555,7 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
     find.disabled = true;
     find.setAttribute("aria-busy", "true");
     results.replaceChildren();
-    status.textContent = t('Looking for TVs… This can take about 25 seconds.');
+    status.textContent = "Looking for TVs… This can take about 25 seconds.";
     try {
       const response = await fetch(panel.dataset.url, {
         method: "POST",
@@ -579,7 +566,7 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
         signal: AbortSignal.timeout(35000),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || t('The TV search could not be completed.'));
+      if (!response.ok) throw new Error(data.error || "The TV search could not be completed.");
       for (const tv of data.devices) {
         const row = document.createElement("li");
         const choose = document.createElement("button");
@@ -595,23 +582,21 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
           if (name && tv.name && (!name.value.trim() || name.value === name.dataset.defaultName)) name.value = tv.name;
           // Script changes fire no event; this one lets the card show Unsaved and Pair TV ask first.
           form.elements.tv_ip.dispatchEvent(new Event("change", { bubbles: true }));
-          const next = form.hasAttribute('data-add-tv') ? t('Check the name, then select Add TV.')
-            : form.hasAttribute('data-setup') ? t('Check the name, then select Next.') : t('Save, then select Pair TV.');
-          const selected = t('Selected {name}.', {name: tv.name});
-          const mac = tv.mac ? '' : t('Enter its MAC address to turn it on at a set time.');
-          status.textContent = [selected, next, mac].filter(Boolean).join(' ');
+          const next = form.hasAttribute('data-add-tv') ? 'Check the name, then select Add TV.'
+            : form.hasAttribute('data-setup') ? 'Check the name, then select Next.' : 'Save, then select Pair TV.';
+          status.textContent = `Selected ${tv.name}. ${next}${tv.mac ? "" : " Enter its MAC address to turn it on at a set time."}`;
         });
         row.append(choose);
         results.append(row);
       }
       status.textContent = data.devices.length
-        ? t('Choose your TV below. Its reported name may be outdated.')
-        : t('No Samsung TVs found. Keep the TV on and try again, or open Search a different network. You can also enter its address yourself.');
+        ? "Choose your TV below. Its reported name may be outdated."
+        : "No Samsung TVs found. Keep the TV on and try again, or open Search a different network. You can also enter its address yourself.";
     } catch (error) {
       status.textContent = error.name === "TimeoutError"
-        ? t('The search timed out. Check that your TV is awake and the network is reachable.')
+        ? "The search timed out. Check that your TV is awake and the network is reachable."
         : error instanceof SyntaxError
-          ? t('The search could not be completed. Refresh this page and try again.')
+          ? "The search could not be completed. Refresh this page and try again."
           : error.message;
     } finally {
       find.disabled = false;
@@ -912,37 +897,29 @@ const timelineMath = (() => {
   const hhmm = (minute) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
   // Where a dropped layout's 2-hour block starts: at the pointer, snapped, and inside the day.
   const dropStart = (minute) => clamp(snap(minute), 0, DAY - NEW_BLOCK);
-  // A time as [time, "AM" or "PM"], or ["07:00", ""] on a 24-hour clock (config._twelve_hour).
+  // web.span_text: "7:00 to 9:00 AM", "10:00 PM to 12:00 AM", "all day".
   const twelve = (minute) => {
-    if (i18n.hour24) return [hhmm(minute), ''];
     const hour = Math.floor(minute / 60) % 24;
     return [`${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')}`, hour < 12 ? 'AM' : 'PM'];
   };
-  // A time in words: "7:00 AM" or "07:00".
-  const clockText = (minute) => twelve(minute).join(' ').trim();
-  // web.span_text: "7:00 to 9:00 AM", "10:00 PM to 12:00 AM", "all day".
   const spanText = (start, end) => {
-    if (start === 0 && end === DAY) return t('all day');
+    if (start === 0 && end === DAY) return 'all day';
     const [one, half] = twelve(start), [two, other] = twelve(end);
-    const times = half === other ? {start: one, end: `${two} ${half}`} : {start: `${one} ${half}`, end: `${two} ${other}`};
-    return t('{start} to {end}', times).trim();
+    return half === other ? `${one} to ${two} ${half}` : `${one} ${half} to ${two} ${other}`;
   };
-  // web.tight_span, a block's label: "6–9 AM", "11:30 AM–1 PM", "All day", or "6–9 h" and "11:30–13:00".
+  // web.tight_span, a block's label: "6–9 AM", "11:30 AM–1 PM", "All day".
   const tightSpan = (start, end) => {
-    if (start === 0 && end === DAY) return t('All day');
-    if (i18n.hour24) {
-      return start % 60 || end % 60 ? `${hhmm(start)}–${hhmm(end)}` : `${start / 60}–${end / 60} h`;
-    }
+    if (start === 0 && end === DAY) return 'All day';
     const [one, half] = twelve(start), [two, other] = twelve(end);
     const short = (value) => value.replace(/:00$/, '');
     return half === other ? `${short(one)}–${short(two)} ${half}` : `${short(one)} ${half}–${short(two)} ${other}`;
   };
   // Shorter labels for a narrow block, longest first: "7–9 AM", "7–9", "7". The last is the start only.
   const labelSteps = (label) => {
-    const bare = label.replace(/ (?:[AP]M|h\b)/g, '');
+    const bare = label.replace(/ [AP]M/g, '');
     return [...new Set([label, bare, bare.split('–')[0]])];
   };
-  return {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, spanText, tightSpan, labelSteps};
+  return {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, twelve, spanText, tightSpan, labelSteps};
 })();
 // END timeline-math
 
@@ -998,7 +975,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
   const timeline = root && root.querySelector('.timeline');
   if (!timeline) return;
   const MOVED = 4;
-  const {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, tightSpan} = timelineMath;
+  const {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, twelve, tightSpan} = timelineMath;
   const toMinutes = (value) => { const [hour, minute] = value.split(':').map(Number); return hour * 60 + minute; };
   const percent = (minute) => `${(minute / DAY) * 100}%`;
   const box = () => timeline.querySelector('.lane-wake .track').getBoundingClientRect();  // every track has the same width
@@ -1142,7 +1119,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
       const draw = (minute) => {
         pin.style.left = percent(minute);
         pin.classList.toggle('late', minute > DAY * 0.85);
-        label.textContent = clockText(minute);
+        label.textContent = twelve(minute).join(' ');
       };
       follow(pin, event, {
         begin: () => pin.classList.add('dragging'),
@@ -1180,10 +1157,8 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
   const dialog = document.createElement('dialog');
   dialog.className = 'confirm-dialog';
   dialog.innerHTML = '<p class="confirm-dialog-text"></p><div class="confirm-dialog-actions">'
-    + '<button class="button outline" type="button" data-keep-editing></button>'
-    + '<button class="button destructive" type="button" data-discard></button></div>';
-  dialog.querySelector('[data-keep-editing]').textContent = t('Keep editing');
-  dialog.querySelector('[data-discard]').textContent = t('Discard changes');
+    + '<button class="button outline" type="button" data-keep-editing>Keep editing</button>'
+    + '<button class="button destructive" type="button" data-discard>Discard changes</button></div>';
   document.body.append(dialog);
   let pending = null;  // {form, submitter, changed}
   dialog.querySelector('[data-keep-editing]').addEventListener('click', () => {
@@ -1209,7 +1184,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
     event.stopImmediatePropagation();
     pending = {form, submitter: event.submitter, changed};
     dialog.querySelector('.confirm-dialog-text').textContent =
-      t('You have unsaved changes in "{name}". Leave them unsaved?', {name: changed.dataset.cardLabel});
+      `You have unsaved changes in "${changed.dataset.cardLabel}". Leave them unsaved?`;
     dialog.showModal();
   }, true);
   // A submit that no check stopped leaves the page on purpose.

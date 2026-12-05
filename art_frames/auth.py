@@ -32,8 +32,6 @@ import time
 from collections import deque
 from pathlib import Path
 
-from flask_babel import gettext as _
-
 from .config import private_write
 
 log = logging.getLogger(__name__)
@@ -305,20 +303,20 @@ class Auth:
         with self.lock:
             mode = self.mode
             if mode == "file":
-                raise PasswordError(_("This password comes from a file. Change the file, then restart Art Frames."))
+                raise PasswordError("This password comes from a file. Change the file, then restart Art Frames.")
             if mode == "broken":
-                raise PasswordError(_("The saved password is damaged. Start Art Frames with "
-                                      "ART_FRAMES_RESET_PASSWORD=1 to create a new one."))
+                raise PasswordError("The saved password is damaged. Start Art Frames with "
+                                    "ART_FRAMES_RESET_PASSWORD=1 to create a new one.")
             if setup and mode != "setup":
-                raise PasswordError(_("Someone already created the password. Sign in with it."))
+                raise PasswordError("Someone already created the password. Sign in with it.")
             if not setup and not self.check(current or ""):
-                raise PasswordError(_("Your current password is not right."))
+                raise PasswordError("Your current password is not right.")
             if len(new) < MINIMUM:
-                raise PasswordError(_("Use at least %(count)s characters.", count=MINIMUM))
+                raise PasswordError(f"Use at least {MINIMUM} characters.")
             if len(new) > MAXIMUM:
-                raise PasswordError(_("Use at most %(count)s characters.", count=MAXIMUM))
+                raise PasswordError(f"Use at most {MAXIMUM} characters.")
             if new != repeat:
-                raise PasswordError(_("The two passwords are not the same."))
+                raise PasswordError("The two passwords are not the same.")
             salt = secrets.token_bytes(16)
             record = {
                 "format": FORMAT, "scheme": "scrypt", **SCRYPT,

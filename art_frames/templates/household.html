@@ -17,11 +17,6 @@
   {% if part == 'fields' %}{{ timezone_field('timezone', cards.timezone.timezone, 'Timezone') }}{% endif %}
 {% endcall %}
 
-{# English and Français are each language's own name, so they are not translated. #}
-{% call(part) settings_card('language', _('Language'), _('The language of these pages.'), url_for('save_language'), errors.get('language'), button=_('Save')) %}
-  {% if part == 'fields' %}<label>{{ _('Language') }}<select name="language">{% for value, text in [('auto', _('Automatic (browser language)')), ('en', 'English'), ('fr', 'Français')] %}<option value="{{ value }}" {% if value == cards.language.language %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>{% endif %}
-{% endcall %}
-
 {% call(part) settings_card('refresh', 'Refresh', 'How often each layout can show a new picture. Faster settings update the TV more often.', url_for('save_refresh'), errors.get('refresh')) %}
   {% if part == 'fields' %}
   {% call preset_group('preset', 'Refresh layouts', REFRESH_OPTIONS, refresh_preset(cards.refresh.refresh), custom_line='Choose the minutes yourself.') %}

@@ -15,8 +15,6 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
-from babel.dates import format_date
-from babel.numbers import format_decimal
 from flask import (
     Flask,
     abort,
@@ -31,10 +29,6 @@ from flask import (
     session,
     url_for,
 )
-from flask_babel import gettext as _
-from flask_babel import lazy_gettext, lazy_pgettext, ngettext, pgettext
-from flask_babel import refresh as refresh_language
-from flask_babel.speaklater import LazyString
 from PIL import Image
 from pydantic import ValidationError
 from samsungtvws.exceptions import ConnectionFailure
@@ -51,10 +45,10 @@ from . import (
     auth,
     names,
     picture_looks,
-    providers,
     rotation,
     sensor_control,
     site,
+    sources,
     starters,
     timezones,
     tv_recovery,
@@ -62,9 +56,8 @@ from . import (
 from .activity import view as activity_lines
 from .activity import when as activity_time
 from .config import (
-    DAY_FULL_LABELS,
+    DAY_FULL_NAMES,
     DAY_KEYS,
-    DAY_LABELS,
     DAY_NAMES,
     DEFAULT_SWAP_SECONDS,
     MAX_BLOCKS,
@@ -73,7 +66,6 @@ from .config import (
     ScheduleError,
     StaleForm,
     day_names,
-    days_in_sentence,
     minutes,
     parse_schedule,
     private_write,
@@ -82,11 +74,9 @@ from .config import (
     span_label,
     wake_time,
 )
-from .controller import ERRORS, Busy, Controller, app_copy, shown_error, shown_wake
+from .controller import ERRORS, Busy, Controller, app_copy
 from .displays import Displays
 from .env import env
-from .i18n import current_locale, hour24
-from .i18n import init_app as init_i18n
 from .jobs import Job, Jobs, QueueFull
 from .layouts import REFRESH_CHOICES, apply_presets, display_values, preset_choice
 from .library import Library
@@ -119,14 +109,13 @@ CHECKLIST_DONE_AT = "checklist_done_at"  # library state: when every step was do
 TIMEZONE_OK = "timezone_ok"  # library state: UTC is the right timezone
 CHECKLIST_SEEDED = "checklist_seeded"  # library state: the first Home visit decided whether the list shows
 STALE_SESSION = "Refresh the page and try again"
-COOKIES_OFF = lazy_gettext("Allow cookies for this address, then sign in.")
-HOST_REFUSED = lazy_gettext("Art Frames does not answer to this address. "
-                            "Use the IP address, or add this name to ART_FRAMES_HOSTS.")
-BROKEN_PASSWORD = lazy_gettext(
-    "Art Frames cannot read its saved password: auth.json in the data folder is damaged, or "
-    "Art Frames may not read it. "
-    "Start Art Frames with ART_FRAMES_RESET_PASSWORD=1, then create a new password with the "
-    "setup code from the log. Your TVs and settings stay as they are.")
+COOKIES_OFF = "Allow cookies for this address, then sign in."
+HOST_REFUSED = ("Art Frames does not answer to this address. "
+                "Use the IP address, or add this name to ART_FRAMES_HOSTS.")
+BROKEN_PASSWORD = ("Art Frames cannot read its saved password: auth.json in the data folder is damaged, or "
+                   "Art Frames may not read it. "
+                   "Start Art Frames with ART_FRAMES_RESET_PASSWORD=1, then create a new password with the "
+                   "setup code from the log. Your TVs and settings stay as they are.")
 # The files signin.html loads before the browser signs in: the only static files served without a password.
 SIGNIN_FILES = frozenset({"style.css", "favicon.svg", "Inter-Regular.ttf", "Inter-SemiBold.ttf"})
 SESSION_DAYS = 30  # a sign-in lasts this long after the last visit
@@ -151,28 +140,29 @@ TV_AWARE_PAGES = ("gallery", "discover", "app_page", "apps_index", "activity", "
 # Why an Art Mode action did nothing, after "Not done: ". The TV or Art Frames refused it,
 # so the job shows "Not done", not "Failed".
 REFUSALS = {
-    "unpaired": lazy_gettext("pair this TV in TV settings first."),
-    "not-art-mode": lazy_gettext("the TV is not on in Art Mode. Art Frames did not wake it or change anything."),
-    "rejected": lazy_gettext("the TV rejected the request."),
-    "invalid": lazy_gettext("choose one of the listed values."),
-    "not-reported": lazy_gettext("this TV does not report that setting."),
-    "screen-is-on": lazy_gettext("the TV answers and is not in standby. Nothing was sent."),
-    "wake-window": lazy_gettext("wait until the morning wake is done. Nothing was changed."),
-    "missing-mac": lazy_gettext("the TV does not answer. Add its MAC address in TV settings to use the wake signal."),
-    "not-standby": lazy_gettext("the TV did not report standby. Nothing was sent."),
-    "no-image": lazy_gettext("make a preview first. Nothing was sent."),
-    "no-brightness": lazy_gettext("the TV does not report its brightness, so Art Frames could not restore it. Nothing was sent."),
-    "not-blanked": lazy_gettext("the screen is not blanked. Nothing was sent."),
+    "unpaired": "pair this TV in TV settings first.",
+    "not-art-mode": "the TV is not on in Art Mode. Art Frames did not wake it or change anything.",
+    "rejected": "the TV rejected the request.",
+    "invalid": "choose one of the listed values.",
+    "not-reported": "this TV does not report that setting.",
+    "screen-is-on": "the TV answers and is not in standby. Nothing was sent.",
+    "wake-window": "wait until the morning wake is done. Nothing was changed.",
+    "missing-mac": "the TV does not answer. Add its MAC address in TV settings to use the wake signal.",
+    "not-standby": "the TV did not report standby. Nothing was sent.",
+    "no-image": "make a preview first. Nothing was sent.",
+    "no-brightness": "the TV does not report its brightness, so Art Frames could not restore it. Nothing was sent.",
+    "not-blanked": "the screen is not blanked. Nothing was sent.",
 }
 # The Schedule page saves each card on its own. POST /settings no longer changes the schedule or the turn-on time.
 # "Switch every" choices for a rule whose layouts take turns, in seconds. The refresh choices are layouts.REFRESH_CHOICES.
 SWITCH_CHOICES = (30, 60, 120, 300, 600, 900, 1800, 3600)
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 # The page a form POST belongs to, so a page drawn again after an error keeps its sidebar item and TV switcher.
 PAGE_OF = {
     **dict.fromkeys(("save_turns", "add_block", "save_block", "delete_block", "save_wake",
                      "delete_wake", "customize_day", "reset_day", "apply_plan", "undo_plan"), "tv_schedule"),
     "save_tv_settings": "tv_settings", "save_mats": "tv_picture", "save_tv_setup": "tv_setup", "setup_pair": "tv_setup",
-    **dict.fromkeys(("save_timezone", "save_language", "save_refresh", "save_artwork", "save_website", "follow_shared"), "household"),
+    **dict.fromkeys(("save_timezone", "save_refresh", "save_artwork", "save_website", "follow_shared"), "household"),
     **dict.fromkeys(("sensors.find", "sensors.connect", "sensors.save_readings", "sensors.save_control",
                      "sensors.save_point", "sensors.switch", "sensors.save_away", "sensors.resume", "sensors.remove"),
                     "sensors.sensor_page"),
@@ -183,17 +173,14 @@ PAGE_OF = {
 
 def duration(seconds):
     """A duration in plain words: "30 sec", "1 min", "15 min", "1 hour", "3 hours"."""
-    if seconds >= 60 and seconds % 3600 == 0:
+    if seconds < 60:
+        return f"{seconds} sec"
+    if seconds % 3600 == 0:
         hours = seconds // 3600
-        return ngettext("%(num)s hour", "%(num)s hours", hours)
-    if seconds >= 60 and seconds % 60 == 0:
-        return _("%(num)s min", num=seconds // 60)
-    return _("%(num)s sec", num=seconds)
-
-
-def joined(*parts, sep=" "):
-    """Texts put together when drawn, so the result of a background job still follows the page's language."""
-    return LazyString(lambda: sep.join(text for part in parts if (text := str(part))))
+        return f"{hours} hour{'' if hours == 1 else 's'}"
+    if seconds % 60 == 0:
+        return f"{seconds // 60} min"
+    return f"{seconds} sec"
 
 
 def choices(values, current, scale=1):
@@ -207,8 +194,8 @@ def form_days(form, name):
     return [int(day) for day in form.getlist(name) if day in {"0", "1", "2", "3", "4", "5", "6"}]
 
 
-STALE = lazy_gettext("This schedule changed after the page opened. Here is the latest version. "
-                     "Make your change again if you still need it.")
+STALE = ("This schedule changed after the page opened. Here is the latest version. "
+         "Make your change again if you still need it.")
 
 
 def schedule_version(schedule):
@@ -219,21 +206,12 @@ def schedule_version(schedule):
 
 def names_text(names):
     """Names in plain words: "A", "A and B", "A, B and C"."""
-    names = [str(name) for name in names]
-    if len(names) < 2:
-        return "".join(names)
-    return _("%(first)s and %(last)s", first=", ".join(names[:-1]), last=names[-1])
-
-
-# The full weekdays in the middle of a sentence: French writes them with a small letter.
-DAY_IN_SENTENCE = (lazy_pgettext("in a sentence", "Monday"), lazy_pgettext("in a sentence", "Tuesday"),
-                   lazy_pgettext("in a sentence", "Wednesday"), lazy_pgettext("in a sentence", "Thursday"),
-                   lazy_pgettext("in a sentence", "Friday"), lazy_pgettext("in a sentence", "Saturday"),
-                   lazy_pgettext("in a sentence", "Sunday"))
+    names = list(names)
+    return " and ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
 # Why the TV shows Artwork now, in people's words: no block is at this time.
-NO_BLOCK = lazy_gettext("No layout is scheduled now")
+NO_BLOCK = "No layout is scheduled now"
 
 
 def hhmm(minute):
@@ -254,33 +232,21 @@ def first_upper(text):
 
 def dash_span(start, end):
     """A stretch of the day in short words for a list: "6:00–8:00 AM", "11:00 AM–6:00 PM"."""
-    if (start, end) == ("00:00", "24:00"):
-        return span_label(start, end)
-    (one, half), (two, other) = short_time(start), short_time(end)
-    if hour24():
-        return f"{start}–{end}"
-    one, two = (time if ":" in time else f"{time}:00" for time in (one, two))
-    return f"{one}–{two} {half}" if half == other else f"{one} {half}–{two} {other}"
+    return span_label(start, end).replace(" to ", "–")
 
 
 def tight_span(start, end):
-    """A block's label, as short as it can be: "6–9 AM", "11:30 AM–1 PM", "10 PM–12 AM".
-
-    On a 24-hour clock: "6–9 h", "11:30–13:00".
-    """
+    """A block's label, as short as it can be: "6–9 AM", "11:30 AM–1 PM", "10 PM–12 AM"."""
     if (start, end) == ("00:00", "24:00"):
-        return _("All day")
-    if hour24():
-        if start.endswith(":00") and end.endswith(":00"):
-            return f"{int(start[:2])}–{int(end[:2])} h"
-        return f"{start}–{end}"
+        return "All day"
     (one, half), (two, other) = short_time(start), short_time(end)
     return f"{one}–{two} {half}" if half == other else f"{one} {half}–{two} {other}"
 
 
 def full_day_names(days):
     """Weekdays (0 is Monday) in full words: "Sunday", "Saturday and Sunday", "Monday, Tuesday and Friday"."""
-    return names_text(DAY_IN_SENTENCE[day] for day in sorted(days))
+    names = [DAY_FULL_NAMES[day] for day in sorted(days)]
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def block_values(form):
@@ -292,11 +258,11 @@ def block_values(form):
 def check_block(values):
     """A block's times, checked before the schedule is: a plain sentence for a missing or wrong time."""
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", values["start"]):
-        raise CardError(_("Pick a start time."))
+        raise CardError("Pick a start time.")
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d|24:00", values["end"]):
-        raise CardError(_("Pick an end time."))
+        raise CardError("Pick an end time.")
     if minutes(values["end"]) <= minutes(values["start"]):
-        raise CardError(_("Pick an end time after the start time. A block ends at midnight at the latest."))
+        raise CardError("Pick an end time after the start time. A block ends at midnight at the latest.")
 
 
 def wake_words(week, between=", "):
@@ -308,7 +274,8 @@ def wake_words(week, between=", "):
             groups.setdefault(at, []).append(weekday)
     parts = []
     for at, weekdays in sorted(groups.items()):
-        parts.append(clock(at) + between + days_in_sentence(weekdays))
+        days = day_names(weekdays)
+        parts.append(clock(at) + between + (days.lower() if days == "Every day" else days))
     return "; ".join(parts)
 
 
@@ -329,23 +296,16 @@ def shares_time(week):
     return any(len(plan.apps_at(edge)) > 1 for plan in plans for edge in plan.edges())
 
 
-def own_plan_words(days, count):
-    """ "Saturday has its own plan." or "Sat and Sun have their own plans." for `count` days named `days`."""
-    return ngettext("%(days)s has its own plan.", "%(days)s have their own plans.", count, days=days)
-
-
 def plan_use(week, weekday):
     """Which days use a tab's plan, in plain words, for the line under the day tabs. weekday None: every day's plan."""
     own = [day for day in range(7) if week.custom(day)]
     if weekday is not None:
-        return own_plan_words(DAY_FULL_LABELS[weekday], 1) if week.custom(weekday) else ""
+        return f"{DAY_FULL_NAMES[weekday]} has its own plan." if week.custom(weekday) else ""
     if not own:
         return ""  # the Every day tab needs no note when every day uses it
     used = [day for day in range(7) if day not in own]
-    owners = own_plan_words(day_names(own), len(own))
-    if used:
-        return _("Used on %(days)s. %(owners)s", days=day_names(used), owners=owners)
-    return _("Not used: %(owners)s", owners=owners[0].lower() + owners[1:])
+    owners = day_names(own) + (" has its own plan." if len(own) == 1 else " have their own plans.")
+    return f"Used on {day_names(used)}. {owners}" if used else f"Not used: {owners[0].lower()}{owners[1:]}"
 
 
 def artwork_note(cfg, library, now):
@@ -357,15 +317,14 @@ def artwork_note(cfg, library, now):
 
 # What Health says for artwork_note(): the title, the detail and the fix button.
 ARTWORK_CHECKS = {
-    "empty": (lazy_gettext("No artwork is included yet"),
-              lazy_gettext("Artwork shows when no layout is scheduled. Until you add artwork, the TV shows a plain frame."),
+    "empty": ("No artwork is included yet",
+              "Artwork shows when no layout is scheduled. Until you add artwork, the TV shows a plain frame.",
               "add-artwork"),
-    "off": (lazy_gettext("Daily artwork is off"),
-            lazy_gettext("Artwork shows when no layout is scheduled, so the TV shows a plain frame."), "artwork-on"),
+    "off": ("Daily artwork is off", "Artwork shows when no layout is scheduled, so the TV shows a plain frame.",
+            "artwork-on"),
 }
 # The short hint on Now and Home while the TV shows Artwork as a plain frame.
-ARTWORK_HINTS = {"empty": lazy_gettext("Plain frame: no artwork is included yet"),
-                 "off": lazy_gettext("Plain frame: daily artwork is off")}
+ARTWORK_HINTS = {"empty": "Plain frame: no artwork is included yet", "off": "Plain frame: daily artwork is off"}
 
 
 def percent(minute):
@@ -404,12 +363,9 @@ def day_timeline(day, available):
         ids = item["ids"]
         shown = [names[app_id] for app_id in ids]
         kind = "artwork" if not ids else "turns" if len(ids) > 1 else "one"
-        if kind == "turns":
-            text = _("%(names)s take turns", names=" + ".join(shown))
-        else:
-            text = names_text(shown) if ids else _("Artwork")
+        text = "Artwork" if not ids else " + ".join(shown) + " take turns" if kind == "turns" else names_text(shown)
         strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
-                      "when": _("All day") if item["end"] - item["start"] == 1440 else
+                      "when": "All day" if item["end"] - item["start"] == 1440 else
                       dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
                       "left": percent(item["start"]), "width": percent(item["end"] - item["start"])})
     return {"lanes": lanes, "strip": strip}
@@ -417,75 +373,49 @@ def day_timeline(day, available):
 
 def every(seconds):
     """ "every minute", "every 2 min", "every hour", "every 30 sec"."""
-    if seconds == 60:
-        return _("every minute")
-    if seconds == 3600:
-        return _("every hour")
-    return _("every %(duration)s", duration=duration(seconds))
-
-
-def source_name(item):
-    """A source's name on a page: the built-in Artwork in the page's language, a layout's as its manifest writes it."""
-    return _("Artwork") if item.id == apps.ARTWORK.id else item.name
+    return {60: "every minute", 3600: "every hour"}.get(seconds, "every " + duration(seconds))
 
 
 def schedule_text(plan):
     """Plain words for what a plan shows: the layout, or the layouts that take turns and how often they switch."""
     if not plan.apps:
         return ""
-    names = names_text(source_name(app) for app in plan.apps)
-    if not plan.rotate:
-        return names
-    return _("%(names)s take turns, switching %(every)s", names=names, every=every(plan.swap_seconds))
+    names = names_text(app.name for app in plan.apps)
+    return f"{names} take turns, switching {every(plan.swap_seconds)}" if plan.rotate else names
 
 
 def when(moment, now):
     """A time as the user's clock: "7:00 AM" today, else "Mon 7:00 AM"."""
     moment = moment.astimezone(now.tzinfo)
     text = clock(moment.strftime("%H:%M"))
-    if moment.date() == now.date():
-        return text
-    return _("%(day)s %(time)s", day=DAY_LABELS[moment.weekday()], time=text)
+    return text if moment.date() == now.date() else moment.strftime("%a ") + text
 
 
 def at(moment, now):
     """A time in a sentence: "at 7:00 AM" today, else "on Mon at 7:00 AM"."""
     moment = moment.astimezone(now.tzinfo)
-    text = clock(moment.strftime("%H:%M"))
-    if moment.date() == now.date():
-        return _("at %(time)s", time=text)
-    return _("on %(day)s at %(time)s", day=DAY_LABELS[moment.weekday()], time=text)
-
-
-def day_and_time(moment, day=True):
-    """A moment as "Nov 1, 7:05 AM" ("1 nov., 07:05" in French), or only its time with day=False."""
-    text = clock(moment.strftime("%H:%M"))
-    if not day:
-        return text
-    date = format_date(moment, pgettext("date format", "MMM d"), locale=current_locale())
-    return _("%(day)s, %(time)s", day=date, time=text)
+    text = "at " + clock(moment.strftime("%H:%M"))
+    return text if moment.date() == now.date() else moment.strftime("on %a ") + text
 
 
 # Plain sentences for TV and household settings errors, by the field that failed.
 FIELD_ERRORS = {
-    "ip": lazy_gettext("Use the TV's local IP address, such as 192.168.1.50."),
-    "mac": lazy_gettext("Use a MAC address such as AA:BB:CC:DD:EE:FF."),
-    "broadcast": lazy_gettext("Use a private broadcast address, such as 192.168.1.255."),
-    "tv_name": lazy_gettext("Give the TV a name of 1 to 60 characters."),
-    "timezone": lazy_gettext("Pick a timezone from the list, such as America/New_York."),
-    "language": lazy_gettext("Pick a language from the list."),
-    "refresh_minutes": lazy_gettext("Refresh every 1 minute to 24 hours."),
-    "change_at": lazy_gettext("Pick a time for the new day of artwork."),
-    "entry": lazy_gettext("Use a page inside the website folder, such as index.html."),
-    "path": lazy_gettext("Use a folder inside the sites folder, such as my-site/dist."),
-    "ready_selector": lazy_gettext("Use a ready selector of up to 200 characters."),
-    "at": lazy_gettext("Pick a turn-on time."),
+    "ip": "Use the TV's local IP address, such as 192.168.1.50.",
+    "mac": "Use a MAC address such as AA:BB:CC:DD:EE:FF.",
+    "broadcast": "Use a private broadcast address, such as 192.168.1.255.",
+    "tv_name": "Give the TV a name of 1 to 60 characters.",
+    "timezone": "Pick a timezone from the list, such as America/New_York.",
+    "refresh_minutes": "Refresh every 1 minute to 24 hours.",
+    "change_at": "Pick a time for the new day of artwork.",
+    "entry": "Use a page inside the website folder, such as index.html.",
+    "path": "Use a folder inside the sites folder, such as my-site/dist.",
+    "ready_selector": "Use a ready selector of up to 200 characters.",
+    "at": "Pick a turn-on time.",
 }
 MODEL_ERRORS = {
     "Scheduled wake needs both a TV IP and MAC address":
-        lazy_gettext("A turn-on time needs the TV's IP and MAC address. Add them in TV settings, "
-                     "or remove the turn-on time."),
-    "Each TV needs its own name, identity, and address": lazy_gettext("Each TV needs its own name and IP address."),
+        "A turn-on time needs the TV's IP and MAC address. Add them in TV settings, or remove the turn-on time.",
+    "Each TV needs its own name, identity, and address": "Each TV needs its own name and IP address.",
 }
 
 
@@ -494,14 +424,14 @@ def plain(error):
     item = error.errors(include_input=False, include_url=False)[0]
     text = item["msg"].removeprefix("Value error, ").rstrip(".")
     if text in MODEL_ERRORS:
-        return str(MODEL_ERRORS[text])
+        return MODEL_ERRORS[text]
     field = next((str(part) for part in reversed(item["loc"]) if str(part) in FIELD_ERRORS), None)
-    return str(FIELD_ERRORS[field]) if field else _("Check the values and try again.")
+    return FIELD_ERRORS[field] if field else "Check the values and try again."
 
 
 # Real failures of an Art Mode action: the job shows "Failed".
-NO_ANSWER = lazy_gettext("The TV did not answer. Check that it is on and in Art Mode.")
-FAILURES = {"network": lazy_gettext("The TV does not answer, and the server could not send the wake signal.")}
+NO_ANSWER = "The TV did not answer. Check that it is on and in Art Mode."
+FAILURES = {"network": "The TV does not answer, and the server could not send the wake signal."}
 
 
 def failure(error):
@@ -515,10 +445,9 @@ def failure(error):
     return type(error).__name__
 
 
-def save_card(store, page, card, values, change, *, endpoint, anchor=None, message=None, done=None,
+def save_card(store, page, card, values, change, *, endpoint, anchor=None, message="Saved.", done=None,
               url_values=None):
-    """Save one card: store(change) writes the settings, then the page opens at the card with `message`
-    ("Saved." in the page's language by default).
+    """Save one card: store(change) writes the settings, then the page opens at the card with `message`.
 
     An error draws the page again (400) with the posted values and one plain sentence under the card:
     a CardError's own text, a ValidationError through plain(), or a general sentence for any other
@@ -528,7 +457,7 @@ def save_card(store, page, card, values, change, *, endpoint, anchor=None, messa
     try:
         store(change)
     except StaleForm as stale:
-        flash(str(stale.message or STALE), f"card-{stale.anchor}:error")
+        flash(stale.message or STALE, f"card-{stale.anchor}:error")
         return redirect(url_for(endpoint, _anchor=stale.anchor, **(url_values or {})))
     except CardError as error:
         text = str(error)
@@ -536,12 +465,12 @@ def save_card(store, page, card, values, change, *, endpoint, anchor=None, messa
         text = plain(error)
     except (ValueError, OSError) as error:
         current_app.logger.warning("The %s card could not be saved: %s", card, failure(error))
-        text = _("The settings could not be saved. Try again.")
+        text = "The settings could not be saved. Try again."
     else:
         if done:
             done()
         anchor = anchor() if callable(anchor) else anchor or card
-        flash(message() if callable(message) else message or _("Saved."), f"card-{anchor}:success")
+        flash(message() if callable(message) else message, f"card-{anchor}:success")
         return redirect(url_for(endpoint, _anchor=anchor, **(url_values or {})))
     return page({"card": card, "values": values, "error": text}, 400)
 
@@ -557,18 +486,9 @@ def scheduler_alive(displays):
 
 
 def clock(value):
-    """A stored 24-hour "HH:MM" as "7:00 AM", or "07:00" in a language with a 24-hour clock."""
+    """A stored 24-hour "HH:MM" as "7:00 AM"."""
     hour, minute = (int(part) for part in value.split(":"))
-    if hour24():
-        return f"{hour:02d}:{minute:02d}"
     return f"{hour % 12 or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
-
-
-def scale_label(hour):
-    """An hour on the Schedule timeline's scale (0 to 24): "12 AM", "3 PM", or "15 h"."""
-    if hour24():
-        return f"{hour} h"
-    return f"{hour % 12 or 12} {'AM' if hour % 24 < 12 else 'PM'}"
 
 
 def panel_notes(place):
@@ -592,16 +512,16 @@ def panel_notes(place):
 def tv_state(status, demo):
     """A TV's state word and its status-dot tone, from its stored status only."""
     if demo:
-        return {"word": _("Demo"), "tone": "not-done"}
+        return {"word": "Demo", "tone": "not-done"}
     if status.get("playing"):
-        return {"word": _("Watching TV"), "tone": "running"}
+        return {"word": "Watching TV", "tone": "running"}
     if status.get("awake"):
-        return {"word": _("Art Mode"), "tone": "done"}
+        return {"word": "Art Mode", "tone": "done"}
     if status.get("paired") and status.get("known"):
-        return {"word": _("Standby"), "tone": "not-done"}
+        return {"word": "Standby", "tone": "not-done"}
     if status.get("paired"):
-        return {"word": _("Status unknown"), "tone": "waiting"}
-    return {"word": _("Not paired"), "tone": "warning"}
+        return {"word": "Status unknown", "tone": "waiting"}
+    return {"word": "Not paired", "tone": "warning"}
 
 
 # A TV's health checks (health_checks): the tone of each row, and how many problems a TV has.
@@ -617,38 +537,37 @@ def wake_check(text, cfg):
     text = text if isinstance(text, str) else ""
     times = [clock(found) for found in WAKE_TIME.findall(text or "")]
     if not text:
-        return {"id": "wake", "tone": INFO, "title": _("Turns on at %(times)s. It has not run yet.", times=words)}
+        return {"id": "wake", "tone": INFO, "title": f"Turns on at {words}. It has not run yet."}
     if text.startswith("Wake confirmed"):
-        title = _("Last turn-on reached Art Mode at %(time)s", time=times[0]) if times else _("Last turn-on reached Art Mode")
-        return {"id": "wake", "tone": OK, "title": title}
+        return {"id": "wake", "tone": OK, "title": f"Last turn-on reached Art Mode at {times[0]}" if times else "Last turn-on reached Art Mode"}
     if text.startswith("Wake not confirmed"):
-        return {"id": "wake", "tone": INFO, "title": _("Last turn-on was late"),
-                "detail": _("The TV reached Art Mode at %(time)s, after the turn-on time.", time=times[-1]) if len(times) > 1 else ""}
+        return {"id": "wake", "tone": INFO, "title": "Last turn-on was late",
+                "detail": f"The TV reached Art Mode at {times[-1]}, after the turn-on time." if len(times) > 1 else ""}
     if text.startswith("Wake was attempted"):
-        return {"id": "wake", "tone": PROBLEM, "title": _("Last turn-on did not reach Art Mode"),
-                "detail": _("Check the TV's MAC address, and turn on Power On with Mobile on the TV."), "fixes": ["connection"]}
+        return {"id": "wake", "tone": PROBLEM, "title": "Last turn-on did not reach Art Mode",
+                "detail": "Check the TV's MAC address, and turn on Power On with Mobile on the TV.", "fixes": ["connection"]}
     if text.startswith("Wake ended in TV mode"):
-        title = _("Last turn-on at %(time)s ended in TV mode, not Art Mode", time=times[0]) if times else (
-            _("Last turn-on ended in TV mode, not Art Mode"))
+        title = f"Last turn-on at {times[0]} ended in TV mode, not Art Mode" if times else (
+            "Last turn-on ended in TV mode, not Art Mode")
         return {"id": "wake", "tone": INFO, "title": title,
-                "detail": _("Art Frames turned the TV on, but it came on in TV mode and stayed there after one request "
-                            "to switch. To show art, press the power button on the TV's remote once: it switches the "
-                            "TV to Art Mode.")}
+                "detail": "Art Frames turned the TV on, but it came on in TV mode and stayed there after one request "
+                          "to switch. To show art, press the power button on the TV's remote once: it switches the "
+                          "TV to Art Mode."}
     if "programme" in text:
-        return {"id": "wake", "tone": INFO, "title": _("Last turn-on was skipped because someone was watching TV")}
+        return {"id": "wake", "tone": INFO, "title": "Last turn-on was skipped because someone was watching TV"}
     if "room is dark" in text:
-        return {"id": "wake", "tone": INFO, "title": _("Last turn-on was skipped because the room was dark")}
-    return {"id": "wake", "tone": INFO, "title": _("Last turn-on was skipped because the TV was not paired")}
+        return {"id": "wake", "tone": INFO, "title": "Last turn-on was skipped because the room was dark"}
+    return {"id": "wake", "tone": INFO, "title": "Last turn-on was skipped because the TV was not paired"}
 
 
 # The next steps of the "did not turn on for someone" Health row, by sensor_control's wake result code.
 WAKE_STEPS = {
-    "not-confirmed": (lazy_gettext("Make sure the TV is plugged in."),
-                      lazy_gettext("On the TV, turn on Settings › General › Network › Expert Settings › Power On with Mobile."),
-                      lazy_gettext("Select Turn on now to test.")),
-    "missing-mac": (lazy_gettext("Add the TV's MAC address in TV settings."),),
-    "network": (lazy_gettext("Art Frames needs host networking to send the turn-on signal. See the hosting docs."),),
-    "unpaired": (lazy_gettext("Pair the TV in TV settings."),),
+    "not-confirmed": ("Make sure the TV is plugged in.",
+                      "On the TV, turn on Settings › General › Network › Expert Settings › Power On with Mobile.",
+                      "Select Turn on now to test."),
+    "missing-mac": ("Add the TV's MAC address in TV settings.",),
+    "network": ("Art Frames needs host networking to send the turn-on signal. See the hosting docs.",),
+    "unpaired": ("Pair the TV in TV settings.",),
 }
 HOSTING_DOCS = "https://github.com/brianmuse/art-frames/blob/main/docs/hosting.md"
 
@@ -672,8 +591,7 @@ def sensor_wake_row(row, cfg, state):
         fixes = ["wake", "docs"]
     else:
         fixes = ["wake", "connection"]
-    title = _("%(name)s did not turn on for someone", name=cfg.tv_name)
-    return {**row, "title": title, "steps": [str(step) for step in steps], "fixes": fixes,
+    return {**row, "title": f"{cfg.tv_name} did not turn on for someone", "steps": list(steps), "fixes": fixes,
             "docs": HOSTING_DOCS if code == "network" else ""}
 
 
@@ -821,10 +739,10 @@ def test_text(record, now):
     """
     if not record.test_at or (record.last_error_at and record.test_at < record.last_error_at):
         return ""
-    moment = clock(record.test_at.astimezone(now.tzinfo).strftime("%H:%M"))
+    moment = record.test_at.astimezone(now.tzinfo).strftime("%-I:%M %p")
     if record.test_error:
-        return _("Test failed at %(time)s: %(error)s.", time=moment, error=record.test_error.rstrip("."))
-    return _("Test passed at %(time)s. The next refresh on the TV clears this problem.", time=moment)
+        return f"Test failed at {moment}: {record.test_error.rstrip('.')}."
+    return f"Test passed at {moment}. The next refresh on the TV clears this problem."
 
 
 def timed_out(error):
@@ -849,67 +767,65 @@ def health_checks(screen, cfg, now, available, *, alive, demo, settings_root=Non
     name = cfg.tv_name
     checks = []
     if alive:
-        checks.append({"id": "scheduler", "tone": OK, "title": _("Art Frames is running")})
+        checks.append({"id": "scheduler", "tone": OK, "title": "Art Frames is running"})
     else:
-        checks.append({"id": "scheduler", "tone": PROBLEM, "title": _("The Art Frames scheduler stopped"),
-                       "detail": _("Scheduled updates and wake times do not run. Restart Art Frames.")})
+        checks.append({"id": "scheduler", "tone": PROBLEM, "title": "The Art Frames scheduler stopped",
+                       "detail": "Scheduled updates and wake times do not run. Restart Art Frames."})
     paired = demo or status.get("paired")
     if paired:
-        checks.append({"id": "paired", "tone": OK, "title": pgettext("health check", "Paired")})
+        checks.append({"id": "paired", "tone": OK, "title": "Paired"})
     else:
-        checks.append({"id": "paired", "tone": PROBLEM, "title": _("%(name)s is not paired", name=name),
-                       "detail": _("Pair %(name)s to show pictures on it.", name=name), "fixes": ["pair"]})
+        checks.append({"id": "paired", "tone": PROBLEM, "title": f"{name} is not paired",
+                       "detail": f"Pair {name} to show pictures on it.", "fixes": ["pair"]})
     if paired:
         if not checked:
-            checks.append({"id": "answer", "tone": INFO, "title": _("Art Frames has not checked %(name)s yet", name=name),
-                           "detail": _("Check TV asks the TV what it shows. It never wakes the TV."), "fixes": ["check"]})
+            checks.append({"id": "answer", "tone": INFO, "title": f"Art Frames has not checked {name} yet",
+                           "detail": "Check TV asks the TV what it shows. It never wakes the TV.", "fixes": ["check"]})
         elif status.get("known"):
-            checks.append({"id": "answer", "tone": OK, "title": _("%(name)s answered · %(state)s", name=name, state=tv_state(status, demo)["word"]),
+            checks.append({"id": "answer", "tone": OK, "title": f"{name} answered · {tv_state(status, demo)['word']}",
                            "when": ago(checked, now)})
         else:
-            checks.append({"id": "answer", "tone": INFO, "title": _("TV did not answer at the last check"),
-                           "detail": _("It may be off or in deep standby. Art Frames never wakes it to check."),
+            checks.append({"id": "answer", "tone": INFO, "title": "TV did not answer at the last check",
+                           "detail": "It may be off or in deep standby. Art Frames never wakes it to check.",
                            "when": ago(checked, now), "fixes": ["check"]})
     error, error_at = state("scheduler_error"), state("scheduler_error_at")
     shown = state("last_display") or {}
     shown = shown if shown.get("device") == cfg.tv.identity else {}
     if error:
-        checks.append({"id": "update", "tone": PROBLEM, "title": _("The last scheduled update failed"),
-                       "detail": str(shown_error(str(error))).rstrip(".") + ".", "when": ago(error_at, now) if error_at else "",
+        checks.append({"id": "update", "tone": PROBLEM, "title": "The last scheduled update failed",
+                       "detail": str(error).rstrip(".") + ".", "when": ago(error_at, now) if error_at else "",
                        "fixes": ["retry"]})
     elif shown.get("at"):
-        checks.append({"id": "update", "tone": OK, "title": _("Last update reached the TV"), "when": ago(shown["at"], now)})
+        checks.append({"id": "update", "tone": OK, "title": "Last update reached the TV", "when": ago(shown["at"], now)})
     elif paired:
-        checks.append({"id": "update", "tone": INFO, "title": _("Nothing sent yet"),
-                       "detail": _("Art Frames sends a picture when %(name)s is on in Art Mode.", name=name)})
+        checks.append({"id": "update", "tone": INFO, "title": "Nothing sent yet",
+                       "detail": f"Art Frames sends a picture when {name} is on in Art Mode."})
     used = [item for item in available if apps.uses(cfg, item, available)]
     setup = [(item, missing) for item in used if settings_root is not None
              for missing in [missing_secrets(item, settings_root)] if missing]
     for item, missing in setup:
-        checks.append({"id": f"setup-{item.id}", "tone": PROBLEM, "title": _("%(name)s needs setup", name=item.name),
-                       "detail": _("Add the %(setting)s so %(name)s can show pictures.",
-                                   setting=setting_words(missing[0].label), name=item.name),
+        checks.append({"id": f"setup-{item.id}", "tone": PROBLEM, "title": f"{item.name} needs setup",
+                       "detail": f"Add the {setting_words(missing[0].label)} so {item.name} can show pictures.",
                        "fixes": ["setup"], "app": item.id, "field": missing[0].key})
-    used = [item for item in used if item not in {app for app, missing in setup}]
+    used = [item for item in used if item not in {app for app, _ in setup}]
     if used:
         failed, fine = failing_apps(screen.controller.rotation_status(now).apps, used)
         for item, record in failed:
-            checks.append({"id": f"app-{item.id}", "tone": PROBLEM, "title": _("%(name)s could not refresh", name=item.name),
+            checks.append({"id": f"app-{item.id}", "tone": PROBLEM, "title": f"{item.name} could not refresh",
                            "detail": (record.last_error or "").rstrip(".") + "." if record.last_error else "",
                            "when": ago(record.last_error_at, now), "app": item.id, "test": test_text(record, now),
                            "fixes": ["test", "app"] if timed_out(record.last_error) else ["app", "test"]})
         if fine:
-            title = _("%(names)s refresh OK", names=names_text(item.name for item, record in fine))
-            checks.append({"id": "apps", "tone": OK, "title": title})
-        waiting = [item for item in used if item not in {app for app, record in failed + fine}]
+            checks.append({"id": "apps", "tone": OK, "title": names_text(item.name for item, _ in fine) + " refresh OK"})
+        waiting = [item for item in used if item not in {app for app, _ in failed + fine}]
         if waiting:
-            title = ngettext("%(names)s has not refreshed on this TV yet", "%(names)s have not refreshed on this TV yet",
-                             len(waiting), names=names_text(item.name for item in waiting))
-            checks.append({"id": "apps-waiting", "tone": INFO, "title": title})
+            checks.append({"id": "apps-waiting", "tone": INFO,
+                           "title": names_text(item.name for item in waiting) + (" has" if len(waiting) == 1 else " have")
+                           + " not refreshed on this TV yet"})
     note = artwork_note(cfg, screen.library, now) if apps.sources(cfg, available) else ""
     if note:
         title, detail, fix = ARTWORK_CHECKS[note]
-        checks.append({"id": "artwork", "tone": INFO, "title": str(title), "detail": str(detail), "fixes": [fix]})
+        checks.append({"id": "artwork", "tone": INFO, "title": title, "detail": detail, "fixes": [fix]})
     wake = wake_check(state("wake_result"), cfg)
     if wake:
         checks.append(wake)
@@ -964,7 +880,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     except (ValueError, OSError) as error:
         apps.log.warning("Could not restore TV options from an earlier install: %s", type(error).__name__)
     library = Library(root)
-    providers.nga.use(root)
     controller = Controller(configs, library, demo=demo)
     displays = Displays(configs, library, controller, demo=demo)
     # Tests run each queued command as it is added; a test can set mode "manual" and drain().
@@ -1000,7 +915,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         TRUSTED_HOSTS=None if lan_hosts else hosts,
         TESTING=testing,
     )
-    init_i18n(app, lambda: displays.configs.load().language)
     app.extensions.update(
         configs=configs, library=library, controller=controller, displays=displays, tv_discovery=TVDiscovery(), jobs=jobs,
         auth=signin, reach=reach, updates=updates,
@@ -1019,8 +933,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         timezone_choices=timezones.choices,  # for timezone_field() in _ui.html
         duration=duration, choices=choices, day_names=day_names, rule_label=rule_label, clock=clock,
         help_parts=help_parts, choice_label=choice_label, setting_words=setting_words, changed_count=changed_count,
-        SWITCH_CHOICES=SWITCH_CHOICES, REFRESH_CHOICES=REFRESH_CHOICES, REFRESH_OPTIONS=REFRESH_OPTIONS, refresh_preset=refresh_preset, DAYS=DAY_LABELS,
-        scale_label=scale_label,
+        SWITCH_CHOICES=SWITCH_CHOICES, REFRESH_CHOICES=REFRESH_CHOICES, REFRESH_OPTIONS=REFRESH_OPTIONS, refresh_preset=refresh_preset, DAYS=DAYS,
         DEFAULT_SWAP_SECONDS=DEFAULT_SWAP_SECONDS,
     )
     # Resolve a stable target from each URL, never from another tab's session state.
@@ -1045,7 +958,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         try:
             body = app.jinja_env.get_template(template).render(form_token=form_token(), **words)
         except Exception:
-            body = _("Sign in to Art Frames")
+            body = "Sign in to Art Frames"
         return body, status, {"Content-Type": "text/html; charset=utf-8"}
 
     def signed_out():
@@ -1095,11 +1008,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # A request Flask could not route (an untrusted host, a bad address) gets Flask's plain 400.
         # Nothing below may build a URL for it.
         if isinstance(request.routing_exception, SecurityError):
-            abort(400, str(HOST_REFUSED))
+            abort(400, HOST_REFUSED)
         if isinstance(request.routing_exception, BadRequest):
             return None
         if lan_hosts and not host_allowed(request.host, hosts):
-            abort(400, str(HOST_REFUSED))
+            abort(400, HOST_REFUSED)
         # The sign-in page needs its stylesheet, fonts and icon before the browser signs in. Only those are public.
         if request.path == "/health" or (
                 request.endpoint == "static" and (request.view_args or {}).get("filename") in SIGNIN_FILES):
@@ -1123,7 +1036,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if not signed and credentials and credentials.type == "basic" and not session.get("signed_out"):
                 wait = signin.throttle.wait(client())
                 if wait:
-                    return _("Too many sign-in tries. Wait a minute."), 429, {"Retry-After": str(wait)}
+                    return "Too many sign-in tries. Wait a minute.", 429, {"Retry-After": str(wait)}
                 signed = basic_user()
                 if signed:
                     signin.throttle.passed(client())
@@ -1146,10 +1059,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             supplied = request.form.get("csrf", "")
             if not hmac.compare_digest(supplied, session["csrf"]):
                 abort(400, STALE_SESSION)
-
-    def too_many_tries(wait):
-        return ngettext("Too many tries. Wait %(num)s seconds, then try again.",
-                        "Too many tries. Wait %(num)s seconds, then try again.", wait)
 
     def safe_next(value):
         """A page on this site to open after sign-in; never another site."""
@@ -1176,14 +1085,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if no_cookie():
             return bare("signin.html", 400, **words, error=COOKIES_OFF)
         if not same_origin():
-            return bare("signin.html", 400, **words, error=_("Open Art Frames again, then sign in."))
+            return bare("signin.html", 400, **words, error="Open Art Frames again, then sign in.")
         wait = signin.throttle.wait(client())
         if wait:
-            return bare("signin.html", 429, **words, error=too_many_tries(wait))
+            return bare("signin.html", 429, **words, error=f"Too many tries. Wait {wait} seconds, then try again.")
         if not signin.check(request.form.get("password", "")):
             signin.throttle.failed(client())
             app.logger.warning("A sign-in with a wrong password came from %s", client())
-            return bare("signin.html", 401, **words, error=_("That password is not right. Try again."))
+            return bare("signin.html", 401, **words, error="That password is not right. Try again.")
         signin.throttle.passed(client())
         start_session()
         app.logger.info("Signed in from %s", client())
@@ -1221,28 +1130,28 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if no_cookie():
             return first_run_page(400, code=code, error=COOKIES_OFF)
         if not same_origin():
-            return first_run_page(400, code=code, error=_("Open the setup page again, then try again."))
+            return first_run_page(400, code=code, error="Open the setup page again, then try again.")
         wait = signin.throttle.wait(client())
         if wait:
-            return first_run_page(429, code=code, error=too_many_tries(wait))
+            return first_run_page(429, code=code, error=f"Too many tries. Wait {wait} seconds, then try again.")
         if signin.code_expired():
             fresh = auth.show_code(signin.new_code())
             app.logger.warning("The setup code expired. The new setup code is %s", fresh)
             print(f"New Art Frames setup code: {fresh}", flush=True)
-            return first_run_page(400, code="", error=_("That setup code expired. Art Frames made a new one. "
-                                                        "Find it in the log, then try again."))
+            return first_run_page(400, code="", error="That setup code expired. Art Frames made a new one. "
+                                                      "Find it in the log, then try again.")
         if not signin.check_code(code):
             signin.throttle.failed(client())
             app.logger.warning("A wrong setup code came from %s", client())
-            return first_run_page(400, code="", error=_("That setup code is not right. Copy it from the log again."))
+            return first_run_page(400, code="", error="That setup code is not right. Copy it from the log again.")
         try:
             signin.set_password(request.form.get("password", ""), request.form.get("repeat", ""), setup=True)
         except auth.PasswordError as error:
             return first_run_page(400, code=code, error=str(error))
         signin.throttle.passed(client())
         start_session()
-        flash(_("Your password is saved. This device stays signed in for %(days)s days after each visit.",
-                days=SESSION_DAYS), "success")
+        flash(f"Your password is saved. This device stays signed in for {SESSION_DAYS} days after each visit.",
+              "success")
         return redirect(url_for("dashboard", tv=None))
 
     @app.url_defaults
@@ -1260,8 +1169,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 # The tile image URL carries its SHA-256, so its content never changes.
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else "no-store",
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
-                "img-src 'self' https://images.metmuseum.org https://www.artic.edu https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
-                "https://upload.wikimedia.org https://thumb.wikimedia.org; "
+                "img-src 'self' https://images.metmuseum.org https://www.artic.edu https://openaccess-cdn.clevelandart.org; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
         )
@@ -1307,14 +1215,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "scheduler_ok": scheduler_alive(displays),
             # The number of problems on this TV's Health page, for the dot next to Health.
             "health_count": sidebar_count("Health", lambda: health_headline(checks_of(g.screen, None, None, installed))[1]),
-            "job_note": job.public() if finished else None,
+            "job_note": job if finished else None,
             "watch_job": job if job and not finished else None,
             "activity_count": jobs.active(),
             "cfg": cfg,
             "demo": demo,
             "csrf": session.get("csrf", ""),
             "panel_notes": panel_notes,
-            "providers": providers.PROVIDERS,
+            "providers": sources.PROVIDERS,
             "now": datetime.now(ZoneInfo(cfg.timezone)),
             # The first installed layout's manifest: the Now page links to its settings page.
             "layout_manifest": installed[0].manifest if installed else None,
@@ -1335,7 +1243,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.errorhandler(413)
     def too_large(error):
-        return error_page(error, message=_("Upload an image smaller than 25 MB."))
+        return error_page(error, message="Upload an image smaller than 25 MB.")
 
     def error_page(error, **words):
         """A styled error page. An unknown TV in the address leaves no TV for the sidebar: it shows the first TV.
@@ -1352,9 +1260,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     @app.errorhandler(404)
     def not_found(error):
         if error.description == UNKNOWN_TV:
-            return error_page(error, title=_("We can't find that TV"), message=_("It may have been removed."), action="home")
-        return error_page(error, title=_("We can't find that page"),
-                          message=_("It may have moved, or it was removed."), action="home")
+            return error_page(error, title="We can't find that TV", message="It may have been removed.", action="home")
+        return error_page(error, title="We can't find that page", message="It may have moved, or it was removed.",
+                          action="home")
 
     @app.errorhandler(400)
     def bad_request(error):
@@ -1365,16 +1273,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 url = request.url if request.method == "GET" else url_for(page) if page else url_for("dashboard", tv=None)
             except BuildError:
                 url = url_for("dashboard", tv=None)
-            return error_page(error, title=_("This page was open too long"), message=_("Reload it and try again."),
+            return error_page(error, title="This page was open too long", message="Reload it and try again.",
                               action="reload", reload_url=url)
         message = error.description if error.description and not error.description.startswith("The browser") else ""
-        return error_page(error, message=(message.rstrip(".") + ".") if message else _("Check the address and try again."))
+        return error_page(error, message=(message.rstrip(".") + ".") if message else "Check the address and try again.")
 
     def saved(fn, name):
         """Run a change and return its result text and category."""
         try:
             fn()
-            return lazy_gettext("Saved."), "success"
+            return "Saved.", "success"
         except ValidationError as error:
             messages = [
                 ".".join(map(str, item["loc"])) + ": " + item["msg"]
@@ -1382,20 +1290,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             ]
             return " · ".join(messages), "error"
         except Busy:
-            return lazy_gettext("Another update is running. Try again in a moment."), "info"
+            return "Another update is running. Try again in a moment.", "info"
         except CardError as error:
             return str(error), "error"
         except (ValueError, OSError) as error:
             app.logger.warning("%s failed: %s", name, failure(error))
-            return lazy_gettext("That action could not be completed. Check the image, source, or TV settings "
-                                "and try again."), "error"
+            return "That action could not be completed. Check the image, source, or TV settings and try again.", "error"
         except Exception as error:
             app.logger.warning("%s failed: %s", name, failure(error))
-            return lazy_gettext("That action could not be completed. Your existing library is unchanged."), "error"
+            return "That action could not be completed. Your existing library is unchanged.", "error"
 
     def operation(fn, destination="gallery"):
-        text, category = saved(fn, request.endpoint)
-        flash(str(text), category)
+        flash(*saved(fn, request.endpoint))
         return redirect(url_for(destination))
 
     def queue(label, key, run, endpoint="tv_overview", *, place="notice", anchor=None, values=None, **options):
@@ -1416,8 +1322,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return redirect(url_for(endpoint, **values))
         if not job.finished:
             # "queued" marks the note, so the page script removes it when the result arrives.
-            said = _("Queued: %(label)s", label=label) if added else _("Already queued: %(label)s", label=label)
-            flash(said, f"{place}:info queued" if place in PANELS else "info queued")
+            flash(("Queued: " if added else "Already queued: ") + label,
+                  f"{place}:info queued" if place in PANELS else "info queued")
         return redirect(url_for(endpoint, job=job.id, _anchor=anchor, **values))
 
     health_state = {"failed": ""}
@@ -1447,8 +1353,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if hold is None:
             return None
         shown = apps.find(hold.app, available)
-        return {"app": source_name(shown) if shown else hold.app,
-                "until": _("until you resume") if hold.until is None else _("until %(time)s", time=when(hold.until, now))}
+        return {"app": shown.name if shown else hold.app,
+                "until": "until you resume" if hold.until is None else "until " + when(hold.until, now)}
 
     def setup_keys(available):
         """{app id: the key of its first empty private setting}, for each layout that needs setup."""
@@ -1465,13 +1371,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         until = rotation.hold_until_next_change(plan, now)
         nearest = plan.next_change is not None and until == plan.next_change
         hours = int(rotation.MAX_HOLD.total_seconds() // 3600)
-        following = (_("Until %(time)s (next change)", time=when(until, now)) if nearest else
-                     ngettext("For %(num)s hour (until %(time)s)", "For %(num)s hours (until %(time)s)", hours,
-                              time=when(until, now)))
         return {"tv": screen.id, "apps": available,
                 # Layouts with an empty private setting cannot show anything yet: the menu links to their settings.
                 "setup": setup_keys(available),
-                "next": following}
+                "next": f"Until {when(until, now)} (next change)" if nearest
+                        else f"For {hours} hours (until {when(until, now)})"}
 
     def tile(screen_id, available=None):
         """One home-screen tile from stored state only. Never contacts the TV."""
@@ -1481,7 +1385,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         available = apps.usable(cfg) if available is None else available
         checked, upload = state("tv_status_at"), state("last_upload") or {}
         sent = upload.get("device") == cfg.tv.identity and (screen.configs.root / "tv-upload.jpg").exists()
-        badges = [_("No mats")] if cfg.mats == "never" else []
+        badges = ["No mats"] if cfg.mats == "never" else []
         # The badges of the layout this TV shows now; layouts that take turns show each badge once.
         for shown in screen.controller.plan(cfg, now, available).apps:
             values = site.display_settings(cfg, screen.library, shown) or {}
@@ -1525,18 +1429,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                         and any(row["used"] for row in usage) and app_state(item, usage)["tone"] == "setup"), None)
         tv = cfg.tv_name
         steps = [
-            {"label": _("Find %(tv)s on your network", tv=tv), "done": bool(cfg.tv.ip), "href": url_for("tv_setup")},
-            {"label": _("Pair %(name)s", name=tv), "done": setup_paired(cfg), "href": url_for("tv_setup")},
-            {"label": _("Set your timezone"), "done": shared.timezone != "UTC" or bool(library.state(TIMEZONE_OK)),
+            {"label": f"Find {tv} on your network", "done": bool(cfg.tv.ip), "href": url_for("tv_setup")},
+            {"label": f"Pair {tv}", "done": setup_paired(cfg), "href": url_for("tv_setup")},
+            {"label": "Set your timezone", "done": shared.timezone != "UTC" or bool(library.state(TIMEZONE_OK)),
              "href": url_for("household", _anchor="timezone"), "timezone": True},
         ]
         if usable:
-            steps.append({"label": _("Choose when layouts show on %(tv)s", tv=tv), "done": chose, "href": url_for("tv_plans")})
-            steps.append({"label": _("Finish setting up %(name)s", name=waiting.name) if waiting
-                          else _("Finish layout setup"),
+            steps.append({"label": f"Choose when layouts show on {tv}", "done": chose, "href": url_for("tv_plans")})
+            steps.append({"label": f"Finish setting up {waiting.name}" if waiting else "Finish layout setup",
                           "done": waiting is None,
                           "href": url_for("app_page", app_id=waiting.id) if waiting else url_for("apps_index")})
-        optional = [{"label": _("Turn %(tv)s on at a set time", tv=tv), "done": week.has_wake(),
+        optional = [{"label": f"Turn {tv} on at a set time", "done": week.has_wake(),
                      "href": url_for("tv_schedule", _anchor="wake-form")}]
         done = all(step["done"] for step in steps)
         finished = library.state(CHECKLIST_DONE_AT)
@@ -1563,8 +1466,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     @app.post("/home/checklist/dismiss")
     def dismiss_checklist():
         library.set_state(CHECKLIST_DISMISSED, True)
-        flash(_("The setup list is hidden. TV settings and Household settings have everything it linked to."),
-              "success")
+        flash("The setup list is hidden. TV settings and Household settings have everything it linked to.", "success")
         return redirect(url_for("dashboard"))
 
     @app.post("/home/checklist/timezone")
@@ -1577,15 +1479,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         try:
             displays.configs.mutate(lambda raw: raw.update(timezone=timezones.normalize(zone)))
         except (ValidationError, ValueError):
-            flash(_("Art Frames does not know that timezone. Choose it in Household settings."), "error")
+            flash("Art Frames does not know that timezone. Choose it in Household settings.", "error")
             return redirect(url_for("household", _anchor="timezone"))
-        flash(_("Timezone set to %(zone)s.", zone=timezones.normalize(zone)), "success")
+        flash(f"Timezone set to {timezones.normalize(zone)}.", "success")
         return redirect(url_for("dashboard"))
 
     def stamp(value):
         """A stored ISO time as "Nov 1, 7:05 AM" in this TV's timezone."""
         moment = rotation.stored_time(value)
-        return day_and_time(moment.astimezone(ZoneInfo(configs.load().timezone))) if moment else ""
+        return moment.astimezone(ZoneInfo(configs.load().timezone)).strftime("%b %-d, %-I:%M %p") if moment else ""
 
     def now_line(cfg, now, available, screen=None):
         """What the TV shows now and what comes next, for the Now, Schedule and Home pages."""
@@ -1599,19 +1501,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # A hold until resume has no end, so the plan for now stands in for it.
         after = screen.controller.plan(cfg, hold.until.astimezone(now.tzinfo), available) if hold is not None and hold.until else plan
         if hold is not None and hold.until is None:
-            following = _("When you resume the schedule")
+            following = "When you resume the schedule"
         elif hold is not None:
-            names = names_text(source_name(item) for item in after.apps) or _("The schedule")
-            following = _("%(names)s %(time)s (after the hold)", names=names, time=at(hold.until, now))
+            names = names_text(item.name for item in after.apps) or "The schedule"
+            following = f"{names} {at(hold.until, now)} (after the hold)"
         elif plan.next_change:
-            following = _("%(names)s %(time)s", names=names_text(source_name(item) for item in plan.next_apps),
-                          time=at(plan.next_change, now))
+            following = names_text(item.name for item in plan.next_apps) + " " + at(plan.next_change, now)
         else:
             following = ""
         return plan, status, {
             "text": schedule_text(plan), "rotate": plan.rotate, "apps": plan.apps,
             # The hold banner names the held layout; the Now line says what the schedule shows after it.
-            "held": _("%(schedule)s, after the hold.", schedule=schedule_text(after)) if hold else "",
+            "held": f"{schedule_text(after)}, after the hold." if hold else "",
             "showing": current.name if current and (plan.rotate or status.hold) else "",
             "missing": plan.missing, "fallback": plan.fallback,
             "next": following,
@@ -1640,13 +1541,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         current = apps.find(status.current_app, available) if status and status.current_app else None
         name = made_by.name if made_by else ""
         result = {"revision": upload.get("image_sha256", ""), "app": name, "sent_app": name,
-                  "sent": ago(sent_at, now), "state": "unconfirmed", "note": _("Not confirmed by the TV yet."),
+                  "sent": ago(sent_at, now), "state": "unconfirmed", "note": "Not confirmed by the TV yet.",
                   "tv_revision": "", "switched": "", "app_id": "", "app_revision": ""}
 
         def switched():
-            note = (_("The TV now shows %(app)s's stored picture.", app=current.name) if current
-                    else _("The TV now shows another layout's stored picture."))
-            result.update(state="switched", app=current.name if current else "", note=note)
+            result.update(state="switched", app=current.name if current else "",
+                          note=f"The TV now shows {current.name if current else 'another layout'}'s stored picture.")
             if current is None:
                 return
             # The swap time, from the confirmed selection that _swap records.
@@ -1663,27 +1563,27 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if artwork.get("content_id") in state("owned_images:" + device, []):
                 switched()
             else:
-                result.update(state="changed", note=_("The TV shows something else. Someone may have used the remote."),
+                result.update(state="changed", note="The TV shows something else. Someone may have used the remote.",
                               tv_revision=artwork.get("image_sha256", ""))
         elif made_by and current and current.id != made_by.id and status.rotate:
             # A rotation swap selects another layout's stored picture; the rotation record says which.
             switched()
         elif shown_at and shown_at >= sent_at:
             if shown.get("image_sha256") == upload.get("image_sha256"):
-                result.update(state="confirmed", note=_("Confirmed by the TV."))
+                result.update(state="confirmed", note="Confirmed by the TV.")
             else:
                 switched()
         return result
 
     # Why the schedule does not switch layouts now (Rotation.status "paused"), in plain words.
     PAUSED = {
-        "standby": lazy_gettext("Paused while the TV is in standby"),
-        "screen-off": lazy_gettext("Paused while the screen is off"),
-        "blanked": lazy_gettext("Paused while the screen is blank"),
-        "watching": lazy_gettext("Paused while someone watches TV"),
-        "unknown": lazy_gettext("Paused until the TV answers"),
-        "wake": lazy_gettext("Paused during the morning wake"),
-        "error": lazy_gettext("Paused after a failed update. See Health."),
+        "standby": "Paused while the TV is in standby",
+        "screen-off": "Paused while the screen is off",
+        "blanked": "Paused while the screen is blank",
+        "watching": "Paused while someone watches TV",
+        "unknown": "Paused until the TV answers",
+        "wake": "Paused during the morning wake",
+        "error": "Paused after a failed update. See Health.",
     }
 
     def room_dark(library):
@@ -1705,18 +1605,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         shown = apps.sources(cfg, available)  # the installed layouts and Artwork
         plan, status, line = now_line(cfg, now, shown, screen)
         if not plan.apps:
-            why = _("Custom website") if plan.custom_site else ""
+            why = "Custom website" if plan.custom_site else ""
         elif plan.key != "default":
             start, end = apps.stretch(cfg.app_schedule.week, now)
-            why = _("Schedule: %(times)s", times=span_label(hhmm(start), hhmm(end)) if start is not None else _("all day"))
+            why = "Schedule: " + (span_label(hhmm(start), hhmm(end)) if start is not None else "all day")
         else:
-            why = str(NO_BLOCK)
+            why = NO_BLOCK
         switch = None
         if plan.rotate and not status.hold:
             if status.paused and status.paused != "hold":
-                text = str(PAUSED.get(status.paused, ""))
+                text = PAUSED.get(status.paused, "")
                 if status.paused == "blanked" and sensor_blanked(screen.library):
-                    text = _("Paused: screen blank, room empty")
+                    text = "Paused: screen blank, room empty"
                 switch = {"paused": text}
             elif status.next_switch and (plan.next_change is None or status.next_switch < plan.next_change):
                 ids = [item.id for item in plan.apps]
@@ -1738,7 +1638,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "show": show_menu(screen, cfg, now, shown),
             "headline": headline, "problems": problems,
             "wake": wake_words(cfg.app_schedule.week, " · "),
-            "artwork": note, "artwork_hint": str(ARTWORK_HINTS.get(note, "")),
+            "artwork": note, "artwork_hint": ARTWORK_HINTS.get(note, ""),
         }
 
     @app.get("/tv/<tv>")
@@ -1842,13 +1742,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """The Look card, and what the sensor sets while sensor control is on. Stored state only."""
         sensor_on = cfg.sensor.enabled
         match = picture_looks.current(display, cfg.mats, sensor_on)
-        looks = [{"key": look.key, "name": str(look.name), "line": str(picture_looks.line(look, sensor_on)),
+        looks = [{"key": look.key, "name": look.name, "line": picture_looks.line(look, sensor_on),
                   "checked": match is look,
                   "usable": picture_looks.usable(look, sensor_on)} for look in picture_looks.LOOKS]
         lux = None
         if sensor_on:
             link = app.extensions["sensors"].link(g.screen.id)
-            lux, _reading = sensor_control.light_now(link, cfg.sensor, datetime.now().timestamp())
+            lux, _ = sensor_control.light_now(link, cfg.sensor, datetime.now().timestamp())
         return {"looks": looks, "look_match": match, "sensor_on": sensor_on, "sensor_lux": lux,
                 "sensor_hours_end": cfg.sensor.hours_end}
 
@@ -1863,7 +1763,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         def change(raw):
             if values["mats"] not in {"show", "never"}:
-                raise CardError(_("Choose one of the listed options."))
+                raise CardError("Choose one of the listed options.")
             raw["mats"] = values["mats"]
         return save_card(configs.mutate, picture_page, "mats", values, change, endpoint="tv_picture")
 
@@ -1880,29 +1780,25 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         look = picture_looks.BY_KEY.get(request.form.get("look", ""))
         cfg = configs.load()
         if look is None or not picture_looks.usable(look, cfg.sensor.enabled):
-            return display_note(_("Not done: choose one of the looks."), "info", "look")
+            return display_note("Not done: choose one of the looks.", "info", "look")
         screen_configs, screen_library = g.screen.configs, g.screen.library
 
         def stopped(error):
             """Why a later step stopped, in art_mode_note's words."""
             if isinstance(error, Busy):
-                return lazy_gettext("another TV update is running.")
+                return "another TV update is running."
             if isinstance(error, DisplayError):
                 if error.code == "out-of-range":
-                    return lazy_gettext("it takes a whole number from %(low)s to %(high)s.",
-                                        low=error.low, high=error.high)
-                return REFUSALS.get(error.code, lazy_gettext("it did not answer."))
+                    return f"it takes a whole number from {error.low} to {error.high}."
+                return REFUSALS.get(error.code, "it did not answer.")
             app.logger.warning("Apply look failed: %s", failure(error))
-            return lazy_gettext("it did not answer.")
-
-        def read_back(done):
-            return joined(*[picture_looks.shown(field, result.reported) for field, result in done], sep=", ")
+            return "it did not answer."
 
         def run(ctl):
             fresh = screen_configs.load()
             if not picture_looks.usable(look, fresh.sensor.enabled):
-                return lazy_gettext("Not done: sensor control is on now, so %(look)s does not apply. "
-                                    "Nothing changed.", look=look.name), "info", SKIPPED
+                return f"Not done: sensor control is on now, so {look.name} does not apply. Nothing changed.", \
+                    "info", SKIPPED
             steps = picture_looks.steps(look, analytics_web.display_record(screen_library, fresh),
                                         fresh.sensor.enabled)
             done = []
@@ -1921,23 +1817,20 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 if not done:
                     if isinstance(error, DisplayError) and error.code in {"not-art-mode", "asleep", "watching",
                                                                          "unknown"}:
-                        return (lazy_gettext("Turn the TV on in Art Mode, then apply again. Nothing changed."),
-                                "info", SKIPPED)
+                        return "Turn the TV on in Art Mode, then apply again. Nothing changed.", "info", SKIPPED
                     raise  # art_mode_note says why: nothing changed yet
-                return lazy_gettext("Partly applied %(look)s. Read back from the TV: %(said)s. Then the TV stopped: "
-                                    "%(reason)s The mats did not change.", look=look.name, said=read_back(done),
-                                    reason=stopped(error)), "info"
+                said = ", ".join(picture_looks.shown(field, result.reported) for field, result in done)
+                return (f"Partly applied {look.name}. Read back from the TV: {said}. Then the TV stopped: "
+                        f"{stopped(error)} The mats did not change."), "info"
             if look.mats is not None:
                 screen_configs.mutate(lambda raw: raw.update(mats=look.mats))
             if not done:
-                return lazy_gettext("Applied %(look)s. Mats saved.", look=look.name), "success"
-            if all(result.reported == result.requested for _field, result in done):
-                return lazy_gettext("Applied %(look)s. Read back from the TV: %(said)s.", look=look.name,
-                                    said=read_back(done)), "success"
-            return lazy_gettext("Applied %(look)s, but the TV reports other values: %(said)s.", look=look.name,
-                                said=read_back(done)), "info"
-        return art_job(lazy_gettext("Apply %(look)s", look=look.name), ("look", look.key), run,
-                       lambda result: result, "look")
+                return f"Applied {look.name}. Mats saved.", "success"
+            said = ", ".join(picture_looks.shown(field, result.reported) for field, result in done)
+            if all(result.reported == result.requested for _, result in done):
+                return f"Applied {look.name}. Read back from the TV: {said}.", "success"
+            return f"Applied {look.name}, but the TV reports other values: {said}.", "info"
+        return art_job(f"Apply {look.name}", ("look", look.key), run, lambda result: result, "look")
 
     @app.post("/screen/check-tv")
     def check_tv():
@@ -1951,25 +1844,24 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 result = "check-failed"
             return check_note(result)
         endpoint, values = back_page()
-        return queue(lazy_gettext("Check TV artwork"), ("check-tv",), run, endpoint, values=values, step_text="Reading the TV artwork")
+        return queue("Check TV artwork", ("check-tv",), run, endpoint, values=values, step_text="Reading the TV artwork")
 
     def check_note(result):
         messages = {
-            "checked": lazy_gettext("TV artwork checked."),
-            "check-failed": lazy_gettext("The TV could not provide its artwork. Art Frames keeps the last "
-                                         "successful check."),
-            "unpaired": lazy_gettext("Pair this TV in TV settings first."),
-            "unknown": lazy_gettext("The TV could not be reached. Art Frames keeps the last successful check."),
-            "asleep": lazy_gettext("The TV is asleep. Art Frames keeps the last successful check."),
-            "watching": lazy_gettext("A TV programme is playing. Switch to Art Mode to check its artwork."),
-            "busy": lazy_gettext("Another TV update is running. Try checking again when it finishes."),
+            "checked": "TV artwork checked.",
+            "check-failed": "The TV could not provide its artwork. Art Frames keeps the last successful check.",
+            "unpaired": "Pair this TV in TV settings first.",
+            "unknown": "The TV could not be reached. Art Frames keeps the last successful check.",
+            "asleep": "The TV is asleep. Art Frames keeps the last successful check.",
+            "watching": "A TV programme is playing. Switch to Art Mode to check its artwork.",
+            "busy": "Another TV update is running. Try checking again when it finishes.",
         }
-        return (messages.get(result, lazy_gettext("The TV artwork could not be checked.")),
-                "success" if result == "checked" else "info", SKIPPED if result in NOTHING_DONE else {})
+        return (messages.get(result, "The TV artwork could not be checked."), "success" if result == "checked" else "info",
+                SKIPPED if result in NOTHING_DONE else {})
 
     def display_note(text, category, place="display"):
         """Results show inside their panel, next to the controls (see display.html and _art_mode_options.html)."""
-        flash(str(text), f"{place}:{category}")
+        flash(text, f"{place}:{category}")
         return redirect(url_for("tv_picture", _anchor=PANELS[place]))
 
     def art_job(label, key, action, describe, place="display"):
@@ -1987,16 +1879,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         try:
             return describe(fn())
         except Busy:
-            return (lazy_gettext("Not done: another TV update is running. Try again when it finishes."),
-                    "info", SKIPPED)
+            return "Not done: another TV update is running. Try again when it finishes.", "info", SKIPPED
         except DisplayError as error:
             if error.code in FAILURES:
                 return FAILURES[error.code], "error"
             if error.code == "out-of-range":
-                return lazy_gettext("Not done: choose a whole number from %(low)s to %(high)s.", low=error.low,
-                                    high=error.high), "info", SKIPPED
+                return f"Not done: choose a whole number from {error.low} to {error.high}.", "info", SKIPPED
             if error.code in REFUSALS:
-                return lazy_gettext("Not done: %(reason)s", reason=REFUSALS[error.code]), "info", SKIPPED
+                return "Not done: " + REFUSALS[error.code], "info", SKIPPED
             return NO_ANSWER, "error"
         except Exception as error:
             app.logger.warning("%s failed: %s", name, failure(error))
@@ -2010,46 +1900,32 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def describe(result):
             requested, reported = result.requested, result.reported
             if reported is None or reported == "unknown":
-                return (lazy_gettext("Not done: the TV did not report its %(setting)s setting afterward.",
-                                     setting=name), "info", SKIPPED)
-            value = shown(reported)
+                return f"Not done: the TV did not report its {name} setting afterward.", "info", SKIPPED
             if reported == requested:
                 if not result.acknowledged:
-                    return lazy_gettext("Done. The TV did not reply, but it now reports %(value)s.",
-                                        value=value), "success"
-                return lazy_gettext("Done. %(setting)s is now %(value)s.",
-                                    setting=LazyString(lambda: first_upper(str(name))), value=value), "success"
+                    return f"Done. The TV did not reply, but it now reports {shown(reported)}.", "success"
+                return f"Done. {name[0].upper() + name[1:]} is now {shown(reported)}.", "success"
             if not result.acknowledged:
-                return lazy_gettext("Not done: the TV did not confirm the request. It reports %(value)s.",
-                                    value=value), "info", SKIPPED
-            return lazy_gettext("Not done: the TV accepted the request but still reports %(value)s.",
-                                value=value), "info", SKIPPED
+                return f"Not done: the TV did not confirm the request. It reports {shown(reported)}.", "info", SKIPPED
+            return f"Not done: the TV accepted the request but still reports {shown(reported)}.", "info", SKIPPED
         return describe
 
-    def minutes_text(value):
-        """ "15 minutes", for a number of minutes as text."""
-        return LazyString(lambda: ngettext("%(num)s minute", "%(num)s minutes", int(value)))
-
     def sleep_word(value):
-        return lazy_pgettext("switch", "Off") if value == "off" else minutes_text(value)
-
-    def on_off(value):
-        return {"on": lazy_pgettext("switch", "On"), "off": lazy_pgettext("switch", "Off")}.get(
-            value, str(value).capitalize())
+        return "Off" if value == "off" else f"{value} minutes"
 
     @app.post("/screen/display/refresh")
     def refresh_display():
         """Read the Art Mode settings. Both panels use this; "place" picks where the result shows."""
         place = request.form.get("place", "display")
         place = place if place in PANELS else "display"
-        return art_job(lazy_gettext("Read Art Mode settings"), ("display-settings",), lambda ctl: ctl.display_settings(),
-                       lambda _result: (lazy_gettext("Done. The TV reported its Art Mode settings."), "success"), place)
+        return art_job("Read Art Mode settings", ("display-settings",), lambda ctl: ctl.display_settings(),
+                       lambda _: ("Done. The TV reported its Art Mode settings.", "success"), place)
 
     @app.post("/screen/display/brightness")
     def set_brightness():
         raw = request.form.get("brightness", "").strip()
         if not re.fullmatch(r"-?[0-9]{1,4}", raw):
-            return display_note(_("Not done: enter brightness as a whole number."), "info")
+            return display_note("Not done: enter brightness as a whole number.", "info")
         value = int(raw)
         screen_library = g.screen.library
 
@@ -2059,17 +1935,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             reported = sensor_control.as_level(result.reported)
             sensor_control.accept_level(screen_library, value if reported is None else reported)
             return result
-        return art_job(lazy_gettext("Set brightness to %(value)s", value=value), ("brightness", value), run,
-                       readback(lazy_gettext("brightness")))
+        return art_job(f"Set brightness to {value}", ("brightness", value), run, readback("brightness"))
 
     @app.post("/screen/display/light-sensor")
     def set_light_sensor():
         choice = request.form.get("sensor", "")
         if choice not in {"on", "off"}:
-            return display_note(_("Not done: choose On or Off."), "info", "options")
-        label = lazy_gettext("Turn the light sensor on") if choice == "on" else lazy_gettext("Turn the light sensor off")
-        return art_job(label, ("light-sensor", choice), lambda ctl: ctl.set_light_sensor(choice == "on"),
-                       readback(lazy_gettext("light sensor"), on_off), "options")
+            return display_note("Not done: choose On or Off.", "info", "options")
+        return art_job(f"Turn the light sensor {choice}", ("light-sensor", choice), lambda ctl: ctl.set_light_sensor(choice == "on"),
+                       readback("light sensor", str.capitalize), "options")
 
     # Art Mode options (_art_mode_options.html). Each change is a queued job that runs only in
     # Art Mode, reads the setting back and reports "Done" or "Not done: <reason>".
@@ -2078,11 +1952,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def set_sleep_after():
         choice = request.form.get("motion_timer", "")
         if choice not in MOTION_TIMER_CHOICES:
-            return display_note(_("Not done: choose one of the listed times."), "info", "options")
-        label = lazy_gettext("Turn Sleep After off") if choice == "off" else LazyString(
-            lambda: ngettext("Set Sleep After to %(num)s minute", "Set Sleep After to %(num)s minutes", int(choice)))
+            return display_note("Not done: choose one of the listed times.", "info", "options")
+        label = "Turn Sleep After off" if choice == "off" else f"Set Sleep After to {choice} minutes"
         return art_job(label, ("motion-timer", choice), lambda ctl: ctl.set_option("motion_timer", choice),
-                       readback(lazy_gettext("Sleep After"), sleep_word), "options")
+                       readback("Sleep After", sleep_word), "options")
 
     def whole(name):
         raw = request.form.get(name, "").strip()
@@ -2092,139 +1965,116 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def set_motion_sensitivity():
         value = whole("motion_sensitivity")
         if value is None:
-            return display_note(_("Not done: enter motion sensitivity as a whole number."), "info", "options")
-        return art_job(lazy_gettext("Set motion sensitivity to %(value)s", value=value), ("motion-sensitivity", value),
-                       lambda ctl: ctl.set_option("motion_sensitivity", value),
-                       readback(lazy_gettext("motion sensitivity")), "options")
+            return display_note("Not done: enter motion sensitivity as a whole number.", "info", "options")
+        return art_job(f"Set motion sensitivity to {value}", ("motion-sensitivity", value),
+                       lambda ctl: ctl.set_option("motion_sensitivity", value), readback("motion sensitivity"), "options")
 
     @app.post("/screen/display/color-temperature")
     def set_color_temperature():
         value = whole("color_temperature")
         if value is None:
-            return display_note(_("Not done: enter color temperature as a whole number."), "info", "options")
-        return art_job(lazy_gettext("Set color temperature to %(value)s", value=value), ("color-temperature", value),
-                       lambda ctl: ctl.set_option("color_temperature", value),
-                       readback(lazy_gettext("color temperature")), "options")
+            return display_note("Not done: enter color temperature as a whole number.", "info", "options")
+        return art_job(f"Set color temperature to {value}", ("color-temperature", value),
+                       lambda ctl: ctl.set_option("color_temperature", value), readback("color temperature"), "options")
 
     def word(value):
         """Fixed display words for the probe's known values."""
-        return {"on": lazy_pgettext("switch", "On"), "off": lazy_pgettext("switch", "Off"),
-                "standby": lazy_gettext("Standby")}.get(value, lazy_gettext("Not reported"))
+        return {"on": "On", "off": "Off", "standby": "Standby"}.get(value, "Not reported")
 
     def screen_off_message(probe):
         if not probe["answers"]:
-            return lazy_gettext("Power-off key sent. The TV no longer answers on the network."), "success"
-        return (lazy_gettext("Power-off key sent. The TV still answers. Power: %(power)s. Art Mode: %(art_mode)s.",
-                             power=word(probe["power"]), art_mode=word(probe["art_mode"])), "success")
+            return "Power-off key sent. The TV no longer answers on the network.", "success"
+        return (f"Power-off key sent. The TV still answers. Power: {word(probe['power'])}. "
+                f"Art Mode: {word(probe['art_mode'])}.", "success")
 
     def screen_check_message(probe):
         if not probe["answers"]:
-            text = lazy_gettext("The TV does not answer on the network.")
+            text = "The TV does not answer on the network."
         else:
-            text = lazy_gettext("The TV answers on the network. Power: %(power)s. Art Mode: %(art_mode)s.",
-                                power=word(probe["power"]), art_mode=word(probe["art_mode"]))
-        if (since := probe.get("since_off")) is not None:
-            text = joined(text, LazyString(lambda: ngettext("%(num)s second since the power-off key.",
-                                                           "%(num)s seconds since the power-off key.", since)))
+            text = f"The TV answers on the network. Power: {word(probe['power'])}. Art Mode: {word(probe['art_mode'])}."
+        if probe.get("since_off") is not None:
+            text += f" {probe['since_off']} seconds since the power-off key."
         return text, "info"
 
     def screen_on_message(result):
-        method = (lazy_pgettext("screen on method", "power key") if result.method == "power key"
-                  else lazy_pgettext("screen on method", "wake signal"))
-        seconds = result.seconds
+        method, seconds = result.method, result.seconds
         if result.result == "confirmed":
-            return LazyString(lambda: ngettext("The TV came back in %(num)s second using the %(method)s.",
-                                               "The TV came back in %(num)s seconds using the %(method)s.",
-                                               seconds, method=method)), "success"
+            return f"The TV came back in {seconds} seconds using the {method}.", "success"
         if result.result == "tv-mode":
-            return LazyString(lambda: ngettext(
-                "The TV came on in TV mode, not Art Mode, after %(num)s second using the %(method)s.",
-                "The TV came on in TV mode, not Art Mode, after %(num)s seconds using the %(method)s.",
-                seconds, method=method)), "info"
+            return f"The TV came on in TV mode, not Art Mode, after {seconds} seconds using the {method}.", "info"
         if result.result == "watching":
-            return lazy_gettext("A TV programme is playing, so the wake signal was not sent."), "info", SKIPPED
-        return LazyString(lambda: ngettext("Art Mode was not confirmed after %(num)s second using the %(method)s.",
-                                           "Art Mode was not confirmed after %(num)s seconds using the %(method)s.",
-                                           seconds, method=method)), "info"
+            return "A TV programme is playing, so the wake signal was not sent.", "info", SKIPPED
+        return f"Art Mode was not confirmed after {seconds} seconds using the {method}.", "info"
 
     def standby_load_message(result):
         """Plain sentences for the standby test: the art channel, the upload, the selection and the power state."""
-        seconds = round(result["seconds"])
-        text = [LazyString(lambda: ngettext("Test done in %(num)s second.", "Test done in %(num)s seconds.", seconds))]
+        text = [f"Test done in {result['seconds']:.0f} seconds."]
         if not result["answered"]:
-            text.append(lazy_gettext("The art channel did not answer, so nothing was uploaded."))
+            text.append("The art channel did not answer, so nothing was uploaded.")
         elif not result["uploaded"]:
-            text.append(lazy_gettext("The art channel answered, but the upload failed."))
+            text.append("The art channel answered, but the upload failed.")
         else:
-            text.append(lazy_gettext("The art channel answered and the upload worked."))
+            text.append("The art channel answered and the upload worked.")
             text.append({
-                "sent": lazy_gettext("The TV accepted the image as the next one to show."),
-                "no-reply": lazy_gettext("The TV did not confirm that it selected the image."),
-                "skipped": lazy_gettext("The TV left standby during the upload, so the image was not selected."),
+                "sent": "The TV accepted the image as the next one to show.",
+                "no-reply": "The TV did not confirm that it selected the image.",
+                "skipped": "The TV left standby during the upload, so the image was not selected.",
             }.get(result["selected"], ""))
         if result["stayed"] is True:
-            text.append(lazy_gettext("The TV stayed in standby."))
+            text.append("The TV stayed in standby.")
         elif result["stayed"] is False:
-            text.append(lazy_gettext("The TV did not stay in standby. Power: %(power)s.",
-                                     power=word(result["power_after"])))
+            text.append(f"The TV did not stay in standby. Power: {word(result['power_after'])}.")
         else:
-            text.append(lazy_gettext("The TV did not report its power afterward."))
+            text.append("The TV did not report its power afterward.")
         worked = result["answered"] and result["uploaded"] and result["selected"] == "sent" and result["stayed"] is True
-        return joined(*text), "success" if worked else "info"
+        return " ".join(part for part in text if part), "success" if worked else "info"
 
     @app.post("/screen/display/screen-off")
     def screen_off():
-        return art_job(lazy_gettext("Try the power-off key"), ("screen-off",), lambda ctl: ctl.screen_off(), screen_off_message, "power")
+        return art_job("Try the power-off key", ("screen-off",), lambda ctl: ctl.screen_off(), screen_off_message, "power")
 
     @app.post("/screen/display/check-screen")
     def check_screen():
-        return art_job(lazy_gettext("Read TV power"), ("check-screen",), lambda ctl: ctl.check_screen(), screen_check_message, "power")
+        return art_job("Read TV power", ("check-screen",), lambda ctl: ctl.check_screen(), screen_check_message, "power")
 
     @app.post("/screen/display/screen-on")
     def screen_on():
-        return art_job(lazy_gettext("Turn screen on"), ("screen-on",), lambda ctl: ctl.screen_on(), screen_on_message, "power")
+        return art_job("Turn screen on", ("screen-on",), lambda ctl: ctl.screen_on(), screen_on_message, "power")
 
     def blank_message(result):
         saved = (result.get("saved") or {}).get("brightness")
         readback = result["readback"]
         if not result["shown"]:
-            return lazy_gettext("The TV did not confirm the black image, so the brightness was not changed. "
-                                "Saved image and brightness %(saved)s. Use Undo blank to show them again.",
-                                saved=saved), "info"
+            return (f"The TV did not confirm the black image, so the brightness was not changed. "
+                    f"Saved image and brightness {saved}. Use Undo blank to show them again."), "info"
         if readback.reported != readback.requested:
-            return lazy_gettext("Black image shown, but the TV reports brightness %(reported)s, not %(requested)s. "
-                                "Saved image and brightness %(saved)s.", reported=word_or_number(readback.reported),
-                                requested=readback.requested, saved=saved), "info"
-        return lazy_gettext("Screen blanked: black image at brightness %(reported)s. "
-                            "Saved image and brightness %(saved)s.", reported=readback.reported,
-                            saved=saved), "success"
+            return (f"Black image shown, but the TV reports brightness {word_or_number(readback.reported)}, "
+                    f"not {readback.requested}. Saved image and brightness {saved}."), "info"
+        return f"Screen blanked: black image at brightness {readback.reported}. Saved image and brightness {saved}.", "success"
 
     def undo_blank_message(result):
         readback, brightness = result["readback"], result["brightness"]
         if readback.reported != readback.requested:
-            text = [lazy_gettext("Blank undone, but the TV reports brightness %(reported)s, not %(brightness)s.",
-                                 reported=word_or_number(readback.reported), brightness=brightness)]
+            text = f"Blank undone, but the TV reports brightness {word_or_number(readback.reported)}, not {brightness}."
             category = "info"
         elif result["restored"]:
-            text = [lazy_gettext("Blank undone: image and brightness %(brightness)s restored.", brightness=brightness)]
-            category = "success"
+            text, category = f"Blank undone: image and brightness {brightness} restored.", "success"
         else:
-            text = [lazy_gettext("Blank undone: brightness %(brightness)s restored.", brightness=brightness)]
-            category = "success"
+            text, category = f"Blank undone: brightness {brightness} restored.", "success"
         if result["restored"] is False:
-            text.append(lazy_gettext("The TV did not show the saved image. The next update sends the current image."))
+            text += " The TV did not show the saved image. The next update sends the current image."
         elif result["restored"] is None:
-            text.append(lazy_gettext("No image was saved. The next update sends the current image."))
+            text += " No image was saved. The next update sends the current image."
         if result.get("dark"):
-            text.append(lazy_gettext("The room is dark, so sensor control blanks the screen again."))
-        return joined(*text), category
+            text += " The room is dark, so sensor control blanks the screen again."
+        return text, category
 
     def word_or_number(value):
-        return value if isinstance(value, int) else lazy_gettext("nothing")
+        return value if isinstance(value, int) else "nothing"
 
     @app.post("/screen/display/blank")
     def soft_blank():
-        return art_job(lazy_gettext("Blank the screen"), ("blank",), accepted(lambda ctl: ctl.soft_blank()), blank_message, "blank")
+        return art_job("Blank the screen", ("blank",), accepted(lambda ctl: ctl.soft_blank()), blank_message, "blank")
 
     @app.post("/screen/display/undo-blank")
     def undo_blank():
@@ -2236,7 +2086,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 state = sensor_control.merge(ctl.library, sensor_control.CONTROL, blanked=False, empty_again=True)
                 result = {**result, "dark": bool(state.get("dark"))}
             return result
-        return art_job(lazy_gettext("Undo blank"), ("undo-blank",), accepted(undo), undo_blank_message, "blank")
+        return art_job("Undo blank", ("undo-blank",), accepted(undo), undo_blank_message, "blank")
 
     def accepted(action):
         """Sensor control takes the blank's brightness as its own, like Set brightness, so it starts no pause."""
@@ -2253,7 +2103,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.post("/screen/display/standby-load")
     def standby_load():
-        return art_job(lazy_gettext("Load the next image in standby (test)"), ("standby-load",), lambda ctl: ctl.standby_load(),
+        return art_job("Load the next image in standby (test)", ("standby-load",), lambda ctl: ctl.standby_load(),
                        standby_load_message, "standby")
 
     @app.get("/screen/tv-artwork.jpg")
@@ -2328,7 +2178,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         chosen = apps.find(app_id, apps.sources(configs.load())) if app_id else None
         missing = missing_secrets(chosen, root) if chosen else []
         if missing:
-            text = _("Add the %(setting)s to make a preview.", setting=setting_words(missing[0].label))
+            text = f"Add the {setting_words(missing[0].label)} to make a preview."
             if request.accept_mimetypes.best == "application/json":
                 return {"status": "failed", "message": text}, 409
             flash(text, "error")
@@ -2338,21 +2188,20 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             try:
                 image = render(app_id=app_id, test=test)
             except WebsitePending:
-                return (lazy_gettext("Your website is preparing data. Try again in a moment."), "info",
-                        {"pending": True, **SKIPPED})
+                return "Your website is preparing data. Try again in a moment.", "info", {"pending": True, **SKIPPED}
             except Busy:
-                return lazy_gettext("Another update is running. Try again in a moment."), "info", SKIPPED
+                return "Another update is running. Try again in a moment.", "info", SKIPPED
             except Exception as error:
                 app.logger.warning("Website preview failed: %s", failure(error))
-                return lazy_gettext("The preview could not be made. Check the layout and try again."), "error"
-            return lazy_gettext("Preview updated."), "success", {"revision": hashlib.sha256(image).hexdigest()}
-        label, key = lazy_gettext("Make a preview"), ("preview", app_id, test)
+                return "The preview could not be made. Check the layout and try again.", "error"
+            return "Preview updated.", "success", {"revision": hashlib.sha256(image).hexdigest()}
+        label, key = "Make a preview", ("preview", app_id, test)
         if chosen:
-            label = lazy_gettext("Make a %(app)s preview", app=chosen.name)
+            label = f"Make a {chosen.name} preview"
         if request.accept_mimetypes.best == "application/json":
             screen = g.screen
             try:
-                job, _added = jobs.submit(Job(screen.id, screen.configs.load().tv_name, label, (screen.id, *key), run=run,
+                job, _ = jobs.submit(Job(screen.id, screen.configs.load().tv_name, label, (screen.id, *key), run=run,
                                          controller=screen.controller, step_text="Making the preview"))
             except QueueFull as error:
                 return {"status": "failed", "message": str(error)}, 429
@@ -2363,12 +2212,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if "revision" in job.extra:
                 revision = job.extra["revision"]
                 return {"status": "ready", "image": url_for("screen_image", v=revision), "revision": revision}
-            return {"status": "failed", "message": str(job.message)}, 409 if job.category == "info" else 500
+            return {"status": "failed", "message": job.message}, 409 if job.category == "info" else 500
         if request.form.get("back"):
             # Health's "Test <app>" returns to Health; the result shows there when the job ends.
             endpoint, values = back_page()
-            return queue(lazy_gettext("Test %(name)s", name=chosen.name) if chosen else label, key, run, endpoint,
-                         values=values, step_text=lazy_gettext("Testing the layout"))
+            return queue(f"Test {chosen.name}" if chosen else label, key, run, endpoint,
+                         values=values, step_text="Testing the layout")
         # Without JavaScript, the page opens again with the Preview first dialog open.
         return queue(label, key, run, values={"preview": "1"}, step_text="Making the preview")
 
@@ -2468,22 +2317,20 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         has_more = False
         unavailable = ""
         if source not in cfg.art.sources:
-            abort(400, _("That museum is not enabled"))
+            abort(400, "That museum is not enabled")
         if query:
             try:
-                found = providers.search(source, query, page, artist=artist)
+                found = sources.search(source, query, page, artist=artist)
                 results, has_more = found.items, found.has_more
-            except providers.nga.IndexNotReady:
-                unavailable = "The list of works is still downloading. Try again in a few minutes."
             except FetchError as error:
                 unavailable = (
-                    _("This museum is blocking automated access right now.")
+                    "This museum is blocking automated access right now."
                     if error.status == 403
-                    else _("This museum could not be reached right now.")
+                    else "This museum could not be reached right now."
                 )
             except Exception as error:
                 app.logger.warning("Museum search failed: %s", failure(error))
-                unavailable = _("This museum could not be reached right now.")
+                unavailable = "This museum could not be reached right now."
         return render_template(
             "discover.html",
             results=results,
@@ -2492,8 +2339,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             page=page,
             artist=artist,
             unavailable=unavailable,
-            collection_url=providers.COLLECTIONS[source],
-            more_collections=any(key not in cfg.art.sources for key in providers.PROVIDERS),
+            collection_url=sources.COLLECTIONS[source],
+            more_collections=any(key not in cfg.art.sources for key in sources.PROVIDERS),
             has_more=has_more,
         )
 
@@ -2503,7 +2350,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             source = request.form.get("source")
             if source not in configs.load().art.sources:
                 raise ValueError("Museum is not enabled")
-            providers.import_artwork(library, source, request.form.get("source_id", ""))
+            sources.import_artwork(library, source, request.form.get("source_id", ""))
 
         return operation(run)
 
@@ -2699,8 +2546,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         available = apps.installed()
         app_id = request.args.get("app") or (available[0].id if available else "")
         chosen = settings_app(app_id, available)
-        text, category = saved(lambda: chosen.store(root).update(request.form), request.endpoint)
-        flash(str(text), category)
+        flash(*saved(lambda: chosen.store(root).update(request.form), request.endpoint))
         return redirect(url_for("app_page", app_id=chosen.id))
 
     @app.post("/site/tv-settings")
@@ -2740,57 +2586,44 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             result = fn()
         except WakeError as error:
             messages = {
-                "unpaired": lazy_gettext("Pair this TV in TV settings before waking it."),
-                "missing-mac": lazy_gettext("Add this TV’s MAC address in TV settings to use the wake signal."),
-                "network": lazy_gettext("The server could not send the network wake packet. Check its network "
-                                        "connection."),
-                "state-unknown": lazy_gettext("Wake packets were sent, but the TV still has not confirmed its viewing "
-                                              "state. Check IP Remote and Power On with Mobile on the TV, then "
-                                              "try again."),
-                "not-confirmed": lazy_gettext("Wake packets were sent, but the TV did not enter Art Mode. Check "
-                                              "Power On with Mobile and the TV’s MAC address in TV settings."),
+                "unpaired": "Pair this TV in TV settings before waking it.",
+                "missing-mac": "Add this TV’s MAC address in TV settings to use the wake signal.",
+                "network": "The server could not send the network wake packet. Check its network connection.",
+                "state-unknown": "Wake packets were sent, but the TV still has not confirmed its viewing state. Check IP Remote and Power On with Mobile on the TV, then try again.",
+                "not-confirmed": "Wake packets were sent, but the TV did not enter Art Mode. Check Power On with Mobile and the TV’s MAC address in TV settings.",
             }
-            return messages.get(str(error), lazy_gettext("The wake request could not be confirmed. Check the TV’s "
-                                                         "network settings.")), "error"
+            return messages.get(str(error), "The wake request could not be confirmed. Check the TV’s network settings."), "error"
         except WebsitePending:
-            return lazy_gettext("Your website is preparing data. The scheduled update will retry "
-                                "automatically."), "info"
+            return "Your website is preparing data. The scheduled update will retry automatically.", "info"
         except Exception as error:
             app.logger.warning("%s failed: %s", name, failure(error))
-            return lazy_gettext("The TV update failed. Check that the TV is reachable and in Art Mode."), "error"
+            return "The TV update failed. Check that the TV is reachable and in Art Mode.", "error"
         return delivery_text(result, library)
 
     def delivery_text(result, library=None):
         if result == "room-empty" or result == "blanked" and sensor_blanked(library):
             # Sensor control's blank, not a test: no Undo blank hint.
             if room_dark(library):
-                return lazy_gettext("The room is dark, so the screen stays blank. It comes back when the light is on "
-                                    "and someone is there."), "info", SKIPPED
-            return lazy_gettext("The room is empty, so the screen is blank. Art Frames did not send the "
-                                "image."), "info", SKIPPED
+                return ("The room is dark, so the screen stays blank. It comes back when the light is on and someone "
+                        "is there."), "info", SKIPPED
+            return "The room is empty, so the screen is blank. Art Frames did not send the image.", "info", SKIPPED
         messages = {
-                "published": lazy_gettext("The TV confirmed this artwork is selected."),
+                "published": "The TV confirmed this artwork is selected.",
                 # A forced update or a preview send skips bytes the TV confirms it already shows.
-                "same-image": lazy_gettext("The TV already shows this exact image, so Art Frames did not upload "
-                                           "it again."),
-                "selected": lazy_gettext("The TV now shows the layout's stored image. Nothing new was made or "
-                                         "uploaded."),
-                "unconfirmed": lazy_gettext("The image was uploaded, but the TV did not confirm switching to it. "
-                                            "Check TV to see its reported artwork."),
-                "unpaired": lazy_gettext("Pair your TV in TV settings before sending an image."),
-                "unknown": lazy_gettext("Could not confirm the TV’s viewing state. No image was sent. If the screen "
-                                        "is asleep, use Wake TV, then show the preview again."),
-                "watching": lazy_gettext("A TV programme is playing. Switch to Art Mode before sending an image."),
-                "asleep": lazy_gettext("The TV is asleep. Use Wake TV, then show the preview again."),
-                "blanked": lazy_gettext("The screen is blanked for a test. Use Undo blank in Picture, Tests. "
-                                        "No image was sent."),
-                "busy": lazy_gettext("Another update is running. Try again when it finishes."),
-                "changed": lazy_gettext("The TV left Art Mode during the update. Its current viewing was preserved."),
-                "no-preview": lazy_gettext("Make a preview first. Nothing was sent."),
-                "preview-changed": lazy_gettext("The preview changed. Reload this page, then show it again."),
+                "same-image": "The TV already shows this exact image, so Art Frames did not upload it again.",
+                "selected": "The TV now shows the layout's stored image. Nothing new was made or uploaded.",
+                "unconfirmed": "The image was uploaded, but the TV did not confirm switching to it. Check TV to see its reported artwork.",
+                "unpaired": "Pair your TV in TV settings before sending an image.",
+                "unknown": "Could not confirm the TV’s viewing state. No image was sent. If the screen is asleep, use Wake TV, then show the preview again.",
+                "watching": "A TV programme is playing. Switch to Art Mode before sending an image.",
+                "asleep": "The TV is asleep. Use Wake TV, then show the preview again.",
+                "blanked": "The screen is blanked for a test. Use Undo blank in Picture, Tests. No image was sent.",
+                "busy": "Another update is running. Try again when it finishes.",
+                "changed": "The TV left Art Mode during the update. Its current viewing was preserved.",
+                "no-preview": "Make a preview first. Nothing was sent.",
+                "preview-changed": "The preview changed. Reload this page, then show it again.",
             }
-        return (messages.get(result, lazy_gettext("The TV did not confirm an update.")),
-                "success" if result in {"published", "same-image", "selected"} else "info",
+        return (messages.get(result, "The TV did not confirm an update."), "success" if result in {"published", "same-image", "selected"} else "info",
                 SKIPPED if result in NOTHING_DONE or result in UNCONFIRMED else {})
 
     def display_operation(label, key, action, endpoint="tv_overview", **options):
@@ -2800,20 +2633,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def pass_note(kind, result, ctl, failed):
         """A scheduler pass in the activity record: only a wake, a delivery or a new failure."""
         if failed:
-            stored = ERRORS.get((ctl._reported or ("status",))[0], ERRORS["status"])
-            return joined(shown_error(stored), ".", sep=""), "error"
+            return ERRORS.get((ctl._reported or ("status",))[0], ERRORS["status"]) + ".", "error"
         if kind == "wake" and result == "woke":
             text = ctl.library.state("wake_result") or "Wake was attempted"
-            said = joined(shown_wake(text), ".", sep="")
             if text.startswith("Wake confirmed"):
-                return said, "success"
+                return text + ".", "success"
             # The TV reached Art Mode late: done. Attempted but not confirmed, or skipped: not done.
-            return said, "info", {} if text.startswith("Wake not confirmed") else SKIPPED
+            return text + ".", "info", {} if text.startswith("Wake not confirmed") else SKIPPED
         if kind == "update" and result in {"published", "unconfirmed", "selected"}:
             text, *rest = delivery_text(result)
             # With several layouts installed, say which layout rendered (swaps are only counted; see swap_if_due).
             if ctl.last_app and len(apps.installed()) > 1:
-                text = joined(f"{ctl.last_app}:", text)
+                text = f"{ctl.last_app}: {text}"
             return text, *rest
         return None
     jobs.describe = pass_note
@@ -2821,7 +2652,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     @app.post("/refresh")
     def refresh():
         endpoint, values = back_page()
-        return display_operation(lazy_gettext("Update the TV now"), ("refresh",), lambda ctl: ctl.tick(force=True), staged=True,
+        return display_operation("Update the TV now", ("refresh",), lambda ctl: ctl.tick(force=True), staged=True,
                                  endpoint=endpoint, values=values)
 
     @app.post("/screen/send-preview")
@@ -2830,7 +2661,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         previewed = apps.find(g.screen.controller.preview_app(revision) or "")
         if previewed and (refused := needs_setup(previewed)):
             return refused
-        return display_operation(lazy_gettext("Show preview now"), ("send-preview", revision), lambda ctl: ctl.send_preview(revision), staged=True)
+        return display_operation("Show preview now", ("send-preview", revision), lambda ctl: ctl.send_preview(revision), staged=True)
 
     @app.post("/screen/show-app")
     def show_app():
@@ -2844,14 +2675,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         chosen = apps.find(request.form.get("app", ""), apps.sources(cfg))
         endpoint, values = back_page()
         if chosen is None:
-            flash(_("Choose an installed layout."), "error")
+            flash("Choose an installed layout.", "error")
             return redirect(url_for(endpoint, **values))
         if refused := needs_setup(chosen):
             return refused
         hold = request.form.get("hold", "next-change")
         until = {"hour": now + timedelta(hours=1), "resumed": None}.get(
             hold, rotation.hold_until_next_change(g.screen.controller.plan(cfg, now), now))
-        return display_operation(lazy_gettext("Show %(app)s now", app=chosen.name), ("show-app", chosen.id, hold),
+        return display_operation(f"Show {chosen.name} now", ("show-app", chosen.id, hold),
                                  lambda ctl: ctl.show_app(chosen.id, until), staged=True,
                                  endpoint=endpoint, values=values)
 
@@ -2861,7 +2692,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         missing = missing_secrets(chosen, root)
         if not missing:
             return None
-        flash(_("Set up %(name)s first.", name=chosen.name), "error")
+        flash(f"Set up {chosen.name} first.", "error")
         return redirect(url_for("app_page", app_id=chosen.id, _anchor=f"field-{missing[0].key}"))
 
     def back_page():
@@ -2888,7 +2719,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def resume_schedule():
         """End a hold. The next scheduler pass shows what the schedule says. Never contacts the TV."""
         g.screen.controller.resume()
-        flash(_("The schedule decides what %(name)s shows again.", name=configs.load().tv_name), "success")
+        flash(f"The schedule decides what {configs.load().tv_name} shows again.", "success")
         return redirect(back_url())
 
     @app.get("/settings")
@@ -2912,7 +2743,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         search = tv_recovery.summary(library, cfg)
         if search and search["at"] is not None:
             moment = datetime.fromtimestamp(search["at"], ZoneInfo(cfg.timezone))
-            search["time"] = day_and_time(moment, day=moment.date() != datetime.now(moment.tzinfo).date())
+            day = "" if moment.date() == datetime.now(moment.tzinfo).date() else moment.strftime("%b %-d, ")
+            search["time"] = day + clock(moment.strftime("%H:%M"))
         recovery = g.screen.controller.recovery
         values = edit["values"] if edit else {
             "tv_name": cfg.tv_name, "tv_ip": cfg.tv.ip, "tv_mac": cfg.tv.mac, "broadcast": cfg.tv.broadcast}
@@ -2992,10 +2824,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             abort(404)
         return day
 
-    def day_words(weekday):
-        """A tab's days in the middle of a sentence: "every day" or "Monday". weekday None: every day's plan."""
-        return _("every day") if weekday is None else DAY_IN_SENTENCE[weekday]
-
     def schedule_page(edit=None, code=200):
         """The Schedule page. `edit` is {"card", "values", "error"} after a failed save."""
         cfg = configs.load()
@@ -3028,14 +2856,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if edit:
             cards[edit["card"]] = edit["values"]
             errors[edit["card"]] = edit["error"]
-        tabs = [{"key": "every", "label": _("Every day"), "custom": False}] + [
-            {"key": key, "label": DAY_LABELS[index], "custom": week.custom(index)} for index, key in enumerate(DAY_KEYS)]
+        tabs = [{"key": "every", "label": "Every day", "custom": False}] + [
+            {"key": key, "label": DAY_NAMES[index], "custom": week.custom(index)} for index, key in enumerate(DAY_KEYS)]
         plan, status, line = now_line(cfg, now, available) if available else (None, None, None)
         shown = apps.sources(cfg, available)
         return render_template(
             "schedule.html", cards=cards, errors=errors, now_line=line, tab=tab, tabs=tabs, custom=custom,
-            day_name=day_words(weekday), day_title="" if weekday is None else DAY_FULL_LABELS[weekday],
-            editable=editable,
+            day_name="every day" if weekday is None else DAY_FULL_NAMES[weekday], editable=editable,
             wake_editable=wake_editable,
             timeline=day_timeline(plan_day, available) if available and not cfg.site.path
             else {"lanes": [], "strip": []}, wake=plan_day.wake,
@@ -3055,7 +2882,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def tv_schedule(tv):
         return schedule_page()
 
-    def save_schedule(card, values, change, *, day="every", message=None, needs_apps=True):
+    def save_schedule(card, values, change, *, day="every", message="Saved.", needs_apps=True):
         """Save one change of the schedule. change(saved schedule dict, apps) returns the new schedule dict.
         A change of blocks or layouts needs an installed layout (else 404). A turn-on time or a day's plan does not."""
         available = schedule_apps() if needs_apps else apps.usable(configs.load())
@@ -3079,8 +2906,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return week.setdefault("default", {"blocks": [], "wake": None})
         plan = (week.get("days") or {}).get(day)
         if plan is None:
-            raise StaleForm("timeline", _("%(day)s uses every day's plan. Customize it first.",
-                                          day=DAY_FULL_LABELS[DAY_KEYS.index(day)]))
+            raise StaleForm("timeline", f"{DAY_FULL_NAMES[DAY_KEYS.index(day)]} uses every day's plan. "
+                                        "Customize it first.")
         return plan
 
     @app.post("/tv/<tv>/schedule/turns")
@@ -3105,17 +2932,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(saved, available):
             same_version(saved)
             if not apps.find(values["app"], available):
-                raise ScheduleError(_("Choose an installed layout."))
+                raise ScheduleError("Choose an installed layout.")
             check_block(values)
             blocks = day_of(saved, day)["blocks"]
             if len(blocks) >= MAX_BLOCKS:
-                raise CardError(_("This day has %(count)s blocks. Use at most %(max)s. Remove a block first.",
-                                  count=len(blocks), max=MAX_BLOCKS))
+                raise CardError(f"This day has {len(blocks)} blocks. Use at most {MAX_BLOCKS}. Remove a block first.")
             blocks.append(dict(values))
             return saved
         return save_schedule(card, values, change, day=day,
-                             message=lambda: _("Added %(name)s, %(times)s.", name=chosen.name,
-                                               times=span_text(values["start"], values["end"])))
+                             message=lambda: f"Added {chosen.name}, {span_text(values['start'], values['end'])}.")
 
     @app.post("/tv/<tv>/schedule/<day>/blocks/<int:index>")
     def save_block(tv, day, index):
@@ -3133,14 +2958,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if values["app"]:
                 chosen = apps.find(values["app"], available)
                 if not chosen:
-                    raise ScheduleError(_("Choose an installed layout."))
+                    raise ScheduleError("Choose an installed layout.")
                 app_id = chosen.id
             blocks[index] = {"app": app_id, "start": values["start"], "end": values["end"]}
             values["app"] = app_id
             return saved
         return save_schedule(f"block-{index}", values, change, day=day,
-                             message=lambda: _("Saved: %(times)s.",
-                                               times=first_upper(span_text(values["start"], values["end"]))))
+                             message=lambda: f"Saved: {first_upper(span_text(values['start'], values['end']))}.")
 
     @app.post("/tv/<tv>/schedule/<day>/blocks/<int:index>/delete")
     def delete_block(tv, day, index):
@@ -3153,7 +2977,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 raise StaleForm("timeline")
             blocks.pop(index)
             return saved
-        return save_schedule("timeline", None, change, day=day, message=_("Removed the block."))
+        return save_schedule("timeline", None, change, day=day, message="Removed the block.")
 
     @app.post("/tv/<tv>/schedule/<day>/wake")
     def save_wake(tv, day):
@@ -3164,12 +2988,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(saved, available):
             same_version(saved)
             if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", values["at"]):
-                raise CardError(_("Pick a turn-on time."))
+                raise CardError("Pick a turn-on time.")
             day_of(saved, day)["wake"] = values["at"]
             return saved
         return save_schedule("wake-form", values, change, day=day, needs_apps=False,
-                             message=lambda: _("%(name)s turns on at %(time)s.", name=configs.load().tv_name,
-                                               time=clock(values["at"])))
+                             message=lambda: f"{configs.load().tv_name} turns on at {clock(values['at'])}.")
 
     @app.post("/tv/<tv>/schedule/<day>/wake/delete")
     def delete_wake(tv, day):
@@ -3179,8 +3002,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             same_version(saved)
             day_of(saved, day)["wake"] = None
             return saved
-        return save_schedule("timeline", None, change, day=day, needs_apps=False,
-                             message=_("Removed the turn-on time."))
+        return save_schedule("timeline", None, change, day=day, needs_apps=False, message="Removed the turn-on time.")
 
     @app.post("/tv/<tv>/schedule/<day>/customize")
     def customize_day(tv, day):
@@ -3194,7 +3016,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(saved, available):
             same_version(saved)
             if not picked:
-                raise CardError(_("Pick at least one day."))
+                raise CardError("Pick at least one day.")
             week = parse_schedule(saved).week
             for weekday in picked:
                 if not week.custom(weekday):
@@ -3202,13 +3024,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return saved
         # The page opens on the started day, or on the first picked day when the started day is not picked.
         shown = day if not picked or DAY_KEYS.index(day) in picked else DAY_KEYS[picked[0]]
-
-        def started():
-            owners = DAY_FULL_LABELS[picked[0]] if len(picked) == 1 else day_names(picked)
-            return ngettext("%(days)s has its own plan now. It starts as a copy of every day's plan.",
-                            "%(days)s have their own plan now. It starts as a copy of every day's plan.",
-                            len(picked), days=owners)
-        return save_schedule("customize", values, change, day=shown, needs_apps=False, message=started)
+        owners = DAY_FULL_NAMES[picked[0]] if len(picked) == 1 else day_names(picked)
+        return save_schedule("customize", values, change, day=shown, needs_apps=False,
+                             message=f"{owners} {'has its' if len(picked) == 1 else 'have their'} own plan now. "
+                                     "It starts as a copy of every day's plan.")
 
     @app.post("/tv/<tv>/schedule/<day>/copy")
     def copy_day(tv, day):
@@ -3220,15 +3039,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(saved, available):
             same_version(saved)
             if not values["days"]:
-                raise CardError(_("Pick at least one other day."))
+                raise CardError("Pick at least one other day.")
             plan = day_of(saved, day)
             for weekday in values["days"]:
                 saved["week"]["days"][DAY_KEYS[weekday]] = json.loads(json.dumps(plan))
             return saved
         return save_schedule("copy-plan", values, change, day=day, needs_apps=False,
-                             message=lambda: _("Copied %(day)s's plan to %(days)s. Change each day on its own.",
-                                               day=DAY_IN_SENTENCE[DAY_KEYS.index(day)],
-                                               days=full_day_names(values["days"])))
+                             message=lambda: f"Copied {DAY_FULL_NAMES[DAY_KEYS.index(day)]}'s plan to "
+                                             f"{full_day_names(values['days'])}. Change each day on its own.")
 
     @app.post("/tv/<tv>/schedule/turns-note")
     def dismiss_turns_note(tv):
@@ -3247,7 +3065,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             saved["week"]["days"][day] = None
             return saved
         return save_schedule("timeline", None, change, day=day, needs_apps=False,
-                             message=_("%(day)s uses every day's plan again.", day=DAY_FULL_LABELS[DAY_KEYS.index(day)]))
+                             message=f"{DAY_FULL_NAMES[DAY_KEYS.index(day)]} uses every day's plan again.")
 
     # Starter plans (starters.py): a ready-made schedule for this TV. The page shows what changes first,
     # and Undo puts the old values back while the schedule has not changed since.
@@ -3255,19 +3073,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def plan_day_words(day_plan, available):
         """One day's plan in words: "News 6:00 to 9:00 AM · turns on at 6:30 AM"."""
         if day_plan is None:
-            return _("Same as every day")
+            return "Same as every day"
         parts = [f"{app_name(block['app'], available)} {span_label(block['start'], block['end'])}"
-                 for block in day_plan["blocks"]] or [_("Artwork all day")]
+                 for block in day_plan["blocks"]] or ["Artwork all day"]
         if day_plan.get("wake"):
-            parts.append(_("turns on at %(time)s", time=clock(day_plan["wake"])))
+            parts.append(f"turns on at {clock(day_plan['wake'])}")
         return " · ".join(parts)
 
     def app_name(app_id, available):
         found = apps.find(app_id, available)
         return found.name if found else app_id
-
-    def switch_word(value):
-        return on_off("on" if value else "off")
 
     def starter_preview(plan, day):
         """What the plan changes on this TV: {"lines": [{label, before, after}], "notes": [...], "after": dict}."""
@@ -3284,7 +3099,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 lines.append({"label": label, "before": before, "after": now})
         days = [day] + ([key for key in DAY_KEYS] if plan.weekdays_only and day == "every" else [])
         for key in days:
-            label = _("Every day") if key == "every" else DAY_FULL_LABELS[DAY_KEYS.index(key)]
+            label = "Every day" if key == "every" else DAY_FULL_NAMES[DAY_KEYS.index(key)]
             source = (saved["week"]["default"] if key == "every" else saved["week"]["days"].get(key))
             target = (after["week"]["default"] if key == "every" else after["week"]["days"].get(key))
             line(label, plan_day_words(source, available), plan_day_words(target, available))
@@ -3295,20 +3110,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             current = display_values(chosen.manifest, cfg.app_settings.get(chosen.scope, {}))
             labels = {item.key: item.label for item in chosen.manifest.display_settings}
             for key, value in values.items():
-                line(_("%(name)s on this TV: %(setting)s", name=chosen.name, setting=labels[key]),
-                     switch_word(current[key]), switch_word(value))
+                line(f"{chosen.name} on this TV: {labels[key]}", "On" if current[key] else "Off", "On" if value else "Off")
         for app_id, values in settings.items():
             chosen = apps.find(app_id, available)
             store = chosen.store(root)
-            public, _private = store.public_values(store.manifest())
+            public, _ = store.public_values(store.manifest())
             labels = {item.key: item.label for item in chosen.manifest.settings}
             for key, value in values.items():
-                line(_("%(name)s on every TV: %(setting)s", name=chosen.name, setting=labels[key]),
-                     str(public.get(key, "")), str(value))
+                line(f"{chosen.name} on every TV: {labels[key]}", str(public.get(key, "")), str(value))
         if plan.art:
-            line(_("Daily artwork on every TV"), switch_word(shared.art.enabled), switch_word(True))
+            line("Daily artwork on every TV", "On" if shared.art.enabled else "Off", "On")
         if plan.refresh and shared.site.refresh_minutes > plan.refresh:
-            line(_("Refresh on every TV"), duration(shared.site.refresh_minutes * 60), duration(plan.refresh * 60))
+            line("Refresh on every TV", duration(shared.site.refresh_minutes * 60), duration(plan.refresh * 60))
         album = None
         if plan.album and (photos := apps.find(starters.PHOTOS, available)):
             store = photos.store(root)
@@ -3321,7 +3134,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def starter_bar(plan):
         """The plan's day as bar parts for a small 24-hour picture: [{left, width, kind}] in percent."""
         parts = [{"left": 0, "width": 100, "kind": "rest"}]  # Artwork, where no block is
-        for _app, start, end in plan.blocks:
+        for _, start, end in plan.blocks:
             begin, finish = minutes(start), minutes(end)
             parts.append({"left": round(begin / 14.4, 2), "width": round((finish - begin) / 14.4, 2), "kind": "block"})
         if plan.wake:
@@ -3342,7 +3155,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         preview = starter_preview(chosen, day) if chosen else None
         return render_template(
             "plans.html", plans=[{"plan": plan, "bar": starter_bar(plan)} for plan in offered], chosen=chosen,
-            preview=preview, day=day, day_name=day_words(None if day == "every" else DAY_KEYS.index(day)),
+            preview=preview, day=day, day_name="every day" if day == "every" else DAY_FULL_NAMES[DAY_KEYS.index(day)],
             schedule_version=schedule_version(cfg.app_schedule.model_dump()), first_run=request.args.get("from") == "setup")
 
     class PlanStale(Exception):
@@ -3389,7 +3202,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(STALE, "card-timeline:error")
             return redirect(url_for("tv_plans", day=day, plan=plan.key))
         except (ValidationError, ValueError) as error:
-            flash(plain(error) if isinstance(error, ValidationError) else _("The plan could not be applied. Try again."),
+            flash(plain(error) if isinstance(error, ValidationError) else "The plan could not be applied. Try again.",
                   "card-timeline:error")
             return redirect(url_for("tv_plans", day=day, plan=plan.key))
         undo["version"] = schedule_version(configs.load().app_schedule.model_dump())
@@ -3419,7 +3232,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 raw["art"].update(enabled=True) if "art" in changes else None,
                 raw["site"].update(refresh_minutes=changes["refresh"]) if "refresh" in changes else None))
         library.set_state(PLAN_CHOSEN, True)
-        flash(_("Applied “%(plan)s”.", plan=_(plan.name)), "card-timeline:success")
+        flash(f"Applied “{plan.name}”.", "card-timeline:success")
         return redirect(url_for("tv_schedule", day=day, _anchor="timeline"))
 
     @app.post("/tv/<tv>/plans/undo")
@@ -3429,7 +3242,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         def too_late():
             library.delete_state(STARTER_UNDO)
-            flash(_("The schedule changed since, or the plan is more than a day old, so Art Frames can't undo it."),
+            flash("The schedule changed since, or the plan is more than a day old, so Art Frames can't undo it.",
                   "card-timeline:error")
             return redirect(url_for("tv_schedule", _anchor="timeline"))
         if not undo_fresh(undo, cfg):
@@ -3470,16 +3283,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             shared = displays.configs.load()
             now = {"art": shared.art.enabled, "refresh": shared.site.refresh_minutes}
             back = {key: change["before"] for key, change in shared_undo.items() if now[key] == change["after"]}
-            kept += [{"art": _("Daily artwork"), "refresh": _("Refresh")}[key] for key, change in shared_undo.items()
+            kept += [{"art": "Daily artwork", "refresh": "Refresh"}[key] for key, change in shared_undo.items()
                      if key not in back and now[key] != change["before"]]
             if back:
                 displays.configs.mutate(lambda raw: (
                     raw["art"].update(enabled=back["art"]) if "art" in back else None,
                     raw["site"].update(refresh_minutes=back["refresh"]) if "refresh" in back else None))
         library.delete_state(STARTER_UNDO)
-        message = _("Undid “%(plan)s”.", plan=_(undo["plan"]))
+        message = f"Undid “{undo['plan']}”."
         if kept:
-            message += " " + _("These changed since, so Art Frames kept them: %(names)s.", names=", ".join(kept))
+            message += f" These changed since, so Art Frames kept them: {', '.join(kept)}."
         flash(message, "card-timeline:success")
         return redirect(url_for("tv_schedule", day=undo.get("day", "every"), _anchor="timeline"))
 
@@ -3504,7 +3317,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         installed = apps.usable(shared)
         cards = {
             "timezone": {"timezone": shared.timezone},
-            "language": {"language": shared.language},
             "refresh": {"refresh": shared.site.refresh_minutes},
             "artwork": {"enabled": shared.art.enabled, "order": shared.art.order, "change_at": shared.art.change_at,
                         "sources": list(shared.art.sources), "supply": "art" in shared.site.providers},
@@ -3535,14 +3347,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # "pst" -> America/Los_Angeles; "EST" stays
         return save_household("timezone", values, lambda raw: raw.update(timezone=timezones.normalize(values["timezone"])),
                               message=lambda: f"Saved. Schedules use {displays.configs.load().timezone} now.")
-
-    @app.post("/household/language")
-    def save_language():
-        values = {"language": request.form.get("language", "")}
-        # The page and its note use the new language at once.
-        return save_card(displays.configs.mutate, household_page, "language", values,
-                         lambda raw: raw.update(language=values["language"]), endpoint="household",
-                         done=refresh_language, message=lambda: _("Saved."))
 
     @app.post("/household/refresh")
     def save_refresh():
@@ -3606,7 +3410,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     def recovery_note(text, category):
         """Address recovery results show inside its card on the Settings page, next to Find this TV."""
-        flash(str(text), f"recovery:{category}")
+        flash(text, f"recovery:{category}")
         return redirect(url_for("tv_settings", _anchor=NOTE_PLACES["recovery"]))
 
     @app.post("/settings/find-tv")
@@ -3614,13 +3418,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """Start an address search for this TV. A later scheduler pass applies the result."""
         recovery = g.screen.controller.recovery
         if recovery is None:
-            return recovery_note(_("Finding a TV is unavailable in demo mode."), "info")
+            return recovery_note("Finding a TV is unavailable in demo mode.", "info")
         started = recovery.request(configs.load())
         return recovery_note(*{
-            "started": (_("Searching for this TV. Reload this page in a minute to see the result."), "info"),
-            "searching": (_("A search for this TV is already running."), "info"),
-            "busy": (_("Art Frames is searching for another TV. Try again in a minute."), "info"),
-            "incomplete": (_("Save the TV's IP and MAC address first."), "error"),
+            "started": ("Searching for this TV. Reload this page in a minute to see the result.", "info"),
+            "searching": ("A search for this TV is already running.", "info"),
+            "busy": ("Art Frames is searching for another TV. Try again in a minute.", "info"),
+            "incomplete": ("Save the TV's IP and MAC address first.", "error"),
         }[started])
 
     @app.post("/settings/tv-address")
@@ -3631,12 +3435,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return redirect(url_for("tv_settings"))
         if request.form.get("action") == "keep":
             recovery.dismiss(cfg)
-            return recovery_note(_("Kept the saved address."), "success")
+            return recovery_note("Kept the saved address.", "success")
         result = recovery.accept(cfg, request.form.get("ip", ""))
         if result == "updated":
-            return recovery_note(_("Updated the TV address."), "success")
+            return recovery_note("Updated the TV address.", "success")
         if result == "stale":
-            return recovery_note(_("That address is no longer proposed. Check the TV settings and try again."), "error")
+            return recovery_note("That address is no longer proposed. Check the TV settings and try again.", "error")
         return recovery_note(tv_recovery.MESSAGES[result], "error")
 
     def add_tv_error(values):
@@ -3645,18 +3449,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         tvs = [(shared.tv_name, shared.tv.ip), *((item.name, item.tv.ip) for item in shared.displays)]
         name, ip = values["name"], values["tv_ip"]
         if len(tvs) >= MAX_TVS:
-            return _("Art Frames supports up to eight TVs. Remove one to add another.")
+            return "Art Frames supports up to eight TVs. Remove one to add another."
         if not name:
-            return _("Give this TV a name.")
+            return "Give this TV a name."
         if len(name) > 60:
-            return str(FIELD_ERRORS["tv_name"])
+            return FIELD_ERRORS["tv_name"]
         if any(other.casefold() == name.casefold() for other, _ in tvs):
-            return _("Another TV is named %(name)s. Pick another name.", name=name)
+            return f"Another TV is named {name}. Pick another name."
         owner = next((other for other, address in tvs if ip and address == ip), None)
         if owner:
-            return _("%(owner)s already uses %(ip)s. Each TV needs its own address.", owner=owner, ip=ip)
+            return f"{owner} already uses {ip}. Each TV needs its own address."
         if not ip:
-            return _("Add the TV's address. Find TVs fills it in.")
+            return "Add the TV's address. Find TVs fills it in."
         return ""
 
     # Guided setup of one TV: find it, name it, pair it, then choose what it shows (the Plans page).
@@ -3685,15 +3489,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """Step 1: the TV's name and address, then the Pair step."""
         values = {key: request.form.get(key, "").strip() for key in ("tv_name", "tv_ip", "tv_mac")}
         if not values["tv_name"]:
-            return tv_setup_page(values, _("Give this TV a name."), 400)
+            return tv_setup_page(values, "Give this TV a name.", 400)
         if not values["tv_ip"]:
-            return tv_setup_page(values, _("Choose your TV, or enter its address yourself."), 400)
+            return tv_setup_page(values, "Choose your TV, or enter its address yourself.", 400)
         shared = displays.configs.load()
         others = [(shared.tv_name, shared.tv.ip, "main"), *((item.name, item.tv.ip, item.id) for item in shared.displays)]
         owner = next((name for name, ip, owner_id in others if ip == values["tv_ip"] and owner_id != g.screen.id), None)
         if owner:
-            return tv_setup_page(values, _("%(owner)s already uses %(ip)s. Each TV needs its own address.",
-                                           owner=owner, ip=values["tv_ip"]), 400)
+            return tv_setup_page(values, f"{owner} already uses {values['tv_ip']}. Each TV needs its own address.", 400)
 
         def change(raw):
             raw["tv_name"] = values["tv_name"]
@@ -3749,9 +3552,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                     error = plain(failed)
                 except ValueError as failed:
                     app.logger.warning("A TV could not be added: %s", failure(failed))
-                    error = _("The TV could not be added. Try again.")
+                    error = "The TV could not be added. Try again."
                 else:
-                    flash(_("%(name)s added. Next, pair it.", name=values["name"]), "success")
+                    flash(f"{values['name']} added. Next, pair it.", "success")
                     return redirect(url_for("tv_setup", tv=display_id))
         return render_template("add_tv.html", tv_network=suggested_network(configs.load().tv.ip), values=values,
                                discovery_autostart=not demo and request.method == "GET",
@@ -3760,7 +3563,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     @app.post("/tvs/discover")
     def discover_tvs():
         if demo:
-            return {"error": _("TV discovery is unavailable in demo mode.")}, 400
+            return {"error": "TV discovery is unavailable in demo mode."}, 400
         try:
             devices = app.extensions["tv_discovery"].scan(request.form.get("network", ""))
             return {"devices": devices}
@@ -3818,18 +3621,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def pair():
         ctl, name = g.screen.controller, request.endpoint
         if not configs.load().tv.ip:
-            flash(_("Save the TV's address first."), "error")
+            flash("Save the TV's address first.", "error")
             return redirect(url_for("tv_settings", _anchor="connection"))
         def run():
             text, category = saved(ctl.pair, name)
-            return (lazy_gettext("TV paired.") if category == "success" else text), category
-        return queue(lazy_gettext("Pair TV"), ("pair",), run, "tv_settings",
+            return ("TV paired." if category == "success" else text), category
+        return queue("Pair TV", ("pair",), run, "tv_settings",
                      step_text="Waiting for you to select Allow on the TV")
 
     @app.post("/wake")
     def wake_now():
         endpoint, values = back_page()
-        return display_operation(lazy_gettext("Turn on now"), ("wake",), lambda ctl: ctl.wake_screen(), endpoint, values=values,
+        return display_operation("Turn on now", ("wake",), lambda ctl: ctl.wake_screen(), endpoint, values=values,
                                  step_text="Turning the TV on")
 
     def activity_record():
@@ -3845,13 +3648,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             moment = datetime.fromisoformat(stamp).astimezone(zones[entry["tv"]])
             seconds = entry["duration"]
             now = datetime.now(moment.tzinfo)
-            if seconds is None:
-                took = ""
-            elif seconds < 60:
-                took = _("%(seconds)s s", seconds=format_decimal(seconds, locale=current_locale()))
-            else:
-                took = _("%(num)s min", num=round(seconds / 60))
-            entry.update(time=activity_time(moment, now), ago=ago(stamp, now), took=took)
+            entry.update(time=activity_time(moment, now), ago=ago(stamp, now),
+                         took="" if seconds is None else f"{seconds:g} s" if seconds < 60 else f"{round(seconds / 60)} min")
         return record
 
     def activity_view(record):
@@ -3881,9 +3679,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if request.accept_mimetypes.best == "application/json":
             if cancelled:
                 return {"status": "cancelled"}
-            return {"status": "started", "message": _("That command already started, so it cannot be cancelled.")}, 409
-        flash(_("Cancelled.") if cancelled else _("That command already started, so it cannot be cancelled."),
-              "success" if cancelled else "info")
+            return {"status": "started", "message": "That command already started, so it cannot be cancelled."}, 409
+        flash("Cancelled." if cancelled else "That command already started, so it cannot be cancelled.", "success" if cancelled else "info")
         return redirect(url_for("activity"))
 
     analytics_web.register(app)
