@@ -12,7 +12,7 @@ import threading
 import tomllib
 from collections import Counter
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask_babel import gettext as _
@@ -491,17 +491,29 @@ class Art(Model):
     sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty"]] = Field(
         default_factory=lambda: ["cleveland", "met", "artic"]
     )
+    # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches.
+    daily_sources: list[Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]] = (
+        Field(default_factory=lambda: ["selection"], min_length=1, max_length=50))
     # Categories of sensitive content left out of searches, for paintings and for photographs.
     exclude_painting: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
     exclude_photograph: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity", "violence"])
     _time = field_validator("change_at")(clock)
 
+    @field_validator("daily_sources")
+    @classmethod
+    def each_source_once(cls, value):
+        if len(set(value)) != len(value):
+            raise ValueError("Check each source of the daily artwork once")
+        return value
+
     @model_serializer(mode="wrap")
-    def without_default_period(self, handler):
-        # Saved only when someone picks a shorter period, so an older Art Frames can still read the settings.
+    def without_new_defaults(self, handler):
+        # Saved only when someone picks something else, so an older Art Frames can still read the settings.
         data = handler(self)
         if data.get("change_every") == "day":
             del data["change_every"]
+        if data.get("daily_sources") == ["selection"]:
+            del data["daily_sources"]
         return data
 
 

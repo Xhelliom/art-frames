@@ -477,6 +477,7 @@ def day_and_time(moment, day=True):
 
 # Plain sentences for TV and household settings errors, by the field that failed.
 FIELD_ERRORS = {
+    "daily_sources": lazy_gettext("Check My selection or at least one saved search."),
     "ip": lazy_gettext("Use the TV's local IP address, such as 192.168.1.50."),
     "mac": lazy_gettext("Use a MAC address such as AA:BB:CC:DD:EE:FF."),
     "broadcast": lazy_gettext("Use a private broadcast address, such as 192.168.1.255."),
@@ -1036,6 +1037,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     from .sensor_web import pages as sensor_pages
 
     app.extensions["searcher"] = Searcher()  # Find art's searches share its cache
+    displays.searcher = app.extensions["searcher"]
     app.extensions["sensors"] = SensorHub(displays, demo=demo)
     app.register_blueprint(sensor_pages)
     from .server_web import pages as server_pages
@@ -1559,8 +1561,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return redirect(url_for(endpoint, **values), code)
 
     def included_artworks():
-        """How many works of Your artwork take part in the daily artwork. Every TV draws from them."""
-        return sum(bool(item["selected"]) for item in library.all())
+        """How many works of My selection take part in the daily artwork. Every TV draws from them."""
+        return sum(bool(item["selected"]) and item["kind"] == "selection" for item in library.all())
 
     def has_artwork():
         return included_artworks() > 0
@@ -3843,6 +3845,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     # Household settings: shared by every TV. They write the shared settings, not one TV's.
 
+    def checked_sources(daily):
+        """The Daily artwork sources that still exist. With none left, My selection shows, so it is checked."""
+        known = {"selection", *(item["id"] for item in library.searches())}
+        return [source for source in daily if source in known] or ["selection"]
+
     def household_page(edit=None, code=200):
         shared = displays.configs.load()
         own = [{"id": item.id, "name": item.name, "refresh": item.site.refresh_minutes}
@@ -3854,6 +3861,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "refresh": {"refresh": shared.site.refresh_minutes},
             "artwork": {"enabled": shared.art.enabled, "order": shared.art.order, "change_at": shared.art.change_at,
                         "change_every": shared.art.change_every, "supply": "art" in shared.site.providers,
+                        "daily": checked_sources(shared.art.daily_sources),
                         "exclude_painting": list(shared.art.exclude_painting),
                         "exclude_photograph": list(shared.art.exclude_photograph)},
             "museum-sources": {"sources": list(shared.art.sources)},
@@ -3866,6 +3874,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 cards[edit["card"]] = edit["values"]
             errors[edit["card"]] = edit["error"]
         return render_template("household.html", cards=cards, errors=errors, own_site=own, shared=shared,
+                               searches=library.searches(),
                                household_apps=installed, included=included_artworks(),
                                timezone_ok=bool(displays.get("main").library.state(TIMEZONE_OK))), code
 
@@ -3915,11 +3924,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         values["change_every"] = form.get("change_every", saved.change_every)
         for key in ("exclude_painting", "exclude_photograph"):
             values[key] = form.getlist(key) if "content_shown" in form else list(getattr(saved, key))
+        if "daily_shown" in form:
+            known = ["selection", *(item["id"] for item in library.searches())]
+            values["daily"] = [source for source in known if source in form.getlist("daily")]
+        else:
+            values["daily"] = list(saved.daily_sources)
 
         def change(raw):
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
                               change_every=values["change_every"], exclude_painting=values["exclude_painting"],
-                              exclude_photograph=values["exclude_photograph"])
+                              exclude_photograph=values["exclude_photograph"], daily_sources=values["daily"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():

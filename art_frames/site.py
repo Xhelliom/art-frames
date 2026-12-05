@@ -14,6 +14,7 @@ import secrets
 import socket
 import time
 from datetime import datetime, timedelta
+from datetime import time as time_of_day
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -57,12 +58,19 @@ def art_period(cfg, now):
     return start.isoformat(timespec="minutes")
 
 
+def next_art_start(cfg, now):
+    """The local date and time, without a zone, when the next artwork period starts."""
+    local = now.replace(tzinfo=None, second=0, microsecond=0)
+    if cfg.art.change_every == "day":
+        start = datetime.combine(local.date(), time_of_day.fromisoformat(cfg.art.change_at))
+        return start if start > local else start + timedelta(days=1)
+    start = datetime.fromisoformat(art_period(cfg, now))
+    return start + timedelta(hours=int(cfg.art.change_every.removesuffix("h")))
+
+
 def next_art_change(cfg, now):
     """The local "HH:MM" when the next artwork comes."""
-    if cfg.art.change_every == "day":
-        return cfg.art.change_at
-    start = datetime.fromisoformat(art_period(cfg, now))
-    return (start + timedelta(hours=int(cfg.art.change_every.removesuffix("h")))).strftime("%H:%M")
+    return next_art_start(cfg, now).strftime("%H:%M")
 
 
 def site_root(cfg):

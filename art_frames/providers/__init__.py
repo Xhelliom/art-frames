@@ -29,9 +29,9 @@ def _adapter(source: str):
     return ADAPTERS[source]
 
 
-def _add(library, item, image):
+def _add(library, item, image, **profile):
     fields = ("source", "source_id", "title", "artist", "year", "source_url", "rights")
-    return library.add(image, **{field: item[field] for field in fields})
+    return library.add(image, **{field: item[field] for field in fields}, **profile)
 
 
 def import_artwork(library, source: str, object_id):
@@ -41,8 +41,9 @@ def import_artwork(library, source: str, object_id):
     return _add(library, item, fetch(item["image"], hosts=adapter.HOSTS))
 
 
-def import_discovery(library, source: str, object_id, content=STRICT):
-    """Import a work nobody looked at, as a saved search does. Raises Filtered for a flag or a doubt."""
+def import_discovery(library, source: str, object_id, content=STRICT, *, search_id=None):
+    """Import a work nobody looked at, as the saved search ``search_id`` does: a discovery. Raises Filtered
+    for a flag or a doubt."""
     adapter = _adapter(source)
     item = adapter.artwork(object_id)
 
@@ -59,7 +60,7 @@ def import_discovery(library, source: str, object_id, content=STRICT):
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             pass
     check(screen(item, content))
-    return _add(library, item, image)
+    return _add(library, item, image, kind="discovery", search_id=search_id)
 
 
 __all__ = [
