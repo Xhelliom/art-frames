@@ -193,7 +193,7 @@ Toute l'interface web d'Art Frames est disponible en français.
 
 ### Lot — Traduire les pages (launched, one at a time)
 
-- **Interface en français : activité, santé et serveur** — ready
+- **Interface en français : activité, santé et serveur** — done
   - after: Interface en français : planning
 
   Traduire les pages Activité, Santé et Serveur.
@@ -213,7 +213,7 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : capteur et statistiques** — ready
+- **Interface en français : capteur et statistiques** — working
   - after: Interface en français : activité, santé et serveur
 
   Traduire la page capteur et les graphiques.
@@ -233,7 +233,7 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : planning** — ready
+- **Interface en français : planning** — done
   - after: Interface en français : accueil, TV et ajout de TV
 
   Traduire les pages du planning.
@@ -253,7 +253,7 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : accueil, TV et ajout de TV** — ready
+- **Interface en français : accueil, TV et ajout de TV** — done
   - after: Interface en français : connexion, mise en route, navigation et erreurs
 
   Traduire l'accueil et les pages d'une TV.
@@ -273,7 +273,7 @@ Toute l'interface web d'Art Frames est disponible en français.
   
   Le socle est fusionné sur homelab : suivre `docs/translating.md` (comment marquer, extraire, compiler). Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Interface en français : connexion, mise en route, navigation et erreurs** — working
+- **Interface en français : connexion, mise en route, navigation et erreurs** — done
 
   Traduire les pages hors session et le cadre commun.
   
@@ -374,7 +374,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — Nouveaux fournisseurs et recherche unique (launched, 4 at a time)
 
-- **Ajouter le fournisseur Wikimedia Commons (domaine public et CC0 seulement)** — working
+- **Ajouter le fournisseur Wikimedia Commons (domaine public et CC0 seulement)** — done
   - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
 
   Nouvel adaptateur `art_frames/providers/commons.py` au contrat commun. Recherche CirrusSearch avec filtre de taille côté serveur (`filew:>3839 fileh:>2159`), `incategory:` pour rester sur des peintures, licences lues dans `imageinfo` : garder seulement domaine public et CC0. User-Agent identifiable exigé par Wikimedia (générique, sans donnée personnelle). Écarter les photos de salle (cadres, reflets) autant que possible. Dédoublonner face aux musées (Commons recopie souvent NGA et le Met). Tests avec réponses enregistrées.
@@ -383,11 +383,17 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
   
   L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
+  
+  ## Exigence de qualité (opérateur, 05/12)
+  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
 
-  - [ ] Une recherche ne renvoie que des images PD/CC0
-  - [ ] Le filtre 4K est appliqué côté serveur
-  - [ ] Tests sans appel réseau
-- **Construire la recherche unique multi-fournisseurs** — working
+  - [x] Une recherche ne renvoie que des images PD/CC0
+  - [x] Le filtre 4K est appliqué côté serveur
+  - [x] Tests sans appel réseau
+- **Construire la recherche unique multi-fournisseurs** — done
   - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
 
   art_frames/search.py (nouveau) : interroge en parallèle les adaptateurs cochés, délai 6 s par fournisseur, statut par fournisseur (ok / partiel / indisponible), curseur composite (position de chacun), entrelacement à tour de rôle, critères non filtrables par l'API appliqués après coup, dédoublonnage (source, source_id) puis artiste+titre+année normalisés (préférer le musée à Commons), cache 1 h par (fournisseur, critères, curseur). Critère 4K = largeur ≥ 3840 et hauteur ≥ 2160 (seuil à confirmer par l'opérateur). Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -400,10 +406,10 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
   - Pas de fournisseur à clé pour l'instant.
 
-  - [ ] Un fournisseur lent ou en panne n empêche pas les autres résultats
-  - [ ] Charger plus avance chaque fournisseur encore actif sans doublon
-  - [ ] Tests avec faux adaptateurs (lent, en panne, doublons)
-- **Ajouter le fournisseur Rijksmuseum (Linked Art + IIIF)** — working
+  - [x] Un fournisseur lent ou en panne n empêche pas les autres résultats
+  - [x] Charger plus avance chaque fournisseur encore actif sans doublon
+  - [x] Tests avec faux adaptateurs (lent, en panne, doublons)
+- **Ajouter le fournisseur Rijksmuseum (Linked Art + IIIF)** — done
   - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
 
   art_frames/providers/rijks.py. Recherche data.rijksmuseum.nl/search/collection (title, creator, type, creationDate, description, imageAvailable ; pagination par lien next), puis objet → shows (VisualItem) → digitally_shown_by (DigitalObject) → access_point iiif.micr.io → info.json (width/height, maxArea 20,25 Mpx). ~0,7 s par œuvre : résolution en parallèle bornée et cache. Licence CC0 lue sur l'objet. Sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -415,12 +421,18 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
   - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
   - Pas de fournisseur à clé pour l'instant.
+  
+  ## Exigence de qualité (opérateur, 05/12)
+  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
 
-  - [ ] Recherche par artiste, type et époque
-  - [ ] Taille connue avant import via info.json
-  - [ ] Résolution d une page en parallèle avec cache
-  - [ ] Import en 3840 px
-- **Ajouter le fournisseur National Gallery of Art (index local)** — working
+  - [x] Recherche par artiste, type et époque
+  - [x] Taille connue avant import via info.json
+  - [x] Résolution d une page en parallèle avec cache
+  - [x] Import en 3840 px
+- **Ajouter le fournisseur National Gallery of Art (index local)** — done
   - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
 
   art_frames/providers/nga.py. NGA n'a pas d'API de recherche : télécharger chaque semaine objects.csv et published_images.csv (github.com/NationalGalleryOfArt/opendata, ~175 Mo) et en tirer un index SQLite filtré (openaccess=1, viewtype=primary : titre, artiste, dates, classification, width/height, iiifurl). Images via IIIF api.nga.gov/iiif/<uuid>/full/3840,/0/default.jpg. Mesure : 1 401/1 417 peintures paysage ≥ 3840×2160, CC0, sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -432,11 +444,17 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
   - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
   - Pas de fournisseur à clé pour l'instant.
+  
+  ## Exigence de qualité (opérateur, 05/12)
+  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
 
-  - [ ] Recherche par artiste, époque, classification et orientation sur l index local
-  - [ ] Taille connue avant import
-  - [ ] Index rafraîchi sans bloquer l application ; échec du rafraîchissement = index précédent gardé
-  - [ ] Import d une œuvre NGA en 3840 px
+  - [x] Recherche par artiste, époque, classification et orientation sur l index local
+  - [x] Taille connue avant import
+  - [x] Index rafraîchi sans bloquer l application ; échec du rafraîchissement = index précédent gardé
+  - [x] Import d une œuvre NGA en 3840 px
 
 ### Lot — Étudier les sources de photos (launched, one at a time)
 
@@ -459,6 +477,77 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Not in a lot
 
+- **Créer des playlists par thème, avec période de saison qui remplace les autres sources** — backlog
+  - after: Faire choisir « Daily artwork » entre Ma sélection et les recherches
+
+  Ajouter des **playlists par thème** à la bibliothèque (exemple : « Noël », « Hiver », « Marines »).
+  
+  - Une playlist a un nom et se remplit de deux façons : des œuvres de « Ma sélection » ajoutées à la main (sélection en masse depuis la galerie), et zéro, une ou plusieurs recherches enregistrées qui l'alimentent comme Découvertes (même cycle : préparées à l'avance, Garder / Ne plus montrer, effacées 30 jours après affichage si non gardées).
+  - Période facultative, répétée chaque année (jour et mois de début et de fin, qui peut chevaucher le Nouvel An : 1er décembre → 6 janvier).
+  - Elle se coche comme source dans « Daily artwork ». **Pendant sa période, une playlist de saison remplace les autres sources** de la TV ; hors période, elle ne joue que si on la coche comme source ordinaire. Si deux périodes se chevauchent, elles alternent.
+  - Toutes les règles de qualité et de contenu s'appliquent (4K de bonne qualité, filtres, dans le doute on ne prend pas).
+  - La page Now indique la playlist en cours et jusqu'à quand.
+  - Libellés marqués pour la traduction (docs/translating.md). Tests : calcul de période (y compris à cheval sur l'année), remplacement des sources, alimentation par recherche.
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+  - [ ] On crée une playlist « Noël » avec des œuvres choisies et une recherche enregistrée
+  - [ ] Du 1er décembre au 6 janvier, la TV ne montre que la playlist
+  - [ ] Hors période, la playlist ne joue que si elle est cochée
+  - [ ] La page Now affiche la playlist en cours
+- **Distinguer photo ancienne et photo moderne dans les critères** — backlog
+
+  Ajouter au contrat des fournisseurs (`art_frames/providers/base.py`) un critère « photo ancienne / photo moderne » (avant ou après 1950 environ, d’après la date de l’œuvre), et le proposer dans la recherche. Chaque adaptateur photo le remplit. Libellés marqués pour la traduction (docs/translating.md).
+  
+  ## Exigence de qualité (opérateur, 05/12)
+  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
+
+  - [ ] Le critère filtre les photos selon leur date
+  - [ ] Libellés traduits en français
+- **Ajouter le fournisseur Getty (si la CC0 couvre l’image)** — backlog
+
+  Commencer par vérifier, sur quelques objets, que la licence CC0 de Getty couvre bien l’image et pas seulement les métadonnées (« License for Collection Metadata », bouton « Download » de la page de l’objet). Si ce n’est pas le cas : s’arrêter, l’écrire sur la carte, ne rien coder. Sinon, adaptateur `art_frames/providers/getty.py` au contrat (Linked Art + IIIF), peinture et photo, 4K seulement, tests avec réponses enregistrées.
+  
+  ## Exigence de qualité (opérateur, 05/12)
+  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
+
+  - [ ] La licence de l’image est vérifiée et notée avant tout code
+  - [ ] Si la CC0 couvre l’image : adaptateur et tests sans réseau
+- **Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)** — backlog
+
+  Nouvel adaptateur `art_frames/providers/nasa.py` (images.nasa.gov, sans clé). Type « photographie ». Écarter les images créditées à un tiers (ESA, « © », photographe nommé hors NASA) en lisant les métadonnées. Taille réelle lue avant import (le fichier `~orig`), 4K paysage seulement. Sujets ou mots-clés reportés pour le filtre de contenu. Tests avec réponses enregistrées, sans réseau.
+  
+  ## Exigence de qualité (opérateur, 05/12)
+  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
+
+  - [ ] Seules des images NASA sans crédit tiers arrivent
+  - [ ] Seulement du 4K paysage
+  - [ ] Tests sans appel réseau
 - **Remonter les sujets des œuvres dans le contrat des fournisseurs** — backlog
 
   Le filtre de contenu (nus, violence) a besoin des mots-clés et sujets que donnent les musées, mais `art_frames/providers/base.py` n’a aucun champ pour eux. Ajouter au contrat un champ de candidat `subjects` : liste de chaînes, vide quand la source n’en donne pas. Le documenter dans la docstring de `base.py`.
@@ -645,6 +734,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   
   ## Précision de l’opérateur (05/12)
   Les filtres se règlent séparément pour la peinture et pour la photo : une scène de guerre peinte se regarde, la même en photo dérange. Défauts : peinture = « Nus » écartés, « Violence et macabre » permis ; photo = les deux écartés. Le type (peinture / photo) vient du contrat des fournisseurs.
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
 
   - [ ] Une recherche enregistrée n’importe aucune œuvre signalée
   - [ ] La recherche à la main masque les œuvres signalées, avec un interrupteur pour les afficher
@@ -659,6 +751,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
   
   L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
 
   - [ ] Sans clé, le fournisseur n’apparaît pas
   - [ ] Avec une clé, seules des images HTTPS du domaine public arrivent
@@ -744,7 +839,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [ ] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
   - [ ] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
   - [ ] tests/test_library.py couvre migration, delete et purge
-- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — working
+- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — backlog
 
   Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
   

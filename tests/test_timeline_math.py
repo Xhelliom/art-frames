@@ -16,8 +16,10 @@ NODE = shutil.which("node")
 
 def run(expression):
     source = SCRIPT.read_text()
-    block = source[source.index("// BEGIN timeline-math"):source.index("// END timeline-math")]
-    program = block + f"console.log(JSON.stringify({expression}));"
+    blocks = "".join(source[source.index(f"// BEGIN {name}"):source.index(f"// END {name}")]
+                     for name in ("i18n", "timeline-math"))
+    english = "const document = {getElementById: () => null};"  # no injected catalog
+    program = english + blocks + f"console.log(JSON.stringify({expression}));"
     result = subprocess.run([NODE, "-e", program], capture_output=True, text=True, check=True, timeout=30)
     return json.loads(result.stdout)
 

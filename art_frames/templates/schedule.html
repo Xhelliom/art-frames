@@ -71,7 +71,7 @@
   {% endif %}
 
   <div class="timeline{{ ' readonly' if not editable else '' }}{{ ' has-now' if now_minute is not none else '' }}"{% if now_minute is not none %} data-now="{{ (now_minute / 1440) | round(4) }}"{% endif %}>
-    <div class="lane scale" aria-hidden="true"><span class="lane-name"></span><div class="track">{% for hour in range(0, 25, 3) %}<span class="tick{{ ' minor' if hour % 6 else '' }}{{ ' last' if hour == 24 else '' }}" data-left="{{ (hour / 24 * 100) | round(3) }}">{{ '12 AM' if hour in (0, 24) else '12 PM' if hour == 12 else (hour % 12) ~ (' AM' if hour < 12 else ' PM') }}</span>{% endfor %}</div></div>
+    <div class="lane scale" aria-hidden="true"><span class="lane-name"></span><div class="track">{% for hour in range(0, 25, 3) %}<span class="tick{{ ' minor' if hour % 6 else '' }}{{ ' last' if hour == 24 else '' }}" data-left="{{ (hour / 24 * 100) | round(3) }}">{{ scale_label(hour) }}</span>{% endfor %}</div></div>
     {% for lane in timeline.lanes %}
     <div class="lane" data-lane="{{ lane.app }}">
       <span class="lane-name"><span class="swatch hue-{{ lane.tone }}"></span>{{ lane.name }}{% if lane.missing %} <span class="small">(not installed)</span>{% endif %}</span>
