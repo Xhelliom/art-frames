@@ -71,6 +71,19 @@ msgctxt "activity badge"
 msgid "Scheduled"
 msgstr "Planifiée"
 
+#: art_frames/auth.py
+msgid "Art Frames cannot read devices.json in the data folder. Repair or delete that file."
+msgstr "Art Frames ne peut pas lire devices.json dans le dossier de données. Réparez ou supprimez ce fichier."
+
+#: art_frames/auth.py
+msgid "Give the device a name."
+msgstr "Donnez un nom à l’appareil."
+
+#: art_frames/auth.py
+#, python-format
+msgid "You have %(count)s devices. Revoke one first."
+msgstr "Vous avez %(count)s appareils. Révoquez-en un d’abord."
+
 #: art_frames/backup.py
 msgid "This file is not an Art Frames backup. Choose the .zip file that Export made."
 msgstr "Ce fichier n’est pas une sauvegarde d’Art Frames. Choisissez le fichier .zip créé par l’export."
@@ -183,6 +196,10 @@ msgstr "Adresse d’Art Frames"
 #: art_frames/server_web.py
 msgid "Password changed. Other devices must sign in again."
 msgstr "Mot de passe modifié. Les autres appareils doivent se reconnecter."
+
+#: art_frames/server_web.py
+msgid "Device revoked. Its token no longer works."
+msgstr "Appareil révoqué. Son jeton ne fonctionne plus."
 
 #: art_frames/server_web.py
 msgid "Turn on the update check first."
@@ -528,8 +545,8 @@ msgid "%(count)s days"
 msgstr "%(count)s jours"
 
 #: art_frames/templates/server.html
-msgid "How you reach Art Frames, your password, updates and backups."
-msgstr "Comment joindre Art Frames, votre mot de passe, les mises à jour et les sauvegardes."
+msgid "How you reach Art Frames, your password, your devices, updates and backups."
+msgstr "Comment joindre Art Frames, votre mot de passe, vos appareils, les mises à jour et les sauvegardes."
 
 #: art_frames/templates/server.html
 msgid "Open on another device"
@@ -636,6 +653,56 @@ msgstr ""
 #: art_frames/templates/server.html
 msgid "Sign out everywhere"
 msgstr "Se déconnecter partout"
+
+#: art_frames/templates/server.html
+msgid "Devices"
+msgstr "Appareils"
+
+#: art_frames/templates/server.html
+msgid "A token lets a TV app or a script use the Art Frames API. It opens no page and no setting."
+msgstr ""
+"Un jeton permet à une app TV ou à un script d’utiliser l’API d’Art Frames. Il n’ouvre aucune page ni aucun "
+"réglage."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Token for %(name)s"
+msgstr "Jeton pour %(name)s"
+
+#: art_frames/templates/server.html
+msgid "Copy it now. Art Frames shows it only this once."
+msgstr "Copiez-le maintenant. Art Frames ne l’affiche que cette fois."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Created %(date)s."
+msgstr "Créé le %(date)s."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Last used %(ago)s."
+msgstr "Dernière utilisation : %(ago)s."
+
+#: art_frames/templates/server.html
+msgid "Never used."
+msgstr "Jamais utilisé."
+
+#: art_frames/templates/server.html
+msgid "Revoke"
+msgstr "Révoquer"
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Revoke the token of %(name)s? The device stops working with Art Frames."
+msgstr "Révoquer le jeton de %(name)s ? L’appareil ne pourra plus utiliser Art Frames."
+
+#: art_frames/templates/server.html
+msgid "Device name"
+msgstr "Nom de l’appareil"
+
+#: art_frames/templates/server.html
+msgid "Create a token"
+msgstr "Créer un jeton"
 
 #: art_frames/templates/server.html
 msgid "Updates"
@@ -806,4 +873,14 @@ msgstr "L’activité n’a pas pu être mise à jour. Art Frames réessaie."
 msgctxt "js"
 msgid "Activity could not be loaded. Art Frames tries again."
 msgstr "L’activité n’a pas pu être chargée. Art Frames réessaie."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Copied"
+msgstr "Copié"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Select and copy it"
+msgstr "Sélectionnez-le et copiez-le"
 

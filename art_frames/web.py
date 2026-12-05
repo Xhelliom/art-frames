@@ -46,6 +46,7 @@ from . import (
     __version__,
     analytics,
     analytics_web,
+    api_web,
     apps,
     artwork,
     auth,
@@ -1015,6 +1016,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     from .server_web import pages as server_pages
 
     app.register_blueprint(server_pages)
+    app.register_blueprint(api_web.pages)
     app.jinja_env.globals.update(
         timezone_choices=timezones.choices,  # for timezone_field() in _ui.html
         duration=duration, choices=choices, day_names=day_names, rule_label=rule_label, clock=clock,
@@ -1100,6 +1102,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return None
         if lan_hosts and not host_allowed(request.host, hosts):
             abort(400, str(HOST_REFUSED))
+        # The JSON API signs in with a device token only. It reads no cookie, so it needs no CSRF token.
+        if api_web.covers(request.path):
+            return api_web.access(signin, client(), demo=demo)
         # The sign-in page needs its stylesheet, fonts and icon before the browser signs in. Only those are public.
         if request.path == "/health" or (
                 request.endpoint == "static" and (request.view_args or {}).get("filename") in SIGNIN_FILES):
