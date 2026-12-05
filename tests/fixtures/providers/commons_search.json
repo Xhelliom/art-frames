@@ -1,0 +1,431 @@
+{
+ "batchcomplete": true,
+ "continue": {
+  "gsroffset": 12,
+  "continue": "gsroffset||"
+ },
+ "query": {
+  "pages": [
+   {
+    "pageid": 155875,
+    "ns": 6,
+    "title": "File:Claude Monet 044.jpg",
+    "index": 8,
+    "imageinfo": [
+     {
+      "size": 6483735,
+      "width": 7689,
+      "height": 3577,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Claude_Monet_044.jpg/3840px-Claude_Monet_044.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 1786,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Claude_Monet_044.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_044.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Water-Lilies"
+       },
+       "Artist": {
+        "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Claude_Monet\" class=\"extiw\" title=\"w:en:Claude Monet\"><span title=\"French painter (1840–1926)\">Claude Monet</span></a></bdi>"
+       },
+       "DateTimeOriginal": {
+        "value": "after 1916<div style=\"display: none;\">date QS:P571,+1916-00-00T00:00:00Z/7,P1319,+1916-00-00T00:00:00Z/9</div>"
+       },
+       "Credit": {
+        "value": "<p>1. <cite class=\"book\" style=\"font-style:normal\">The Yorck Project (2002)      <i> 10.000 Meisterwerke der Malerei</i> (DVD-ROM), distributed by <a href=\"//commons.wikimedia.org/wiki/Commons:10,000_paintings_from_Directmedia\" title=\"Commons:10,000 paintings from Directmedia\">DIRECTMEDIA</a> Publishing GmbH.  <small><span lang=\"en\" dir=\"ltr\"><a href=\"https://en.wikipedia.org/wiki/ISBN\" class=\"extiw\" title=\"en:ISBN\"><span lang=\"en\" dir=\"ltr\">ISBN</span></a></span>:  <a href=\"//commons.wikimedia.org/wiki/Special:BookSources/3936122202\" title=\"Special:BookSources/3936122202\">3936122202</a>. </small></cite>\n</p>\n 2. <a rel=\"nofollow\" class=\"external autonumber\" href=\"http://www.nationalgallery.org.uk/paintings/claude-oscar-monet-water-lilies\">[1]</a>"
+       },
+       "Categories": {
+        "value": "PD-Art (PD-old-auto-expired)|PD-Art (Yorck Project)|Artworks with Wikidata item|Artworks with known accession number|CC-PD-Mark|PD-old-95-expired|Artworks with Wikidata item missing genre|Artworks digital representation of 2D work|Paintings by Claude Monet in the National Gallery, London|1910s paintings of water lilies by Claude Monet|1920s paintings of water lilies by Claude Monet"
+       },
+       "License": {
+        "value": "pd"
+       },
+       "LicenseShortName": {
+        "value": "Public domain"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 2294013,
+    "ns": 6,
+    "title": "File:Claude Monet - Jardin à Sainte-Adresse.jpg",
+    "index": 2,
+    "imageinfo": [
+     {
+      "size": 8805901,
+      "width": 5940,
+      "height": 4453,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Claude_Monet_-_Jardin_%C3%A0_Sainte-Adresse.jpg/3840px-Claude_Monet_-_Jardin_%C3%A0_Sainte-Adresse.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 2879,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a0/Claude_Monet_-_Jardin_%C3%A0_Sainte-Adresse.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Jardin_%C3%A0_Sainte-Adresse.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "<div class=\"fn\">\n<div style=\"font-size:0.9em;display:inline-block;\">French:  <div style=\"display:inline-block\" dir=\"ltr\" lang=\"fr\"><i>Terrasse à Sainte-Adresse</i></div></div><br><div style=\"font-weight:bold;display:inline-block;\"><div style=\"display:inline-block\" dir=\"ltr\" lang=\"en\"><i>Garden at Sainte-Adresse</i></div></div><div style=\"display: none;\">title QS:P1476,fr:\"Terrasse à Sainte-Adresse\"</div><div style=\"display: none;\">label QS:Lfr,\"Terrasse à Sainte-Adresse\"</div></div>"
+       },
+       "Artist": {
+        "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Claude_Monet\" class=\"extiw\" title=\"w:en:Claude Monet\"><span title=\"French painter (1840–1926)\">Claude Monet</span></a></bdi>"
+       },
+       "DateTimeOriginal": {
+        "value": "1866/1867"
+       },
+       "Credit": {
+        "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.metmuseum.org/Collections/search-the-collections/110001581\">The Metropolitan Museum of Art</a>"
+       },
+       "Categories": {
+        "value": "Garden at Sainte-Adresse by Claude Monet|Featured pictures on Wikipedia, English|PD-Art (PD-old-auto-expired)|Artworks with Wikidata item|Artworks with known accession number|CC-PD-Mark|PD-old-95-expired|Artworks digital representation of 2D work"
+       },
+       "License": {
+        "value": "pd"
+       },
+       "LicenseShortName": {
+        "value": "Public domain"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 21856725,
+    "ns": 6,
+    "title": "File:Claude Monet - The Magpie - Google Art Project.jpg",
+    "index": 1,
+    "imageinfo": [
+     {
+      "size": 8758662,
+      "width": 4289,
+      "height": 2909,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Claude_Monet_-_The_Magpie_-_Google_Art_Project.jpg/3840px-Claude_Monet_-_The_Magpie_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 2604,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Claude_Monet_-_The_Magpie_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_The_Magpie_-_Google_Art_Project.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "<i>La Pie</i>"
+       },
+       "Artist": {
+        "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Claude_Monet\" class=\"extiw\" title=\"w:en:Claude Monet\"><span title=\"French painter (1840–1926)\">Claude Monet</span></a></bdi>"
+       },
+       "DateTimeOriginal": {
+        "value": "(1868 - 1869)"
+       },
+       "Credit": {
+        "value": "<a rel=\"nofollow\" class=\"external text\" href=\"//www.google.com/culturalinstitute/asset-viewer/rQGnadHwK8lSmg\">rQGnadHwK8lSmg at Google Cultural Institute</a> maximum zoom level"
+       },
+       "Categories": {
+        "value": "The Magpie by Claude Monet|Google Art Project works in Musée d’Orsay, Paris|Featured pictures on Wikipedia, English|PD-Art (PD-old-auto-expired)|Artworks with Wikidata item|Artworks with known accession number|Featured pictures on Wikipedia, Persian|CC-PD-Mark|Google Art Project works by Claude Monet|PD-old-95-expired|Google Art Project paintings|Artworks digital representation of 2D work|Files from Google Arts & Culture|Files with Assessments template missing SDC Commons no value quality assessment"
+       },
+       "License": {
+        "value": "pd"
+       },
+       "LicenseShortName": {
+        "value": "Public domain"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 23750619,
+    "ns": 6,
+    "title": "File:Monet - Impression, Sunrise.jpg",
+    "index": 10,
+    "imageinfo": [
+     {
+      "size": 7105965,
+      "width": 5773,
+      "height": 4478,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Monet_-_Impression%2C_Sunrise.jpg/3840px-Monet_-_Impression%2C_Sunrise.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 2979,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/59/Monet_-_Impression%2C_Sunrise.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "<div class=\"fn\">\n<div style=\"font-weight:bold;display:inline-block;\"><div style=\"display:inline-block\" dir=\"ltr\" lang=\"en\"><i>Impression, Sunrise <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q328523#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span></i></div></div><div style=\"display: none;\">title QS:P1476,en:\"Impression, Sunrise <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q328523#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>\"</div><div style=\"display: none;\">label QS:Len,\"Impression, Sunrise <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q328523#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>\"</div><div style=\"display: none;\">label QS:Les,\"Impresión, sol naciente\"</div><div style=\"display: none;\">label QS:Lms,\"Impression, soleil levant\"</div><div style=\"display: none;\">label QS:Len-gb,\"Impression, Sunrise\"</div><div style=\"display: none;\">label QS:Lmzn,\"امپرسیون، روجا\"</div><div style=\"display: none;\">label QS:Lbg,\"Импресия, Изгряващо слънце\"</div><div style=\"display: none;\">label QS:Ltr,\"İzlenim: Gün Doğumu\"</div><div style=\"display: none;\">label QS:Lzh-hk,\"印象·日出\"</div><div style=\"display: none;\">label QS:Lsv,\"Impression. Soluppgång\"</div><div style=\"display: none;\">label QS:Luk,\"Враження. Схід сонця\"</div><div style=\"display: none;\">label QS:Lzh-hant,\"印象·日出\"</div><div style=\"display: none;\">label QS:Lzh-cn,\"印象·日出\"</div><div style=\"display: none;\">label QS:Luz,\"Taassurot. Quyoshning chiqishi\"</div><div style=\"display: none;\">label QS:Leo,\"Impreso, Sunleviĝo\"</div><div style=\"display: none;\">label QS:Lcs,\"Imprese, východ slunce\"</div><div style=\"display: none;\">label QS:Lfr,\"Impression, Soleil levant\"</div><div style=\"display: none;\">label QS:Lhr,\"Impresija\"</div><div style=\"display: none;\">label QS:Lvi,\"Ấn tượng, Mặt trời mọc\"</div><div style=\"display: none;\">label QS:Llv,\"Impresija. Saullēkts\"</div><div style=\"display: none;\">label QS:Lsr,\"Импресија\"</div><div style=\"display: none;\">label QS:Lpt-br,\"Impressão, nascer do sol\"</div><div style=\"display: none;\">label QS:Lzh-sg,\"印象·日出\"</div><div style=\"display: none;\">label QS:Llb,\"Impression, soleil levant\"</div><div style=\"display: none;\">label QS:Lnan,\"Ìn-siōng, ji̍t-chhut\"</div><div style=\"display: none;\">label QS:Laz,\"Təəssürat, günəşin doğuşu\"</div><div style=\"display: none;\">label QS:Lar,\"انطباع، شروق الشمس\"</div><div style=\"display: none;\">label QS:Lbr,\"Santad da sav-heol\"</div><div style=\"display: none;\">label QS:Lyue,\"日出印象\"</div><div style=\"display: none;\">label QS:Lhu,\"Impresszió, a felkelő nap\"</div><div style=\"display: none;\">label QS:Leu,\"Inpresioa, eguzki atera berria\"</div><div style=\"display: none;\">label QS:Lca,\"Impressió, sol naixent\"</div><div style=\"display: none;\">label QS:Lde-ch,\"Impression, Sonnenaufgang\"</div><div style=\"display: none;\">label QS:Lcy,\"Impression, soleil levant\"</div><div style=\"display: none;\">label QS:Lhy,\"Տպավորություն, Արևածագ\"</div><div style=\"display: none;\">label QS:Lzh,\"印象·日出\"</div><div style=\"display: none;\">label QS:Lda,\"Indtryk. Solopgang\"</div><div style=\"display: none;\">label QS:Lka,\"შთაბეჭდილება, მზის ამოსვლა\"</div><div style=\"display: none;\">label QS:Lja,\"印象・日の出\"</div><div style=\"display: none;\">label QS:Lha,\"Zanen Ra'ayi, fitowar rana\"</div><div style=\"display: none;\">label QS:Larz,\"الانطباع\"</div><div style=\"display: none;\">label QS:Lhe,\"התרשמות, זריחה\"</div><div style=\"display: none;\">label QS:Lhi,\"इम्प्रेशन, सनराइज\"</div><div style=\"display: none;\">label QS:Lfi,\"Impressio\"</div><div style=\"display: none;\">label QS:Lhyw,\"Տպաւորութիւն, Արեւածագ\"</div><div style=\"display: none;\">label QS:Len-ca,\"Impression, Sunrise\"</div><div style=\"display: none;\">label QS:Lta,\"உணர்வுப்பதிவு\"</div><div style=\"display: none;\">label QS:Lit,\"Impressione. Levar del sole\"</div><div style=\"display: none;\">label QS:Lht,\"Enpresyon, solèy k ap leve\"</div><div style=\"display: none;\">label QS:Let,\"Impression, soleil levant\"</div><div style=\"display: none;\">label QS:Lko,\"인상, 해돋이\"</div><div style=\"display: none;\">label QS:Lscn,\"Mprissioni, suli nascenti\"</div><div style=\"display: none;\">label QS:Lpt,\"Impressão, nascer do sol\"</div><div style=\"display: none;\">label QS:Lsr-ec,\"Импресија, рађање сунца\"</div><div style=\"display: none;\">label QS:Lru,\"Впечатление. Восходящее солнце\"</div><div style=\"display: none;\">label QS:Llt,\"Įspūdis, saulėtekis\"</div><div style=\"display: none;\">label QS:Lsl,\"Impresija, vzhajajoče sonce\"</div><div style=\"display: none;\">label QS:Lth,\"ความประทับใจของพระอาทิตย์ขึ้น\"</div><div style=\"display: none;\">label QS:Lde,\"Impression, Sonnenaufgang\"</div><div style=\"display: none;\">label QS:Lfa,\"دریافتی از طلوع آفتاب\"</div><div style=\"display: none;\">label QS:Lid,\"Impression, soleil levant\"</div><div style=\"display: none;\">label QS:Lpl,\"Impresja, wschód słońca\"</div><div style=\"display: none;\">label QS:Lpnb,\"امپریشن، سورج چڑھنا\"</div><div style=\"display: none;\">label QS:Lzh-tw,\"印象·日出\"</div><div style=\"display: none;\">label QS:Lnl,\"Impression, soleil levant\"</div><div style=\"display: none;\">label QS:Lro,\"Impression, soleil levant\"</div><div style=\"display: none;\">label QS:Lmk,\"Импресија, изгрејсонце\"</div><div style=\"display: none;\">label QS:Lsh,\"Impresija\"</div><div style=\"display: none;\">label QS:Lgl,\"Impresión, sol nacente\"</div><div style=\"display: none;\">label QS:Lzh-hans,\"印象·日出\"</div><div style=\"display: none;\">label QS:Lel,\"Εντύπωση, Ανατολή\"</div></div>"
+       },
+       "Artist": {
+        "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Claude_Monet\" class=\"extiw\" title=\"w:en:Claude Monet\"><span title=\"French painter (1840–1926)\">Claude Monet</span></a></bdi>"
+       },
+       "DateTimeOriginal": {
+        "value": "1872<div style=\"display: none;\">date QS:P571,+1872-00-00T00:00:00Z/9</div>"
+       },
+       "Credit": {
+        "value": "art database"
+       },
+       "Categories": {
+        "value": "Impression, soleil levant by Claude Monet|Artworks with Wikidata item|Artworks with known accession number|CC-PD-Mark|Artworks with accession number from Wikidata|PD-old-95-1996|Artworks digital representation of 2D work|1873 paintings by Claude Monet"
+       },
+       "License": {
+        "value": "pd"
+       },
+       "LicenseShortName": {
+        "value": "Public domain"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 72057067,
+    "ns": 6,
+    "title": "File:Bemberg Fondation Toulouse - Claude Monet - Portrait de son fils Jean en bonnet à pompon - 1869 42x33 Inv.2076.jpg",
+    "index": 5,
+    "imageinfo": [
+     {
+      "size": 24607890,
+      "width": 4709,
+      "height": 5958,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Bemberg_Fondation_Toulouse_-_Claude_Monet_-_Portrait_de_son_fils_Jean_en_bonnet_%C3%A0_pompon_-_1869_42x33_Inv.2076.jpg/3840px-Bemberg_Fondation_Toulouse_-_Claude_Monet_-_Portrait_de_son_fils_Jean_en_bonnet_%C3%A0_pompon_-_1869_42x33_Inv.2076.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 4859,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0e/Bemberg_Fondation_Toulouse_-_Claude_Monet_-_Portrait_de_son_fils_Jean_en_bonnet_%C3%A0_pompon_-_1869_42x33_Inv.2076.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Bemberg_Fondation_Toulouse_-_Claude_Monet_-_Portrait_de_son_fils_Jean_en_bonnet_%C3%A0_pompon_-_1869_42x33_Inv.2076.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Bemberg Fondation Toulouse - Claude Monet - Portrait de son fils Jean en bonnet à pompon - 1869 42x33 Inv.2076"
+       },
+       "Artist": {
+        "value": "A photographer"
+       },
+       "DateTimeOriginal": {
+        "value": "Taken on 16 June 2018"
+       },
+       "Credit": {
+        "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>"
+       },
+       "Categories": {
+        "value": "Fondation Bemberg salle 11|PD-old-100-expired|Artworks with Wikidata item|Artworks with known accession number|Paintings by Claude Monet in France|CC-PD-Mark|June 2018 in Toulouse|Files with coordinates missing SDC location of creation|Artworks digital representation of 2D work|1869 paintings by Claude Monet|Occitanie photographs taken on 2018-06-16|Paintings of Jean Monet by Claude Monet"
+       },
+       "License": {
+        "value": "pd"
+       },
+       "LicenseShortName": {
+        "value": "Public domain"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 81309099,
+    "ns": 6,
+    "title": "File:Claude Monet, The Willows, 1880, NGA 178254.jpg",
+    "index": 4,
+    "imageinfo": [
+     {
+      "size": 18752828,
+      "width": 4000,
+      "height": 3207,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Claude_Monet%2C_The_Willows%2C_1880%2C_NGA_178254.jpg/3840px-Claude_Monet%2C_The_Willows%2C_1880%2C_NGA_178254.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 3079,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/54/Claude_Monet%2C_The_Willows%2C_1880%2C_NGA_178254.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Claude_Monet,_The_Willows,_1880,_NGA_178254.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "<div class=\"fn\">\n<div style=\"font-weight:bold;display:inline-block;\"><div style=\"display:inline-block\" dir=\"ltr\" lang=\"en\"><i>The Willows <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q46630809#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span></i></div></div><div style=\"display: none;\">title QS:P1476,en:\"The Willows <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q46630809#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>\"</div><div style=\"display: none;\">label QS:Len,\"The Willows <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q46630809#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>\"</div></div>"
+       },
+       "Artist": {
+        "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Claude_Monet\" class=\"extiw\" title=\"w:en:Claude Monet\"><span title=\"French painter (1840–1926)\">Claude Monet</span></a></bdi>"
+       },
+       "DateTimeOriginal": {
+        "value": "1880<div style=\"display: none;\">date QS:P571,+1880-00-00T00:00:00Z/9</div>"
+       },
+       "Credit": {
+        "value": "This file was donated to Wikimedia Commons as part of a project by the <a href=\"//commons.wikimedia.org/wiki/Commons:NGA\" title=\"Commons:NGA\">National Gallery of Art</a>. Please see the Gallery's <a rel=\"nofollow\" class=\"external text\" href=\"https://images.nga.gov/en/page/openaccess.html\">Open Access Policy</a>."
+       },
+       "Categories": {
+        "value": "CC-Zero|Paintings of trees|Uploaded with pattypan|Artworks with Wikidata item|Artworks with known accession number|Images from the National Gallery of Art|1880 oil on canvas paintings in the United States|Artworks with Wikidata item missing genre|1880s paintings by Claude Monet|Artworks digital representation of 2D work|Paintings by Claude Monet in the National Gallery of Art, Washington, D.C.|Willows in art|Landscapes by Claude Monet|1880 landscape paintings by Claude Monet"
+       },
+       "License": {
+        "value": "cc0"
+       },
+       "LicenseShortName": {
+        "value": "CC0"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 115529415,
+    "ns": 6,
+    "title": "File:Claude Monet - The Bridge at Argenteuil (1874) - NGA 1983.1.24.jpg",
+    "index": 3,
+    "imageinfo": [
+     {
+      "size": 23372858,
+      "width": 7999,
+      "height": 5998,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Claude_Monet_-_The_Bridge_at_Argenteuil_%281874%29_-_NGA_1983.1.24.jpg/3840px-Claude_Monet_-_The_Bridge_at_Argenteuil_%281874%29_-_NGA_1983.1.24.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 2879,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f3/Claude_Monet_-_The_Bridge_at_Argenteuil_%281874%29_-_NGA_1983.1.24.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_The_Bridge_at_Argenteuil_(1874)_-_NGA_1983.1.24.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "<div class=\"fn\">\n<div style=\"font-size:0.9em;display:inline-block;\">French:  <div style=\"display:inline-block\" dir=\"ltr\" lang=\"fr\"><i>Le Pont routier, Argenteuil <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q20188770#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span></i></div></div><br><div style=\"font-weight:bold;display:inline-block;\"><div style=\"display:inline-block\" dir=\"ltr\" lang=\"en\"><i>The Bridge at Argenteuil</i></div></div><div style=\"display: none;\">label QS:Len,\"The Bridge at Argenteuil\"</div></div>"
+       },
+       "Artist": {
+        "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Claude_Monet\" class=\"extiw\" title=\"w:en:Claude Monet\"><span title=\"French painter (1840–1926)\">Claude Monet</span></a></bdi>"
+       },
+       "DateTimeOriginal": {
+        "value": "1874<div style=\"display: none;\">date QS:P571,+1874-00-00T00:00:00Z/9</div>"
+       },
+       "Credit": {
+        "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.nga.gov/collection/art-object-page.61374.html\">National Gallery of Art, Washington, D. C., online collection</a>"
+       },
+       "Categories": {
+        "value": "Works by Monet by Wildenstein Index Number|PD-Art (PD-old-auto-expired)|Artworks with Wikidata item|Artworks with known accession number|CC-PD-Mark|Images from the National Gallery of Art|PD-old-95-expired|Artworks digital representation of 2D work|Paintings by Claude Monet in the National Gallery of Art, Washington, D.C.|1874 paintings of boats by Claude Monet|1874 paintings of the Bridge of Argenteuil by Claude Monet"
+       },
+       "License": {
+        "value": "pd"
+       },
+       "LicenseShortName": {
+        "value": "Public domain"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 117829821,
+    "ns": 6,
+    "title": "File:John Constable - The Wheat Field - 2007.8.27 - Clark Art Institute.tiff",
+    "index": 9,
+    "imageinfo": [
+     {
+      "size": 236051412,
+      "width": 10770,
+      "height": 7305,
+      "mime": "image/tiff",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/John_Constable_-_The_Wheat_Field_-_2007.8.27_-_Clark_Art_Institute.tiff/lossy-page1-3840px-John_Constable_-_The_Wheat_Field_-_2007.8.27_-_Clark_Art_Institute.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 2605,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c7/John_Constable_-_The_Wheat_Field_-_2007.8.27_-_Clark_Art_Institute.tiff?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:John_Constable_-_The_Wheat_Field_-_2007.8.27_-_Clark_Art_Institute.tiff",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "<div class=\"fn\">\n<div style=\"font-weight:bold;display:inline-block;\"><div style=\"display:inline-block\" dir=\"ltr\" lang=\"en\"><i>The Wheat Field <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q104773774#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span></i></div></div><div style=\"display: none;\">title QS:P1476,en:\"The Wheat Field <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q104773774#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>\"</div><div style=\"display: none;\">label QS:Len,\"The Wheat Field <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q104773774#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>\"</div><div style=\"display: none;\">label QS:Lru,\"Пшеничное поле (картина Констебла)\"</div></div>"
+       },
+       "Artist": {
+        "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:John_Constable\" class=\"extiw\" title=\"w:en:John Constable\"><span title=\"English painter (1776-1837)\">John Constable</span></a></bdi>"
+       },
+       "DateTimeOriginal": {
+        "value": "1816 <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q104773774#P571\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>"
+       },
+       "Credit": {
+        "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.clarkart.edu/ArtPiece/Detail/The-Wheat-Field\">Clark Art Institute</a> <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"//commons.wikimedia.org/wiki/File:OOjs_UI_icon_edit-ltr-progressive.svg\" class=\"mw-file-description\" title=\"Edit this at Structured Data on Commons\"><img alt=\"Edit this at Structured Data on Commons\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>"
+       },
+       "Categories": {
+        "value": "PD-old-100-expired|PD-Art (PD-old-auto-expired)|Artworks with Wikidata item|Artworks with known accession number|Peasants in art|CC-PD-Mark|Artworks with accession number from Wikidata|Artworks with Wikidata item missing genre|PD-Art missing SDC copyright status|PD-old missing SDC copyright status|Artworks digital representation of 2D work|Wheat fields in art|Paintings by John Constable in the Sterling and Francine Clark Art Institute"
+       },
+       "License": {
+        "value": "pd"
+       },
+       "LicenseShortName": {
+        "value": "Public domain"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 137876300,
+    "ns": 6,
+    "title": "File:Barberini August 2023-Claude Monet - Raureif, 1875 - Sammlung Hasso Plattner.jpg",
+    "index": 7,
+    "imageinfo": [
+     {
+      "size": 10636959,
+      "width": 4031,
+      "height": 3453,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Barberini_August_2023-Claude_Monet_-_Raureif%2C_1875_-_Sammlung_Hasso_Plattner.jpg/3840px-Barberini_August_2023-Claude_Monet_-_Raureif%2C_1875_-_Sammlung_Hasso_Plattner.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 3289,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/f/f8/Barberini_August_2023-Claude_Monet_-_Raureif%2C_1875_-_Sammlung_Hasso_Plattner.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Barberini_August_2023-Claude_Monet_-_Raureif,_1875_-_Sammlung_Hasso_Plattner.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Barberini August 2023-Claude Monet - Raureif, 1875 - Sammlung Hasso Plattner"
+       },
+       "Artist": {
+        "value": "A photographer"
+       },
+       "DateTimeOriginal": {
+        "value": "2023-08-26 11:36:36"
+       },
+       "Credit": {
+        "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>"
+       },
+       "Categories": {
+        "value": "Taken with Canon EOS 6D|Taken with Canon EF 24-70mm F4L IS USM|Self-published work|Supported by Wikimedia Deutschland|GLAMhybrid Museum Barberini 2023|Artworks with Wikidata item|Artworks with known accession number|Paintings by Claude Monet in Impressionismus. Die Sammlung Hasso Plattner|Artworks with accession number from Wikidata|1875 oil on canvas paintings|Files with coordinates missing SDC location of creation|Artworks with Wikidata item missing genre|Paintings of snow effect at Argenteuil 1874-1875 by Claude Monet|Artworks digital representation of 2D work|Artworks with digital representation of different depicts|Framed paintings by Monet"
+       },
+       "License": {
+        "value": "cc-by-sa-4.0"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 4.0"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 155769775,
+    "ns": 6,
+    "title": "File:Claude Monet Painting in his Studio - Édouard Manet.jpg",
+    "index": 6,
+    "imageinfo": [
+     {
+      "size": 19487437,
+      "width": 6415,
+      "height": 5486,
+      "mime": "image/jpeg",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Claude_Monet_Painting_in_his_Studio_-_%C3%89douard_Manet.jpg/3840px-Claude_Monet_Painting_in_his_Studio_-_%C3%89douard_Manet.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "thumbwidth": 3840,
+      "thumbheight": 3284,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/73/Claude_Monet_Painting_in_his_Studio_-_%C3%89douard_Manet.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_Painting_in_his_Studio_-_%C3%89douard_Manet.jpg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Claude Monet Painting in his Studio - Édouard Manet"
+       },
+       "Artist": {
+        "value": "A photographer"
+       },
+       "DateTimeOriginal": {
+        "value": "2023-08-06 10:16:14"
+       },
+       "Credit": {
+        "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>"
+       },
+       "Categories": {
+        "value": "Portrait de Claude Monet peignant sur son bateau-atelier à Argenteuil par Éduard Manet|Self-published work|Artworks with Wikidata item|Artworks with known accession number|Artworks with accession number from Wikidata|Artworks digital representation of 2D work|Framed paintings by Manet|Userboxes with insufficient color contrast"
+       },
+       "License": {
+        "value": "cc-by-4.0"
+       },
+       "LicenseShortName": {
+        "value": "CC BY 4.0"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
