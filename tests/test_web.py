@@ -320,7 +320,7 @@ def test_museum_artist_search_and_empty_page_keep_pagination(app, monkeypatch):
         lambda *args, **kwargs: calls.append((args, kwargs)) or SearchPage([], True),
     )
     page = app.test_client().get("/discover?source=met&q=Monet&artist=1", headers=auth())
-    assert calls == [(("met", "Monet", 1), {"artist": True, "content": ContentFilter(), "reveal": False})]
+    assert calls == [(("met", "Monet", 1), {"artist": True, "era": None, "content": ContentFilter(), "reveal": False})]
     assert b"Next page" in page.data and b"artist=1" in page.data
 
 

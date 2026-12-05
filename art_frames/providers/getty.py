@@ -155,6 +155,7 @@ def _read(object_id):
         "artist": _makers(production)[:300],
         "year": str(dated[0].get("content", "")),
         "work_type": "painting",
+        "era": None,  # no photographs come out
         "subjects": [],  # its records give no subject terms we can read
         "license": "CC0",
         "rights": "Public domain · J. Paul Getty Museum (CC0, Open Content)",

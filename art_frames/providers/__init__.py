@@ -9,7 +9,7 @@ from PIL import Image
 
 from ..network import fetch
 from . import artic, cleveland, commons, getty, met, nasa, nga, rijks
-from .base import CATEGORIES, LICENSES, STRICT, WORK_TYPES, ContentFilter, Criteria, covers_4k, pixels
+from .base import CATEGORIES, ERAS, LICENSES, STRICT, WORK_TYPES, ContentFilter, Criteria, covers_4k, pixels
 from .content import screen
 
 ADAPTERS = {
@@ -37,14 +37,18 @@ def _adapter(source: str):
     return ADAPTERS[source]
 
 
-def search(source: str, query: str, page: int = 1, *, artist=False, content=STRICT, reveal=False):
+def search(source: str, query: str, page: int = 1, *, artist=False, era=None, content=STRICT, reveal=False):
     """One numbered page of one museum, for Find art. Each adapter's cursor is its page number.
+
+    ``era``, one of ERAS, keeps only photographs surely of that era.
 
     Works the content filter leaves out are only counted, unless ``reveal``: each item then has ``flagged``,
     the reasons it would be left out.
     """
-    criteria = Criteria(query.strip()[:120], artist=artist, sizes=True, content=content)
+    criteria = Criteria(query.strip()[:120], artist=artist, sizes=True, content=content, era=era)
     items, cursor = _adapter(source).search(criteria, max(1, min(page, 100)))
+    if era:
+        items = [item for item in items if item.get("era") == era]
     screened = [{**item, "flagged": screen(item, content)} for item in items]
     kept = [item for item in screened if reveal or not item["flagged"]]
     return SearchPage(kept, cursor is not None, len(screened) - len(kept))
@@ -84,6 +88,6 @@ def import_discovery(library, source: str, object_id, content=STRICT):
 
 
 __all__ = [
-    "ADAPTERS", "CATEGORIES", "COLLECTIONS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
+    "ADAPTERS", "CATEGORIES", "COLLECTIONS", "ERAS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
     "Filtered", "SearchPage", "covers_4k", "import_artwork", "import_discovery", "search",
 ]

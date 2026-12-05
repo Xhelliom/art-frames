@@ -21,7 +21,7 @@ from contextlib import closing
 from pathlib import Path
 
 from ..network import FetchError, download
-from .base import LIMIT, Criteria, covers_4k, pixels, positive_id
+from .base import LIMIT, Criteria, covers_4k, photo_era, pixels, positive_id
 
 NAME = "National Gallery of Art"
 COLLECTION_URL = "https://www.nga.gov/collection"
@@ -249,13 +249,15 @@ def _select(where, values):
 
 def _candidate(row):
     base = f"{IIIF}{row['uuid']}/full/"
+    work_type = next((k for k, v in WORK_TYPES.items() if v == row["classification"]), None)
     return {
         "source": "nga",
         "source_id": str(row["id"]),
         "title": row["title"],
         "artist": row["artist"],
         "year": row["year"],
-        "work_type": next((k for k, v in WORK_TYPES.items() if v == row["classification"]), None),
+        "work_type": work_type,
+        "era": photo_era(work_type, row["begin_year"], row["end_year"]),
         "image": f"{base}{WIDTH},/0/default.jpg",
         "thumb": base + "!640,640/0/default.jpg",
         "source_url": f"https://www.nga.gov/collection/art-object-page.{row['id']}.html",
@@ -282,9 +284,10 @@ def search(criteria: Criteria, cursor: int | None = None):
     column = "artist_text" if criteria.artist else "all_text"
     where, values = [f"instr({column}, ?) > 0"] * len(words), [f" {word} " for word in words]
     # A work made over several years matches a period that it overlaps.
+    begin, end = criteria.period()
     for clause, value in (
-        ("end_year >= ?", criteria.date_begin),
-        ("begin_year <= ?", criteria.date_end),
+        ("end_year >= ?", begin),
+        ("begin_year <= ?", end),
         ("classification = ?", WORK_TYPES.get(criteria.work_type)),
     ):
         if value is not None:

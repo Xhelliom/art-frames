@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from art_frames import providers
 from art_frames.network import FetchError
 from art_frames.providers import ADAPTERS, Criteria
 from art_frames.search import OK, PARTIAL, TIMEOUT, TTL, UNAVAILABLE, Searcher
@@ -215,3 +216,28 @@ def test_answers_are_cached_one_hour_per_provider_criteria_and_cursor():
     now[0] += 2
     searcher.search(Criteria("water"), ["a"])
     assert len(a.calls) == 4
+
+
+# Old and modern photographs
+
+
+def photos(source="a"):
+    eras = ("old", "modern", None)
+    items = [work(source, n, work_type="photograph", era=era) for n, era in enumerate(eras, 1)]
+    return Fake(items, filters={"work_type", "period"})
+
+
+@pytest.mark.parametrize("era, expected", [("old", ["a:1"]), ("modern", ["a:2"]), (None, ["a:1", "a:2", "a:3"])])
+def test_the_search_filters_photographs_by_their_date(monkeypatch, era, expected):
+    # A period the adapter claims to filter does not excuse the era.
+    assert ids(Searcher({"a": photos()}).search(Criteria("x", era=era), ["a"], reveal=True)) == expected
+    adapter = photos()
+    monkeypatch.setitem(providers.ADAPTERS, "a", adapter)
+    found = providers.search("a", "x", era=era, reveal=True)
+    assert [f"a:{item['source_id']}" for item in found.items] == expected
+    assert adapter.calls[0][0].era == era
+
+
+def test_a_wrong_era_is_not_counted_as_hidden_by_the_content_filters(monkeypatch):
+    monkeypatch.setitem(providers.ADAPTERS, "a", photos())
+    assert providers.search("a", "x", era="old").hidden == 0
