@@ -1,0 +1,723 @@
+{
+ "https://id.rijksmuseum.nl/200107928": {
+  "id": "https://id.rijksmuseum.nl/200107928",
+  "type": "HumanMadeObject",
+  "identified_by": [
+   {
+    "type": "Name",
+    "content": "De Nachtwacht",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300404670"
+     },
+     {
+      "id": "http://vocab.getty.edu/aat/300417207"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388256"
+     }
+    ]
+   },
+   {
+    "type": "Name",
+    "content": "The Night Watch Militia Company of District II under the Command of Captain Frans Banninck Cocq",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300404670"
+     },
+     {
+      "id": "http://vocab.getty.edu/aat/300417207"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388277"
+     }
+    ]
+   },
+   {
+    "type": "Name",
+    "content": "Officers and other civic guardsmen of District II in Amsterdam, under the command of Captain Frans Banninck Cocq and Lieutenant Willem van Ruytenburch, known as ‘The Night Watch’",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300417200"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388277"
+     }
+    ]
+   },
+   {
+    "type": "Name",
+    "content": "Officieren en andere schutters van wijk II in Amsterdam, onder leiding van kapitein Frans Banninck Cocq en luitenant Willem van Ruytenburch, bekend als ‘De Nachtwacht’",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300417200"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388256"
+     }
+    ]
+   }
+  ],
+  "produced_by": {
+   "type": "Production",
+   "timespan": {
+    "begin_of_the_begin": "1642-01-01T00:00:00Z",
+    "end_of_the_end": "1642-12-31T23:59:59Z",
+    "identified_by": [
+     {
+      "type": "Name",
+      "content": "1642",
+      "language": [
+       {
+        "id": "http://vocab.getty.edu/aat/300388256"
+       }
+      ]
+     },
+     {
+      "type": "Name",
+      "content": "1642",
+      "language": [
+       {
+        "id": "http://vocab.getty.edu/aat/300388277"
+       }
+      ]
+     }
+    ]
+   },
+   "referred_to_by": [
+    {
+     "content": "Rembrandt van Rijn",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388256"
+      }
+     ]
+    },
+    {
+     "content": "Rembrandt van Rijn",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388277"
+      }
+     ]
+    }
+   ],
+   "part": [
+    {
+     "type": "Production",
+     "carried_out_by": [
+      {
+       "id": "https://id.rijksmuseum.nl/2103429",
+       "notation": [
+        {
+         "@language": "en",
+         "@value": "Rembrandt van Rijn"
+        },
+        {
+         "@language": "nl",
+         "@value": "Rembrandt van Rijn"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "classified_as": [
+   {
+    "id": "https://id.rijksmuseum.nl/2208",
+    "notation": [
+     {
+      "@language": "en",
+      "@value": "painting"
+     },
+     {
+      "@language": "nl",
+      "@value": "schilderij"
+     }
+    ]
+   }
+  ],
+  "shows": [
+   {
+    "id": "https://id.rijksmuseum.nl/202107928",
+    "type": "VisualItem"
+   }
+  ]
+ },
+ "https://id.rijksmuseum.nl/202107928": {
+  "id": "https://id.rijksmuseum.nl/202107928",
+  "type": "VisualItem",
+  "digitally_shown_by": [
+   {
+    "id": "https://id.rijksmuseum.nl/500711199912110510799100",
+    "type": "DigitalObject"
+   }
+  ],
+  "subject_to": [
+   {
+    "type": "Right",
+    "classified_as": [
+     {
+      "id": "https://creativecommons.org/publicdomain/mark/1.0/"
+     }
+    ]
+   }
+  ],
+  "subject_of": [
+   {
+    "subject_to": [
+     {
+      "type": "Right",
+      "classified_as": [
+       {
+        "id": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "type": "Type"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "https://id.rijksmuseum.nl/500711199912110510799100": {
+  "id": "https://id.rijksmuseum.nl/500711199912110510799100",
+  "type": "DigitalObject",
+  "access_point": [
+   {
+    "id": "https://iiif.micr.io/PJEZO/full/max/0/default.jpg",
+    "type": "DigitalObject"
+   }
+  ]
+ },
+ "https://iiif.micr.io/PJEZO/info.json": {
+  "id": "https://iiif.micr.io/PJEZO",
+  "type": "ImageService3",
+  "width": 14645,
+  "height": 12158,
+  "maxArea": 20250000
+ },
+ "https://id.rijksmuseum.nl/200100988": {
+  "id": "https://id.rijksmuseum.nl/200100988",
+  "type": "HumanMadeObject",
+  "identified_by": [
+   {
+    "type": "Name",
+    "content": "Misty Sea",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300404670"
+     },
+     {
+      "id": "http://vocab.getty.edu/aat/300417207"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388256"
+     }
+    ]
+   },
+   {
+    "type": "Name",
+    "content": "Misty Sea",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300404670"
+     },
+     {
+      "id": "http://vocab.getty.edu/aat/300417207"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388277"
+     }
+    ]
+   },
+   {
+    "type": "Name",
+    "content": "Misty Sea",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300417200"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388256"
+     }
+    ]
+   },
+   {
+    "type": "Name",
+    "content": "Misty Sea",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300417200"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388277"
+     }
+    ]
+   }
+  ],
+  "produced_by": {
+   "type": "Production",
+   "timespan": {
+    "begin_of_the_begin": "1899-01-01T00:00:00Z",
+    "end_of_the_end": "1899-12-31T23:59:59Z",
+    "identified_by": [
+     {
+      "type": "Name",
+      "content": "1899",
+      "language": [
+       {
+        "id": "http://vocab.getty.edu/aat/300388256"
+       }
+      ]
+     },
+     {
+      "type": "Name",
+      "content": "1899",
+      "language": [
+       {
+        "id": "http://vocab.getty.edu/aat/300388277"
+       }
+      ]
+     }
+    ]
+   },
+   "referred_to_by": [
+    {
+     "content": "Jan Toorop",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388256"
+      }
+     ]
+    },
+    {
+     "content": "Jan Toorop",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388277"
+      }
+     ]
+    }
+   ],
+   "part": [
+    {
+     "type": "Production",
+     "carried_out_by": [
+      {
+       "id": "https://id.rijksmuseum.nl/2103209",
+       "notation": [
+        {
+         "@language": "en",
+         "@value": "Jan Toorop"
+        },
+        {
+         "@language": "nl",
+         "@value": "Jan Toorop"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "classified_as": [
+   {
+    "id": "https://id.rijksmuseum.nl/2208",
+    "notation": [
+     {
+      "@language": "en",
+      "@value": "painting"
+     },
+     {
+      "@language": "nl",
+      "@value": "schilderij"
+     }
+    ]
+   }
+  ],
+  "shows": [
+   {
+    "id": "https://id.rijksmuseum.nl/202100988",
+    "type": "VisualItem"
+   }
+  ]
+ },
+ "https://id.rijksmuseum.nl/202100988": {
+  "id": "https://id.rijksmuseum.nl/202100988",
+  "type": "VisualItem",
+  "digitally_shown_by": [
+   {
+    "id": "https://id.rijksmuseum.nl/5008910398567010810098",
+    "type": "DigitalObject"
+   }
+  ],
+  "subject_to": [
+   {
+    "type": "Right",
+    "classified_as": [
+     {
+      "id": "https://creativecommons.org/publicdomain/mark/1.0/"
+     }
+    ]
+   }
+  ],
+  "subject_of": [
+   {
+    "subject_to": [
+     {
+      "type": "Right",
+      "classified_as": [
+       {
+        "id": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "type": "Type"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "https://id.rijksmuseum.nl/5008910398567010810098": {
+  "id": "https://id.rijksmuseum.nl/5008910398567010810098",
+  "type": "DigitalObject",
+  "access_point": [
+   {
+    "id": "https://iiif.micr.io/mPymb/full/max/0/default.jpg",
+    "type": "DigitalObject"
+   }
+  ]
+ },
+ "https://iiif.micr.io/mPymb/info.json": {
+  "id": "https://iiif.micr.io/mPymb",
+  "type": "ImageService3",
+  "width": 5862,
+  "height": 5197,
+  "maxArea": 20250000
+ },
+ "https://id.rijksmuseum.nl/200100950": {
+  "id": "https://id.rijksmuseum.nl/200100950",
+  "type": "HumanMadeObject",
+  "identified_by": [
+   {
+    "type": "Name",
+    "content": "Twee vrouwen tussen publiek tijdens paardenraces, Hippodrome de Longchamp in het Bois de Boulogne",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300404670"
+     },
+     {
+      "id": "http://vocab.getty.edu/aat/300417200"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388256"
+     }
+    ]
+   }
+  ],
+  "produced_by": {
+   "type": "Production",
+   "timespan": {
+    "begin_of_the_begin": "1913-01-01T00:00:00Z",
+    "end_of_the_end": "1913-12-31T23:59:59Z",
+    "identified_by": [
+     {
+      "type": "Name",
+      "content": "1913",
+      "language": [
+       {
+        "id": "http://vocab.getty.edu/aat/300388256"
+       }
+      ]
+     },
+     {
+      "type": "Name",
+      "content": "1913",
+      "language": [
+       {
+        "id": "http://vocab.getty.edu/aat/300388277"
+       }
+      ]
+     }
+    ]
+   },
+   "referred_to_by": [
+    {
+     "content": "Frères Séeberger (mentioned on object)",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388277"
+      }
+     ]
+    },
+    {
+     "content": "Frères Séeberger (vermeld op object)",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388256"
+      }
+     ]
+    }
+   ],
+   "part": [
+    {
+     "type": "Production"
+    }
+   ]
+  },
+  "classified_as": [
+   {
+    "id": "https://id.rijksmuseum.nl/220951",
+    "notation": [
+     {
+      "@language": "en",
+      "@value": "photograph"
+     },
+     {
+      "@language": "nl",
+      "@value": "foto"
+     }
+    ]
+   }
+  ],
+  "shows": [
+   {
+    "id": "https://id.rijksmuseum.nl/202100950",
+    "type": "VisualItem"
+   }
+  ]
+ },
+ "https://id.rijksmuseum.nl/202100950": {
+  "id": "https://id.rijksmuseum.nl/202100950",
+  "type": "VisualItem",
+  "digitally_shown_by": [
+   {
+    "id": "https://id.rijksmuseum.nl/5001097651116106685277",
+    "type": "DigitalObject"
+   }
+  ],
+  "subject_to": [
+   {
+    "type": "Right",
+    "classified_as": [
+     {
+      "id": "https://creativecommons.org/publicdomain/mark/1.0/"
+     }
+    ]
+   }
+  ],
+  "subject_of": [
+   {
+    "subject_to": [
+     {
+      "type": "Right",
+      "classified_as": [
+       {
+        "id": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "type": "Type"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "https://id.rijksmuseum.nl/5001097651116106685277": {
+  "id": "https://id.rijksmuseum.nl/5001097651116106685277",
+  "type": "DigitalObject",
+  "access_point": [
+   {
+    "id": "https://iiif.micr.io/WGMhK/full/max/0/default.jpg",
+    "type": "DigitalObject"
+   }
+  ]
+ },
+ "https://iiif.micr.io/WGMhK/info.json": {
+  "id": "https://iiif.micr.io/WGMhK",
+  "type": "ImageService3",
+  "width": 4236,
+  "height": 5988,
+  "maxArea": 20250000
+ },
+ "https://id.rijksmuseum.nl/200496110": {
+  "id": "https://id.rijksmuseum.nl/200496110",
+  "type": "HumanMadeObject",
+  "identified_by": [
+   {
+    "type": "Name",
+    "content": "Compositie",
+    "classified_as": [
+     {
+      "id": "http://vocab.getty.edu/aat/300404670"
+     },
+     {
+      "id": "http://vocab.getty.edu/aat/300417200"
+     }
+    ],
+    "language": [
+     {
+      "id": "http://vocab.getty.edu/aat/300388256"
+     }
+    ]
+   }
+  ],
+  "produced_by": {
+   "type": "Production",
+   "timespan": {
+    "begin_of_the_begin": "1957-01-01T00:00:00Z",
+    "end_of_the_end": "1957-12-31T23:59:59Z",
+    "identified_by": [
+     {
+      "type": "Name",
+      "content": "1957",
+      "language": [
+       {
+        "id": "http://vocab.getty.edu/aat/300388256"
+       }
+      ]
+     },
+     {
+      "type": "Name",
+      "content": "1957",
+      "language": [
+       {
+        "id": "http://vocab.getty.edu/aat/300388277"
+       }
+      ]
+     }
+    ]
+   },
+   "referred_to_by": [
+    {
+     "content": "Karel Appel (eigenhandig gesigneerd)",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388256"
+      }
+     ]
+    },
+    {
+     "content": "Karel Appel (signed by artist)",
+     "language": [
+      {
+       "id": "http://vocab.getty.edu/aat/300388277"
+      }
+     ]
+    }
+   ],
+   "part": [
+    {
+     "type": "Production"
+    }
+   ]
+  },
+  "classified_as": [
+   {
+    "id": "https://id.rijksmuseum.nl/22040",
+    "notation": [
+     {
+      "@language": "en",
+      "@value": "print"
+     },
+     {
+      "@language": "nl",
+      "@value": "prent"
+     }
+    ]
+   }
+  ],
+  "shows": [
+   {
+    "id": "https://id.rijksmuseum.nl/202496110",
+    "type": "VisualItem"
+   }
+  ]
+ },
+ "https://id.rijksmuseum.nl/202496110": {
+  "id": "https://id.rijksmuseum.nl/202496110",
+  "type": "VisualItem",
+  "digitally_shown_by": [
+   {
+    "id": "https://id.rijksmuseum.nl/500721089790835111278",
+    "type": "DigitalObject"
+   }
+  ],
+  "subject_to": [
+   {
+    "type": "Right",
+    "classified_as": [
+     {
+      "id": "https://rightsstatements.org/vocab/InC/1.0/"
+     }
+    ]
+   }
+  ],
+  "subject_of": [
+   {
+    "subject_to": [
+     {
+      "type": "Right",
+      "classified_as": [
+       {
+        "id": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "type": "Type"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "https://id.rijksmuseum.nl/500721089790835111278": {
+  "id": "https://id.rijksmuseum.nl/500721089790835111278",
+  "type": "DigitalObject",
+  "access_point": [
+   {
+    "id": "https://iiif.micr.io/VeLnE/full/max/0/default.jpg",
+    "type": "DigitalObject"
+   }
+  ]
+ },
+ "https://iiif.micr.io/VeLnE/info.json": {
+  "id": "https://iiif.micr.io/VeLnE",
+  "type": "ImageService3",
+  "width": 6330,
+  "height": 4977,
+  "maxArea": 20250000
+ },
+ "search": {
+  "type": "OrderedCollectionPage",
+  "orderedItems": [
+   {
+    "id": "https://id.rijksmuseum.nl/200107928",
+    "type": "HumanMadeObject"
+   },
+   {
+    "id": "https://id.rijksmuseum.nl/200100988",
+    "type": "HumanMadeObject"
+   },
+   {
+    "id": "https://id.rijksmuseum.nl/200496110",
+    "type": "HumanMadeObject"
+   }
+  ]
+ }
+}

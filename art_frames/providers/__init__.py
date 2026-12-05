@@ -5,10 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..network import fetch
-from . import artic, cleveland, met
+from . import artic, cleveland, commons, met, nga, rijks
 from .base import LICENSES, WORK_TYPES, Criteria, covers_4k
 
-ADAPTERS = {"cleveland": cleveland, "met": met, "artic": artic}
+ADAPTERS = {"cleveland": cleveland, "met": met, "artic": artic, "nga": nga, "rijks": rijks, "commons": commons}
 PROVIDERS = {key: adapter.NAME for key, adapter in ADAPTERS.items()}
 COLLECTIONS = {key: adapter.COLLECTION_URL for key, adapter in ADAPTERS.items()}
 

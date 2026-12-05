@@ -1,0 +1,169 @@
+"""One search over several providers, asked in parallel. A slow or broken one never holds back the others.
+
+Each answer has a status per provider: OK, PARTIAL (no answer in time: its results come with a later
+"load more", which waits for the same request) or UNAVAILABLE (it failed and will be tried again).
+The cursor is JSON-serialisable: the position of every provider still active, and the works already
+returned, so that a later page never repeats one. It is None when there is nothing more to ask.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import threading
+import time
+import unicodedata
+from concurrent.futures import Future, wait
+from dataclasses import dataclass, replace
+from itertools import zip_longest
+
+from .providers import ADAPTERS, Criteria, covers_4k
+
+TIMEOUT = 6  # seconds, per provider
+TTL = 3600  # seconds an answer is reused
+OK, PARTIAL, UNAVAILABLE = "ok", "partial", "unavailable"
+COPIES = frozenset({"commons"})  # sources that largely republish museum works: the museum's record wins
+UNNAMED = frozenset({"", "unknown", "unknown artist", "anonymous"})
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class Results:
+    items: list[dict]
+    status: dict[str, str]  # for each provider asked this time
+    cursor: dict | None
+
+
+def _words(text):
+    text = unicodedata.normalize("NFKD", str(text or "")).casefold()
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    return " ".join(re.findall(r"[^\W_]+", text))
+
+
+def _years(text):
+    sign = -1 if re.search(r"\bb\.?\s?c\b", str(text or ""), re.IGNORECASE) else 1
+    return [sign * int(year) for year in re.findall(r"\b\d{3,4}\b", str(text or ""))]
+
+
+def _work_key(item):
+    """Artist, title and year, normalised; None when the work is not identified well enough."""
+    # Some museums add the artist's nationality and life dates in parentheses.
+    artist = _words(re.sub(r"\([^)]*\)", " ", item.get("artist") or ""))
+    title = _words(item.get("title"))
+    if not title or artist in UNNAMED:
+        return None
+    years = _years(item.get("year"))
+    return "|".join((artist, title, str(years[0]) if years else _words(item.get("year"))))
+
+
+def _matches(item, criteria: Criteria, filtered):
+    """Whether a candidate passes the criteria its provider's API did not apply. Unknown values do not."""
+    width, height = item.get("width"), item.get("height")
+    if criteria.uhd and "uhd" not in filtered and not covers_4k(width, height):
+        return False
+    if criteria.orientation and "orientation" not in filtered:
+        if not width or not height or width == height:
+            return False
+        if criteria.orientation != ("landscape" if width > height else "portrait"):
+            return False
+    if criteria.work_type and "work_type" not in filtered and item.get("work_type") != criteria.work_type:
+        return False
+    if criteria.artist and "artist" not in filtered:
+        if not set(_words(criteria.query).split()) <= set(_words(item.get("artist")).split()):
+            return False
+    if (criteria.date_begin, criteria.date_end) != (None, None) and "period" not in filtered:
+        years = _years(item.get("year"))
+        if not years:
+            return False
+        if criteria.date_begin is not None and max(years) < criteria.date_begin:
+            return False
+        if criteria.date_end is not None and min(years) > criteria.date_end:
+            return False
+    return True
+
+
+class Searcher:
+    def __init__(self, adapters=ADAPTERS, *, timeout=TIMEOUT, clock=time.monotonic):
+        self.adapters, self.timeout, self.clock = adapters, timeout, clock
+        self._cache = {}  # (source, criteria, position) -> (future, expiry; None while running)
+        self._lock = threading.Lock()
+
+    def _ask(self, source, criteria, position) -> Future:
+        """The cached or running request for this page, else a new one in its own thread."""
+        key = (source, criteria, position)
+        with self._lock:
+            now = self.clock()
+            for old in [k for k, (_, expiry) in self._cache.items() if expiry is not None and expiry <= now]:
+                del self._cache[old]
+            if key in self._cache:
+                return self._cache[key][0]
+            future = Future()
+            self._cache[key] = (future, None)
+        adapter = self.adapters[source]
+
+        def run():
+            try:
+                answer = adapter.search(criteria, position)
+            except Exception as error:  # whatever one provider does, the others must still answer
+                log.warning("Search failed at %s: %s", source, type(error).__name__)
+                with self._lock:
+                    del self._cache[key]  # a failure is not reused
+                future.set_exception(error)
+            else:
+                with self._lock:
+                    self._cache[key] = (future, self.clock() + TTL)
+                future.set_result(answer)
+
+        # A daemon thread per request: a hung provider cannot use up a shared pool or delay shutdown.
+        threading.Thread(target=run, name=f"search-{source}", daemon=True).start()
+        return future
+
+    def search(self, criteria: Criteria, sources, cursor: dict | None = None) -> Results:
+        """The next results of the checked ``sources``, taking turns in the order given."""
+        sources = list(dict.fromkeys(sources))
+        if any(source not in self.adapters for source in sources):
+            raise ValueError("Unknown museum")
+        if cursor is None:
+            cursor = {"next": dict.fromkeys(sources), "ids": [], "works": {}}
+        positions = {s: cursor["next"][s] for s in sources if s in cursor["next"]}
+        if criteria.orientation or criteria.uhd:
+            criteria = replace(criteria, sizes=True)
+        futures = {source: self._ask(source, criteria, position) for source, position in positions.items()}
+        wait(futures.values(), timeout=self.timeout)  # all started together: the same limit for each
+
+        status, found, following = {}, {}, {}
+        for source, future in futures.items():
+            if not future.done() or future.exception():
+                status[source] = UNAVAILABLE if future.done() else PARTIAL
+                following[source] = positions[source]
+                continue
+            status[source] = OK
+            items, position = future.result()
+            if position is not None:
+                following[source] = position
+            filtered = self.adapters[source].FILTERS
+            found[source] = [dict(item) for item in items if _matches(item, criteria, filtered)]
+
+        ids, works = set(cursor["ids"]), dict(cursor["works"])
+        for source in sorted(found, key=lambda source: source in COPIES):  # museums claim their works first
+            kept = []
+            for item in found[source]:
+                identity = f"{item['source']}:{item['source_id']}"
+                work = _work_key(item)
+                # One provider may hold distinct works with one label, such as two prints.
+                if identity in ids or (work and works.get(work, source) != source):
+                    continue
+                ids.add(identity)
+                if work:
+                    works[work] = source
+                kept.append(item)
+            found[source] = kept
+
+        turns = zip_longest(*(found[source] for source in sources if source in found))
+        items = [item for turn in turns for item in turn if item is not None]
+        more = {"next": following, "ids": sorted(ids), "works": works} if following else None
+        return Results(items, status, more)
+
+
+search = Searcher().search  # the application's searches share one cache
