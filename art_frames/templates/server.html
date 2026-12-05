@@ -58,7 +58,7 @@
   </div>
 {% endcall %}
 
-{% call card('devices', _('Devices'), _('A token lets a TV app or a script use the Art Frames API. It opens no page and no setting.')) %}
+{% call card('devices', _('API access tokens'), _('A token lets a TV app or a script use the Art Frames API. It opens no page and no setting.')) %}
   {% if new_device %}
   <div class="stack device-token" role="status">
     <p><strong>{{ _('Token for %(name)s', name=new_device.name) }}</strong></p>

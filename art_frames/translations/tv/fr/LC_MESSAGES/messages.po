@@ -23,10 +23,6 @@ msgid "The scheduled wake did not complete; Art Frames will retry"
 msgstr "Le réveil programmé n’a pas abouti ; Art Frames va réessayer"
 
 #: art_frames/controller.py
-msgid "The website could not be rendered; Art Frames will retry"
-msgstr "Le site web n’a pas pu être rendu ; Art Frames va réessayer"
-
-#: art_frames/controller.py
 msgid "The TV did not accept the update; Art Frames will retry"
 msgstr "Le téléviseur n’a pas accepté la mise à jour ; Art Frames va réessayer"
 
@@ -244,7 +240,7 @@ msgstr "%(num)s s"
 
 #: art_frames/web.py
 msgid "No layout is scheduled now"
-msgstr "Aucun écran n’est prévu en ce moment"
+msgstr "Aucune vue n’est prévue en ce moment"
 
 #: art_frames/web.py
 msgid "Plain frame: no artwork is included yet"
@@ -314,10 +310,6 @@ msgid "That action could not be completed. Check the image, source, or TV settin
 msgstr "Cette action n’a pas pu aboutir. Vérifiez l’image, la source ou les réglages du téléviseur, puis réessayez."
 
 #: art_frames/web.py
-msgid "That action could not be completed. Your existing library is unchanged."
-msgstr "Cette action n’a pas pu aboutir. Votre bibliothèque n’a pas changé."
-
-#: art_frames/web.py
 #, python-format
 msgid "Queued: %(label)s"
 msgstr "En attente : %(label)s"
@@ -337,19 +329,6 @@ msgid "until %(time)s"
 msgstr "jusqu’à %(time)s"
 
 #: art_frames/web.py
-#, python-format
-msgid "Until %(time)s (next change)"
-msgstr "Jusqu’à %(time)s (prochain changement)"
-
-#: art_frames/web.py
-#, python-format
-msgid "For %(num)s hour (until %(time)s)"
-msgid_plural "For %(num)s hours (until %(time)s)"
-msgstr[0] "Pendant %(num)s heure (jusqu’à %(time)s)"
-msgstr[1] "Pendant %(num)s heures (jusqu’à %(time)s)"
-msgstr[2] "Pendant %(num)s heures (jusqu’à %(time)s)"
-
-#: art_frames/web.py
 msgid "No mats"
 msgstr "Sans passe-partout"
 
@@ -365,7 +344,7 @@ msgstr "Choisir votre fuseau horaire"
 #: art_frames/web.py
 #, python-format
 msgid "Choose when layouts show on %(tv)s"
-msgstr "Choisir quand les écrans s’affichent sur %(tv)s"
+msgstr "Choisir quand les vues s’affichent sur %(tv)s"
 
 #: art_frames/web.py
 #, python-format
@@ -374,7 +353,7 @@ msgstr "Terminer la configuration de %(name)s"
 
 #: art_frames/web.py
 msgid "Finish layout setup"
-msgstr "Terminer la configuration des écrans"
+msgstr "Terminer la configuration des vues"
 
 #: art_frames/web.py
 #, python-format
@@ -430,7 +409,7 @@ msgstr "Le téléviseur affiche maintenant l’image enregistrée de %(app)s."
 
 #: art_frames/web.py
 msgid "The TV now shows another layout's stored picture."
-msgstr "Le téléviseur affiche maintenant l’image enregistrée d’un autre écran."
+msgstr "Le téléviseur affiche maintenant l’image enregistrée d’une autre vue."
 
 #: art_frames/web.py
 msgid "The TV shows something else. Someone may have used the remote."
@@ -467,10 +446,6 @@ msgstr "En pause pendant le réveil du matin"
 #: art_frames/web.py
 msgid "Paused after a failed update. See Health."
 msgstr "En pause après une mise à jour en échec. Voir Santé."
-
-#: art_frames/web.py
-msgid "Custom website"
-msgstr "Site web personnalisé"
 
 #: art_frames/web.py
 #, python-format
@@ -915,12 +890,8 @@ msgid "Add the %(setting)s to make a preview."
 msgstr "Ajoutez ce réglage pour créer un aperçu : %(setting)s."
 
 #: art_frames/web.py
-msgid "Your website is preparing data. Try again in a moment."
-msgstr "Votre site web prépare des données. Réessayez dans un instant."
-
-#: art_frames/web.py
 msgid "The preview could not be made. Check the layout and try again."
-msgstr "L’aperçu n’a pas pu être créé. Vérifiez l’écran, puis réessayez."
+msgstr "L’aperçu n’a pas pu être créé. Vérifiez la vue, puis réessayez."
 
 #: art_frames/web.py
 msgid "Preview updated."
@@ -980,10 +951,6 @@ msgid "The wake request could not be confirmed. Check the TV’s network setting
 msgstr "La demande de réveil n’a pas pu être confirmée. Vérifiez les réglages réseau du téléviseur."
 
 #: art_frames/web.py
-msgid "Your website is preparing data. The scheduled update will retry automatically."
-msgstr "Votre site web prépare des données. La mise à jour programmée réessaiera automatiquement."
-
-#: art_frames/web.py
 msgid "The TV update failed. Check that the TV is reachable and in Art Mode."
 msgstr "La mise à jour du téléviseur a échoué. Vérifiez qu’il est joignable et en mode Art."
 
@@ -1007,13 +974,13 @@ msgstr "Le téléviseur affiche déjà exactement cette image, Art Frames ne l�
 
 #: art_frames/web.py
 msgid "The TV now shows the layout's stored image. Nothing new was made or uploaded."
-msgstr "Le téléviseur affiche maintenant l’image enregistrée de l’écran. Rien de nouveau n’a été créé ni envoyé."
+msgstr "Le téléviseur affiche maintenant l’image enregistrée de la vue. Rien de nouveau n’a été créé ni envoyé."
 
 #: art_frames/web.py
 msgid "The image was uploaded, but the TV did not confirm switching to it. Check TV to see its reported artwork."
 msgstr ""
-"L’image a été envoyée, mais le téléviseur n’a pas confirmé l’avoir affichée. Utilisez Vérifier le "
-"téléviseur pour voir l’image qu’il indique."
+"L’image a été envoyée, mais le téléviseur n’a pas confirmé l’avoir affichée. Utilisez Vérifier pour voir "
+"l’image qu’il indique."
 
 #: art_frames/web.py
 msgid "Pair your TV in TV settings before sending an image."
@@ -1032,14 +999,20 @@ msgid "A TV programme is playing. Switch to Art Mode before sending an image."
 msgstr "Une émission est en cours. Passez en mode Art avant d’envoyer une image."
 
 #: art_frames/web.py
-msgid "The TV is asleep. Use Wake TV, then show the preview again."
-msgstr "Le téléviseur est en veille. Réveillez-le, puis affichez de nouveau l’aperçu."
+msgid "The TV stayed in TV mode, so nothing new is on screen."
+msgstr "Le téléviseur est resté en mode TV : rien de nouveau n’est à l’écran."
 
 #: art_frames/web.py
-msgid "The screen is blanked for a test. Use Undo blank in Picture, Tests. No image was sent."
+msgid ""
+"The TV stopped replying, so Art Frames did not ask it to switch to Art "
+"Mode."
 msgstr ""
-"L’écran est noirci pour un test. Utilisez Annuler l’écran noir dans Image, Tests. Aucune image n’a été "
-"envoyée."
+"Le téléviseur a cessé de répondre : Art Frames ne lui a pas demandé de "
+"passer en mode Art."
+
+#: art_frames/web.py
+msgid "The TV is asleep. Use Wake TV, then show the preview again."
+msgstr "Le téléviseur est en veille. Réveillez-le, puis affichez de nouveau l’aperçu."
 
 #: art_frames/web.py
 msgid "Another update is running. Try again when it finishes."
@@ -1071,7 +1044,7 @@ msgstr "Afficher l’aperçu maintenant"
 
 #: art_frames/web.py
 msgid "Choose an installed layout."
-msgstr "Choisissez un écran installé."
+msgstr "Choisissez une vue installée."
 
 #: art_frames/templates/screen.html art_frames/web.py
 #, python-format
@@ -1187,7 +1160,7 @@ msgstr "Désactivée pendant les heures du capteur, 5 min après %(end)s."
 #: art_frames/templates/_art_mode_options.html
 #, python-format
 msgid "When it is on, the TV can change its own brightness. Now: %(value)s."
-msgstr "Quand il est activé, le téléviseur peut changer lui-même sa luminosité. Actuellement : %(value)s."
+msgstr "Quand il est activé, le téléviseur peut changer lui-même sa luminosité. En ce moment : %(value)s."
 
 #: art_frames/templates/_art_mode_options.html
 msgid "Select Read from TV to load Sleep After."
@@ -1202,7 +1175,7 @@ msgstr ""
 #: art_frames/templates/_art_mode_options.html
 #, python-format
 msgid "The TV turns off after this long without motion. Now: %(value)s."
-msgstr "Le téléviseur s’éteint après cette durée sans mouvement. Actuellement : %(value)s."
+msgstr "Le téléviseur s’éteint après cette durée sans mouvement. En ce moment : %(value)s."
 
 #: art_frames/templates/_art_mode_options.html
 msgid "Motion sensitivity"
@@ -1211,7 +1184,7 @@ msgstr "Sensibilité au mouvement"
 #: art_frames/templates/_art_mode_options.html
 #, python-format
 msgid "1 is the least sensitive and 3 the most. Now: %(value)s."
-msgstr "1 est la moins sensible et 3 la plus sensible. Actuellement : %(value)s."
+msgstr "1 est la moins sensible et 3 la plus sensible. En ce moment : %(value)s."
 
 #: art_frames/templates/_art_mode_options.html
 msgid "The TV's own motion sensor may not see through the frame. With a room sensor, Art Frames handles this."
@@ -1227,7 +1200,7 @@ msgstr "Température de couleur, de %(low)s à %(high)s"
 #: art_frames/templates/_art_mode_options.html
 #, python-format
 msgid "Now: %(value)s."
-msgstr "Actuellement : %(value)s."
+msgstr "En ce moment : %(value)s."
 
 #: art_frames/templates/_art_mode_options.html
 msgid "Selected:"
@@ -1294,10 +1267,6 @@ msgid "Enable JavaScript to find TVs, or enter the address below."
 msgstr "Activez JavaScript pour chercher les téléviseurs, ou saisissez l’adresse ci-dessous."
 
 #: art_frames/templates/add_tv.html
-msgid "Add another Frame. It shares your layouts and artwork. You pair it next."
-msgstr "Ajoutez un autre Frame. Il partage vos écrans et vos œuvres. Vous l’associez ensuite."
-
-#: art_frames/templates/add_tv.html
 msgid "TV name"
 msgstr "Nom du téléviseur"
 
@@ -1360,11 +1329,6 @@ msgstr "Configuration guidée"
 #, python-format
 msgid "The schedule and turn-on time are on <a href=\"%(url)s\">Schedule</a>."
 msgstr "Le planning et l’heure d’allumage sont dans <a href=\"%(url)s\">Planning</a>."
-
-#: art_frames/templates/configure.html
-#, python-format
-msgid "Mats and brightness are on <a href=\"%(url)s\">Picture</a>."
-msgstr "Les passe-partout et la luminosité sont dans <a href=\"%(url)s\">Image</a>."
 
 #: art_frames/templates/configure.html
 #, python-format
@@ -1484,10 +1448,6 @@ msgid "Find art"
 msgstr "Trouver des œuvres"
 
 #: art_frames/templates/discover.html
-msgid "Search public-domain museum collections. Works you add go to your artwork."
-msgstr "Cherchez dans les collections de musées du domaine public. Les œuvres ajoutées rejoignent les vôtres."
-
-#: art_frames/templates/discover.html
 msgid "Your artwork"
 msgstr "Vos œuvres"
 
@@ -1512,14 +1472,6 @@ msgid "Search artist names only"
 msgstr "Chercher seulement les noms d’artistes"
 
 #: art_frames/templates/discover.html
-msgid "More collections are available."
-msgstr "D’autres collections sont disponibles."
-
-#: art_frames/templates/discover.html
-msgid "Turn on more museums in Household settings"
-msgstr "Activer d’autres musées dans les réglages du foyer"
-
-#: art_frames/templates/discover.html
 msgid "Collection temporarily unavailable."
 msgstr "Collection momentanément indisponible."
 
@@ -1529,27 +1481,12 @@ msgstr "Vos œuvres enregistrées restent disponibles."
 
 #: art_frames/templates/discover.html
 #, python-format
-msgid ""
-"Try another enabled collection, or <a href=\"%(museum)s\" target=\"_blank\" rel=\"noopener "
-"noreferrer\">browse this museum directly ↗</a> and upload a downloaded image in <a "
-"href=\"%(gallery)s\">your collection</a>."
-msgstr ""
-"Essayez une autre collection activée, ou <a href=\"%(museum)s\" target=\"_blank\" rel=\"noopener "
-"noreferrer\">consultez directement ce musée ↗</a> et envoyez une image téléchargée dans <a "
-"href=\"%(gallery)s\">votre collection</a>."
-
-#: art_frames/templates/discover.html
-#, python-format
 msgid "page %(number)s"
 msgstr "page %(number)s"
 
 #: art_frames/templates/discover.html
 msgid "public-domain images"
 msgstr "images du domaine public"
-
-#: art_frames/templates/discover.html
-msgid "Add to collection"
-msgstr "Ajouter à la collection"
 
 #: art_frames/templates/discover.html
 msgid "Museum record ↗"
@@ -1574,14 +1511,6 @@ msgstr "paysage"
 #: art_frames/templates/discover.html
 msgid "flowers"
 msgstr "fleurs"
-
-#: art_frames/templates/discover.html
-msgid ""
-"Selected works are downloaded to your own library. Source and public-domain information stay with every "
-"piece."
-msgstr ""
-"Les œuvres choisies sont téléchargées dans votre bibliothèque. La source et les informations de domaine "
-"public restent attachées à chacune."
 
 #: art_frames/templates/discover.html
 msgid "Search pages"
@@ -1614,10 +1543,6 @@ msgid "No settings read yet"
 msgstr "Aucun réglage lu pour l’instant"
 
 #: art_frames/templates/display.html
-msgid "Turn the TV on in Art Mode, then read its settings. Art Frames never wakes it."
-msgstr "Allumez le téléviseur en mode Art, puis lisez ses réglages. Art Frames ne le réveille jamais."
-
-#: art_frames/templates/display.html
 msgid "Look"
 msgstr "Ambiance"
 
@@ -1641,7 +1566,7 @@ msgstr "Désactivez d’abord le contrôle par capteur."
 
 #: art_frames/templates/display.html
 msgid "Now: <strong>Custom</strong>. The TV's settings match no look."
-msgstr "Actuellement : <strong>Personnalisé</strong>. Les réglages du téléviseur ne correspondent à aucune ambiance."
+msgstr "En ce moment : <strong>Personnalisé</strong>. Les réglages du téléviseur ne correspondent à aucune ambiance."
 
 #: art_frames/templates/display.html
 msgid "Apply"
@@ -1650,10 +1575,6 @@ msgstr "Appliquer"
 #: art_frames/templates/display.html
 msgid "Mats"
 msgstr "Passe-partout"
-
-#: art_frames/templates/display.html
-msgid "The border around each artwork on this TV."
-msgstr "La bordure autour de chaque œuvre sur ce téléviseur."
 
 #: art_frames/templates/display.html
 #, python-format
@@ -1675,10 +1596,6 @@ msgstr "Luminosité"
 #: art_frames/templates/display.html
 msgid "The sensor sets the brightness from the room light."
 msgstr "Le capteur règle la luminosité d’après la lumière de la pièce."
-
-#: art_frames/templates/display.html
-msgid "The TV must be on in Art Mode. Art Frames never wakes it."
-msgstr "Le téléviseur doit être allumé en mode Art. Art Frames ne le réveille jamais."
 
 #: art_frames/templates/display.html
 msgid "Not read yet"
@@ -1944,7 +1861,7 @@ msgstr "%(app)s est sur le téléviseur"
 
 #: art_frames/templates/home.html art_frames/templates/screen.html
 msgid "Another layout"
-msgstr "Un autre écran"
+msgstr "Une autre vue"
 
 #: art_frames/templates/home.html
 #, python-format
@@ -2037,10 +1954,6 @@ msgstr "Plus"
 #: art_frames/templates/screen.html
 msgid "More actions"
 msgstr "Plus d’actions"
-
-#: art_frames/templates/screen.html
-msgid "Check TV asks the TV what it shows. It never wakes the TV."
-msgstr "Vérifier le téléviseur lui demande ce qu’il affiche. Cela ne le réveille jamais."
 
 #: art_frames/templates/screen.html
 #, python-format
@@ -2146,7 +2059,7 @@ msgstr "Le planning attend %(until)s."
 #: art_frames/templates/screen.html
 #, python-format
 msgid "The schedule's layouts are not installed, so %(name)s shows %(what)s."
-msgstr "Les écrans du planning ne sont pas installés, %(name)s affiche donc %(what)s."
+msgstr "Les vues du planning ne sont pas installées, %(name)s affiche donc %(what)s."
 
 #: art_frames/templates/screen.html
 msgid "Turn-on time"
@@ -2215,12 +2128,7 @@ msgstr "Votre aperçu est toujours en attente ou en cours. Ouvrez Activité pour
 #: art_frames/static/app.js
 msgctxt "js"
 msgid "Waiting for your layout’s data… Your preview will update automatically."
-msgstr "En attente des données de votre écran… L’aperçu se mettra à jour automatiquement."
-
-#: art_frames/static/app.js
-msgctxt "js"
-msgid "Waiting for your website’s data… Your preview will update automatically."
-msgstr "En attente des données de votre site web… L’aperçu se mettra à jour automatiquement."
+msgstr "En attente des données de votre vue… L’aperçu se mettra à jour automatiquement."
 
 #: art_frames/static/app.js
 msgctxt "js"
@@ -2235,17 +2143,12 @@ msgstr "Aperçu mis à jour."
 #: art_frames/static/app.js
 msgctxt "js"
 msgid "Your layout is still preparing data. Check its settings and try again."
-msgstr "Votre écran prépare encore des données. Vérifiez ses réglages, puis réessayez."
-
-#: art_frames/static/app.js
-msgctxt "js"
-msgid "Your website is still preparing data. Check its settings and try again."
-msgstr "Votre site web prépare encore des données. Vérifiez ses réglages, puis réessayez."
+msgstr "Votre vue prépare encore des données. Vérifiez ses réglages, puis réessayez."
 
 #: art_frames/static/app.js
 msgctxt "js"
 msgid "The preview could not be completed. Check your connection and the layout’s settings, then try again."
-msgstr "L’aperçu n’a pas pu aboutir. Vérifiez votre connexion et les réglages de l’écran, puis réessayez."
+msgstr "L’aperçu n’a pas pu aboutir. Vérifiez votre connexion et les réglages de la vue, puis réessayez."
 
 #: art_frames/static/app.js
 msgctxt "js"
@@ -2306,4 +2209,156 @@ msgstr "La recherche a expiré. Vérifiez que votre téléviseur est allumé et 
 msgctxt "js"
 msgid "The search could not be completed. Refresh this page and try again."
 msgstr "La recherche n’a pas pu aboutir. Rechargez cette page, puis réessayez."
+
+#: art_frames/web.py
+msgid "Add your first artwork"
+msgstr "Ajoutez vos premières œuvres"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s (redrawn %(every)s)"
+msgstr "%(name)s (redessinée %(every)s)"
+
+#: art_frames/web.py
+#, python-format
+msgid "Daily artwork: %(piece)s"
+msgstr "Œuvre du jour : %(piece)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "changes at %(time)s"
+msgstr "change à %(time)s"
+
+#: art_frames/templates/home.html
+#, python-format
+msgid "on screen since %(time)s"
+msgstr "affiché depuis %(time)s"
+
+#: art_frames/templates/screen.html
+#, python-format
+msgid "On screen since %(time)s"
+msgstr "Affiché depuis %(time)s"
+
+#: art_frames/templates/discover.html
+msgctxt "before a link"
+msgid "More museums are available:"
+msgstr "D’autres musées sont disponibles :"
+
+#: art_frames/templates/discover.html
+msgid "turn them on"
+msgstr "les activer"
+
+#: art_frames/templates/setup.html
+msgid "Next, add your first artwork. Install layouts to also show weather or news."
+msgstr "Ajoutez maintenant vos premières œuvres. Installez des vues pour afficher aussi la météo ou les infos."
+
+#: art_frames/templates/screen.html
+msgid "Showing the daily artwork"
+msgstr "Affiche l’œuvre du jour"
+
+#: art_frames/controller.py
+msgid "The picture could not be made; Art Frames will retry"
+msgstr "L’image n’a pas pu être préparée ; Art Frames va réessayer"
+
+#: art_frames/web.py
+msgid "That action could not be completed. Your artwork is unchanged."
+msgstr "Cette action n’a pas pu aboutir. Vos œuvres n’ont pas changé."
+
+#: art_frames/web.py
+#, python-format
+msgid "At the next change (%(time)s)"
+msgstr "Au prochain changement (%(time)s)"
+
+#: art_frames/web.py
+#, python-format
+msgid "In %(num)s hour (%(time)s)"
+msgid_plural "In %(num)s hours (%(time)s)"
+msgstr[0] "Dans %(num)s h (%(time)s)"
+msgstr[1] "Dans %(num)s h (%(time)s)"
+msgstr[2] "Dans %(num)s h (%(time)s)"
+
+#: art_frames/web.py
+msgid "Custom page"
+msgstr "Page personnalisée"
+
+#: art_frames/web.py
+msgid "Your page is preparing data. Try again in a moment."
+msgstr "Votre page prépare des données. Réessayez dans un instant."
+
+#: art_frames/web.py
+msgid "Your page is preparing data. The scheduled update will retry automatically."
+msgstr "Votre page prépare des données. La mise à jour programmée réessaiera automatiquement."
+
+#: art_frames/web.py
+msgid "The screen is blanked for a test. Use Undo blank in Display settings, Tests. No image was sent."
+msgstr ""
+"L’écran est noirci pour un test. Utilisez Annuler l’écran noir dans Réglages d’affichage, Tests. Aucune "
+"image n’a été envoyée."
+
+#: art_frames/templates/add_tv.html
+msgid ""
+"Add another Frame. Each TV has its own schedule; layouts, artwork and household settings are shared. You "
+"pair it next."
+msgstr ""
+"Ajoutez un autre Frame. Chaque téléviseur a son planning ; vues, œuvres et réglages du foyer sont communs. "
+"Vous l’associez ensuite."
+
+#: art_frames/templates/configure.html
+#, python-format
+msgid "Mats and brightness are on <a href=\"%(url)s\">Display settings</a>."
+msgstr "Les passe-partout et la luminosité sont dans <a href=\"%(url)s\">Réglages d’affichage</a>."
+
+#: art_frames/templates/discover.html
+msgid "Search public-domain museum collections. Works you add go to Your artwork."
+msgstr "Cherchez dans les collections de musées du domaine public. Les œuvres ajoutées vont dans Vos œuvres."
+
+#: art_frames/templates/discover.html
+#, python-format
+msgid ""
+"Try another enabled collection, or <a href=\"%(museum)s\" target=\"_blank\" rel=\"noopener "
+"noreferrer\">browse this museum directly ↗</a> and upload a downloaded image in <a "
+"href=\"%(gallery)s\">Your artwork</a>."
+msgstr ""
+"Essayez une autre collection activée, ou <a href=\"%(museum)s\" target=\"_blank\" rel=\"noopener "
+"noreferrer\">consultez directement ce musée ↗</a> et envoyez une image téléchargée dans <a "
+"href=\"%(gallery)s\">Vos œuvres</a>."
+
+#: art_frames/templates/discover.html
+msgid "Add to your artwork"
+msgstr "Ajouter à vos œuvres"
+
+#: art_frames/templates/discover.html
+msgid "Selected works are downloaded to Your artwork. Source and public-domain information stay with every piece."
+msgstr ""
+"Les œuvres choisies sont téléchargées dans Vos œuvres. La source et les informations de domaine public "
+"restent attachées à chacune."
+
+#: art_frames/templates/display.html
+msgid "This choice applies to the whole TV. The mat of one artwork is set in Your artwork."
+msgstr "Ce choix vaut pour ce téléviseur. Le passe-partout d’une œuvre se règle dans Vos œuvres."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Waiting for your page’s data… Your preview will update automatically."
+msgstr "En attente des données de votre page… L’aperçu se mettra à jour automatiquement."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Your page is still preparing data. Check its settings and try again."
+msgstr "Votre page prépare encore des données. Vérifiez ses réglages, puis réessayez."
+
+msgctxt "button"
+msgid "Check"
+msgstr "Vérifier"
+
+msgid "Checking never wakes the TV. Only the turn-on time or the sensor turns it on."
+msgstr "Vérifier ne réveille jamais le téléviseur ; seule l’heure d’allumage ou le capteur l’allume."
+
+msgid "Turn the TV on in Art Mode, then read its settings."
+msgstr "Allumez le téléviseur en mode Art, puis lisez ses réglages."
+
+#: art_frames/templates/discover.html
+#, python-format
+msgid "Add to your artwork: %(title)s"
+msgstr "Ajouter à vos œuvres : %(title)s"
 

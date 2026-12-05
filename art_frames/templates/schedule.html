@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, page_header, card_notes, duration_select, day_toggle, hold_banner with context %}
+{% from '_ui.html' import icon, page_header, card_notes, duration_select, day_toggle, hold_banner, find_art_note with context %}
 {% from '_starters.html' import starter_undo, starter_links with context %}
 {% block title %}{{ _('Schedule') }} · {{ cfg.tv_name }}{% endblock %}
 {% set crumbs = [(cfg.tv_name, url_for('tv_overview')), (_('Schedule'), none)] %}
 {# The Schedule page: a day timeline (web.schedule_page, web.day_timeline).
    - Tabs: Every day, then Mon to Sun. A day uses every day's plan until it is customized.
    - Lanes: one per layout, with its blocks. Where blocks overlap, the layouts take turns.
-   - The strip "On the TV": what the TV shows over the day. Artwork, the base layer, fills the gaps.
+   - The strip "On the TV": what the TV shows over the day. The daily artwork, the base layer, fills the gaps.
    - Editors: hidden forms that open by their #id (CSS :target), so they work without JS. app.js
      [data-timeline] drags chips, blocks, block edges and the turn-on pin, and submits the same forms. #}
 {% set day_url = url_for('tv_schedule', day=tab) %}
@@ -32,11 +32,25 @@
 {{ hold_banner(hold, screen_id, 'schedule') }}
 {% if now_line and now_line.text %}<p class="schedule-now"><span class="label-inline">{{ _('Then') if now_line.held else pgettext('tile', 'Now') }}</span> {% if now_line.held %}{{ now_line.held }}{% else %}{{ now_line.text }}.{% if now_line.next %}<span class="schedule-next"> {{ _('Next: %(next)s.', next=now_line.next) }}</span>{% endif %}{% endif %}</p>{% endif %}
 {% if custom_site %}
-<p class="alert neutral">{{ _('%(name)s shows your custom website all the time. Blocks on the timeline work only with layouts.', name=cfg.tv_name) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Change the website') }}</a></p>
+<p class="alert neutral">{{ _('%(name)s shows your custom page all the time. Blocks on the timeline work only with layouts.', name=cfg.tv_name) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Change it in the advanced settings') }}</a></p>
 {% elif not installed_apps and not apps_supported %}
-<p class="alert neutral">{{ _('No layouts are installed, so %(name)s shows the starter website.', name=cfg.tv_name) }} <a href="https://github.com/brianmuse/art-frames/blob/main/docs/cli-deployment.md#layouts" target="_blank" rel="noopener noreferrer">{{ _('How to install layouts ↗') }}</a></p>
+<p class="alert neutral">{{ _('No layouts are installed on %(name)s yet. Add your first artwork, and install layouts to also show weather or news.', name=cfg.tv_name) }} <a href="{{ url_for('discover') }}">{{ _('Add artwork') }}</a> · <a href="https://github.com/brianmuse/art-frames/blob/main/docs/cli-deployment.md#layouts" target="_blank" rel="noopener noreferrer">{{ _('How to install layouts ↗') }}</a></p>
 {% elif not installed_apps %}
 <p class="alert neutral">{{ _('Install a layout to choose what %(name)s shows.', name=cfg.tv_name) }} <a href="https://github.com/brianmuse/art-frames/blob/main/docs/cli-deployment.md#layouts" target="_blank" rel="noopener noreferrer">{{ _('How to install layouts ↗') }}</a></p>
+{% endif %}
+{% set base_layer = installed_apps and not custom_site %}
+{% if base_layer or own_site %}
+{# What changes on this TV, and when: one line for each clock, with the setting that drives it. #}
+<section class="card what-changes" aria-labelledby="what-changes-title">
+  <h2 class="card-title" id="what-changes-title">{{ _('What changes, and when') }}</h2>
+  {% if base_layer %}<p class="base-layer"><span class="segment-swatch artwork" aria-hidden="true"></span>{{ _('Outside scheduled layouts, the TV shows the daily artwork.') }}</p>{% endif %}
+  <ul class="plain-list">
+    <li>{% if own_site %}{{ _('%(name)s has its own refresh setting, so it is redrawn %(every)s. This does not change the daily artwork.', name=cfg.tv_name, every=every(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Use household settings') }}</a>{% else %}{{ _('Each layout is redrawn %(every)s. This does not change the daily artwork.', every=every(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='refresh') }}">{{ _('Change it in Household settings') }}</a>{% endif %}</li>
+    {% if base_layer and show_turns %}<li>{{ _('Where two or more layouts share a time, they take turns every %(duration)s.', duration=duration(swap_seconds)) }} <a href="#turns">{{ _('Change') }}</a></li>{% endif %}
+    {% if base_layer %}<li>{% if artwork == 'off' %}{{ _('Daily artwork is off, so the TV shows a plain frame.') }} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>
+    {% else %}{% if cfg.art.change_every == 'day' %}{{ _('The daily artwork changes at %(time)s.', time=clock(cfg.art.change_at)) }}{% else %}{{ _('The daily artwork changes %(every)s, counted from %(time)s.', every=every(art_seconds), time=clock(cfg.art.change_at)) }}{% endif %} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Change') }}</a>{% if artwork == 'empty' %} {{ _('No artwork is included yet.') }} {{ find_art_note() }}{% endif %}{% endif %}</li>{% endif %}
+  </ul>
+</section>
 {% endif %}
 {% if turns_note %}
 <form class="alert neutral turns-note" method="post" action="{{ url_for('dismiss_turns_note') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="day" value="{{ tab }}"><span>{{ _('Your older time rules used different speeds. Layouts now take turns at one speed on every day: every %(duration)s.', duration=duration(swap_seconds)) }}</span><span class="turns-note-actions"><a href="#turns">{{ _('Change') }}</a><button class="button outline sm" type="submit">{{ _('OK') }}</button></span></form>
@@ -49,9 +63,6 @@
 <section class="card timeline-card" id="timeline" aria-label="{{ _('Timeline of %(day)s', day=day_name) }}" data-timeline>
   {{ card_notes('timeline', errors.get('timeline')) }}
   {{ starter_undo(tab, editable and not timeline.lanes) }}
-  {% if installed_apps and not custom_site %}
-  <p class="base-layer"><span class="segment-swatch artwork" aria-hidden="true"></span>{{ _('Artwork shows when no layout is scheduled.') }}{% if artwork == 'empty' %} {{ _('No artwork is included yet.') }} <a href="{{ url_for('gallery') }}">{{ _('Add artwork') }}</a>{% elif artwork == 'off' %} {{ _('Daily artwork is off, so the TV shows a plain frame.') }} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>{% endif %}</p>
-  {% endif %}
   {% if weekday is not none or plan_use %}
   <div class="day-plan">
     {% if weekday is none %}
@@ -113,7 +124,7 @@
     <div class="lane lane-strip">
       <span class="lane-name">{{ _('On the TV') }}</span>
       <div class="track strip">
-        {% for item in timeline.strip %}<span class="segment {{ item.kind }}{% if item.kind == 'one' %} hue-{{ item.tones[0] }}{% endif %}" data-left="{{ item.left }}" data-width="{{ item.width }}"{% if item.kind == 'turns' %} data-a="{{ item.tones[0] }}" data-b="{{ item.tones[1] }}"{% endif %} title="{{ item.when }}: {{ item.text }}"><span class="segment-text">{{ item.text }}</span></span>{% endfor %}
+        {% for item in timeline.strip %}<span class="segment {{ item.kind }}{% if item.kind == 'one' %} hue-{{ item.tones[0] }}{% endif %}" data-left="{{ item.left }}" data-width="{{ item.width }}"{% if item.kind == 'turns' %} data-a="{{ item.tones[0] }}" data-b="{{ item.tones[1] }}"{% endif %} title="{{ item.when }}: {{ item.text }}">{% if item.kind == 'artwork' %}<a class="segment-text" href="{{ url_for('household', _anchor='artwork') }}">{{ item.text }}</a>{% else %}<span class="segment-text">{{ item.text }}</span>{% endif %}</span>{% endfor %}
       </div>
     </div>
     {% endif %}
@@ -129,7 +140,6 @@
   <div class="timeline-footer">
     <p>{{ _('Turn-on time:') }} <strong>{{ clock(wake) if wake else _('Off') }}</strong>{% if wake_editable %} · <a href="#wake-form">{{ _('Change') if wake else _('Add') }}</a>{% endif %}</p>
     {% if cfg.sensor.host and cfg.sensor.enabled %}<p class="small"><span class="sensor-key"></span>{{ _('Sensor: turns the TV on when someone comes in, %(start)s–%(end)s.', start=cfg.sensor.hours_start, end=cfg.sensor.hours_end) }}{% if cfg.sensor.hours_start != cfg.sensor.hours_end %} {{ _('After %(end)s, the TV turns off 5 min after the room is empty.', end=cfg.sensor.hours_end) }}{% endif %} <a href="{{ url_for('sensors.sensor_page', _anchor='away') }}">{{ _('Change') }}</a></p>{% endif %}
-    {% if installed_apps and not custom_site and show_turns %}<p class="small">{{ _('Where two or more layouts share a time, they take turns every %(duration)s.', duration=duration(swap_seconds)) }} <a href="#turns">{{ _('Change') }}</a></p>{% endif %}
   </div>
 </section>
 
@@ -193,5 +203,4 @@
   </form>
 {% endcall %}
 {% endif %}
-{% if installed_apps or own_site %}<p class="small schedule-refresh">{% if own_site %}{{ _('%(name)s uses its own website settings, so it refreshes every %(duration)s.', name=cfg.tv_name, duration=duration(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Use household settings') }}</a>{% else %}{{ _('Each layout refreshes every %(duration)s.', duration=duration(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='refresh') }}">{{ _('Change it in Household settings') }}</a>{% endif %}</p>{% endif %}
 {% endblock %}

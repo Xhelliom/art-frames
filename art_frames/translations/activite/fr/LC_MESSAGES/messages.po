@@ -119,7 +119,7 @@ msgstr "Les réglages de cette sauvegarde ne sont pas valables pour cette versio
 
 #: art_frames/backup.py
 msgid "A layout's settings in this backup are damaged."
-msgstr "Les réglages d’un écran sont endommagés dans cette sauvegarde."
+msgstr "Les réglages d’une vue sont endommagés dans cette sauvegarde."
 
 #: art_frames/backup.py
 msgid ""
@@ -145,7 +145,7 @@ msgid ""
 "Art Frames could not finish the import. Some layout settings or TV pairings may have changed. The TV "
 "settings did not change."
 msgstr ""
-"Art Frames n’a pas pu terminer l’import. Des réglages d’écrans ou des associations de téléviseurs ont pu "
+"Art Frames n’a pas pu terminer l’import. Des réglages de vues ou des associations de téléviseurs ont pu "
 "changer. Les réglages des téléviseurs n’ont pas changé."
 
 #: art_frames/jobs.py
@@ -155,10 +155,6 @@ msgstr "Lecture de l’état du téléviseur"
 #: art_frames/jobs.py
 msgid "Waking the TV"
 msgstr "Allumage du téléviseur"
-
-#: art_frames/jobs.py
-msgid "Rendering the website"
-msgstr "Rendu du site web"
 
 #: art_frames/jobs.py
 msgid "Sending the image to the TV"
@@ -253,7 +249,7 @@ msgstr "Aucune œuvre n’est encore incluse"
 #: art_frames/web.py
 msgid "Artwork shows when no layout is scheduled. Until you add artwork, the TV shows a plain frame."
 msgstr ""
-"Les œuvres s’affichent quand aucun écran n’est prévu. Tant que vous n’en ajoutez pas, le téléviseur affiche"
+"Les œuvres s’affichent quand aucune vue n’est prévue. Tant que vous n’en ajoutez pas, le téléviseur affiche"
 " un cadre uni."
 
 #: art_frames/web.py
@@ -262,7 +258,7 @@ msgstr "L’œuvre du jour est désactivée"
 
 #: art_frames/web.py
 msgid "Artwork shows when no layout is scheduled, so the TV shows a plain frame."
-msgstr "Les œuvres s’affichent quand aucun écran n’est prévu : le téléviseur affiche donc un cadre uni."
+msgstr "Les œuvres s’affichent quand aucune vue n’est prévue : le téléviseur affiche donc un cadre uni."
 
 #: art_frames/web.py
 #, python-format
@@ -444,7 +440,7 @@ msgstr[2] "%(names)s n’ont pas encore été actualisés sur ce téléviseur"
 
 #: art_frames/web.py
 msgid "Testing the layout"
-msgstr "Test de l’écran"
+msgstr "Test de la vue"
 
 #: art_frames/web.py
 #, python-format
@@ -655,10 +651,6 @@ msgid "Sign out everywhere"
 msgstr "Se déconnecter partout"
 
 #: art_frames/templates/server.html
-msgid "Devices"
-msgstr "Appareils"
-
-#: art_frames/templates/server.html
 msgid "A token lets a TV app or a script use the Art Frames API. It opens no page and no setting."
 msgstr ""
 "Un jeton permet à une app TV ou à un script d’utiliser l’API d’Art Frames. Il n’ouvre aucune page ni aucun "
@@ -766,12 +758,12 @@ msgid ""
 "The file holds every TV, schedule and layout setting, and the TV IP addresses. It never holds your password"
 " or your artwork."
 msgstr ""
-"Le fichier contient tous les réglages des téléviseurs, des plannings et des écrans, ainsi que les adresses "
-"IP des téléviseurs. Il ne contient jamais votre mot de passe ni vos œuvres."
+"Le fichier contient tous les réglages des téléviseurs, des plannings et des vues, ainsi que les adresses IP"
+" des téléviseurs. Il ne contient jamais votre mot de passe ni vos œuvres."
 
 #: art_frames/templates/server.html
 msgid "Include private values: TV pairings, sensor keys and layout keys"
-msgstr "Inclure les valeurs privées : associations des téléviseurs, clés de capteurs et clés d’écrans"
+msgstr "Inclure les valeurs privées : associations des téléviseurs, clés de capteurs et clés de vues"
 
 #: art_frames/templates/server.html
 msgid "With them, TVs don't ask to pair again. Keep that file as safe as a password."
@@ -883,4 +875,12 @@ msgstr "Copié"
 msgctxt "js"
 msgid "Select and copy it"
 msgstr "Sélectionnez-le et copiez-le"
+
+#: art_frames/jobs.py
+msgid "Making the picture"
+msgstr "Préparation de l’image"
+
+#: art_frames/templates/server.html
+msgid "API access tokens"
+msgstr "Jetons d’accès (API)"
 

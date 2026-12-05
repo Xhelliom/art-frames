@@ -286,15 +286,11 @@ msgstr "Ajouter un téléviseur"
 
 #: art_frames/templates/_sidebar.html
 msgid "Now"
-msgstr "En direct"
+msgstr "En ce moment"
 
 #: art_frames/templates/_sidebar.html art_frames/templates/base.html
 msgid "Schedule"
 msgstr "Planning"
-
-#: art_frames/templates/_sidebar.html
-msgid "Picture"
-msgstr "Image"
 
 #: art_frames/templates/_sidebar.html
 msgid "Sensor"
@@ -318,7 +314,7 @@ msgstr "Foyer"
 
 #: art_frames/templates/_sidebar.html
 msgid "Layouts"
-msgstr "Écrans"
+msgstr "Vues"
 
 #: art_frames/templates/_sidebar.html
 msgid "Artwork"
@@ -384,20 +380,8 @@ msgid "Show now"
 msgstr "Afficher maintenant"
 
 #: art_frames/templates/_ui.html
-msgid "For how long?"
-msgstr "Pendant combien de temps ?"
-
-#: art_frames/templates/_ui.html
-msgid "For 1 hour"
-msgstr "Pendant 1 heure"
-
-#: art_frames/templates/_ui.html
-msgid "Until I resume"
-msgstr "Jusqu’à ce que je reprenne"
-
-#: art_frames/templates/_ui.html
 msgid "Pick a layout"
-msgstr "Choisissez un écran"
+msgstr "Choisissez une vue"
 
 #: art_frames/templates/_ui.html
 msgid "Set up first"
@@ -555,13 +539,9 @@ msgid "Problems"
 msgstr "Problèmes"
 
 #: art_frames/templates/base.html
-msgid "Include automatic updates"
-msgstr "Inclure les mises à jour automatiques"
-
-#: art_frames/templates/base.html
 msgctxt "activity"
 msgid "Now"
-msgstr "En cours"
+msgstr "En ce moment"
 
 #: art_frames/templates/base.html
 msgid "Nothing is running. Each TV runs one command at a time."
@@ -752,14 +732,6 @@ msgid "%(name)s is paired"
 msgstr "%(name)s est associé"
 
 #: art_frames/templates/setup.html
-msgid "Next, choose what it shows. A plan sets the schedule for you."
-msgstr "Choisissez ensuite ce qu’il affiche. Un modèle règle le planning pour vous."
-
-#: art_frames/templates/setup.html
-msgid "It shows the starter website. Install layouts to choose what it shows."
-msgstr "Il affiche le site de démarrage. Installez des écrans pour choisir ce qu’il affiche."
-
-#: art_frames/templates/setup.html
 #, python-format
 msgid "Open %(name)s"
 msgstr "Ouvrir %(name)s"
@@ -845,3 +817,58 @@ msgctxt "js"
 msgid "You have unsaved changes in \"{name}\". Leave them unsaved?"
 msgstr "Des modifications ne sont pas enregistrées dans « {name} ». Les laisser sans les enregistrer ?"
 
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "Add artwork from %(link)sFind art%(end)s."
+msgstr "Ajoutez des œuvres depuis %(link)sTrouver des œuvres%(end)s."
+
+#: art_frames/templates/_sidebar.html
+msgid "Display settings"
+msgstr "Réglages d’affichage"
+
+#: art_frames/templates/_ui.html
+msgid "The schedule resumes:"
+msgstr "Le planning reprend :"
+
+#: art_frames/templates/_ui.html
+msgid "In 1 hour"
+msgstr "Dans 1 h"
+
+#: art_frames/templates/_ui.html
+msgid "When I decide"
+msgstr "Quand je le décide"
+
+#: art_frames/templates/base.html
+msgid "Include scheduled sends"
+msgstr "Inclure les envois du planning"
+
+#: art_frames/templates/setup.html
+msgid "Next, choose what it shows. A template sets the schedule for you."
+msgstr "Choisissez ensuite ce qu’il affiche. Un modèle règle le planning pour vous."
+
+
+#: art_frames/templates/gallery.html
+msgid "Show on TV"
+msgstr "Afficher sur la TV"
+
+#: art_frames/templates/_ui.html
+msgid "Pick an artwork"
+msgstr "Choisissez une œuvre"
+
+#: art_frames/templates/_ui.html
+msgid "Show this artwork"
+msgstr "Afficher cette œuvre"
+
+#: art_frames/web.py
+#, python-format
+msgid "Shown on %(tv)s until you resume"
+msgstr "Affiché sur %(tv)s jusqu’à la reprise du programme"
+
+#: art_frames/web.py
+#, python-format
+msgid "Shown on %(tv)s until %(time)s"
+msgstr "Affiché sur %(tv)s jusqu’à %(time)s"
+
+#: art_frames/web.py
+msgid "Resume the schedule now"
+msgstr "Reprendre le programme maintenant"

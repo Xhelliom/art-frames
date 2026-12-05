@@ -13,7 +13,7 @@ import os
 import secrets
 import socket
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -41,6 +41,28 @@ def art_day(cfg, now):
     return (
         now.date() if now.strftime("%H:%M") >= cfg.art.change_at else now.date() - timedelta(days=1)
     ).isoformat()
+
+
+def art_period(cfg, now):
+    """The key of the artwork on screen now: the art day, or the local start of a shorter period.
+
+    Shorter periods are counted on the local clock from change_at, so a clock change keeps them aligned.
+    """
+    if cfg.art.change_every == "day":
+        return art_day(cfg, now)
+    hour, minute = map(int, cfg.art.change_at.split(":"))
+    local = now.replace(tzinfo=None, second=0, microsecond=0)
+    elapsed = (local.hour - hour) * 60 + local.minute - minute
+    start = local - timedelta(minutes=elapsed % (int(cfg.art.change_every.removesuffix("h")) * 60))
+    return start.isoformat(timespec="minutes")
+
+
+def next_art_change(cfg, now):
+    """The local "HH:MM" when the next artwork comes."""
+    if cfg.art.change_every == "day":
+        return cfg.art.change_at
+    start = datetime.fromisoformat(art_period(cfg, now))
+    return (start + timedelta(hours=int(cfg.art.change_every.removesuffix("h")))).strftime("%H:%M")
 
 
 def site_root(cfg):
@@ -93,7 +115,7 @@ def revision(cfg, library, now, app=None):
     if app is not None and app.builtin:
         from . import artwork  # artwork.py imports this module
 
-        return artwork.revision(cfg, library, now)
+        return artwork.revision(cfg, library, now, app.art_id)
     # The config dump includes this TV's mats and stored layout values; the resolved
     # values below also cover a changed manifest default.
     # Leave out the other TVs so a change on one TV does not re-render the rest,
@@ -102,7 +124,7 @@ def revision(cfg, library, now, app=None):
     digest.update(json.dumps(display_settings(cfg, library, app), sort_keys=True).encode())
     digest.update(tree_digest(site_root(cfg)).encode())
     if "art" in cfg.site.providers and cfg.art.enabled:
-        art = library.choose(art_day(cfg, now), cfg.art.order)
+        art = library.choose(art_period(cfg, now), cfg.art.order)
         if art:
             digest.update(art["id"].encode())
             digest.update(str(library.state("art_revision:" + art["id"], 0)).encode())
@@ -162,7 +184,7 @@ def snapshot(cfg, library, now, *, demo=False, app=None, purpose="scheduled", di
         result["display_settings"] = values
     extra = {}
     if "art" in cfg.site.providers and cfg.art.enabled:
-        art = library.choose(art_day(cfg, now), cfg.art.order)
+        art = library.choose(art_period(cfg, now), cfg.art.order)
         if art:
             art, image, viewport = library.presentation(art["id"], mat=cfg.mats != "never")
             result["art"] = {key: art[key] for key in ("title", "artist", "year", "rights", "source_url")}

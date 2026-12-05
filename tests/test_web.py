@@ -331,7 +331,7 @@ def test_existing_museum_choices_remain_opt_in(app, monkeypatch):
     )
     client = app.test_client()
     assert client.get("/discover?source=cleveland&q=Monet", headers=auth()).status_code == 400
-    assert b"Turn on more museums in Household settings" in client.get("/discover", headers=auth()).data
+    assert b"More museums are available:" in client.get("/discover", headers=auth()).data
 
 
 def test_live_preview_requires_auth_and_exports_data_without_tv_actions(app, monkeypatch, image_bytes):

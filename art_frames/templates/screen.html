@@ -7,18 +7,18 @@
 {# One status sentence: what the TV shows, or what the sensor did to the screen (sensor_web.now_status). #}
 {% set said = screen_status.sentence %}
 {% if said and (screen_status.overlay or said[:1].isupper()) %}{% set headline = said %}
-{% else %}{% set headline = (_('Showing %(app)s', app=now.on_tv.app) if now.on_tv and now.on_tv.app else _('Art Mode')) ~ ((' · ' ~ said) if said else '') %}{% endif %}
+{% else %}{% set headline = (_('Showing the daily artwork') if now.on_tv and now.on_tv.artwork else _('Showing %(app)s', app=now.on_tv.title) if now.on_tv and now.on_tv.title else _('Art Mode')) ~ ((' · ' ~ said) if said else '') %}{% endif %}
 {% set headline = ((_('Demo') ~ ' · ') if demo else '') ~ headline %}
 {% call page_header(cfg.tv_name, headline ~ ' · ' ~ (_('checked %(when)s', when=now.checked) if now.checked else _('not checked yet'))) %}
+  <form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline" type="submit" title="{{ _('Checking never wakes the TV. Only the turn-on time or the sensor turns it on.') }}">{{ icon('search') }}{{ pgettext('button', 'Check') }}</button></form>
   {{ show_now(now.show, preview=url_for('tv_overview', preview=1)) }}
   <details class="dropdown more-menu" data-menu>
     <summary class="button outline icon" title="{{ _('More') }}">{{ icon('more') }}<span class="sr-only">{{ _('More actions') }}</span></summary>
     <div class="dropdown-content">
-      <form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="dropdown-item" type="submit">{{ icon('search') }}<span>{{ _('Check TV') }}</span></button></form>
       {% if cfg.tv.mac %}<form method="post" action="{{ url_for('wake_now') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="dropdown-item" type="submit">{{ icon('power') }}<span>{{ _('Turn on now') }}</span></button></form>{% endif %}
       <a class="dropdown-item" href="{{ url_for('tv_overview', preview=1) }}" data-open-dialog="preview-dialog">{{ icon('display') }}<span>{{ _('Preview first…') }}</span></a>
       {% if not demo and not status.get('paired') %}<a class="dropdown-item" href="{{ url_for('tv_settings', _anchor='pairing') }}">{{ icon('tv') }}<span>{{ _('Pair TV') }}</span></a>{% endif %}
-      <p class="dropdown-note small">{{ _('Check TV asks the TV what it shows. It never wakes the TV.') }}</p>
+      <p class="dropdown-note small">{{ _('Checking never wakes the TV. Only the turn-on time or the sensor turns it on.') }}</p>
     </div>
   </details>
 {% endcall %}
@@ -34,7 +34,7 @@
       {% else %}<div class="empty-frame"><p>{{ _('Nothing shown yet') }}</p>{% if now.show and now.plan.app and now.plan.app.id in now.show.setup %}<a class="button" href="{{ url_for('app_page', app_id=now.plan.app.id, _anchor='field-' ~ now.show.setup[now.plan.app.id]) }}">{{ _('Set up %(name)s', name=now.plan.app.name) }}</a>{% elif now.show and now.plan.app %}<form method="post" action="{{ url_for('show_app', tv=screen_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="hold" value="next-change"><button class="button" type="submit" name="app" value="{{ now.plan.app.id }}">{{ icon('play') }}{{ _('Show %(app)s now', app=now.plan.app.name) }}</button></form>{% else %}<span>{{ _('Art Frames sends a picture when %(name)s is on in Art Mode.', name=cfg.tv_name) }}</span>{% endif %}</div>{% endif %}
     </div>
     <p class="now-caption">
-      {% if now.on_tv %}<strong>{{ now.on_tv.app or pgettext('shown image', 'Picture') }}</strong>{% endif %}
+      {% if now.on_tv %}<strong>{{ now.on_tv.title or pgettext('shown image', 'Picture') }}</strong>{% endif %}
       {% if now.switch and now.switch.paused %}<span class="small">{{ now.switch.paused }}</span>
       {% elif now.switch and now.switch.soon %}<span class="small">{{ _('Switching soon') }}</span>
       {% elif now.switch %}<span class="small" data-countdown="{{ now.switch.at }}" data-countdown-text="{{ _('Switches to %(app)s in {left}', app=now.switch.app) }}" data-countdown-done="{{ _('Switching to %(app)s', app=now.switch.app) }}">{{ _('Switches to %(app)s at %(time)s', app=now.switch.app, time=now.switch.time) }}</span>{% endif %}
@@ -50,7 +50,7 @@
     <section class="card now-panel" aria-label="{{ _('What %(name)s shows', name=cfg.tv_name) }}">
       <div class="now-item">
         <p class="now-label">{{ _('On the TV') }}</p>
-        {% if now.on_tv %}<p class="now-value">{{ now.on_tv.app or _('A picture from Art Frames') }}</p><p class="small">{% if now.on_tv.state == 'switched' %}{{ _('Taking turns') }}{% if now.on_tv.switched %} · {{ _('switched %(when)s', when=now.on_tv.switched) }}{% endif %}{% else %}{{ _('Sent %(when)s', when=now.on_tv.sent) }} · {{ now.on_tv.note }}{% endif %}</p>
+        {% if now.on_tv %}<p class="now-value">{{ now.on_tv.label or _('A picture from Art Frames') }}</p><p class="small">{% if now.on_tv.state == 'switched' %}{{ _('Taking turns') }}{% if now.on_tv.switched %} · {{ _('switched %(when)s', when=now.on_tv.switched) }}{% endif %}{% else %}{{ _('On screen since %(time)s', time=now.on_tv.since) if now.on_tv.since else _('Sent %(when)s', when=now.on_tv.sent) }} · {{ now.on_tv.note }}{% endif %}</p>
         {% else %}<p class="now-value muted">{{ _('Nothing sent yet') }}</p>{% endif %}
       </div>
       {# Room: the sensor and the TV's brightness, from stored state only (sensor_web.room_view). live.json updates it. #}

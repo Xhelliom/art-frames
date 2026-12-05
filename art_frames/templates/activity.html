@@ -23,7 +23,7 @@
   <label>{{ _('TV') }}<select name="filter_tv"><option value="">{{ _('All TVs') }}</option>{% for tv in activity.tvs %}<option value="{{ tv.id }}" {% if tv.id == filters.filter_tv %}selected{% endif %}>{{ tv.name }}</option>{% endfor %}</select></label>
   <button class="button secondary sm" type="submit" data-auto-submit-go>{{ _('Apply') }}</button>
   <nav class="tabs" aria-label="{{ _('Outcome') }}">{% for value, label in [('all', pgettext('outcome', 'All')), ('problems', _('Problems'))] %}<a class="tab" href="{{ url_for('activity', **dict(here, outcome=value if value != 'all' else None)) }}" {% if filters.outcome == value %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-  <label class="check"><input type="checkbox" class="switch" role="switch" name="schedule" value="1" {% if filters.schedule %}checked{% endif %}>{{ _('Include automatic updates') }}{% if activity.hidden %}<span class="small">{{ _('(%(count)s hidden)', count=activity.hidden) }}</span>{% endif %}</label>
+  <label class="check"><input type="checkbox" class="switch" role="switch" name="schedule" value="1" {% if filters.schedule %}checked{% endif %}>{{ _('Include scheduled sends') }}{% if activity.hidden %}<span class="small">{{ _('(%(count)s hidden)', count=activity.hidden) }}</span>{% endif %}</label>
 </form>
 {% for key, title, empty in [('now', pgettext('activity', 'Now'), _('Nothing is running. Each TV runs one command at a time.')), ('yours', _('Recent commands'), activity.empty), ('schedule', _('Schedule'), _('No scheduled updates to show.'))] %}
 {% if key != 'schedule' or filters.schedule %}

@@ -228,7 +228,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     if (!watched || reloading || !main.dataset.job) return;
     const entry = entries().find(job => job.id === watched);
     if (!entry || !finished(entry)) return;
-    const reload = ['display', 'options', 'power', 'standby', 'setup'].includes(main.dataset.jobPlace);
+    const reload = ['display', 'options', 'power', 'standby', 'setup', 'artwork'].includes(main.dataset.jobPlace);
     // The open drawer already shows the result. Reloading now would close it under the reader,
     // so the page reloads once the drawer closes (close() calls settle again).
     if (reload && !drawer.hidden) return;
@@ -345,6 +345,7 @@ document.querySelectorAll('[data-range-value]').forEach((output) => {
   update();
 });
 
+document.querySelectorAll('[data-autosave-note]').forEach((note) => { note.hidden = false; });
 document.querySelectorAll("[data-fit-form]").forEach((form) => {
   const image = form.closest(".art-card").querySelector("[data-art-preview]");
   const stage = form.closest(".art-card").querySelector("[data-art-stage]");
@@ -353,7 +354,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
   const retry = form.querySelector('button[type="submit"]');
   let version = 0, savedVersion = 0, saving = false, timer;
   retry.hidden = true;
-  status.textContent = '';  // the page header says changes save automatically; a card speaks only while saving or after an error
+  status.textContent = '';  // the page says changes save automatically; a card speaks only while saving or after an error
   const save = async () => {
     clearTimeout(timer);
     timer = null;
@@ -393,7 +394,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     const matWidth = Number(form.elements.mat_width.value);
     const border = Math.round(2160 * matWidth);
     form.querySelector("[data-zoom-value]").textContent = `${Math.round(zoom * 100)}%`;
-    form.querySelector('[data-mat-width]').textContent = matWidth ? `${Number((matWidth * 100).toFixed(1))}%` : 'Off';
+    form.querySelector('[data-mat-width]').textContent = matWidth ? `${Number((matWidth * 100).toFixed(1))}%` : t('Off');
     stage.style.backgroundColor = border ? form.elements.mat_color.value : '';  // '' uses var(--art-ground)
     viewport.style.top = viewport.style.bottom = `${border / 2160 * 100}%`;
     viewport.style.left = viewport.style.right = `${border / 3840 * 100}%`;
@@ -526,7 +527,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         }
         if (data.status === 'pending') {
           status.textContent = layout() ? t('Waiting for your layout’s data… Your preview will update automatically.')
-            : t('Waiting for your website’s data… Your preview will update automatically.');
+            : t('Waiting for your page’s data… Your preview will update automatically.');
           await new Promise(resolve => setTimeout(resolve, 2000));
           continue;
         }
@@ -544,7 +545,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         return;
       }
       status.textContent = layout() ? t('Your layout is still preparing data. Check its settings and try again.')
-        : t('Your website is still preparing data. Check its settings and try again.');
+        : t('Your page is still preparing data. Check its settings and try again.');
     } catch {
       status.textContent = t('The preview could not be completed. Check your connection and the layout’s settings, then try again.');
     } finally {
@@ -631,9 +632,10 @@ document.querySelectorAll('[data-app-list]').forEach((list) => {
   let added = 0, removed = 0;
   const update = () => {
     add.disabled = rows.children.length >= Number(list.dataset.max);
-    const changes = [added && `${added} added`, removed && `${removed} removed`].filter(Boolean);
-    status.textContent = changes.length ? `${changes.join(', ')}. Save to apply your changes.`
-      : rows.children.length ? '' : `No ${list.dataset.itemLabel.toLowerCase()}s added.`;
+    const changes = [added && t('{count} added', {count: added}), removed && t('{count} removed', {count: removed})]
+      .filter(Boolean);
+    status.textContent = changes.length ? t('{changes}. Save to apply your changes.', {changes: changes.join(', ')})
+      : rows.children.length ? '' : t('No {item}s added.', {item: list.dataset.itemLabel.toLowerCase()});
   };
   list.addEventListener('click', (event) => {
     const remove = event.target.closest('[data-list-remove]');
@@ -771,7 +773,7 @@ document.querySelectorAll('[data-timezone-field]').forEach((field) => {
     if (!shown.length) {
       const empty = document.createElement('li');
       empty.className = 'dropdown-label';
-      empty.textContent = 'No matching timezone. Try a city, an abbreviation such as EST, or an IANA name.';
+      empty.textContent = t('No matching timezone. Try a city, an abbreviation such as EST, or an IANA name.');
       list.append(empty);
     }
     list.hidden = false;

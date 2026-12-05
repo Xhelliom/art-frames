@@ -349,7 +349,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — A. Interface claire (launched, one at a time)
 
-- **Afficher une œuvre choisie sur la TV depuis la galerie et la recherche** — working
+- **Afficher une œuvre choisie sur la TV depuis la galerie et la recherche** — done
   - after: Harmoniser le vocabulaire de l’interface (œuvres, En ce moment, réglages d’affichage…)
 
   Aujourd’hui on ne peut pas choisir une œuvre et la mettre tout de suite sur la TV : « Show now » ne propose que les écrans et « Artwork » (l’œuvre du jour), et la galerie n’a pas de bouton (audit d’interface du 05/12, `gallery.html`, `_ui.html:142-161`).
@@ -366,11 +366,11 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-  - [ ] Un bouton « Afficher sur la TV » sur chaque œuvre de Vos œuvres
-  - [ ] Depuis la recherche, « Afficher maintenant » importe et affiche
-  - [ ] Show now permet de choisir une œuvre précise
-  - [ ] L’œuvre reste jusqu’au prochain changement (4 h max), la TV passe en mode Art
-  - [ ] Réutilise le code de l’API de pilotage
+  - [x] Un bouton « Afficher sur la TV » sur chaque œuvre de Vos œuvres
+  - [x] Depuis la recherche, « Afficher maintenant » importe et affiche
+  - [x] Show now permet de choisir une œuvre précise
+  - [x] L’œuvre reste jusqu’au prochain changement (4 h max), la TV passe en mode Art
+  - [x] Réutilise le code de l’API de pilotage
 - **Harmoniser le vocabulaire de l’interface (œuvres, En ce moment, réglages d’affichage…)** — done
   - after: Rendre clair ce que montre la TV : écrans, œuvre du jour, d’où viennent les œuvres
 
@@ -482,6 +482,29 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — C. Ma sélection / Découvertes (planned, one at a time)
 
+- **Réparer les images de l’Art Institute of Chicago (bloquées par Cloudflare)** — ready
+
+  Bug vu par l'opérateur (05/12, wl.10+) : Trouver des œuvres, Art Institute of Chicago, « Christmas » → vignettes cassées (icône d'image brisée), carte « Type inconnu ».
+  Constat : https://www.artic.edu/iiif/2/<image_id>/full/843,/0/default.jpg répond 403 avec une page Cloudflare « Just a moment... » (vérification anti-robot), quelle que soit la taille. La CSP autorise bien www.artic.edu (web.py:1268). Les vignettes sont prises directement par le navigateur (discover.html:28, referrerpolicy no-referrer) et l'import passe par le serveur : les deux sont probablement bloqués.
+  
+  À faire :
+  1. Vérifier depuis le pod et depuis un navigateur ce qui passe (en-têtes, Referer, User-Agent identifiable, hôte IIIF alternatif documenté par l'API ARTIC : champ config.iiif_url de la réponse API).
+  2. Utiliser l'URL IIIF que l'API renvoie (config.iiif_url) au lieu d'un hôte écrit en dur ; respecter leurs consignes (843 px de large pour les vignettes ; AIC-User-Agent).
+  3. Si rien ne passe de façon fiable : désactiver ARTIC proprement (retiré de la liste avec une note dans les réglages), jamais de carte sans image.
+  4. Plus généralement : une œuvre dont la vignette ne charge pas ne s'affiche pas en résultat (dans le doute, on ne prend pas).
+  Tests : adaptateur artic avec config.iiif_url ; résultat sans image écarté.
+
+- **Rendre clair le menu « Afficher maintenant » (pendant combien de temps)** — ready
+
+  Le menu « Afficher maintenant » (templates/_ui.html:136-150, show_now) n'est pas compris par un nouvel utilisateur.
+  Le premier choix (hold=next-change) affiche « Pendant 4 heures (jusqu'à 21:01) » alors qu'il veut dire « jusqu'au prochain changement du planning, au plus 4 h » (rotation.py hold_until_next_change, MAX_HOLD). Quand le prochain créneau est loin, seul le plafond s'affiche et on ne comprend pas d'où viennent ces 4 h.
+  
+  À faire :
+  - Libellés : « Jusqu'au prochain créneau (Morning dashboard à 06:00) » quand il tombe dans les 4 h ; sinon « 4 heures, puis retour au planning (jusqu'à 21:01) ». « 1 heure » et « Jusqu'à ce que je reprenne » restent.
+  - Une ligne d'aide sous le titre « Pendant combien de temps ? » : « Affiche une vue tout de suite, puis le planning reprend la main. »
+  - Traduire en français (catalogue commun). Ne pas toucher aux valeurs hold ni à rotation.py.
+  Tests : libellé dans les deux cas (créneau proche, créneau lointain).
+
 - **Garantir par un test la suppression des découvertes sur la Frame** — ready
   - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
 
@@ -539,6 +562,17 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  ## Style voulu par l'opérateur (05/12) : des puces modernes, pas des cases à cocher
+  - Une barre de puces (chips) arrondies au-dessus des résultats, qui défile horizontalement sur mobile : « Musées ▾ », « Peinture · Photo » (bouton segmenté), « Époque ▾ », « 4K », « Orientation ▾ », « Contenu · 3 masqués ▾ ».
+  - Une puce active est pleine (couleur d'accent) avec une petite croix pour la retirer ; une puce inactive est en contour. Un lien « Tout effacer » au bout.
+  - Une puce à choix (▾) ouvre un panneau : sur mobile, une feuille qui monte du bas ; sur ordinateur, un popover. Les choix sont aussi des puces, pas des listes déroulantes.
+  - Filtres de contenu : le panneau montre un tableau Nus / Violence et macabre × Peintures / Photos. Chaque cellule est une puce à deux états avec icône d'œil : « Masqués » (œil barré, pleine) ou « Affichés » (œil ouvert, contour). Plus aucune case à cocher qui veut dire « masquer ».
+  - Aide : « Par défaut, on masque ce qui pourrait choquer. Les œuvres au contenu incertain sont toujours masquées. »
+  - « Afficher les œuvres filtrées » sort du panneau : seul reste le lien sous les résultats (« 12 œuvres masquées · afficher »).
+  - Accessible : vrais boutons avec aria-pressed, utilisable au clavier, et sans JavaScript un formulaire simple qui marche encore.
+  - Captures avant/après (mobile et ordinateur) jointes à la carte.
+  - **Puce « Musées ▾ » = menu déroulant sur mesure à choix multiple** (demande opérateur) : en haut un champ de recherche qui filtre la liste au fil de la frappe ; dessous la liste des musées, chacun avec une coche (ici cocher = inclus, c'est clair), son logo ou initiale et son type (peinture, photo) ; en tête « Tout sélectionner / Aucun ». La puce résume : « 3 musées », ou le nom s'il n'y en a qu'un. Même composant réutilisable pour Artiste et Époque si utile. Clavier : flèches, Espace pour cocher, Échap pour fermer.
 
   - [ ] On coche plusieurs musées, un type, une époque, et les résultats respectent tout
   - [ ] Le même composant sert à Trouver des œuvres, aux recherches enregistrées et aux playlists
@@ -629,6 +663,35 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [ ] Au moins deux modes d affichage
   - [ ] Taper sur une image la coche ; une barre d’action propose l’ajout en masse
   - [ ] Le bouton d’ajout d’une œuvre se voit comme un bouton
+
+### Lot — E. Banques de photos (Unsplash, Pexels) (planned, one at a time)
+
+- **Ajouter Pexels avec sa clé API** — ready
+  - after: Ajouter Unsplash et un champ « Clé API » pour les fournisseurs qui en demandent
+
+  Même principe que Unsplash (champ clé API générique dans les réglages du foyer, déjà fait par la carte Unsplash) pour **Pexels** (`art_frames/providers/pexels.py`), type photo :
+  - API officielle (Authorization: <clé>), images depuis images.pexels.com (CSP) ;
+  - attribution « Photo de <nom> sur Pexels », licence « Licence Pexels » ;
+  - seulement ≥ 3840 px sur le grand côté (src.original), filtre de contenu, dans le doute on écarte.
+  Libellés traduits. Tests de l'adaptateur et de l'absence d'appel sans clé.
+
+- **Ajouter Unsplash et un champ « Clé API » pour les fournisseurs qui en demandent** — ready
+
+  Décision de l'opérateur (05/12) : ajouter Unsplash comme fournisseur de photos, et un principe général pour les sites qui demandent une clé API.
+  
+  1. **Clés API dans les réglages du foyer** (générique, pour tout fournisseur qui en a besoin) :
+     - le contrat (`art_frames/providers/base.py`) déclare `needs_key` et un lien « Créer une clé » ;
+     - Réglages du foyer, carte des musées et banques d'images : sous chaque fournisseur qui en demande une, un champ « Clé API » (type password, jamais réaffichée en clair : « Clé enregistrée · Remplacer »), avec le lien pour la créer ;
+     - sans clé, le fournisseur est grisé avec « Clé API nécessaire » et n'est jamais interrogé ;
+     - stockage côté serveur comme les autres secrets du foyer, jamais dans les logs ni dans une page.
+  2. **Adaptateur Unsplash** (`art_frames/providers/unsplash.py`), type photo :
+     - API officielle (search/photos, Client-ID), images servies depuis images.unsplash.com (hotlink obligatoire, à ajouter à la CSP web.py:1268) ;
+     - appeler `download_location` à l'import (règle d'Unsplash) ;
+     - attribution : « Photo de <nom> sur Unsplash » avec liens, gardée avec l'œuvre comme la source des musées ;
+     - licence affichée : « Licence Unsplash » (pas domaine public : le libellé ne doit pas dire domaine public) ;
+     - qualité : seulement ≥ 3840 px sur le grand côté, sinon écartée ; filtre de contenu appliqué via les tags, et `content_filter=high` côté API ; dans le doute on écarte.
+  Libellés traduits en français. Tests : sans clé pas d'appel ; clé masquée ; adaptateur (taille, attribution, download_location).
+
 
 ### Not in a lot
 

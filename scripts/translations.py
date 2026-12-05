@@ -10,6 +10,7 @@ Each group of pages has its own catalog, so two pull requests do not edit the sa
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -19,12 +20,17 @@ from babel.messages.frontend import parse_mapping_cfg
 from babel.messages.mofile import read_mo, write_mo
 from babel.messages.pofile import read_po, write_po
 
+from art_frames.layouts import TEXT_CONTEXT, manifest_texts
+
 ROOT = Path(__file__).resolve().parents[1]
 # Flask-Babel's lazy forms, besides gettext, ngettext, pgettext and _.
 KEYWORDS = {**DEFAULT_KEYWORDS, "lazy_gettext": None, "lazy_pgettext": ((1, "c"), 2)}
 # app.js marks its texts with t(). Their entries get the context "js", so a page can send only them.
 SCRIPT_KEYWORDS = {"t": None}
 SCRIPT_CONTEXT = "js"
+# The layouts' own texts come from their layout.json, and live in this group's catalog.
+LAYOUT_GROUP = "reglages"
+LAYOUT_FILES = "art-frames-layouts/layouts/*/layout.json"
 
 
 def key(message):
@@ -45,6 +51,11 @@ def sources(root):
         for filename, _line, message, comments, context in found:
             template.add(message, locations=[(filename, None)], auto_comments=comments,
                          context=SCRIPT_CONTEXT if script else context)
+    for path in sorted(root.glob(LAYOUT_FILES)):
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        for text in manifest_texts(manifest):
+            template.add(text, locations=[(path.relative_to(root).as_posix(), None)],
+                         context=TEXT_CONTEXT + manifest["id"])
     return template
 
 
@@ -67,7 +78,8 @@ def update(root, group, locale):
     wanted = Catalog(fuzzy=False)
     wanted.creation_date = catalog.creation_date  # no new date on each run
     for message in sources(root):
-        if message.id and (key(message) in own or key(message) not in others):
+        elsewhere = (message.context or "").startswith(TEXT_CONTEXT) and group != LAYOUT_GROUP
+        if message.id and (key(message) in own or key(message) not in others and not elsewhere):
             wanted.add(message.id, locations=message.locations, auto_comments=message.auto_comments,
                        context=message.context)
     catalog.update(wanted, update_header_comment=False)
