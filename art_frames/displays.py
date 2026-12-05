@@ -42,7 +42,7 @@ def thread_stacks():
 
 class DisplayLibrary:
     # Shared catalog access only. Any state-reading method must be namespaced below.
-    SHARED = frozenset({"add", "all", "get", "path_for", "presentation", "update", "root", "images", "path"})
+    SHARED = frozenset({"add", "all", "get", "mark_shown", "path_for", "presentation", "update", "root", "images", "path"})
 
     def __init__(self, library, display_id):
         self.library, self.display_id = library, display_id
@@ -167,6 +167,13 @@ class Displays:
         finally:
             self.step = self.step_started = None
 
+    def _purge(self):
+        """Remove the discoveries nobody kept. A failure waits for the next pass."""
+        try:
+            self.library.purge()
+        except Exception as error:
+            log.warning("Old discoveries could not be removed (%s)", type(error).__name__)
+
     def _tick(self):
         controllers = []
         for item in self.items():
@@ -190,6 +197,9 @@ class Displays:
             if not self.stopping.is_set():
                 self._begin(f"the analytics sample of TV {item['id']}")
                 analytics.sample_if_due(controller)
+        if not self.stopping.is_set():
+            self._begin("the removal of old discoveries")
+            self._purge()
         self.last_pass = self.clock()
 
     @property

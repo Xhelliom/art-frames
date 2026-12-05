@@ -375,3 +375,30 @@ def test_artwork_zoom_is_saved_and_displayed_in_collection(app, image_bytes):
     assert library.get(art_id)["zoom"] == 1.12
     page = client.get("/gallery", headers=auth())
     assert b"112%" in page.data and b'name="zoom"' in page.data
+
+
+def test_gallery_separates_my_selection_from_discoveries_with_keep_and_never_show_again(app, image_bytes):
+    client = app.test_client()
+    token = csrf(client)
+    library = app.extensions["library"]
+    mine = library.add(image_bytes, title="Chosen painting")
+    keeper = library.add(image_bytes, title="Found keeper", source="met", source_id="1", kind="discovery")
+    unwanted = library.add(image_bytes, title="Found unwanted", source="met", source_id="2", kind="discovery")
+    page = client.get("/gallery", headers=auth()).text
+    assert "My selection" in page and "Discoveries" in page
+    assert "Chosen painting" in page and "Found keeper" not in page and "/keep" not in page
+    page = client.get("/gallery?view=discoveries", headers=auth()).text
+    assert "Found keeper" in page and "Found unwanted" in page and "Chosen painting" not in page
+    assert f"/artwork/{keeper}/keep" in page and f"/artwork/{unwanted}/reject" in page
+    for action in ("keep", "reject"):
+        assert client.post(f"/artwork/{keeper}/{action}", headers=auth()).status_code == 400  # no CSRF token
+    response = client.post(f"/artwork/{keeper}/keep", headers=auth(), data={"csrf": token})
+    assert "/gallery?view=discoveries" in response.headers["Location"]
+    assert library.get(keeper)["kind"] == "selection"
+    response = client.post(f"/artwork/{unwanted}/reject", headers=auth(), data={"csrf": token})
+    assert "/gallery?view=discoveries" in response.headers["Location"]
+    assert {art["id"] for art in library.all()} == {mine, keeper}
+    assert library.is_blacklisted("met", "2")
+    assert not library.path_for(unwanted, "original").exists()
+    assert "No discoveries" in client.get("/gallery?view=discoveries", headers=auth()).text
+    assert "Found keeper" in client.get("/gallery", headers=auth()).text
