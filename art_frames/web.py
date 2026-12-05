@@ -908,6 +908,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     except (ValueError, OSError) as error:
         apps.log.warning("Could not restore TV options from an earlier install: %s", type(error).__name__)
     library = Library(root)
+    providers.nga.use(root)
     controller = Controller(configs, library, demo=demo)
     displays = Displays(configs, library, controller, demo=demo)
     # Tests run each queued command as it is added; a test can set mode "manual" and drain().
@@ -1199,7 +1200,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 # The tile image URL carries its SHA-256, so its content never changes.
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else "no-store",
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
-                "img-src 'self' https://images.metmuseum.org https://www.artic.edu https://openaccess-cdn.clevelandart.org https://iiif.micr.io; "
+                "img-src 'self' https://images.metmuseum.org https://www.artic.edu https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
         )
@@ -2352,6 +2353,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             try:
                 found = providers.search(source, query, page, artist=artist)
                 results, has_more = found.items, found.has_more
+            except providers.nga.IndexNotReady:
+                unavailable = "The list of works is still downloading. Try again in a few minutes."
             except FetchError as error:
                 unavailable = (
                     "This museum is blocking automated access right now."

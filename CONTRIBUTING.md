@@ -131,7 +131,7 @@ Write docs, UI text, commit messages and pull request descriptions in plain lang
 
 Art Frames supports up to eight TVs per installation, replaceable layouts, four museum sources and local file storage. See [the architecture](docs/architecture.md#multiple-tvs-and-reusable-sites). You can add display adapters and artwork sources through the existing seams.
 
-Do not add cloud accounts, AI services, telemetry or bulk downloads of museum collections.
+Do not add cloud accounts, AI services, telemetry or bulk downloads of museum collections. The National Gallery of Art list of works is text only: no image is downloaded before someone picks it.
 
 ## Releases
 

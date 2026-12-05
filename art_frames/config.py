@@ -486,7 +486,7 @@ class Art(Model):
     enabled: bool = True
     order: Literal["shuffle", "sequential"] = "shuffle"
     change_at: str = "00:00"
-    sources: list[Literal["met", "artic", "cleveland", "rijks"]] = Field(
+    sources: list[Literal["met", "artic", "cleveland", "nga", "rijks"]] = Field(
         default_factory=lambda: ["cleveland", "met", "artic"]
     )
     _time = field_validator("change_at")(clock)
