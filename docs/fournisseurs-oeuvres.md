@@ -17,7 +17,7 @@ Pour la phase « Œuvres automatiques », il faut savoir quels fournisseurs offr
 3. **Les sources actuelles sont moyennes pour la 4K.**
    - Met : ≈ 50 %, avec un plafond vers 4000 px.
    - Cleveland : **0 %** avec l'image importée aujourd'hui (JPEG plafonné à 3400 px). La 4K n'existe qu'en TIFF de 73 Mo en médiane.
-   - Chicago : les métadonnées répondent, mais **le serveur d'images bloque les clients automatisés** (défi Cloudflare, 403).
+   - Chicago : le serveur d'images **s'arrête à 1686 px de large** et exige l'en-tête `AIC-User-Agent` (sinon défi Cloudflare, 403).
 4. **Unsplash : à ne pas brancher par l'API.** La licence permet l'usage privé. En revanche, les règles de l'API interdisent les « wallpaper applications » et imposent d'afficher l'image depuis les URL d'Unsplash : Art Frames, qui télécharge, cadre et envoie l'image à la TV, va à l'encontre des deux règles.
 5. **Aucune clé n'est nécessaire pour la première version** : Met, NGA, Rijksmuseum, Cleveland, Chicago et Wikimedia Commons s'en passent.
 
@@ -29,7 +29,7 @@ Pour la phase « Œuvres automatiques », il faut savoir quels fournisseurs offr
 |---|---|---|---|---|---|---|
 | **Met** (`v1.1/search`) | CC0 (`isPublicDomain` par objet) | non | `q`, `hasImages`, `artistOrCulture`, `dateBegin`/`dateEnd`, `departmentId`, `isHighlight`, `limit`/`offset`. `isPublicDomain` est **ignoré** (même total avec ou sans). | **Non** dans l'API. Une lecture partielle des 256 premiers Ko du JPEG donne les dimensions. | 12/24 (50 %). Plafond ≈ 4000 px ; 6 images entre 3805 et 3811 px de large. | Bon, mais il faut 1 appel par objet (12 par page). L'ancien `v1/search` a été retiré le 1/10/2026. |
 | **Cleveland** | CC0 (`share_license_status`) | non | `q`, `artists`, `type`, `created_after`/`created_before`, `department`, `cc0`, `has_image`, `skip`/`limit` | **Oui**, dans la réponse (`images.full`/`print`/`web` avec largeur et hauteur) | 29/40 en TIFF `full`, **0/40 en JPEG `print`** (plafond 3400 px) | En 4K, uniquement via des TIFF de 9 à 496 Mo (médiane 73 Mo). Le code refuse aujourd'hui les TIFF, les fichiers de plus de 25 Mo et les images de plus de 40 Mpx. |
-| **Art Institute of Chicago** | CC0 (`is_public_domain`) | non | `q`, ou requête Elasticsearch (`artist_title`, `date_start`, `classification_title`…) | **Oui** (`thumbnail.width`/`height` = image d'origine) | 14/40 (beaucoup d'images plafonnées à 3000 px) | **Images inaccessibles** : `www.artic.edu/iiif` renvoie 403 « Just a moment… » pour toutes les tailles, même 843 px. L'import actuel échoue donc depuis ce serveur. |
+| **Art Institute of Chicago** | CC0 (`is_public_domain`) | non | `q`, ou requête Elasticsearch (`artist_title`, `date_start`, `classification_title`…) | **Oui** (`thumbnail.width`/`height` = image d'origine) | 14/40 (beaucoup d'images plafonnées à 3000 px) | Images servies seulement avec l'en-tête `AIC-User-Agent` (sinon 403 « Just a moment… ») et à certaines largeurs, 1686 px au plus : pas de 4K à l'import. Un navigateur ne peut pas envoyer l'en-tête : le serveur relaie les vignettes (843 px). |
 | **National Gallery of Art** | CC0 (`openaccess=1`) | non | Pas d'API de recherche (`api.nga.gov` redirige). Le jeu de données CSV sur GitHub (`objects.csv` 83 Mo, `published_images.csv` 92 Mo) contient artiste, dates, classification, titre et dimensions. | **Oui** (colonnes `width`/`height`) | **1 401 / 1 417** peintures en paysage ; 21 448 / 64 009 images toutes catégories | Excellent. Le serveur IIIF livre `full/3840,` en 0,27 s. Il faut un index local (SQLite filtré, quelques Mo) rafraîchi chaque semaine. |
 | **Rijksmuseum** (`data.rijksmuseum.nl`, Linked Art) | CC0 (vérifié sur l'objet) | non (l'ancienne API à clé répond 410) | `title`, `creator`, `type`, `creationDate`, `description`, `technique`, `material`, `imageAvailable` ; pagination par lien `next` | **Oui**, via `info.json` du serveur IIIF micr.io, mais après 4 sauts : objet → VisualItem → DigitalObject → info.json | 11/20 (55 %) ; les images dépassent souvent 5000 px | Très bonne qualité, mais lent : ≈ 0,7 s par œuvre. Il faut un cache. |
 | **Smithsonian Open Access** | CC0 (`usage.access`) | **oui** (api.data.gov, gratuite ; la `DEMO_KEY` est limitée à 10 appels) | `q` façon Solr : `unit_code`, `object_type`, `online_media_type` | **Oui** (`resources[].width/height`) | SAAM, peintures : **0/20** (plafond 3000 px). Cooper Hewitt : 8/12, mais ce sont des objets de design. | Faible pour la peinture. À écarter. |
@@ -57,7 +57,7 @@ Pour la phase « Œuvres automatiques », il faut savoir quels fournisseurs offr
 | Rôle | Fournisseurs |
 |---|---|
 | **À brancher** | NGA (nouveau, prioritaire), Rijksmuseum (nouveau), Met (garder) |
-| **À garder pour la recherche à la main, sans le filtre 4K** | Cleveland, tant que l'import des TIFF n'est pas décidé ; Chicago, marqué « bloqué » tant que son serveur d'images refuse les clients automatisés |
+| **À garder pour la recherche à la main, sans le filtre 4K** | Cleveland, tant que l'import des TIFF n'est pas décidé ; Chicago, dont les images s'arrêtent à 1686 px de large |
 | **Deuxième vague** | Wikimedia Commons (PD/CC0 seulement), Europeana (HTTPS seulement) |
 | **Écartés** | Smithsonian (≤ 3000 px pour la peinture), Unsplash par l'API |
 

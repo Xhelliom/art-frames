@@ -1283,7 +1283,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 # g.cache_control for its own picture addresses (api_web.py).
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
-                "img-src 'self' https://images.metmuseum.org https://www.artic.edu https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
+                "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
                 "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
@@ -2546,6 +2546,20 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return {"status": "saved"}
         return operation(save)
 
+    @app.get("/discover/thumbnail/<source>/<int:object_id>")
+    def discover_thumbnail(source, object_id):
+        """The thumbnail of a museum that refuses browsers (PROXY_THUMBS). An error removes the card."""
+        adapter = providers.ADAPTERS.get(source)
+        if source not in configs.load().art.sources or not getattr(adapter, "PROXY_THUMBS", False):
+            abort(404)
+        try:
+            image = adapter.thumbnail(object_id)
+        except (ValueError, OSError, KeyError) as error:
+            app.logger.warning("No thumbnail from %s: %s", source, failure(error))
+            abort(502)
+        g.cache_control = "private, max-age=86400"
+        return send_file(io.BytesIO(image), mimetype="image/jpeg")
+
     @app.get("/discover")
     def discover():
         cfg = configs.load()
@@ -2611,6 +2625,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             reveal=reveal,
             filters=filters,
             holds=artwork_holds(),
+            proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
         )
 
     def import_found():
