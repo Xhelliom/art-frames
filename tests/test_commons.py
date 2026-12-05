@@ -12,12 +12,21 @@ from art_frames import network, providers
 from art_frames.config import Art
 from art_frames.network import FetchError
 from art_frames.providers import Criteria, commons
+from art_frames.providers.content import screen
+from art_frames.search import OK, UNAVAILABLE, Searcher
 from art_frames.web import create_app
 
 RECORDED = Path(__file__).parent / "fixtures" / "providers" / "commons_search.json"
 MAGPIE, MET_COPY, NGA_COPY, NGA_CC0 = "21856725", "2294013", "115529415", "81309099"
 ROOM_PHOTO, CC_BY, CC_BY_SA = "72057067", "155769775", "137876300"
 PANORAMA, TIFF, IMPRESSION = "155875", "117829821", "23750619"
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    """Each test starts with an empty cache and without waiting between calls."""
+    commons.clear_cache()
+    monkeypatch.setattr(commons, "SPACING", 0)
 
 
 def recorded():
@@ -244,14 +253,17 @@ def test_an_api_error_is_not_an_empty_result(monkeypatch):
         commons.search(Criteria("Monet"))
 
 
-@pytest.mark.parametrize("criteria", [Criteria("  "), Criteria('""'), Criteria("Monet", work_type="photograph")])
-def test_nothing_is_asked_without_a_query_or_for_photographs(monkeypatch, criteria):
+@pytest.mark.parametrize(
+    "criteria",
+    [Criteria("  "), Criteria('""'), Criteria("lake", work_type="photograph", orientation="portrait")],
+)
+def test_nothing_is_asked_without_a_query_or_for_portrait_photographs(monkeypatch, criteria):
     monkeypatch.setattr(commons, "get_json", lambda *args, **kwargs: pytest.fail("Queried"))
     assert commons.search(criteria) == ([], None)
 
 
 def test_contract_and_registration(monkeypatch):
-    assert commons.FILTERS == {"uhd"} and commons.OFFERS_4K and commons.UNAVAILABLE is None
+    assert commons.FILTERS == {"work_type", "uhd"} and commons.OFFERS_4K and commons.UNAVAILABLE is None
     assert providers.ADAPTERS["commons"] is commons
     assert providers.PROVIDERS["commons"] == "Wikimedia Commons"
     assert Art(sources=["commons"]).sources == ["commons"]
@@ -491,3 +503,379 @@ def test_marked_works_come_first(monkeypatch, better, worse):
 def test_search_order_is_kept_between_equally_marked_works(monkeypatch):
     answer(monkeypatch, {"query": {"pages": [ranked(2), ranked(1), ranked(3, "featured")]}})
     assert [item["source_id"] for item in commons.search(Criteria("water"))[0]] == ["3", "1", "2"]
+
+
+# Photographs: the Featured pictures, Quality images and Carol M. Highsmith pools
+
+
+PHOTOS = RECORDED.parent / "commons_photos.json"
+DEPICTS = RECORDED.parent / "commons_depicts.json"
+CHANIA, EVENING, AERIAL_TIFF, MURAL_TIFF = "40803119", "41089137", "130177791", "51111056"
+NARROW_TIFF, UNSCALED, UPRIGHT, BOUGUEREAU, POSTER = "50964337", "58810538", "189848618", "1661839", "23266996"
+WORKER, QUAKER_GUNS = "2851215", "174404"
+SHOWN = {CHANIA, EVENING, AERIAL_TIFF, MURAL_TIFF, UNSCALED, WORKER, QUAKER_GUNS}
+POOL_NAMES = ("Featured pictures on Wikimedia Commons", "Quality images", "Photographs by Carol M. Highsmith")
+LAKE = Criteria("lake", work_type="photograph")
+
+
+def photo(object_id):
+    return copy.deepcopy(next(p for p in json.loads(PHOTOS.read_text())["query"]["pages"] if str(p["pageid"]) == object_id))
+
+
+def categories(record, *visible, hidden=("Quality images",)):
+    """The page with these categories, both in the list and in the metadata."""
+    record["categories"] = [{"ns": 14, "title": f"Category:{name}"} for name in visible]
+    record["categories"] += [{"ns": 14, "title": f"Category:{name}", "hidden": True} for name in hidden]
+    record["imageinfo"][0]["extmetadata"]["Categories"] = {"value": "|".join([*visible, *hidden])}
+    return record
+
+
+def depicting(object_id, *items):
+    claims = [{"mainsnak": {"snaktype": "value", "datavalue": {"value": {"id": item}}}} for item in items]
+    return {"entities": {f"M{object_id}": {"statements": {"P180": claims}}}}
+
+
+def serve(monkeypatch, *records, depicts=None):
+    """Answer photograph calls from the recordings, or with these pages."""
+    calls = []
+    stored = json.loads(DEPICTS.read_text())
+
+    def get(url, *, hosts):
+        assert hosts == commons.HOSTS and urlsplit(url).hostname == "commons.wikimedia.org"
+        sent = {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}
+        calls.append(sent)
+        if sent["action"] == "wbgetentities":
+            return depicts if depicts is not None else stored
+        pages = list(records) or json.loads(PHOTOS.read_text())["query"]["pages"]
+        if "pageids" in sent:
+            pages = [p for p in pages if str(p["pageid"]) == sent["pageids"]]
+        return {"query": {"pages": copy.deepcopy(pages)}}
+
+    monkeypatch.setattr(commons, "get_json", get)
+    return calls
+
+
+def found(monkeypatch, record, **options):
+    serve(monkeypatch, record, **options)
+    commons.clear_cache()
+    return commons.search(LAKE)[0]
+
+
+def not_a_candidate(monkeypatch, record):
+    assert found(monkeypatch, record) == []
+    with pytest.raises(ValueError):
+        commons.artwork(record["pageid"])
+
+
+def test_photograph_search_asks_only_the_three_pools_in_4k_and_public_domain_or_cc0(monkeypatch):
+    calls = serve(monkeypatch)
+    commons.search(Criteria("lake", work_type="photograph"), 2)
+    sent = calls[0]
+    terms = sent["gsrsearch"].split()
+    for term in ("filetype:bitmap", "filew:>3657", "fileh:>2057", "haswbstatement:P275=Q6938433|P6216=Q19652"):
+        assert term in terms
+    assert f'incategory:"{"|".join(POOL_NAMES)}"' in sent["gsrsearch"]
+    assert "P31=Q125191" not in sent["gsrsearch"]  # the other CC0 photographs stay closed
+    assert sent["gsrsearch"].endswith(" lake") and sent["gsroffset"] == "12"
+    assert set(sent["prop"].split("|")) == {"imageinfo", "categories"}
+    assert sent["cllimit"] == "max" and sent["iiurlwidth"] == "3840"
+
+
+def test_photograph_search_returns_pool_photographs_in_4k_landscape(monkeypatch):
+    serve(monkeypatch)
+    items = commons.search(LAKE)[0]
+    assert {item["source_id"] for item in items} == SHOWN  # not upright, painted, a poster or a 1920 px rendering
+    assert {item["work_type"] for item in items} == {"photograph"}
+    assert {item["license"] for item in items} == {"PD", "CC0"}
+    for item in items:
+        assert providers.covers_4k(item["width"], item["height"]) and item["width"] > item["height"]
+        assert urlsplit(item["image"]).hostname in commons.HOSTS
+    assert [item["source_id"] for item in items][:5] == [UNSCALED, WORKER, QUAKER_GUNS, CHANIA, EVENING]  # marks first
+
+
+@pytest.mark.parametrize("pool", POOL_NAMES)
+def test_each_pool_is_enough_and_no_pool_is_refused(monkeypatch, pool):
+    assert found(monkeypatch, categories(photo(CHANIA), "Chania lighthouse", hidden=[pool]))
+    not_a_candidate(monkeypatch, categories(photo(CHANIA), "Chania lighthouse", hidden=["Valued images"]))
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("License", "cc-by-sa-4.0"),
+        ("License", ""),
+        ("LicenseShortName", "CC BY 4.0"),
+        ("Restrictions", "personality"),
+        ("Credit", ""),
+    ],
+)
+def test_a_photograph_with_a_doubtful_licence_or_origin_is_refused(monkeypatch, key, value):
+    record = photo(CHANIA)
+    record["imageinfo"][0]["extmetadata"][key] = {"value": value}
+    not_a_candidate(monkeypatch, record)
+
+
+@pytest.mark.parametrize(
+    "category",
+    [
+        "CC-BY-4.0",
+        "Deletion requests December 2026",
+        "Artworks digital representation of 2D work",
+        "Artworks main subject 2D work",
+        "Featured pictures of paintings from France",
+        "1794 drawings",
+        "Tinted lithographs",
+        "World War I posters of the United States",
+        "English-language maps",
+        "World War I cartoons",
+        "Featured pictures of prints",
+    ],
+)
+def test_pool_files_that_are_not_free_photographs_are_refused(monkeypatch, category):
+    not_a_candidate(monkeypatch, categories(photo(CHANIA), "Chania lighthouse", category))
+
+
+@pytest.mark.parametrize("info", [{"mime": "image/png"}, {"width": 3657}, {"height": 2057}, {"height": 4592}])
+def test_small_upright_or_drawn_files_are_refused(monkeypatch, info):
+    record = photo(CHANIA)
+    record["imageinfo"][0].update(info)
+    not_a_candidate(monkeypatch, record)
+
+
+def test_copies_from_museums_are_refused_but_not_photographs_of_museums(monkeypatch):
+    record = photo(CHANIA)
+    record["imageinfo"][0]["extmetadata"]["Credit"] = {"value": "https://www.metmuseum.org/art/collection/search/1"}
+    not_a_candidate(monkeypatch, record)
+    assert found(monkeypatch, categories(photo(CHANIA), "National Gallery of Art, Washington, D.C. (building)"))
+
+
+@pytest.mark.parametrize("object_id", [AERIAL_TIFF, MURAL_TIFF])
+def test_a_tiff_is_imported_through_its_3840_px_jpeg(monkeypatch, library, image_bytes, object_id):
+    serve(monkeypatch)
+    asked = []
+
+    def download(url, *, hosts):
+        assert hosts == commons.HOSTS and urlsplit(url).hostname in hosts
+        asked.append(url)
+        return image_bytes
+
+    monkeypatch.setattr(providers, "fetch", download)
+    providers.import_artwork(library, "commons", object_id)
+    url = urlsplit(asked[0])
+    assert url.hostname == "thumb.wikimedia.org" and "thumb.wikimedia.org" in commons.HOSTS
+    assert "/lossy-page1-3840px-" in url.path and url.path.endswith(".jpg") and not url.query
+    item = commons.artwork(object_id)
+    assert item["width"] == 3840 and "/lossy-page1-960px-" in item["thumb"]
+
+
+def test_the_original_of_a_tiff_is_never_downloaded(monkeypatch):
+    not_a_candidate(monkeypatch, photo(NARROW_TIFF))  # Wikimedia only renders it 1920 px wide
+    panorama = photo(AERIAL_TIFF)
+    panorama["imageinfo"][0].update(thumbheight=1700, size=9_000_000, width=8000, height=3600)
+    not_a_candidate(monkeypatch, panorama)
+
+
+def test_a_jpeg_no_wider_than_the_rendering_is_its_own_image(monkeypatch):
+    item = found(monkeypatch, photo(UNSCALED))[0]
+    assert item["image"] == "https://upload.wikimedia.org/wikipedia/commons/2/21/Matterhorn_sunset_2016_%28Unsplash%29.jpg"
+    assert item["thumb"] == (
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Matterhorn_sunset_2016_%28Unsplash%29.jpg"
+        "/960px-Matterhorn_sunset_2016_%28Unsplash%29.jpg"
+    )
+    assert (item["width"], item["height"]) == (3840, 2560)
+    heavy = photo(UNSCALED)
+    heavy["imageinfo"][0]["size"] = 25_000_001
+    not_a_candidate(monkeypatch, heavy)
+
+
+def test_a_long_file_name_has_a_short_thumbnail(monkeypatch):
+    record, name = photo(UNSCALED), "a" * 170 + ".jpg"
+    url = f"https://upload.wikimedia.org/wikipedia/commons/2/21/{name}"
+    record["imageinfo"][0].update(url=url, thumburl=url)
+    assert found(monkeypatch, record)[0]["thumb"].endswith(f"/{name}/960px-thumbnail.jpg")
+
+
+def test_a_wide_panorama_uses_its_jpeg_original(monkeypatch):
+    record = photo(CHANIA)
+    record["imageinfo"][0].update(width=7000, height=2800, thumbheight=1536)
+    item = found(monkeypatch, record)[0]
+    assert item["image"].startswith("https://upload.wikimedia.org/") and "/thumb/" not in item["image"]
+    assert (item["width"], item["height"]) == (7000, 2800)
+
+
+def test_subjects_are_the_files_categories(monkeypatch):
+    item = found(monkeypatch, photo(CHANIA))[0]
+    assert {"Chania lighthouse", "Quality images", "Quality images of Chania (town)"} <= set(item["subjects"])
+    assert "CC-Zero" not in item["subjects"]
+    assert screen(item, providers.STRICT) == ()
+
+
+def test_a_photograph_without_a_subject_category_has_no_subjects(monkeypatch):
+    item = found(monkeypatch, categories(photo(CHANIA)), depicts={"entities": {}})[0]
+    assert item["subjects"] == [] and "content" in screen(item, providers.STRICT)
+
+
+@pytest.mark.parametrize(
+    "category, flag",
+    [
+        ("Nude photography", "nudity"),
+        ("War photography", "violence"),
+        ("Violence", "violence"),
+        ("Corpses", "violence"),
+    ],
+)
+def test_risky_categories_reach_the_content_filter(monkeypatch, category, flag):
+    for record in (categories(photo(CHANIA), category), categories(photo(CHANIA), "Sea", hidden=["Quality images", category])):
+        assert flag in screen(found(monkeypatch, record)[0], providers.STRICT)
+
+
+@pytest.mark.parametrize("item_id, flag", [("Q10791", "nudity"), ("Q198", "violence"), ("Q48422", "violence")])
+def test_what_a_file_depicts_reaches_the_content_filter(monkeypatch, item_id, flag):
+    item = found(monkeypatch, photo(CHANIA), depicts=depicting(CHANIA, item_id, "Q39715"))[0]
+    assert flag in screen(item, providers.STRICT)
+
+
+def test_depicted_items_are_asked_once_for_the_whole_page(monkeypatch):
+    calls = serve(monkeypatch)
+    commons.search(LAKE)
+    assert [call["action"] for call in calls] == ["query", "wbgetentities"]
+    assert set(calls[1]["ids"].split("|")) == {f"M{object_id}" for object_id in SHOWN}
+
+
+def test_missing_structured_data_is_not_an_error(monkeypatch):
+    missing = {"entities": {f"M{CHANIA}": {"id": f"M{CHANIA}", "missing": ""}}}
+    assert found(monkeypatch, photo(CHANIA), depicts=missing)[0]["subjects"]
+
+
+def test_categories_given_in_several_answers_are_all_read(monkeypatch):
+    first = categories(photo(CHANIA), "Chania lighthouse", hidden=[])
+    rest = {"pageid": first["pageid"], "categories": [{"title": "Category:Quality images", "hidden": True},
+                                                      {"title": "Category:Corpses"}]}
+    calls = []
+
+    def get(url, *, hosts):
+        sent = {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}
+        calls.append(sent)
+        if sent["action"] == "wbgetentities":
+            return {"entities": {}}
+        if "clcontinue" in sent:
+            return {"continue": {"gsroffset": 12, "continue": "gsroffset||"}, "query": {"pages": [rest]}}
+        return {"continue": {"clcontinue": "40803119|Q", "continue": "||"}, "query": {"pages": [copy.deepcopy(first)]}}
+
+    monkeypatch.setattr(commons, "get_json", get)
+    items, cursor = commons.search(LAKE)
+    assert "Corpses" in items[0]["subjects"] and cursor == 2
+    assert calls[1]["clcontinue"] == "40803119|Q" and calls[1]["gsrsearch"] == calls[0]["gsrsearch"]
+
+
+def test_endless_categories_are_an_error(monkeypatch):
+    monkeypatch.setattr(commons, "get_json", lambda url, *, hosts: {"continue": {"clcontinue": "1|Q", "continue": "||"}})
+    with pytest.raises(FetchError):
+        commons.search(LAKE)
+
+
+# Gentle with Wikimedia
+
+
+def test_calls_are_spaced(monkeypatch):
+    now, waits = [100.0], []
+
+    def wait(seconds):
+        waits.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(commons, "SPACING", 1.5)
+    monkeypatch.setattr(commons, "monotonic", lambda: now[0])
+    monkeypatch.setattr(commons, "sleep", wait)
+    serve(monkeypatch)
+    commons.search(LAKE)  # the search, then what its files depict
+    commons.artwork(CHANIA)
+    assert waits == [1.5, 1.5, 1.5]
+
+
+def test_a_search_is_cached_for_a_while_but_an_import_reads_afresh(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(commons, "monotonic", lambda: now[0])
+    calls = serve(monkeypatch)
+    assert commons.search(LAKE) == commons.search(LAKE) and len(calls) == 2
+    commons.artwork(CHANIA)
+    commons.artwork(CHANIA)
+    assert len(calls) == 6
+    now[0] += commons.CACHE_SECONDS + 1
+    commons.search(LAKE)
+    assert len(calls) == 8
+
+
+@pytest.mark.parametrize("refused_action", ["query", "wbgetentities"])
+def test_too_many_requests_makes_only_commons_unavailable(monkeypatch, refused_action):
+    serve(monkeypatch)
+    answered = commons.get_json
+
+    def get(url, *, hosts):
+        if parse_qs(urlsplit(url).query)["action"] == [refused_action]:
+            raise FetchError("Source returned HTTP 429", status=429)
+        return answered(url, hosts=hosts)
+
+    monkeypatch.setattr(commons, "get_json", get)
+
+    class Other:
+        FILTERS = frozenset({"work_type", "uhd"})
+
+        def search(self, criteria, cursor):
+            return [{
+                "source": "nasa", "source_id": "1", "title": "Lake", "artist": "NASA", "year": "2020",
+                "work_type": "photograph", "subjects": ["Lake"], "license": "PD", "width": 4000, "height": 2500,
+            }], None
+
+    searcher = Searcher({"commons": commons, "nasa": Other()})
+    results = searcher.search(LAKE, ["commons", "nasa"])
+    assert results.status == {"commons": UNAVAILABLE, "nasa": OK}
+    assert [item["source"] for item in results.items] == ["nasa"] and results.cursor["next"] == {"commons": None}
+    monkeypatch.setattr(commons, "get_json", answered)  # a refusal is not cached
+    assert searcher.search(LAKE, ["commons"], results.cursor).items
+
+
+# Old and modern photographs
+
+
+def dated(monkeypatch, taken, *topics):
+    record = categories(photo(CHANIA), "Harbours in Chania", *topics)
+    meta = record["imageinfo"][0]["extmetadata"]
+    if taken is None:
+        meta.pop("DateTimeOriginal", None)
+    else:
+        meta["DateTimeOriginal"] = {"value": taken}
+    return found(monkeypatch, record)[0]
+
+
+EXIF = ' (according to <span lang="en"><a href="https://en.wikipedia.org/wiki/Exif">Exif</a></span> data)'
+
+
+@pytest.mark.parametrize("taken, expected", [
+    ("2015-02-26 15:10:47", "modern"),
+    ("2016-08-01", "modern"),
+    ("Taken on\xa028 April 2019, 10:02" + EXIF, "modern"),
+    ('1896<div style="display: none;">date QS:P571,+1896-00-00T00:00:00Z/9</div>', "old"),
+    ("Taken in\xa0June 1942", "old"),
+    ("March 1862", "old"),
+    ("between 1935 and 1942", "old"),
+    ("between 1980 and 2006", "modern"),
+    ("between 1940 and 1960", None),
+    (None, None),
+    ("", None),
+    ("circa 1950", None),
+    ("before 1940", None),
+    ("1920s or later", None),
+    ("Uploaded 2015, original from 1905", None),
+    ("Taken on\xa01 January 1904, 00:00" + EXIF, None),  # a camera clock never set
+])
+def test_commons_dates_give_the_era_only_when_clear(monkeypatch, taken, expected):
+    assert dated(monkeypatch, taken)["era"] == expected
+
+
+@pytest.mark.parametrize("category", [
+    "1905 photographs", "Photographs taken in the 1930s", "Historical images of Crete", "Glass negatives",
+    "Scanned photographs",
+])
+def test_commons_modern_date_on_what_looks_old_is_a_doubt(monkeypatch, category):
+    assert dated(monkeypatch, "2015-02-26", category)["era"] is None
