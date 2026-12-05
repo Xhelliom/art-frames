@@ -2,13 +2,16 @@
 
 import html
 import re
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from test_app_schedule import three_apps  # noqa: F401  (a fixture)
 from test_i18n import ENGLISH, FRENCH, injected
 from test_i18n_tv import follow, has, main, read, send
 from test_schedule_page import block, plan, site, strip, version  # noqa: F401  (site is a fixture)
 
-from art_frames import starters
+from art_frames import apps, starters, web
+from art_frames.rotation import Hold, Rotation
 
 BLOCKS = [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")]
 
@@ -143,3 +146,54 @@ def test_the_script_gets_the_french_of_the_timeline(site):  # noqa: F811
     assert messages["All day"] == "Toute la journée"
     unsaved = re.search(r"data-unsaved hidden>([^<]+)<", read(client, "/household"))
     assert unsaved.group(1) == "Non enregistré"
+
+
+def now_paragraph(page):
+    """The Schedule page's now line, as plain words."""
+    found = re.search(r'<p class="schedule-now">(.*?)</p>', page, re.S).group(1)
+    return " ".join(re.sub(r"<[^>]+>", "", found).split())
+
+
+def freeze(monkeypatch, configs):
+    """The web pages read Monday 12:00 in Zurich."""
+    noon = datetime(2026, 12, 7, 12, 0, tzinfo=ZoneInfo("Europe/Zurich"))
+
+    class Noon(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return noon.astimezone(tz) if tz else noon.replace(tzinfo=None)
+
+    monkeypatch.setattr(web, "datetime", Noon)
+    configs.mutate(lambda raw: raw.update(timezone="Europe/Zurich"))
+    return noon
+
+
+def test_the_now_line_names_artwork_in_french_and_english(site, monkeypatch):  # noqa: F811
+    app, configs, client = site
+    noon = freeze(monkeypatch, configs)
+
+    def line(headers=FRENCH):
+        return now_paragraph(read(client, "/tv/main/schedule", headers))
+
+    # Artwork shows now, a layout next.
+    plan(configs, [block("news", "18:00", "21:00")])
+    assert line() == "En ce moment Œuvres. Ensuite : News à 18:00."
+    assert line(ENGLISH) == "Now Artwork. Next: News at 6:00 PM."
+    # A layout shows now, Artwork next.
+    plan(configs, [block("news", "11:00", "13:00")])
+    assert line() == "En ce moment News. Ensuite : Œuvres à 13:00."
+    assert line(ENGLISH) == "Now News. Next: Artwork at 1:00 PM."
+    # A timed hold ends when Artwork shows: the after-hold text, and Home and the live page's "Next".
+    rotation = Rotation(app.extensions["library"], configs.load().tv.identity)
+    rotation.set_hold(Hold("news", noon + timedelta(hours=2)))
+    assert line() == "Ensuite Œuvres, après le maintien."
+    assert line(ENGLISH) == "Then Artwork, after the hold."
+    for path in ("/", "/tv/main"):
+        has(main(read(client, path)), "Œuvres à 14:00 (après le maintien)")
+        has(main(read(client, path, ENGLISH)), "Artwork at 2:00 PM (after the hold)")
+    # Artwork itself is held: the banner, on the three pages that draw it.
+    rotation.set_hold(Hold(apps.ARTWORK.id))
+    for path in ("/tv/main/schedule", "/", "/tv/main"):
+        has(main(read(client, path)), "Œuvres reste affiché jusqu’à la reprise.")
+        has(main(read(client, path, ENGLISH)), "Holding Artwork until you resume.")
+    assert apps.ARTWORK.name == "Artwork"

@@ -423,11 +423,16 @@ def every(seconds):
     return _("every %(duration)s", duration=duration(seconds))
 
 
+def source_name(item):
+    """A source's name on a page: the built-in Artwork in the page's language, a layout's as its manifest writes it."""
+    return _("Artwork") if item.id == apps.ARTWORK.id else item.name
+
+
 def schedule_text(plan):
     """Plain words for what a plan shows: the layout, or the layouts that take turns and how often they switch."""
     if not plan.apps:
         return ""
-    names = names_text(app.name for app in plan.apps)
+    names = names_text(source_name(app) for app in plan.apps)
     if not plan.rotate:
         return names
     return _("%(names)s take turns, switching %(every)s", names=names, every=every(plan.swap_seconds))
@@ -1435,7 +1440,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if hold is None:
             return None
         shown = apps.find(hold.app, available)
-        return {"app": shown.name if shown else hold.app,
+        return {"app": source_name(shown) if shown else hold.app,
                 "until": _("until you resume") if hold.until is None else _("until %(time)s", time=when(hold.until, now))}
 
     def setup_keys(available):
@@ -1589,10 +1594,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if hold is not None and hold.until is None:
             following = _("When you resume the schedule")
         elif hold is not None:
-            names = names_text(item.name for item in after.apps) or _("The schedule")
+            names = names_text(source_name(item) for item in after.apps) or _("The schedule")
             following = _("%(names)s %(time)s (after the hold)", names=names, time=at(hold.until, now))
         elif plan.next_change:
-            following = _("%(names)s %(time)s", names=names_text(item.name for item in plan.next_apps),
+            following = _("%(names)s %(time)s", names=names_text(source_name(item) for item in plan.next_apps),
                           time=at(plan.next_change, now))
         else:
             following = ""
