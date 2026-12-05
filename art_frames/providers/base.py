@@ -2,7 +2,7 @@
 
 An adapter is a module with NAME, COLLECTION_URL, HOSTS (the only hosts it may reach), FILTERS (the
 criteria its museum's API applies itself, among "artist", "period", "work_type", "orientation" and "uhd"; the caller
-checks the others on the candidates), OFFERS_4K (False: its images never pass the 4K criterion, so a
+checks the others on the candidates, and "era" always), OFFERS_4K (False: its images never pass the 4K criterion, so a
 "uhd" search returns nothing), UNAVAILABLE (why its works cannot be used right now, or None), ``search(criteria, cursor) -> (candidates, next_cursor)``
 and ``artwork(object_id)``.
 
@@ -11,10 +11,13 @@ Searches and automatic imports pass candidates through the content filter (see c
 subjects is left out there, as is one whose type, size or licence is unknown.
 
 A candidate is a dict: source, source_id, title, artist, year, work_type (one of WORK_TYPES, or None for anything
-else), license (one of LICENSES), rights, source_url, image, thumb, width, height, subjects. Subjects are the
+else), era, license (one of LICENSES), rights, source_url, image, thumb, width, height, subjects. Subjects are the
 source's keywords and subject terms, as a list of strings, for the content filter: empty when the source gives none.
 Width and height are the pixel size of ``image``'s original (of the size asked, when the adapter asks the server for
 a smaller one), or None when unknown.
+Era tells an old photograph from a modern one (one of ERAS), from the date of the work, as photo_era() judges it:
+None for other works, and when the date is unknown, unclear or on both sides of MODERN_FROM. A search for an era
+leaves those out. Every adapter that offers photographs fills it.
 A cursor is None for the first page, and None again when there is no further page.
 """
 
@@ -22,6 +25,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import date
 
 from ..library import MAX_SIDE, Image
 from ..network import FetchError
@@ -29,6 +33,9 @@ from ..network import FetchError
 LIMIT = 12
 LICENSES = frozenset({"CC0", "PD"})
 WORK_TYPES = ("painting", "photograph")
+ERAS = ("old", "modern")  # of a photograph
+MODERN_FROM = 1950  # the first year of a modern photograph
+FIRST_PHOTOGRAPH = 1826  # an earlier date for a photograph is a mistake
 UHD = (3840, 2160)
 MAX_UPSCALE = 1.05
 CATEGORIES = ("nudity", "violence")  # of sensitive content
@@ -60,15 +67,43 @@ class Criteria:
     sizes: bool = False  # find width and height even when that costs extra requests
     uhd: bool = False  # only works that pass covers_4k() are wanted; implies sizes
     content: ContentFilter = STRICT  # applied by the caller, never by an adapter
+    era: str | None = None  # one of ERAS: only photographs of that era; checked by the caller
 
     def __post_init__(self):
         if self.work_type is not None and self.work_type not in WORK_TYPES:
             raise ValueError("Unknown type of work")
+        if self.era is not None:
+            if self.era not in ERAS or self.work_type == "painting":
+                raise ValueError("Unknown era of photographs")
+            object.__setattr__(self, "work_type", "photograph")
+
+    def period(self):
+        """The first and last year to ask an API for: the period, narrowed to the era."""
+        begin, end = self.date_begin, self.date_end
+        if self.era == "old":
+            begin = FIRST_PHOTOGRAPH if begin is None else max(begin, FIRST_PHOTOGRAPH)
+            end = MODERN_FROM - 1 if end is None else min(end, MODERN_FROM - 1)
+        elif self.era == "modern":
+            begin = MODERN_FROM if begin is None else max(begin, MODERN_FROM)
+        return begin, end
 
 
 def covers_4k(width, height):
     """Whether an image fills 3840×2160 with at most 5 % enlargement. Unknown sizes do not."""
     return bool(width and height) and max(UHD[0] / width, UHD[1] / height) <= MAX_UPSCALE
+
+
+def photo_era(work_type, first, last):
+    """The era of a work made between these two years; None unless it is a photograph surely on one side."""
+    try:
+        first, last = int(first), int(last)
+    except (TypeError, ValueError):
+        return None
+    if work_type != "photograph" or not FIRST_PHOTOGRAPH <= first <= last <= date.today().year:
+        return None
+    if last < MODERN_FROM:
+        return "old"
+    return "modern" if first >= MODERN_FROM else None
 
 
 def import_size(width, height, max_area=None):

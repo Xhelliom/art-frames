@@ -11,8 +11,9 @@
   <label><span class="sr-only">{{ _('Search artwork') }}</span><input type="search" name="q" value="{{ query }}" placeholder="{{ _('Monet, water lilies, a favorite place…') }}" maxlength="120" required></label>
   <label><span class="sr-only">{{ _('Museum collection') }}</span><select name="source">{% for key in cfg.art.sources %}<option value="{{ key }}" {% if key == source %}selected{% endif %}>{{ providers[key] }}</option>{% endfor %}</select></label>
   <button class="button" type="submit">{{ _('Search') }}</button>
+  <label class="full">{{ _('Photograph period') }}<select name="era">{% for value, label in [('', _('Any work')), ('old', _('Old photographs (before 1950)')), ('modern', _('Modern photographs (1950 and later)'))] %}<option value="{{ value }}" {% if value == era %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><span class="small">{{ _('A period shows photographs only. Photographs with an uncertain date are left out.') }}</span></label>
   <label class="check full"><input type="checkbox" name="artist" value="1" {% if artist %}checked{% endif %}> {{ _('Search artist names only') }}</label>
-  <details class="full" {% if filters %}open{% endif %}><summary>{{ _('Content filters') }}</summary>
+  <details class="full" {% if 'filtered' in filters or reveal %}open{% endif %}><summary>{{ _('Content filters') }}</summary>
     <input type="hidden" name="filtered" value="1">
     <p class="small">{{ _('Checked categories are hidden. Works whose content, type, size or licence is uncertain are hidden too.') }}</p>
     {{ content_choices('hide', excluded) }}

@@ -13,7 +13,7 @@ from art_frames.network import FetchError
 from art_frames.providers import Criteria, artic, cleveland, met
 
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
-KEYS = {"source", "source_id", "title", "artist", "year", "work_type", "license", "thumb", "width", "height", "subjects"}
+KEYS = {"source", "source_id", "title", "artist", "year", "work_type", "license", "thumb", "width", "height", "subjects", "era"}
 
 
 def recorded(name):

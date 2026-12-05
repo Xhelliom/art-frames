@@ -2465,6 +2465,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         source = request.args.get("source", next(iter(cfg.art.sources), "met"))
         query = request.args.get("q", "").strip()[:120]
         artist = request.args.get("artist") == "1"
+        era = request.args.get("era", "")
+        if era not in ("", *providers.ERAS):
+            abort(400)
         # The household's filters, unless this search chose its own: then they stay in the address.
         chosen = "filtered" in request.args
         excluded = {
@@ -2476,6 +2479,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         filters = {"filtered": "1", **{f"hide_{kind}": values for kind, values in excluded.items()}} if chosen else {}
         if reveal:
             filters["reveal"] = "1"
+        if era:
+            filters["era"] = era
         try:
             page = max(1, min(100, int(request.args.get("page", "1"))))
         except ValueError:
@@ -2489,7 +2494,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if query:
             try:
                 content = providers.ContentFilter(**{kind: frozenset(values) for kind, values in excluded.items()})
-                found = providers.search(source, query, page, artist=artist, content=content, reveal=reveal)
+                found = providers.search(source, query, page, artist=artist, era=era or None, content=content, reveal=reveal)
                 results, has_more, hidden = found.items, found.has_more, found.hidden
             except providers.nga.IndexNotReady:
                 unavailable = "The list of works is still downloading. Try again in a few minutes."
@@ -2509,6 +2514,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             query=query,
             page=page,
             artist=artist,
+            era=era,
             unavailable=unavailable,
             collection_url=providers.COLLECTIONS[source],
             more_collections=any(key not in cfg.art.sources for key in providers.PROVIDERS),

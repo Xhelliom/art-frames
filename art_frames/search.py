@@ -73,6 +73,8 @@ def _matches(item, criteria: Criteria, filtered):
             return False
     if criteria.work_type and "work_type" not in filtered and item.get("work_type") != criteria.work_type:
         return False
+    if criteria.era and item.get("era") != criteria.era:  # whatever the adapter filters
+        return False
     if criteria.artist and "artist" not in filtered:
         if not set(_words(criteria.query).split()) <= set(_words(item.get("artist")).split()):
             return False

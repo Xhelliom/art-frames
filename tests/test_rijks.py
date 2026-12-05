@@ -82,6 +82,7 @@ def test_candidates_follow_the_contract_with_sizes_from_info_json(monkeypatch):
         "artist": "Rembrandt van Rijn",
         "year": "1642",
         "work_type": "painting",
+        "era": None,
         "subjects": [
             "Iconclass 45D12: war",
             "Iconclass 31D11222",
@@ -565,3 +566,27 @@ def test_an_attributed_maker_loses_the_note_on_the_evidence(monkeypatch, text, e
 
     monkeypatch.setattr(rijks, "get_json", get)
     assert rijks.artwork(NIGHT_WATCH)["artist"] == expected
+
+
+# Old and modern photographs
+
+
+@pytest.mark.parametrize("timespan, expected", [
+    ({}, "old"),  # as recorded: 1913
+    ({"begin_of_the_begin": "1970-01-01T00:00:00Z", "end_of_the_end": "1970-12-31T23:59:59Z"}, "modern"),
+    ({"begin_of_the_begin": "1940-01-01T00:00:00Z", "end_of_the_end": "1960-12-31T23:59:59Z"}, None),
+    ({"begin_of_the_begin": None}, None),
+    ({"end_of_the_end": "unknown"}, None),
+])
+def test_rijksmuseum_records_give_the_era(monkeypatch, timespan, expected):
+    replay(monkeypatch)
+    replayed = rijks.get_json
+
+    def get(url, *, hosts):
+        data = replayed(url, hosts=hosts)
+        if "produced_by" in data:
+            data["produced_by"]["timespan"].update(timespan)
+        return data
+
+    monkeypatch.setattr(rijks, "get_json", get)
+    assert rijks.artwork(PHOTOGRAPH)["era"] == expected

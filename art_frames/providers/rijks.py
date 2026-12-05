@@ -30,7 +30,7 @@ from time import monotonic
 from urllib.parse import unquote, urlencode
 
 from ..network import get_json
-from .base import LIMIT, WORK_TYPES, Criteria, import_size, pixels, positive_id, resolve
+from .base import LIMIT, WORK_TYPES, Criteria, import_size, photo_era, pixels, positive_id, resolve
 
 NAME = "Rijksmuseum"
 COLLECTION_URL = "https://www.rijksmuseum.nl/en/collection"
@@ -170,13 +170,16 @@ def _read(object_id):
     wanted = "max" if imported == original else f"{imported[0]},{imported[1]}"
     license = "CC0" if all(OPEN_RIGHTS[right] == "CC0" for right in rights) else "PD"
     production = data.get("produced_by") or {}
+    work_type, timespan = _work_type(data), production.get("timespan") or {}
+    years = [str(timespan.get(bound) or "")[:4] for bound in ("begin_of_the_begin", "end_of_the_end")]
     return {
         "source": "rijks",
         "source_id": object_id,
         "title": _title(data)[:300],
         "artist": _artist(production)[:300],
-        "year": _english((production.get("timespan") or {}).get("identified_by", [])),
-        "work_type": _work_type(data),
+        "year": _english(timespan.get("identified_by", [])),
+        "work_type": work_type,
+        "era": photo_era(work_type, *years),
         "subjects": _subjects(visual),
         "image": f"{base}/full/{wanted}/0/default.jpg",
         "thumb": f"{base}/full/{'!640,640' if max(original) > 640 else 'max'}/0/default.jpg",

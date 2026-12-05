@@ -6,7 +6,7 @@ import json
 from urllib.parse import urlencode
 
 from ..network import get_json
-from .base import LIMIT, Criteria, pixels, positive_id, resolve
+from .base import LIMIT, Criteria, photo_era, pixels, positive_id, resolve
 
 NAME = "Art Institute of Chicago"
 COLLECTION_URL = "https://www.artic.edu/collection"
@@ -28,13 +28,15 @@ def artwork(object_id):
     base = f"https://www.artic.edu/iiif/2/{data['image_id']}/full/"
     thumbnail = data.get("thumbnail") or {}  # its width and height are those of the original image
     subjects = [*(data.get("subject_titles") or []), *(data.get("term_titles") or [])]
+    work_type = next((k for k, v in TYPE_IDS.items() if v == data.get("artwork_type_id")), None)
     return {
         "source": "artic",
         "source_id": str(object_id),
         "title": data["title"],
         "artist": data.get("artist_title") or "Unknown artist",
         "year": data.get("date_display", ""),
-        "work_type": next((k for k, v in TYPE_IDS.items() if v == data.get("artwork_type_id")), None),
+        "work_type": work_type,
+        "era": photo_era(work_type, data.get("date_start"), data.get("date_end")),
         "subjects": list(dict.fromkeys(subjects)),  # the two lists overlap
         "image": base + "!3840,3840/0/default.jpg",
         "thumb": base + "!640,640/0/default.jpg",
@@ -46,7 +48,7 @@ def artwork(object_id):
 
 
 def _search_parameters(criteria, page):
-    dates = {"gte": criteria.date_begin, "lte": criteria.date_end}
+    dates = dict(zip(("gte", "lte"), criteria.period(), strict=True))
     dates = {key: value for key, value in dates.items() if value is not None}
     if not criteria.artist and not dates and not criteria.work_type:
         return {

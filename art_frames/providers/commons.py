@@ -5,6 +5,10 @@ Carol M. Highsmith's. When in doubt, a file is left out. Defects (blur, borders,
 known only from the file's name and categories, and only looked for in paintings: the image itself is not
 examined.
 
+A photograph's era comes from its date, read only in a few plain forms. It stays unknown when a camera's data give a
+date before DIGITAL, or when a modern date contradicts a name or category that marks an old picture, such as the day
+of a scan.
+
 A photograph's subjects are its categories and, from its structured data, the sensitive things it depicts.
 A TIFF is never downloaded: Wikimedia's JPEG rendering of it is.
 
@@ -22,7 +26,7 @@ from time import monotonic, sleep
 from urllib.parse import unquote, urlencode, urlsplit, urlunsplit
 
 from ..network import FetchError, get_json
-from .base import LIMIT, MAX_UPSCALE, UHD, Criteria, covers_4k, pixels, positive_id
+from .base import LIMIT, MAX_UPSCALE, UHD, Criteria, covers_4k, photo_era, pixels, positive_id
 
 NAME = "Wikimedia Commons"
 COLLECTION_URL = "https://commons.wikimedia.org/wiki/Category:Paintings"
@@ -111,6 +115,22 @@ MUSEUM_COPY = re.compile(
     r"metmuseum\.org|Metropolitan Museum of Art"
     r"|\bnga\.gov|Images from the National Gallery of Art|National Gallery of Art,? Washington"
     r"|rijksmuseum\.nl|hdl\.handle\.net/10934/|\bRijksmuseum\b(?![ -](Twenthe|Kröller|Muiderslot|voor|van)\b)",
+    re.IGNORECASE,
+)
+# The forms of a photograph's date we read; any other one leaves its era unknown.
+_MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+DATE = re.compile(
+    rf"(?:Taken (?:on|in) )?(?:(\d{{4}})(?:-\d\d(?:-\d\d(?: \d\d:\d\d(?::\d\d)?)?)?)?|(?:(?:\d\d? )?{_MONTH} )(\d{{4}}))"
+    r"(?:, \d\d:\d\d(?::\d\d)?)?(?P<exif> \(according to Exif data\))?"
+)
+BETWEEN = re.compile(r"between (\d{4}) and (\d{4})", re.IGNORECASE)
+DIGITAL = 1990  # a camera's data cannot date a picture before this
+# Names and categories of old pictures, whose modern date would be that of a scan or an upload.
+OLD_PICTURE = re.compile(
+    r"\b(1[89]\d0s|18\d\d|19[0-4]\d) photo(graph)?s\b"
+    r"|\bphoto(graph)?s (taken )?(in|from) (the )?(18\d\d|19[0-4]\d)"
+    r"|\b(histori(c|cal) (photo(graph)?s|images)|daguerreotypes|ambrotypes|tintypes|autochromes"
+    r"|glass (plate )?negatives|scan(s|ned))\b",
     re.IGNORECASE,
 )
 _cache: dict = {}
@@ -294,7 +314,26 @@ def _photograph(page, depicted=()):
     rest = [name for name in listed if not LICENCE_MARK.match(name)]
     # Hidden categories are mostly upkeep: alone, they do not tell what the picture shows.
     subjects = list(dict.fromkeys([*topics, *rest, *depicted])) if topics or depicted else []
-    return _item(page, meta, licence, label, "photograph", subjects, image, thumb, size)
+    item = _item(page, meta, licence, label, "photograph", subjects, image, thumb, size)
+    name = page["title"].removeprefix("File:")
+    return {**item, "era": _era(item["year"], [name, *categories])}
+
+
+def _era(taken, texts):
+    """The era of a photograph from its date and, against a scan's date, from its name and categories."""
+    between, single = BETWEEN.fullmatch(taken), DATE.fullmatch(taken)
+    if between:
+        first, last = between.groups()
+    elif single:
+        first = last = single[1] or single[2]
+        if single["exif"] and int(first) < DIGITAL:
+            return None
+    else:
+        return None
+    era = photo_era("photograph", first, last)
+    if era == "modern" and any(OLD_PICTURE.search(text) for text in texts):
+        return None
+    return era
 
 
 def _item(page, meta, licence, label, work_type, subjects, image, thumb, size):
@@ -306,6 +345,7 @@ def _item(page, meta, licence, label, work_type, subjects, image, thumb, size):
         "artist": _plain(meta.get("Artist", "")) or "Unknown artist",
         "year": _plain(meta.get("DateTimeOriginal", "")),
         "work_type": work_type,
+        "era": None,  # only a photograph has one
         "subjects": subjects,
         "image": image,
         "thumb": thumb,

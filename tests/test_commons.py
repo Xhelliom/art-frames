@@ -833,3 +833,49 @@ def test_too_many_requests_makes_only_commons_unavailable(monkeypatch, refused_a
     assert [item["source"] for item in results.items] == ["nasa"] and results.cursor["next"] == {"commons": None}
     monkeypatch.setattr(commons, "get_json", answered)  # a refusal is not cached
     assert searcher.search(LAKE, ["commons"], results.cursor).items
+
+
+# Old and modern photographs
+
+
+def dated(monkeypatch, taken, *topics):
+    record = categories(photo(CHANIA), "Harbours in Chania", *topics)
+    meta = record["imageinfo"][0]["extmetadata"]
+    if taken is None:
+        meta.pop("DateTimeOriginal", None)
+    else:
+        meta["DateTimeOriginal"] = {"value": taken}
+    return found(monkeypatch, record)[0]
+
+
+EXIF = ' (according to <span lang="en"><a href="https://en.wikipedia.org/wiki/Exif">Exif</a></span> data)'
+
+
+@pytest.mark.parametrize("taken, expected", [
+    ("2015-02-26 15:10:47", "modern"),
+    ("2016-08-01", "modern"),
+    ("Taken on\xa028 April 2019, 10:02" + EXIF, "modern"),
+    ('1896<div style="display: none;">date QS:P571,+1896-00-00T00:00:00Z/9</div>', "old"),
+    ("Taken in\xa0June 1942", "old"),
+    ("March 1862", "old"),
+    ("between 1935 and 1942", "old"),
+    ("between 1980 and 2006", "modern"),
+    ("between 1940 and 1960", None),
+    (None, None),
+    ("", None),
+    ("circa 1950", None),
+    ("before 1940", None),
+    ("1920s or later", None),
+    ("Uploaded 2015, original from 1905", None),
+    ("Taken on\xa01 January 1904, 00:00" + EXIF, None),  # a camera clock never set
+])
+def test_commons_dates_give_the_era_only_when_clear(monkeypatch, taken, expected):
+    assert dated(monkeypatch, taken)["era"] == expected
+
+
+@pytest.mark.parametrize("category", [
+    "1905 photographs", "Photographs taken in the 1930s", "Historical images of Crete", "Glass negatives",
+    "Scanned photographs",
+])
+def test_commons_modern_date_on_what_looks_old_is_a_doubt(monkeypatch, category):
+    assert dated(monkeypatch, "2015-02-26", category)["era"] is None
