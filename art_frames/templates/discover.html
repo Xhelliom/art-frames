@@ -12,7 +12,7 @@
   <button class="button" type="submit">{{ _('Search') }}</button>
   <label class="check full"><input type="checkbox" name="artist" value="1" {% if artist %}checked{% endif %}> {{ _('Search artist names only') }}</label>
 </form>
-{% if more_collections %}<p class="result-note">{{ _('More collections are available.') }} <a href="{{ url_for('household', _anchor='museum-sources') }}">{{ _('Turn on more museums in Household settings') }}</a></p>{% endif %}
+{% if more_collections %}<p class="result-note">{{ pgettext('before a link', 'More museums are available:') }} <a href="{{ url_for('household', _anchor='museum-sources') }}">{{ _('turn them on') }}</a></p>{% endif %}
 {% if unavailable %}
   <section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('Collection temporarily unavailable.') }}</h2><p>{{ unavailable }} {{ _('Your saved artwork is still available.') }}</p><p>{{ _('Try another enabled collection, or <a href="%(museum)s" target="_blank" rel="noopener noreferrer">browse this museum directly ↗</a> and upload a downloaded image in <a href="%(gallery)s">your collection</a>.', museum=collection_url, gallery=url_for('gallery')) }}</p></section>
 {% elif results %}

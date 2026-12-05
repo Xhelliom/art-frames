@@ -188,7 +188,7 @@ def test_the_labels_are_in_french(tmp_path):
     client = create_app(tmp_path / "data", password=PASSWORD, testing=True).test_client()
     text = card(client, FRENCH)
     for label in ("Changement d’œuvre", "Toutes les heures", "Toutes les 3 h", "Toutes les 6 h", "Une fois par jour",
-                  "Ordre", "Aléatoire", "Dans l’ordre", "La nouvelle journée commence à"):
+                  "Ordre", "Aléatoire", "Dans l’ordre", "L’œuvre change à"):
         assert label in text
     assert "Enregistré. La prochaine œuvre arrive à 04:00." in html.unescape(save(client, FRENCH).text)
     refused = save(client, FRENCH, change_every="2h").text

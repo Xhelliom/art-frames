@@ -847,7 +847,7 @@ details > .small { margin-top: 8px; }
 .schedule-now { margin: 0 0 var(--space-5); font-size: var(--text-base); }
 .schedule-now .label-inline { display: inline-block; margin-right: var(--space-2); color: var(--muted-foreground); font-size: var(--text-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .schedule-next { color: var(--muted-foreground); }
-.schedule-refresh, .settings-moved { margin-top: var(--space-5); max-width: 760px; }
+.settings-moved { margin-top: var(--space-5); max-width: 760px; }
 
 /* Schedule timeline (schedule.html). Day tabs, then a card with one lane per layout: a name column and a track
    of 24 hours. Blocks sit on the tracks. The strip "On the TV" shows what the TV shows; stripes mark layouts
@@ -871,6 +871,11 @@ details > .small { margin-top: 8px; }
 .timeline-card > .alert { margin: 0; }
 .timeline-card.saving { opacity: .6; pointer-events: none; }
 .base-layer { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: 0; font-size: var(--text-base); }
+.what-changes { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
+.what-changes .plain-list li { display: block; }
+.what-changes ul { margin: 0; }
+.what-changes a, .segment a { text-decoration: underline; text-underline-offset: 3px; }
+.segment a { color: inherit; }
 .segment-swatch { flex-shrink: 0; width: 12px; height: 12px; border-radius: 3px; }
 .segment-swatch.artwork { background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
 .day-plan { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--muted); font-size: var(--text-base); }

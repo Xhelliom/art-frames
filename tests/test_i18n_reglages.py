@@ -109,18 +109,17 @@ def test_household_settings_in_french_and_english(site):
     app, client, _ = site
     french = main(read(client, "/household"))
     has(french, "<h1>Réglages du foyer</h1>", "Les réglages communs à tous les téléviseurs.",
-        ">Fuseau horaire</h2>", ">Actualisation</h2>", "Souvent", "Calme", "Toutes les 15 min.",
+        ">Fuseau horaire</h2>", ">Mise à jour des vues</h2>", "Souvent", "Calme", "Toutes les 15 min.",
         ">Œuvre du jour</h2>",
-        "Quand aucune vue n’est prévue au planning, chaque TV montre une de vos œuvres, qui change chaque jour "
-        "à l’heure choisie. Désactivé : un cadre uni.",
-        "Musées proposés dans Trouver des œuvres</summary>",
+        "Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres", "Désactivé : un cadre uni.",
+        "Musées proposés dans Trouver des œuvres</h2>",
         "Seuls les musées cochés apparaissent dans la liste de recherche.",
         "Réglages avancés", "Données de la page, en JSON", "Sélecteur « prêt »",
         'label="Heure de l’Est (EST/EDT), New York, UTC', 'label="Heure du Japon (JST), Tokyo, UTC+9"')
     english = main(read(client, "/household", ENGLISH))
     has(english, "<h1>Household settings</h1>", "Settings that every TV shares.", ">Daily artwork</h2>",
-        "Artwork shows on every TV when no layout is scheduled. When it is off, the TVs show a plain frame instead.",
-        "Museums for Find art</summary>", "Only the checked museums appear in the Find art search list.",
+        "When no layout is scheduled, each TV shows one of your artworks",
+        "Museums shown in Find art</h2>", "Only the checked museums appear in the Find art search list.",
         "Often", "Every 15 min. Good for most layouts.", 'label="Eastern Time (EST/EDT), New York, UTC')
 
 

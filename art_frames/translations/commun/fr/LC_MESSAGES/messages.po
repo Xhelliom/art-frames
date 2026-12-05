@@ -756,10 +756,6 @@ msgid "Next, choose what it shows. A plan sets the schedule for you."
 msgstr "Choisissez ensuite ce qu’il affiche. Un modèle règle le planning pour vous."
 
 #: art_frames/templates/setup.html
-msgid "It shows the starter website. Install layouts to choose what it shows."
-msgstr "Il affiche le site de démarrage. Installez des écrans pour choisir ce qu’il affiche."
-
-#: art_frames/templates/setup.html
 #, python-format
 msgid "Open %(name)s"
 msgstr "Ouvrir %(name)s"
@@ -844,4 +840,9 @@ msgstr "Abandonner les modifications"
 msgctxt "js"
 msgid "You have unsaved changes in \"{name}\". Leave them unsaved?"
 msgstr "Des modifications ne sont pas enregistrées dans « {name} ». Les laisser sans les enregistrer ?"
+
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "Add artwork from %(link)sFind art%(end)s."
+msgstr "Ajoutez des œuvres depuis %(link)sTrouver des œuvres%(end)s."
 
