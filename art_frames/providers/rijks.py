@@ -7,9 +7,16 @@ The search API filters a period only through `creationDate`: a year (works dated
 pattern such as 16??. Periods up to EXACT_YEARS long are asked year by year. Longer ones ask whole
 centuries as patterns, which on 2026-12-05 returned only part of the works of the century.
 
-A search shows only works classified as paintings and nothing else. Other or missing types are in doubt. So are
-photographs: all 34 looked at on 2026-12-05 were scanned with a margin, a card mount or a backdrop around the
-picture, and nothing in the records tells a clean scan apart.
+A search shows paintings, or photographs when asked for them (work_type). Only works classified as that type and
+nothing else are shown: other or missing types are in doubt, and so are cabinet photographs, cartes-de-visite and
+album pages.
+
+Known limitation: all 34 photographs looked at on 2026-12-05 were scanned with a margin, a card mount or a backdrop
+around the picture. Nothing in the records tells a clean scan apart, and the image is not examined, so a photograph
+may show such a border.
+
+Subjects are the Iconclass codes of what the image shows. Many works have none: the content filter then leaves
+them out.
 """
 
 from __future__ import annotations
@@ -18,11 +25,12 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from functools import partial
 from time import monotonic
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode
 
 from ..network import get_json
-from .base import LIMIT, WORK_TYPES, Criteria, import_size, pixels, positive_id, resolve
+from .base import LIMIT, WORK_TYPES, Criteria, import_size, photo_era, pixels, positive_id, resolve
 
 NAME = "Rijksmuseum"
 COLLECTION_URL = "https://www.rijksmuseum.nl/en/collection"
@@ -33,7 +41,6 @@ FILTERS = frozenset({"artist", "period", "work_type"})
 OFFERS_4K = True
 UNAVAILABLE = None
 WORKERS = 6
-SHOWN_TYPES = frozenset({"painting"})  # the work types a search shows: see above
 EXACT_YEARS = 100
 CACHE_SECONDS = 3600
 CACHE_ENTRIES = 2000
@@ -43,6 +50,17 @@ OPEN_RIGHTS = {
     "https://creativecommons.org/publicdomain/zero/1.0/": "CC0",
     "https://creativecommons.org/publicdomain/mark/1.0/": "PD",
 }
+ICONCLASS = "https://iconclass.org/"
+# The Iconclass codes of nudes and war, as the words the content filter knows: the records carry no labels.
+# Each entry covers the codes that begin with it.
+ICONCLASS_WORDS = (
+    ("31A(", "nude"),  # the (nude) human figure, with a key such as (+89), nude human being
+    ("31AA", "nude"),  # the same, female
+    ("31A2236", "nude"),  # sexual organs
+    ("41D92", "nude"),  # undressed
+    ("48B1242", "nude"),  # an artist's nude model
+    ("45", "war"),  # warfare; military affairs
+)
 ENGLISH = "http://vocab.getty.edu/aat/300388277"
 PREFERRED = "http://vocab.getty.edu/aat/300404670"
 EVIDENCE = re.compile(r" \((?:mentioned|signed)\b[^()]*\)")
@@ -116,6 +134,22 @@ def _work_type(data):
     return next((kind for kind in WORK_TYPES if labels == {kind}), None)
 
 
+def _subjects(visual):
+    """The Iconclass codes of what the image shows, each with its word when the table has one."""
+    subjects = {}
+    for entry in visual.get("represents_instance_of_type", []):
+        for same in entry.get("equivalent", []):
+            address = str(same.get("id", ""))
+            if not address.startswith(ICONCLASS):
+                continue
+            code = unquote(address.removeprefix(ICONCLASS))
+            word = next((word for start, word in ICONCLASS_WORDS if code.startswith(start)), None)
+            if code == "31A":  # alone: longer codes under it are mostly postures and parts of the body
+                word = "nude"
+            subjects[f"Iconclass {code}" + (f": {word}" if word else "")] = None
+    return list(subjects)
+
+
 def _read(object_id):
     data = _get(OBJECTS + object_id)
     visual = _get(data["shows"][0]["id"])
@@ -136,13 +170,17 @@ def _read(object_id):
     wanted = "max" if imported == original else f"{imported[0]},{imported[1]}"
     license = "CC0" if all(OPEN_RIGHTS[right] == "CC0" for right in rights) else "PD"
     production = data.get("produced_by") or {}
+    work_type, timespan = _work_type(data), production.get("timespan") or {}
+    years = [str(timespan.get(bound) or "")[:4] for bound in ("begin_of_the_begin", "end_of_the_end")]
     return {
         "source": "rijks",
         "source_id": object_id,
         "title": _title(data)[:300],
         "artist": _artist(production)[:300],
-        "year": _english((production.get("timespan") or {}).get("identified_by", [])),
-        "work_type": _work_type(data),
+        "year": _english(timespan.get("identified_by", [])),
+        "work_type": work_type,
+        "era": photo_era(work_type, *years),
+        "subjects": _subjects(visual),
         "image": f"{base}/full/{wanted}/0/default.jpg",
         "thumb": f"{base}/full/{'!640,640' if max(original) > 640 else 'max'}/0/default.jpg",
         "source_url": OBJECTS + object_id,
@@ -174,11 +212,11 @@ def _record(object_id):
     return _cached(("work", object_id), read)
 
 
-def _candidate(object_id):
+def _candidate(object_id, kind):
     item = _record(object_id)
     if item is None:
         raise ValueError("This artwork has no public-domain image available")
-    if item["work_type"] not in SHOWN_TYPES:
+    if item["work_type"] != kind:
         raise ValueError("This artwork's type leaves a doubt")
     return dict(item)
 
@@ -225,9 +263,9 @@ def _found(urls):
                     ids, following = _listing(following)
 
 
-def _searches(criteria):
+def _searches(criteria, kind):
     params = {"creator" if criteria.artist else "title": criteria.query.strip()}
-    params["type"] = "painting"  # the only shown type: asking for others would fill pages with hidden works
+    params["type"] = kind  # one type: asking for all would fill pages with hidden works
     params["imageAvailable"] = "true"
     if criteria.date_begin is None and criteria.date_end is None:
         return [f"{SEARCH}?{urlencode(params)}"]
@@ -237,15 +275,16 @@ def _searches(criteria):
 
 def search(criteria: Criteria, cursor: int | None = None):
     """The API pages by 100 through `next` links; our cursor stays a page number of LIMIT works."""
-    if not criteria.query.strip() or criteria.work_type not in (None, *SHOWN_TYPES):
+    if not criteria.query.strip():
         return [], None
+    kind = criteria.work_type or "painting"
     page = cursor or 1
     first = (page - 1) * LIMIT
     ids = []
-    for position, object_id in enumerate(_found(_searches(criteria))):
+    for position, object_id in enumerate(_found(_searches(criteria, kind))):
         if position >= first:
             ids.append(object_id)
         if len(ids) > LIMIT:  # one more than a page: there is a next one
             break
-    items = resolve(ids[:LIMIT], _candidate, workers=WORKERS)
+    items = resolve(ids[:LIMIT], partial(_candidate, kind=kind), workers=WORKERS)
     return items, page + 1 if len(ids) > LIMIT else None

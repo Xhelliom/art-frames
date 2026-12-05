@@ -4,6 +4,8 @@ Each answer has a status per provider: OK, PARTIAL (no answer in time: its resul
 "load more", which waits for the same request) or UNAVAILABLE (it failed and will be tried again).
 The cursor is JSON-serialisable: the position of every provider still active, and the works already
 returned, so that a later page never repeats one. It is None when there is nothing more to ask.
+
+The criteria's content filter applies to every result, so a saved search gets no flagged or doubtful work.
 """
 
 from __future__ import annotations
@@ -17,7 +19,8 @@ from concurrent.futures import Future, wait
 from dataclasses import dataclass, replace
 from itertools import zip_longest
 
-from .providers import ADAPTERS, Criteria, covers_4k
+from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k
+from .providers.content import screen
 
 TIMEOUT = 6  # seconds, per provider
 TTL = 3600  # seconds an answer is reused
@@ -33,6 +36,7 @@ class Results:
     items: list[dict]
     status: dict[str, str]  # for each provider asked this time
     cursor: dict | None
+    hidden: int = 0  # works the content filter left out this time
 
 
 def _words(text):
@@ -68,6 +72,8 @@ def _matches(item, criteria: Criteria, filtered):
         if criteria.orientation != ("landscape" if width > height else "portrait"):
             return False
     if criteria.work_type and "work_type" not in filtered and item.get("work_type") != criteria.work_type:
+        return False
+    if criteria.era and item.get("era") != criteria.era:  # whatever the adapter filters
         return False
     if criteria.artist and "artist" not in filtered:
         if not set(_words(criteria.query).split()) <= set(_words(item.get("artist")).split()):
@@ -119,16 +125,21 @@ class Searcher:
         threading.Thread(target=run, name=f"search-{source}", daemon=True).start()
         return future
 
-    def search(self, criteria: Criteria, sources, cursor: dict | None = None) -> Results:
-        """The next results of the checked ``sources``, taking turns in the order given."""
+    def search(self, criteria: Criteria, sources, cursor: dict | None = None, *, reveal=False) -> Results:
+        """The next results of the checked ``sources``, taking turns in the order given.
+
+        ``reveal``, for a search by hand only, keeps the works the content filter leaves out: each item
+        then has ``flagged``, the reasons.
+        """
         sources = list(dict.fromkeys(sources))
         if any(source not in self.adapters for source in sources):
             raise ValueError("Unknown museum")
         if cursor is None:
             cursor = {"next": dict.fromkeys(sources), "ids": [], "works": {}}
         positions = {s: cursor["next"][s] for s in sources if s in cursor["next"]}
-        if criteria.orientation or criteria.uhd:
-            criteria = replace(criteria, sizes=True)
+        content = criteria.content
+        # A size we do not know is a doubt. The filter is ours: it does not split the cache.
+        criteria = replace(criteria, sizes=True, content=ContentFilter())
         futures = {source: self._ask(source, criteria, position) for source, position in positions.items()}
         wait(futures.values(), timeout=self.timeout)  # all started together: the same limit for each
 
@@ -163,7 +174,10 @@ class Searcher:
         turns = zip_longest(*(found[source] for source in sources if source in found))
         items = [item for turn in turns for item in turn if item is not None]
         more = {"next": following, "ids": sorted(ids), "works": works} if following else None
-        return Results(items, status, more)
+        # After the duplicates: a copy must not replace a museum record that is left out.
+        screened = [{**item, "flagged": screen(item, content)} for item in items]
+        kept = [item for item in screened if reveal or not item["flagged"]]
+        return Results(kept, status, more, len(screened) - len(kept))
 
 
 search = Searcher().search  # the application's searches share one cache

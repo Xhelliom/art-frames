@@ -2,7 +2,9 @@
 
 import csv
 import io
+import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,7 @@ from PIL import Image
 from art_frames import network, providers
 from art_frames.network import FetchError
 from art_frames.providers import Criteria, covers_4k, nga
+from art_frames.search import Searcher
 from art_frames.web import create_app
 
 OBJECT_COLUMNS = ["objectid", "title", "displaydate", "beginyear", "endyear", "attribution", "classification", "subclassification"]
@@ -48,6 +51,15 @@ IMAGES = [
 ]
 
 
+TERM_COLUMNS = ["termid", "objectid", "termtype", "term"]
+TERMS = [
+    [1, 1, "Keyword", "Water lily"],
+    [2, 1, "Theme", "landscape"],
+    [3, 1, "School", "French"],  # not about what the work shows
+    [4, 1, "Keyword", "Keywords"],  # the root of its type
+]
+
+
 def table(columns, rows):
     stream = io.StringIO()
     writer = csv.writer(stream)
@@ -56,8 +68,12 @@ def table(columns, rows):
     return stream.getvalue()
 
 
-def dataset(objects=OBJECTS, images=IMAGES):
-    files = {"objects.csv": table(OBJECT_COLUMNS, objects), "published_images.csv": table(IMAGE_COLUMNS, images)}
+def dataset(objects=OBJECTS, images=IMAGES, terms=TERMS):
+    files = {
+        "objects.csv": table(OBJECT_COLUMNS, objects),
+        "published_images.csv": table(IMAGE_COLUMNS, images),
+        "objects_terms.csv": table(TERM_COLUMNS, terms),
+    }
 
     def download(url, path, *, hosts, limit):
         assert hosts == nga.HOSTS and url.startswith(nga.DATASET)
@@ -94,6 +110,8 @@ def test_candidates_follow_the_contract_and_carry_their_size(index):
         "artist": "Claude Monet",
         "year": "c. 1906",
         "work_type": "painting",
+        "era": None,
+        "subjects": ["Water lily", "landscape"],
         "license": "CC0",
         "rights": "Public domain · National Gallery of Art (CC0)",
         "source_url": "https://www.nga.gov/collection/art-object-page.1.html",
@@ -272,9 +290,16 @@ def test_searches_use_the_previous_index_while_a_refresh_runs(index, location):
         write(url, path, **options)
 
     nga.refresh(download=download)
-    assert seen == [["1", "2", "3", "4"]] * 2
+    assert seen == [["1", "2", "3", "4"]] * 3  # one for each file
     assert ids(Criteria("water")) == ["7"]
     assert [path.name for path in location.iterdir()] == ["index.sqlite3"]
+
+
+def test_an_index_without_subjects_is_searched_but_rebuilt_at_once(index, location):
+    with closing(sqlite3.connect(location / "index.sqlite3")) as db:
+        db.execute("ALTER TABLE work DROP COLUMN subjects")
+    assert nga.search(Criteria("lilies"))[0][0]["subjects"] == []
+    assert nga.updated_at() == 0
 
 
 def test_the_index_is_due_each_week_and_a_failure_waits_a_day(index):
@@ -408,3 +433,17 @@ def test_download_streams_to_a_file_and_checks_its_size(monkeypatch, tmp_path, b
     else:
         network.download("https://example.org/a", target, hosts={"example.org"}, limit=limit)
         assert target.read_bytes() == body
+
+
+# Old and modern photographs
+
+
+@pytest.mark.parametrize("begin, end, expected", [
+    (1915, 1915, "old"), (1960, 1960, "modern"), (1948, 1952, None), ("", "", None),
+])
+def test_the_nga_index_gives_the_era(begin, end, expected):
+    nga.refresh(download=dataset([artwork_row(1, "Water", begin=begin, end=end, kind="Photograph")], [image_row(1)]))
+    assert nga.artwork(1)["era"] == expected
+    for era in providers.ERAS:
+        found = Searcher({"nga": nga}).search(Criteria("water", era=era), ["nga"], reveal=True).items
+        assert [item["era"] for item in found] == ([era] if era == expected else [])
