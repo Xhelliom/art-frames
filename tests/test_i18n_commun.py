@@ -152,16 +152,16 @@ def test_the_common_frame_in_french_and_english(tmp_path):
     sidebar = re.search(r"<aside class=\"sidebar\".*?</aside>", french, re.S).group(0)
     words = [word.strip() for word in re.findall(r">([^<>]+)<", sidebar)]
     for word in ("Fermer le menu", "Accueil", "Changer de téléviseur", "Téléviseurs", "Ajouter un téléviseur",
-                 "En direct", "Planning", "Image", "Capteur", "Santé", "Réglages du téléviseur", "Foyer",
-                 "Écrans", "Réglages du foyer", "Serveur", "Non associé"):
+                 "En ce moment", "Planning", "Réglages d’affichage", "Capteur", "Santé", "Réglages du téléviseur", "Foyer",
+                 "Vues", "Réglages du foyer", "Serveur", "Non associé"):
         assert word in words
     has(french, 'aria-label="Navigation principale"', "Aller au contenu", "Ouvrir le menu",
         'aria-label="Fil d’Ariane"', ">Activité</h2>", "Tous les téléviseurs", ">Problèmes</button>",
-        "Inclure les mises à jour automatiques", "Commandes récentes", "Aucune commande pour l’instant.",
+        "Inclure les envois du planning", "Commandes récentes", "Aucune commande pour l’instant.",
         "Ouvrir la page Activité")
     english = read(signed_in(client, "/household", ENGLISH))
     has(english, "Skip to content", "Open menu", ">Home</span>", ">Household settings</span>",
-        "Include automatic updates", "Not paired", "Close menu")
+        "Include scheduled sends", "Not paired", "Close menu")
 
 
 def test_tv_setup_in_french(tmp_path):
@@ -201,12 +201,12 @@ UI = """{% from '_ui.html' import settings_card, advanced_section, advanced_row,
     (FRENCH, (">Non enregistré</span>", ">Enregistrer</button>", ">Réglages avancés</h2>",
               "Des outils pour les installations particulières.", "2 modifiés", ">Fuseau horaire",
               'placeholder="Rechercher : EST, Tokyo, UTC+1"', "<legend>Jours</legend>", "Afficher maintenant",
-              "Pendant combien de temps ?", "Pendant 1 heure", "Jusqu’à ce que je reprenne", "Choisissez un écran",
+              "Le planning reprend :", "Dans 1 h", "Quand je le décide", "Choisissez une vue",
               "À configurer d’abord", "Aperçu d’abord…", "News reste affiché X.", "Le planning attend.",
               "Reprendre le planning", "+2 autres", "Tout va bien", ">Modifier</span>", "Personnalisé…",
               "Choisissez chaque valeur vous-même.")),
     (ENGLISH, (">Unsaved</span>", ">Save</button>", ">Advanced</h2>", "2 changed", ">Timezone", "<legend>On</legend>",
-               "Show now", "For how long?", "Holding News X.", "The schedule waits.", "+2 more", "All good",
+               "Show now", "The schedule resumes:", "Holding News X.", "The schedule waits.", "+2 more", "All good",
                ">Edit</span>", "Custom…", "Choose each value yourself.")),
 ])
 def test_the_shared_pieces_speak_the_page_language(tmp_path, headers, phrases):

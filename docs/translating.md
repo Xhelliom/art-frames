@@ -65,6 +65,24 @@ Art Frames loads every group. `socle` holds the translation base: the language c
 
 `.mo` files are committed, so a source run, the tests and the Docker image need no build step. A test fails when a `.mo` does not match its `.po`.
 
+## Glossary
+
+One thing has one word, in English and in French.
+
+| English | French | Means |
+| --- | --- | --- |
+| layout | vue | A layout, such as Weather, News or Morning dashboard: the « Vues » menu, « Aucune vue n’est prévue ». |
+| screen | écran | Only the TV’s panel: « Écran noir », « Allumer l’écran ». Never a layout. |
+| Your artwork | Vos œuvres | The works saved in Art Frames. « Collection » is only a museum’s. |
+| Now / Next | En ce moment / Ensuite | The labels of what a TV shows now and later. |
+| plan | planning | One day of a TV’s schedule. |
+| template | modèle | A ready-made schedule to start from. |
+| custom page | page personnalisée | « Website » is only for the advanced settings. |
+
+## Layout texts
+
+A layout's own words (`name`, `description`, `label`, `badge`, `item_label` and its choices) come from its `layout.json`. `update reglages` reads them from `art-frames-layouts/layouts/*/layout.json` into that group's catalog, with the context `layout:<id>`. A page translates them when it draws, with `layout_text(id, text)`; a choice keeps its saved value. A layout the catalogs do not know shows as written.
+
 ## Add a language
 
 Add its code to `LANGUAGES` in `art_frames/i18n.py`, to `Config.language` and to the Language card in `household.html`. Then run `update` with `--locale <code>` for each group.

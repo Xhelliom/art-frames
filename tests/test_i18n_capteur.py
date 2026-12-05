@@ -92,7 +92,7 @@ def test_the_page_of_a_connected_sensor_in_french_and_english(site):
     has(french, "Contrôle par capteur", "Lumière de la pièce 3,1 lux", "Quelqu’un est là", ">Présence</dt>",
         "Capteur connecté", "Salon", "Chambre", "Salle de cinéma sombre", "Ce que cela fait",
         "Quand la pièce est vide ou sombre", "Baisser la luminosité quand la pièce est vide", ">Jamais</option>",
-        "2 crans plus lumineux", "Tel quel", "Points de luminosité", "Maintenant : 3,1 lux → ",
+        "2 crans plus lumineux", "Tel quel", "Points de luminosité", "En ce moment : 3,1 lux → ",
         "L’anneau montre la situation actuelle : 3,1 lux → ", ">Retirer le capteur<", "Adresse et clé",
         "API native", "Automatique", ">Réglages avancés</h2>")
     assert "Room light" not in french.replace("Ambient Light", "")
@@ -232,12 +232,12 @@ def test_the_charts_in_french_and_english(site):
         "Afficher sous forme de tableau", "<th>Jour</th>", "Quand le téléviseur est en mode Art", "<th>Lun</th>",
         "<td>23 h</td>", "Aucune donnée", ">Luminosité</h2>", "Changements du capteur de lumière", "Activé entre ",
         ">Fiabilité</h2>", "1 sur 2 (50 %)", "1 a atteint le mode Art plus tard", "8,5 s",
-        "Impossible de transformer le site web en image.", "Art Frames a commencé la collecte le ")
+        "Impossible de transformer la page en image.", "Art Frames a commencé la collecte le ")
     assert not re.search(r"\b(AM|PM)\b|\b(Mon|Tue|Wed|Thu|Sat|Sun)\b", french)
     english = main(read(client, "/tv/main/health", ENGLISH))
     has(english, "Time by state each day", "Off (deep standby)", "Show as a table", "<th>Mon</th>", "<td>11 PM</td>",
         "Turned on between ", "1 of 2 (50%)", "1 reached Art Mode later", "8.5 s",
-        "The website could not be turned into an image.")
+        "The page could not be turned into an image.")
 
 
 def test_suggested_fixes_in_french(site):

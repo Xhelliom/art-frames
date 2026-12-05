@@ -12,6 +12,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+from flask_babel import gettext as _
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
 from .config import private_write
@@ -19,6 +20,7 @@ from .config import private_write
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
 MAX_SIDE = 7680  # a stored original is reduced to this on its long side
+TILE_SIZE = (480, 270)  # the small picture of the JSON API (api_web.py)
 
 
 def _art_geometry(size, fit, zoom, border):
@@ -111,13 +113,13 @@ class Library:
         with self.connection() as db:
             row = db.execute("SELECT * FROM artwork WHERE id=?", (art_id,)).fetchone()
             if row is None:
-                raise ValueError("Artwork was not found")
+                raise ValueError(_("Artwork was not found"))
             return dict(row)
 
     def path_for(self, art_id: str, variant="display") -> Path:
         # Never interpolate arbitrary browser paths into filesystem operations.
         normalized = str(uuid.UUID(art_id))
-        if normalized != art_id or variant not in {"original", "display", "thumb", "plain"}:
+        if normalized != art_id or variant not in {"original", "display", "thumb", "plain", "tile"}:
             raise ValueError("Invalid artwork path")
         return self.images / f"{art_id}-{variant}.jpg"
 
@@ -134,7 +136,7 @@ class Library:
         rights="User supplied",
     ) -> str:
         if not title.strip() or len(title) > 300 or len(artist) > 300:
-            raise ValueError("Give the artwork a title up to 300 characters")
+            raise ValueError(_("Give the artwork a title up to 300 characters"))
         source_id = source_id or str(uuid.uuid4())
         with self.connection() as db:
             existing = db.execute(
@@ -144,9 +146,9 @@ class Library:
                 return existing[0]
         with Image.open(io.BytesIO(data)) as raw:
             if raw.format not in {"JPEG", "PNG", "WEBP"}:
-                raise ValueError("Upload a JPEG, PNG, or WebP image")
+                raise ValueError(_("Upload a JPEG, PNG, or WebP image"))
             if raw.width * raw.height > Image.MAX_IMAGE_PIXELS:
-                raise ValueError("Image exceeds the 40 megapixel limit")
+                raise ValueError(_("Image exceeds the 40 megapixel limit"))
             image = ImageOps.exif_transpose(raw).convert("RGB")
             image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
         art_id = str(uuid.uuid4())
@@ -169,6 +171,7 @@ class Library:
 
     def _render(self, art_id, image, fit, x, y, zoom=1.0, mat_width=0.0, mat_color="#e9e2d7"):
         display = self._compose(image, fit, x, y, zoom, mat_width, mat_color)
+        self.path_for(art_id, "tile").unlink(missing_ok=True)  # stale framing; tile() makes it again
         for variant, size in (("display", SIZE), ("thumb", (800, 450))):
             output = io.BytesIO()
             display.resize(size, Image.Resampling.LANCZOS).save(output, "JPEG", quality=90)
@@ -207,6 +210,37 @@ class Library:
             private_write(path, output.getvalue())
         return path.read_bytes()
 
+    def revision(self, art_id):
+        """How many times the framing was saved. It changes whenever the artwork's pictures can change."""
+        return self.state("art_revision:" + art_id, 0)
+
+    def tile(self, art_id):
+        """The framed painting at TILE_SIZE, and its revision. Made on first use and cached until the framing changes.
+
+        Raises ValueError for an unknown artwork, and OSError without any picture to make it from.
+        """
+        with self.presentation_lock:
+            art = self.get(art_id)
+            path = self.path_for(art_id, "tile")
+            if not path.exists():
+                data = self._display(art)  # may rebuild the display, which removes the tile
+                with Image.open(io.BytesIO(data)) as display:
+                    output = io.BytesIO()
+                    display.resize(TILE_SIZE, Image.Resampling.LANCZOS).save(output, "JPEG", quality=90)
+                private_write(path, output.getvalue())
+            return path.read_bytes(), self.revision(art_id)
+
+    def selection(self, after=None, limit=24):
+        """The selected artworks, newest first, as the Artwork page lists them. `after` is the last ID of the page
+        before; it still counts when that artwork has left the selection. An unknown ID raises ValueError."""
+        where, args = "selected=1", ()
+        if after is not None:
+            mark = self.get(after)["created_at"]
+            where, args = where + " AND (created_at<? OR created_at=? AND id>?)", (mark, mark, after)
+        with self.connection() as db:
+            query = f"SELECT * FROM artwork WHERE {where} ORDER BY created_at DESC, id LIMIT ?"
+            return [dict(row) for row in db.execute(query, (*args, limit))]
+
     def update(self, art_id, *, selected: bool, fit: str, x: float, y: float, zoom: float | None = None,
                mat_width: float | None = None, mat_color: str | None = None):
         with self.presentation_lock:
@@ -218,9 +252,9 @@ class Library:
         mat_width = current["mat_width"] if mat_width is None else mat_width
         mat_color = current["mat_color"] if mat_color is None else mat_color
         if fit not in {"contain", "crop"} or not 0 <= x <= 1 or not 0 <= y <= 1 or not 1 <= zoom <= 1.5:
-            raise ValueError("Invalid fitting options")
+            raise ValueError(_("Invalid fitting options"))
         if not 0 <= mat_width <= 0.1 or not isinstance(mat_color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", mat_color):
-            raise ValueError("Choose a mat from 0–10% and a six-digit hex color")
+            raise ValueError(_("Choose a mat from 0–10% and a six-digit hex color"))
         mat_color = mat_color.lower()
         with Image.open(self.path_for(art_id, "original")) as image:
             self._render(art_id, image, fit, x, y, zoom, mat_width, mat_color)
@@ -249,7 +283,7 @@ class Library:
                 return art, self._plain(art), None
             if border:
                 with Image.open(self.path_for(art_id, "original")) as original:
-                    _, (width, height) = _art_geometry(original.size, art["fit"], art["zoom"], border)
+                    _scale, (width, height) = _art_geometry(original.size, art["fit"], art["zoom"], border)
                 viewport = {"x": (SIZE[0]-width)//2, "y": (SIZE[1]-height)//2, "width": width, "height": height}
             return art, self._display(art), viewport
 

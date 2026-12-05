@@ -96,7 +96,7 @@ def test_the_now_page_in_french_and_english(site):
     paired(library)
     sent(app)
     french = main(read(client, "/tv/main"))
-    has(french, "vérifié il y a 4 minutes", "Plus d’actions", "Vérifier le téléviseur", "Aperçu d’abord…",
+    has(french, "vérifié il y a 4 minutes", "Plus d’actions", "Vérifier</button>", "Aperçu d’abord…",
         'alt="La dernière image qu’Art Frames a envoyée à Frame 1"', "Sur le téléviseur", ">Pourquoi</p>",
         ">Santé</p>", "Heure d’allumage", "Un aperçu n’est pas encore sur le téléviseur.", "Créer un aperçu",
         "Aucun aperçu pour l’instant", "Afficher sur Frame 1", 'data-preview-label-text="Aperçu de {app}"',
@@ -111,14 +111,14 @@ def test_the_now_page_in_french_and_english(site):
 def test_the_picture_page_in_french_and_english(site):
     app, library, client = site
     french = main(read(client, "/tv/main/picture"))
-    has(french, "<h1>Image</h1>", "L’apparence de Frame 1 en mode Art.", "Aucun réglage lu pour l’instant",
+    has(french, "<h1>Réglages d’affichage</h1>", "L’apparence de Frame 1 en mode Art.", "Aucun réglage lu pour l’instant",
         "Lire depuis le téléviseur", ">Ambiance</h2>", "Galerie chaleureuse", "Neutre", "Pièce lumineuse",
         "Laisser le téléviseur décider", "Couleur chaude, luminosité douce, avec passe-partout.",
         ">Passe-partout</h2>", "Aucun passe-partout sur ce téléviseur", ">Luminosité</h2>",
         "Autres réglages d’image", "Détails du téléviseur", "Alimentation de l’écran", "Écran noir doux",
         "Test de l’image en veille", "<strong>Attention :</strong>")
     english = main(read(client, "/tv/main/picture", ENGLISH))
-    has(english, "<h1>Picture</h1>", "How Frame 1 looks in Art Mode.", "No settings read yet", "Read from TV",
+    has(english, "<h1>Display settings</h1>", "How Frame 1 looks in Art Mode.", "No settings read yet", "Read from TV",
         "Warm gallery", "Warm color, soft brightness, with mats.", "No mats on this TV",
         "<strong>Warning:</strong> These buttons turn the TV's screen off and on.")
     reading(app)
@@ -126,7 +126,7 @@ def test_the_picture_page_in_french_and_english(site):
                                        "selected": None, "stayed": None, "seconds": 3,
                                        "checked_at": datetime.now().astimezone().isoformat()})
     french = main(read(client, "/tv/main/picture"))
-    has(french, "Actuellement : <strong>Personnalisé</strong>.", "plage de 1 à 10", "Niveau (de 1 à 10)",
+    has(french, "En ce moment : <strong>Personnalisé</strong>.", "plage de 1 à 10", "Niveau (de 1 à 10)",
         "Capteur de lumière du téléviseur", "Mise en veille", "15 minutes", "Sensibilité au mouvement",
         "Température de couleur", "Mode nuit", "Lecture seule", "Tous les réglages du mode Art",
         "<dt>Modèle</dt>", "Non communiqué", "ouvrez Réglages → Assistance", "<dd>Oui</dd>", "<dd>Échec</dd>",
@@ -274,7 +274,7 @@ def test_a_send_and_a_wake_failure_answer_in_french(site, monkeypatch):
     monkeypatch.setattr(controller, "wake_screen", fail)
     _, done = outcome(app, client, "/wake", {})
     has(done, "Ajoutez l’adresse MAC de ce téléviseur")
-    has(follow(client, "/screen/show-app", {"app": "nope"}), "Choisissez un écran installé.")
+    has(follow(client, "/screen/show-app", {"app": "nope"}), "Choisissez une vue installée.")
     has(follow(client, "/screen/resume"), "Le planning décide de nouveau ce que Frame 1 affiche.")
 
 
@@ -286,10 +286,10 @@ def test_scheduled_results_stay_english_until_a_page_draws_them(tmp_path):
     controller._reported = ("render", "x")
     failed = describe("update", "failed", controller, True)[0]
     assert str(woke) == "Wake confirmed at 07:00."
-    assert str(failed) == "The website could not be rendered; Art Frames will retry."
+    assert str(failed) == "The picture could not be made; Art Frames will retry."
     with app.test_request_context("/", headers=FRENCH):
         assert str(woke) == "Réveil confirmé à 07:00."
-        assert str(failed).startswith("Le site web n’a pas pu être rendu")
+        assert str(failed).startswith("L’image n’a pas pu être préparée")
 
 
 @pytest.mark.parametrize(("stored", "french"), [

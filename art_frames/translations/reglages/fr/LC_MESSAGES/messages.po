@@ -1,0 +1,1671 @@
+# French translations for Art Frames: Household settings, layout pages and Artwork (docs/translating.md).
+msgid ""
+msgstr ""
+"Project-Id-Version: art-frames VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-05 16:46+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: fr\n"
+"Language-Team: fr <LL@li.org>\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: art_frames/library.py
+msgid "Artwork was not found"
+msgstr "Œuvre introuvable"
+
+#: art_frames/library.py
+msgid "Give the artwork a title up to 300 characters"
+msgstr "Donnez à l’œuvre un titre de 300 caractères au plus"
+
+#: art_frames/library.py
+msgid "Upload a JPEG, PNG, or WebP image"
+msgstr "Envoyez une image JPEG, PNG ou WebP"
+
+#: art_frames/library.py
+msgid "Image exceeds the 40 megapixel limit"
+msgstr "L’image dépasse la limite de 40 mégapixels"
+
+#: art_frames/library.py
+msgid "Invalid fitting options"
+msgstr "Options de cadrage non valables"
+
+#: art_frames/library.py
+msgid "Choose a mat from 0–10% and a six-digit hex color"
+msgstr "Choisissez un passe-partout de 0 à 10 % et une couleur hexadécimale à six chiffres"
+
+#: art_frames/timezones.py
+msgid "Eastern Time"
+msgstr "Heure de l’Est"
+
+#: art_frames/timezones.py
+msgid "New York"
+msgstr "New York"
+
+#: art_frames/timezones.py
+msgid "Central Time"
+msgstr "Heure du Centre"
+
+#: art_frames/timezones.py
+msgid "Chicago"
+msgstr "Chicago"
+
+#: art_frames/timezones.py
+msgid "Mountain Time"
+msgstr "Heure des Rocheuses"
+
+#: art_frames/timezones.py
+msgid "Denver"
+msgstr "Denver"
+
+#: art_frames/timezones.py
+msgid "Arizona Time"
+msgstr "Heure de l’Arizona"
+
+#: art_frames/timezones.py
+msgid "Pacific Time"
+msgstr "Heure du Pacifique"
+
+#: art_frames/timezones.py
+msgid "Los Angeles"
+msgstr "Los Angeles"
+
+#: art_frames/timezones.py
+msgid "Alaska Time"
+msgstr "Heure de l’Alaska"
+
+#: art_frames/timezones.py
+msgid "Anchorage"
+msgstr "Anchorage"
+
+#: art_frames/timezones.py
+msgid "Hawaii Time"
+msgstr "Heure d’Hawaï"
+
+#: art_frames/timezones.py
+msgid "Honolulu"
+msgstr "Honolulu"
+
+#: art_frames/timezones.py
+msgid "Atlantic Time"
+msgstr "Heure de l’Atlantique"
+
+#: art_frames/timezones.py
+msgid "Halifax"
+msgstr "Halifax"
+
+#: art_frames/timezones.py
+msgid "Newfoundland Time"
+msgstr "Heure de Terre-Neuve"
+
+#: art_frames/timezones.py
+msgid "St. John's"
+msgstr "Saint-Jean de Terre-Neuve"
+
+#: art_frames/timezones.py
+msgid "UK Time"
+msgstr "Heure du Royaume-Uni"
+
+#: art_frames/timezones.py
+msgid "London"
+msgstr "Londres"
+
+#: art_frames/timezones.py
+msgid "Western European Time"
+msgstr "Heure d’Europe de l’Ouest"
+
+#: art_frames/timezones.py
+msgid "Lisbon"
+msgstr "Lisbonne"
+
+#: art_frames/timezones.py
+msgid "Central European Time"
+msgstr "Heure d’Europe centrale"
+
+#: art_frames/timezones.py
+msgid "Berlin"
+msgstr "Berlin"
+
+#: art_frames/timezones.py
+msgid "Paris"
+msgstr "Paris"
+
+#: art_frames/timezones.py
+msgid "Eastern European Time"
+msgstr "Heure d’Europe de l’Est"
+
+#: art_frames/timezones.py
+msgid "Athens"
+msgstr "Athènes"
+
+#: art_frames/timezones.py
+msgid "India Time"
+msgstr "Heure de l’Inde"
+
+#: art_frames/timezones.py
+msgid "Kolkata"
+msgstr "Calcutta"
+
+#: art_frames/timezones.py
+msgid "Japan Time"
+msgstr "Heure du Japon"
+
+#: art_frames/timezones.py
+msgid "Tokyo"
+msgstr "Tokyo"
+
+#: art_frames/timezones.py
+msgid "Korea Time"
+msgstr "Heure de Corée"
+
+#: art_frames/timezones.py
+msgid "Seoul"
+msgstr "Séoul"
+
+#: art_frames/timezones.py
+msgid "Singapore Time"
+msgstr "Heure de Singapour"
+
+#: art_frames/timezones.py
+msgid "Singapore"
+msgstr "Singapour"
+
+#: art_frames/timezones.py
+msgid "Hong Kong Time"
+msgstr "Heure de Hong Kong"
+
+#: art_frames/timezones.py
+msgid "Hong Kong"
+msgstr "Hong Kong"
+
+#: art_frames/timezones.py
+msgid "Australian Eastern Time"
+msgstr "Heure de l’Est de l’Australie"
+
+#: art_frames/timezones.py
+msgid "Sydney"
+msgstr "Sydney"
+
+#: art_frames/timezones.py
+msgid "Australian Central Time"
+msgstr "Heure du centre de l’Australie"
+
+#: art_frames/timezones.py
+msgid "Adelaide"
+msgstr "Adélaïde"
+
+#: art_frames/timezones.py
+msgid "Australian Western Time"
+msgstr "Heure de l’Ouest de l’Australie"
+
+#: art_frames/timezones.py
+msgid "Perth"
+msgstr "Perth"
+
+#: art_frames/timezones.py
+msgid "New Zealand Time"
+msgstr "Heure de Nouvelle-Zélande"
+
+#: art_frames/timezones.py
+msgid "Auckland"
+msgstr "Auckland"
+
+#: art_frames/timezones.py
+msgid "Coordinated Universal Time"
+msgstr "Temps universel coordonné"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(times)s every day"
+msgstr "%(times)s tous les jours"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(times)s on %(day)s"
+msgstr "%(times)s le %(day)s"
+
+#: art_frames/web.py
+msgid "Often"
+msgstr "Souvent"
+
+#: art_frames/web.py
+msgid "Every 5 min. For photos and clocks."
+msgstr "Toutes les 5 min. Pour les photos et les horloges."
+
+#: art_frames/web.py
+msgctxt "refresh preset"
+msgid "Normal"
+msgstr "Normal"
+
+#: art_frames/web.py
+msgid "Every 15 min. Good for most layouts."
+msgstr "Toutes les 15 min. Convient à la plupart des vues."
+
+#: art_frames/web.py
+msgid "Calm"
+msgstr "Calme"
+
+#: art_frames/web.py
+#, python-format
+msgid "Saved. Layouts refresh every %(duration)s, starting with the next update."
+msgstr "Enregistré. Les vues s’actualisent à intervalle de %(duration)s, dès la prochaine mise à jour."
+
+#: art_frames/web.py
+#, python-format
+msgid "Local folder %(name)s"
+msgstr "Dossier local %(name)s"
+
+#: art_frames/web.py
+msgid "A local folder"
+msgstr "Un dossier local"
+
+#: art_frames/web.py
+msgid "A Git repository"
+msgstr "Un dépôt Git"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(source)s at %(commit)s"
+msgstr "%(source)s, commit %(commit)s"
+
+#: art_frames/web.py
+msgctxt "date format"
+msgid "MMM d, y"
+msgstr "d MMM y"
+
+#: art_frames/web.py
+msgid "This layout's options changed after the page opened. Here are its latest options."
+msgstr "Les options de cette vue ont changé après l’ouverture de la page. Voici les dernières."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s needs an %(setting)s before it can show anything."
+msgstr "Il manque à %(name)s ce réglage : %(setting)s."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s needs a %(setting)s before it can show anything."
+msgstr "Il manque à %(name)s ce réglage : %(setting)s."
+
+#: art_frames/web.py
+msgid "Choose an image"
+msgstr "Choisissez une image"
+
+#: art_frames/web.py
+msgid "Your changes could not be saved. Try again."
+msgstr "Vos changements n’ont pas pu être enregistrés. Réessayez."
+
+#: art_frames/web.py
+msgid ""
+"This layout changed after the page opened. Here are its latest settings. Make your change again if you "
+"still need it."
+msgstr ""
+"Cette vue a changé après l’ouverture de la page. Voici ses derniers réglages. Refaites votre modification "
+"si elle est toujours utile."
+
+#: art_frames/web.py
+msgid "Needs setup"
+msgstr "À configurer"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s could not refresh on %(tvs)s."
+msgstr "%(name)s n’a pas pu s’actualiser sur %(tvs)s."
+
+#: art_frames/web.py
+msgid "Not refreshing"
+msgstr "Ne s’actualise pas"
+
+#: art_frames/web.py
+msgid "Not on a TV"
+msgstr "Sur aucun téléviseur"
+
+#: art_frames/web.py
+msgid "Use it on a TV from its page."
+msgstr "Choisissez un téléviseur depuis la page de la vue."
+
+#: art_frames/web.py
+msgid "Not refreshed yet"
+msgstr "Pas encore actualisée"
+
+#: art_frames/web.py
+msgctxt "layout state"
+msgid "Working"
+msgstr "Fonctionne"
+
+#: art_frames/web.py
+msgid "This layout is no longer installed."
+msgstr "Cette vue n’est plus installée."
+
+#: art_frames/web.py
+msgid "Choose Replace or Remove, not both."
+msgstr "Choisissez Remplacer ou Retirer, pas les deux."
+
+#: art_frames/web.py
+msgid "These settings are too long to save. Shorten a list or a text field."
+msgstr "Ces réglages sont trop longs pour être enregistrés. Raccourcissez une liste ou un champ de texte."
+
+#: art_frames/web.py
+msgid "A list on this page changed. Reload the page, then make your change again."
+msgstr "Une liste de cette page a changé. Rechargez la page, puis refaites votre modification."
+
+#: art_frames/web.py
+#, python-format
+msgid "Saved. TVs that show %(name)s change at their next update, within %(duration)s."
+msgstr ""
+"Enregistré. Les téléviseurs qui affichent %(name)s changeront à leur prochaine mise à jour, d’ici "
+"%(duration)s."
+
+#: art_frames/web.py
+msgid "The installed layout changed. Reload the page."
+msgstr "La vue installée a changé. Rechargez la page."
+
+#: art_frames/web.py
+msgid "A TV on this page was removed. Reload the page, then make your change again."
+msgstr "Un téléviseur de cette page a été retiré. Rechargez la page, puis refaites votre modification."
+
+#: art_frames/web.py
+#, python-format
+msgid "Saved. Schedules use %(zone)s now."
+msgstr "Enregistré. Les plannings suivent désormais le fuseau %(zone)s."
+
+#: art_frames/web.py
+#, python-brace-format
+msgid "Page data must be a JSON object, such as {\"city\": \"Lisbon\"}."
+msgstr "Les données de la page doivent être un objet JSON, tel que {\"city\": \"Lisbon\"}."
+
+#: art_frames/web.py
+msgid "This TV no longer exists."
+msgstr "Ce téléviseur n’existe plus."
+
+#: art_frames/templates/apps.html art_frames/templates/site-settings.html
+msgctxt "layouts page"
+msgid "Layouts"
+msgstr "Vues"
+
+#: art_frames/templates/apps.html
+msgid "Settings here apply to every TV. Each TV's schedule decides when a layout shows."
+msgstr "Ces réglages valent pour tous les téléviseurs. Le planning de chaque TV décide quand une vue s’affiche."
+
+#: art_frames/templates/apps.html
+msgid "Install layouts to show more than art."
+msgstr "Installez des vues pour afficher autre chose que des œuvres."
+
+#: art_frames/templates/apps.html art_frames/templates/site-settings.html
+#, python-format
+msgid "Used on %(tvs)s"
+msgstr "Utilisée sur %(tvs)s"
+
+#: art_frames/templates/apps.html
+msgid "Not on any TV yet."
+msgstr "Sur aucun téléviseur pour l’instant."
+
+#: art_frames/templates/apps.html
+#, python-format
+msgid "Add it to %(name)s’s schedule"
+msgstr "L’ajouter au planning de %(name)s"
+
+#: art_frames/templates/apps.html art_frames/templates/site-settings.html
+#, python-format
+msgid "From %(source)s"
+msgstr "Source : %(source)s"
+
+#: art_frames/templates/apps.html art_frames/templates/site-settings.html
+#, python-format
+msgid "installed %(date)s"
+msgstr "installée le %(date)s"
+
+#: art_frames/templates/apps.html art_frames/templates/site-settings.html
+msgctxt "layouts page"
+msgid "Set up"
+msgstr "Configurer"
+
+#: art_frames/templates/apps.html
+msgid "See problem"
+msgstr "Voir le problème"
+
+#: art_frames/templates/apps.html
+#, python-format
+msgid "with %(name)s"
+msgstr "avec %(name)s"
+
+#: art_frames/templates/apps.html
+msgid "No layouts yet"
+msgstr "Aucune vue pour l’instant"
+
+#: art_frames/templates/apps.html
+#, python-format
+msgid ""
+"Layouts show a calendar, news or your photos at the times you choose. Artwork shows the rest of the day. "
+"Install them from the computer you deploy from. Name the layouts repo in %(file)s, then run:"
+msgstr ""
+"Les vues affichent un agenda, les actualités ou vos photos aux heures que vous choisissez. Les œuvres "
+"occupent le reste de la journée. Installez-les depuis l’ordinateur qui vous sert au déploiement. Indiquez "
+"le dépôt des vues dans %(file)s, puis lancez :"
+
+#: art_frames/templates/apps.html
+msgid "Then reload this page."
+msgstr "Rechargez ensuite cette page."
+
+#: art_frames/templates/apps.html
+msgid "Read the install guide ↗"
+msgstr "Lire le guide d’installation ↗"
+
+#: art_frames/templates/gallery.html
+#, python-format
+msgid "%(num)s artwork"
+msgid_plural "%(num)s artworks"
+msgstr[0] "%(num)s œuvre"
+msgstr[1] "%(num)s œuvres"
+msgstr[2] "%(num)s œuvres"
+
+#: art_frames/templates/gallery.html
+msgid "Shared by all TVs"
+msgstr "Communes à tous les téléviseurs"
+
+#: art_frames/templates/gallery.html
+msgid "Changes save automatically."
+msgstr "Les changements s’enregistrent automatiquement."
+
+#: art_frames/templates/gallery.html
+msgid "Upload artwork"
+msgstr "Ajouter une image"
+
+#: art_frames/templates/gallery.html
+msgid "Artwork title"
+msgstr "Titre de l’œuvre"
+
+#: art_frames/templates/gallery.html
+msgid "Title"
+msgstr "Titre"
+
+#: art_frames/templates/gallery.html
+msgid "Artist or photographer"
+msgstr "Artiste ou photographe"
+
+#: art_frames/templates/gallery.html
+msgid "Optional"
+msgstr "Facultatif"
+
+#: art_frames/templates/gallery.html
+msgid "Image file"
+msgstr "Fichier image"
+
+#: art_frames/templates/gallery.html
+msgid "JPEG, PNG, or WebP · up to 25 MB and 40 megapixels"
+msgstr "JPEG, PNG ou WebP · jusqu’à 25 Mo et 40 mégapixels"
+
+#: art_frames/templates/gallery.html
+msgctxt "button"
+msgid "Upload"
+msgstr "Envoyer"
+
+#: art_frames/templates/gallery.html
+msgid "Include in daily artwork"
+msgstr "Inclure dans l’œuvre du jour"
+
+#: art_frames/templates/gallery.html
+msgid "Framing"
+msgstr "Cadrage"
+
+#: art_frames/templates/gallery.html
+msgid "Presentation"
+msgstr "Présentation"
+
+#: art_frames/templates/gallery.html
+msgid "Show the entire artwork"
+msgstr "Montrer l’œuvre entière"
+
+#: art_frames/templates/gallery.html
+msgid "Fill the screen · crop to fit"
+msgstr "Remplir l’écran · rogner pour ajuster"
+
+#: art_frames/templates/gallery.html
+msgid "Zoom"
+msgstr "Zoom"
+
+#: art_frames/templates/gallery.html
+msgid "Horizontal focal point"
+msgstr "Point focal horizontal"
+
+#: art_frames/templates/gallery.html
+msgid "Vertical focal point"
+msgstr "Point focal vertical"
+
+#: art_frames/templates/gallery.html
+#, python-format
+msgid "Zoom from 100–150%% to trim edges. Use the focal points to position the crop. Your original stays unchanged."
+msgstr ""
+"Zoomez de 100 à 150 %% pour rogner les bords. Les points focaux placent le recadrage. Votre original reste "
+"intact."
+
+#: art_frames/templates/gallery.html
+msgid "Mat"
+msgstr "Passe-partout"
+
+#: art_frames/templates/gallery.html
+msgid "Mat width"
+msgstr "Largeur du passe-partout"
+
+#: art_frames/templates/gallery.html
+msgctxt "mat"
+msgid "Off"
+msgstr "Aucun"
+
+#: art_frames/templates/gallery.html
+msgid "Mat color"
+msgstr "Couleur du passe-partout"
+
+#: art_frames/templates/gallery.html
+#, python-format
+msgid "Choose a border up to 10%% of the screen height. Set the width to zero for no mat."
+msgstr ""
+"Choisissez une bordure jusqu’à 10 %% de la hauteur de l’écran. Réglez la largeur sur zéro pour ne pas en "
+"avoir."
+
+#: art_frames/templates/gallery.html
+msgid "Save selection & framing →"
+msgstr "Enregistrer la sélection et le cadrage →"
+
+#: art_frames/templates/gallery.html
+msgid "Source"
+msgstr "Provenance"
+
+#: art_frames/templates/gallery.html
+msgid "User supplied"
+msgstr "Fournie par vous"
+
+#: art_frames/templates/gallery.html
+msgid "View original"
+msgstr "Voir l’original"
+
+#: art_frames/templates/gallery.html
+msgid "No artwork yet"
+msgstr "Aucune œuvre pour l’instant"
+
+#: art_frames/templates/household.html
+msgid "Settings that every TV shares."
+msgstr "Les réglages communs à tous les téléviseurs."
+
+#: art_frames/templates/household.html
+msgid "Art Frames uses UTC."
+msgstr "Art Frames utilise l’heure UTC."
+
+#: art_frames/templates/household.html
+msgid "Set your timezone so schedules start at the right hour."
+msgstr "Choisissez votre fuseau horaire pour que les plannings commencent à la bonne heure."
+
+#: art_frames/templates/household.html
+msgid "Schedules, turn-on times and the daily artwork use this clock."
+msgstr "Les plannings, les heures d’allumage et l’œuvre du jour suivent cette horloge."
+
+#: art_frames/templates/household.html
+msgid "Choose the minutes yourself."
+msgstr "Choisissez vous-même le nombre de minutes."
+
+#: art_frames/templates/household.html
+msgid "These TVs keep their own value:"
+msgstr "Ces téléviseurs gardent leur propre valeur :"
+
+#: art_frames/templates/household.html
+#, python-format
+msgid "%(name)s: every %(duration)s."
+msgstr "%(name)s : à intervalle de %(duration)s."
+
+#: art_frames/templates/household.html
+msgid "Show the daily artwork on your TVs"
+msgstr "Montrer l’œuvre du jour sur vos téléviseurs"
+
+#: art_frames/templates/household.html
+msgid "Show daily artwork on your TVs"
+msgstr "Afficher l’œuvre du jour sur vos téléviseurs"
+
+#: art_frames/templates/household.html
+msgid "Pick a new artwork each day"
+msgstr "Choisir une nouvelle œuvre chaque jour"
+
+#: art_frames/templates/household.html
+msgid "Only the checked museums appear in the Find art search list."
+msgstr "Seuls les musées cochés apparaissent dans la liste de recherche."
+
+#: art_frames/templates/household.html
+msgid "Ready selector and page data. For custom websites."
+msgstr "Sélecteur « prêt » et données de la page. Pour les sites personnalisés."
+
+#: art_frames/templates/household.html
+msgid "Website folder, ready selector and page data. For custom websites."
+msgstr "Dossier du site, sélecteur « prêt » et données de la page. Pour les sites personnalisés."
+
+#: art_frames/templates/household.html
+msgid "Open"
+msgstr "Ouvrir"
+
+#: art_frames/templates/household.html
+msgid "Website build folder"
+msgstr "Dossier de build du site"
+
+#: art_frames/templates/household.html
+msgid "Inside the sites folder. Leave it blank for the default website."
+msgstr "Dans le dossier des sites. Laissez vide pour le site par défaut."
+
+#: art_frames/templates/household.html
+msgid "Entry page"
+msgstr "Page d’entrée"
+
+#: art_frames/templates/household.html
+msgid "Ready selector"
+msgstr "Sélecteur « prêt »"
+
+#: art_frames/templates/household.html
+msgid "Optional. Art Frames waits for this element before it takes the picture."
+msgstr "Facultatif. Art Frames attend cet élément avant de prendre l’image."
+
+#: art_frames/templates/household.html
+msgid "Page data, JSON"
+msgstr "Données de la page, en JSON"
+
+#: art_frames/templates/household.html
+msgid "Your website reads it from /dayframe.json."
+msgstr "Votre site les lit dans /dayframe.json."
+
+#: art_frames/templates/household.html
+msgid "TVs with their own website settings"
+msgstr "Téléviseurs avec leurs propres réglages de site"
+
+#: art_frames/templates/site-settings.html
+msgid "Learn more"
+msgstr "En savoir plus"
+
+#: art_frames/templates/site-settings.html
+msgctxt "secret"
+msgid "Saved"
+msgstr "Enregistré"
+
+#: art_frames/templates/site-settings.html
+msgid "Art Frames keeps it private and never shows it again."
+msgstr "Art Frames le garde privé et ne le montre plus jamais."
+
+#: art_frames/templates/site-settings.html
+msgid "Replace"
+msgstr "Remplacer"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "New %(setting)s"
+msgstr "Nouvelle valeur : %(setting)s"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "the saved %(setting)s"
+msgstr "(valeur enregistrée : %(setting)s)"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Remove the saved %(setting)s?"
+msgstr "Retirer la valeur enregistrée (%(setting)s) ?"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "%(name)s stops until you add it again."
+msgstr "%(name)s s’arrête tant que vous ne l’ajoutez pas de nouveau."
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Paste your %(setting)s"
+msgstr "Collez ici : %(setting)s"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Remove %(item)s"
+msgstr "Retirer : %(item)s"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Add %(item)s"
+msgstr "Ajouter : %(item)s"
+
+#: art_frames/templates/site-settings.html
+msgid "Turn on JavaScript to add or remove items."
+msgstr "Activez JavaScript pour ajouter ou retirer des éléments."
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Art Frames refreshes layouts every %(duration)s, so %(name)s changes at most that often."
+msgstr "Art Frames actualise les vues à intervalle de %(duration)s : %(name)s ne change donc pas plus souvent."
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Refresh every %(duration)s"
+msgstr "Actualiser à intervalle de %(duration)s"
+
+#: art_frames/templates/site-settings.html
+msgid "Not on any TV yet"
+msgstr "Sur aucun téléviseur pour l’instant"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Show on %(name)s now"
+msgstr "Afficher sur %(name)s maintenant"
+
+#: art_frames/templates/site-settings.html
+msgid "Needs setup."
+msgstr "À configurer."
+
+#: art_frames/templates/site-settings.html
+msgid "Open Health"
+msgstr "Ouvrir Santé"
+
+#: art_frames/templates/site-settings.html
+msgid "Settings"
+msgstr "Réglages"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Every TV that shows %(name)s uses these."
+msgstr "Tous les téléviseurs qui affichent %(name)s les utilisent."
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "%(name)s settings"
+msgstr "Réglages de %(name)s"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "%(name)s has no settings."
+msgstr "%(name)s n’a aucun réglage."
+
+#: art_frames/templates/site-settings.html
+msgid "On each TV"
+msgstr "Sur chaque téléviseur"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid ""
+"The TVs whose schedule shows %(name)s, and how it looks on each. A TV that does not show it yet keeps these"
+" for later."
+msgstr ""
+"Les téléviseurs dont le planning affiche %(name)s, et son apparence sur chacun. Un téléviseur qui ne "
+"l’affiche pas encore garde ces choix pour plus tard."
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "The TVs whose schedule shows %(name)s."
+msgstr "Les téléviseurs dont le planning affiche %(name)s."
+
+#: art_frames/templates/site-settings.html
+msgid "Not in its schedule"
+msgstr "Absente de son planning"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "on %(name)s"
+msgstr "sur %(name)s"
+
+#: art_frames/templates/site-settings.html
+msgid "Schedule ›"
+msgstr "Planning ›"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Use on %(name)s…"
+msgstr "Utiliser sur %(name)s…"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "%(name)s on each TV"
+msgstr "%(name)s sur chaque téléviseur"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "%(label)s: %(text)s"
+msgstr "%(label)s : %(text)s"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Preview on %(name)s"
+msgstr "Aperçu sur %(name)s"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "See %(name)s with %(tv)s's options. A preview is not on the TV yet."
+msgstr "Voyez %(name)s avec les options de %(tv)s. Un aperçu n’est pas encore sur la TV."
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Latest preview of %(name)s"
+msgstr "Dernier aperçu de %(name)s"
+
+#: art_frames/templates/site-settings.html
+#, python-format
+msgid "Make a preview to see %(name)s."
+msgstr "Créez un aperçu pour voir %(name)s."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Off"
+msgstr "Aucun"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "{count} added"
+msgstr "Ajouts : {count}"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "{count} removed"
+msgstr "Retraits : {count}"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "{changes}. Save to apply your changes."
+msgstr "{changes}. Enregistrez pour appliquer vos changements."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "No {item}s added."
+msgstr "Liste vide : {item}."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "No matching timezone. Try a city, an abbreviation such as EST, or an IANA name."
+msgstr "Aucun fuseau ne correspond. Essayez une ville, une abréviation comme EST ou un nom IANA."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Morning dashboard"
+msgstr "Tableau du matin"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Your calendars and local weather over the day’s selected artwork."
+msgstr "Vos agendas et la météo locale par-dessus l’œuvre du jour."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Language"
+msgstr "Langue"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Français"
+msgstr "Français"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "English"
+msgstr "English"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid ""
+"City, then optionally a department, region, state or country, or a postal code, for example Annecy, 74, "
+"75011 Paris or Boston, MA. Leave blank to disable weather."
+msgstr ""
+"Ville, puis éventuellement un département, une région, un État ou un pays, ou un code postal, par exemple "
+"Annecy, 74, 75011 Paris ou Boston, MA. Laissez vide pour désactiver la météo."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Weather location"
+msgstr "Lieu de la météo"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Temperature units"
+msgstr "Unité de température"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Fahrenheit"
+msgstr "Fahrenheit"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Celsius"
+msgstr "Celsius"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid ""
+"Download and prepare calendars at this local time, independently of screen refresh. A new installation "
+"syncs immediately."
+msgstr ""
+"Télécharge et prépare les agendas à cette heure locale, indépendamment de l’actualisation de l’écran. Une "
+"nouvelle installation synchronise tout de suite."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Daily calendar sync at"
+msgstr "Synchronisation quotidienne des agendas à"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid ""
+"Leave blank to follow the Art Frames timezone. Enter an IANA name, for example America/New_York, to use a "
+"different one for the daily sync and calendar display."
+msgstr ""
+"Laissez vide pour suivre le fuseau d’Art Frames. Saisissez un nom IANA, par exemple America/New_York, pour "
+"en utiliser un autre pour la synchronisation quotidienne et l’affichage de l’agenda."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Calendar timezone"
+msgstr "Fuseau des agendas"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid ""
+"Daily sync runs at the time above. Screen renders reuse saved data. Calendar edits after a download appear "
+"at the next sync; restarting the layout reuses today’s saved export."
+msgstr ""
+"La synchronisation quotidienne a lieu à l’heure ci-dessus. L’affichage réutilise les données enregistrées. "
+"Les modifications faites après un téléchargement apparaissent à la synchronisation suivante ; au "
+"redémarrage, la vue reprend l’export enregistré du jour."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Download calendars"
+msgstr "Téléchargement des agendas"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Daily"
+msgstr "Chaque jour"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Hourly"
+msgstr "Chaque heure"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Every 15 minutes"
+msgstr "Toutes les 15 minutes"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Downloads run in the background. The screen can render saved calendar data while a slow feed updates."
+msgstr ""
+"Les téléchargements se font en arrière-plan. La vue peut afficher les données enregistrées pendant qu’un "
+"flux lent se met à jour."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Calendar download timeout"
+msgstr "Délai maximal de téléchargement"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "30 seconds"
+msgstr "30 secondes"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "90 seconds"
+msgstr "90 secondes"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "180 seconds"
+msgstr "180 secondes"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid ""
+"Add the Google calendars you want to combine. Each private iCal link is stored securely with this layout. "
+"Remove a calendar to stop including it."
+msgstr ""
+"Ajoutez les agendas Google à réunir. Chaque lien iCal privé est conservé en sécurité avec cette vue. "
+"Retirez un agenda pour ne plus l’inclure."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Calendars"
+msgstr "Agendas"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Calendar"
+msgstr "Agenda"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Leave blank to use the name from the iCal feed."
+msgstr "Laissez vide pour reprendre le nom du flux iCal."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Title (optional)"
+msgstr "Titre (facultatif)"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid ""
+"Google Calendar → Settings → Integrate calendar → Secret address in iCal format. Leave blank after saving "
+"to keep the existing link."
+msgstr ""
+"Google Agenda → Paramètres → Intégrer l’agenda → Adresse secrète au format iCal. Laissez vide après "
+"l’enregistrement pour garder le lien actuel."
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Private iCal link"
+msgstr "Lien iCal privé"
+
+#: art-frames-layouts/layouts/morning/layout.json
+msgctxt "layout:morning"
+msgid "Color"
+msgstr "Couleur"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "News & weather"
+msgstr "Actualités et météo"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid ""
+"Today’s date, local weather and a few top headlines from Google News over the day’s selected artwork. This "
+"Astro layout owns its Google News RSS and Open-Meteo integration."
+msgstr ""
+"La date du jour, la météo locale et quelques grands titres de Google Actualités par-dessus l’œuvre du jour."
+" Cette vue Astro gère elle-même le flux RSS de Google Actualités et Open-Meteo."
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "The language of the dates, section names and messages on the screen."
+msgstr "La langue des dates, des rubriques et des messages affichés."
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Language"
+msgstr "Langue"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Français"
+msgstr "Français"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "English"
+msgstr "English"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "The Google News country and language for headlines and topics."
+msgstr "Le pays et la langue de Google Actualités pour les titres et les thèmes."
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "News edition"
+msgstr "Édition des actualités"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "United States (English)"
+msgstr "États-Unis (anglais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "United Kingdom (English)"
+msgstr "Royaume-Uni (anglais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Canada (English)"
+msgstr "Canada (anglais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Canada (French)"
+msgstr "Canada (français)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Australia (English)"
+msgstr "Australie (anglais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Ireland (English)"
+msgstr "Irlande (anglais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "New Zealand (English)"
+msgstr "Nouvelle-Zélande (anglais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "India (English)"
+msgstr "Inde (anglais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Germany (German)"
+msgstr "Allemagne (allemand)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "France (French)"
+msgstr "France (français)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Spain (Spanish)"
+msgstr "Espagne (espagnol)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Mexico (Spanish)"
+msgstr "Mexique (espagnol)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Italy (Italian)"
+msgstr "Italie (italien)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Netherlands (Dutch)"
+msgstr "Pays-Bas (néerlandais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Brazil (Portuguese)"
+msgstr "Brésil (portugais)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid ""
+"Choose up to six topics. Their headlines merge into one list, taking turns. With no topics, the screen "
+"shows top stories."
+msgstr ""
+"Choisissez jusqu’à six thèmes. Leurs titres se mêlent en une seule liste, à tour de rôle. Sans thème, la "
+"vue affiche les titres à la une."
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Topics"
+msgstr "Thèmes"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Topic"
+msgstr "Thème"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Top stories"
+msgstr "À la une"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "World"
+msgstr "Monde"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Nation"
+msgstr "National"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Business"
+msgstr "Économie"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Technology"
+msgstr "Technologie"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Entertainment"
+msgstr "Divertissement"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Science"
+msgstr "Science"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Sports"
+msgstr "Sport"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Health"
+msgstr "Santé"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid ""
+"Enter words to follow, for example Red Sox. When this has text, the row shows search results and ignores "
+"the topic above."
+msgstr ""
+"Saisissez les mots à suivre, par exemple Red Sox. Quand ce champ est rempli, la ligne montre les résultats "
+"de la recherche et ignore le thème ci-dessus."
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Search (optional)"
+msgstr "Recherche (facultatif)"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Headlines to show"
+msgstr "Nombre de titres"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "5"
+msgstr "5"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "6"
+msgstr "6"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "7"
+msgstr "7"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "8"
+msgstr "8"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid ""
+"City, then optionally a department, region, state or country, or a postal code, for example Annecy, 74, "
+"75011 Paris or Boston, MA. Leave blank to hide the weather."
+msgstr ""
+"Ville, puis éventuellement un département, une région, un État ou un pays, ou un code postal, par exemple "
+"Annecy, 74, 75011 Paris ou Boston, MA. Laissez vide pour masquer la météo."
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Weather location"
+msgstr "Lieu de la météo"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Temperature units"
+msgstr "Unité de température"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Fahrenheit"
+msgstr "Fahrenheit"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Celsius"
+msgstr "Celsius"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Turn this off to show the news and weather on a plain dark background on this TV."
+msgstr "Désactivez pour afficher les actualités et la météo sur un fond sombre uni sur ce téléviseur."
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Show the artwork behind the news"
+msgstr "Afficher l’œuvre derrière les actualités"
+
+#: art-frames-layouts/layouts/news/layout.json
+msgctxt "layout:news"
+msgid "Art off"
+msgstr "Sans œuvre"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Photos"
+msgstr "Photos"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid ""
+"Photos from a Google Photos shared album, one per screen update. Reading shared albums is unofficial: "
+"Google can change the album page at any time."
+msgstr ""
+"Les photos d’un album partagé Google Photos, une à chaque actualisation de l’écran. La lecture des albums "
+"partagés n’est pas officielle : Google peut changer la page d’un album à tout moment."
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid ""
+"In Google Photos, open the album, choose Share, and copy the link. It looks like "
+"https://photos.app.goo.gl/… or https://photos.google.com/share/…?key=…. Anyone with this link can see the "
+"album, so it is stored as a secret. Large albums: only the first batch of photos on the album page is used."
+msgstr ""
+"Dans Google Photos, ouvrez l’album, choisissez Partager et copiez le lien. Il ressemble à "
+"https://photos.app.goo.gl/… ou à https://photos.google.com/share/…?key=…. Toute personne qui a ce lien peut"
+" voir l’album : il est donc conservé comme un secret. Grands albums : seul le premier lot de photos de la "
+"page est utilisé."
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Shared album link"
+msgstr "Lien de l’album partagé"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid ""
+"A TV keeps its photo until the next change. Once a day changes at local midnight. Art Frames updates the TV"
+" image on its own schedule, so a change can show a little later."
+msgstr ""
+"Un téléviseur garde sa photo jusqu’au changement suivant. Avec Une fois par jour, elle change à minuit, "
+"heure locale. Art Frames met l’image de la TV à jour à son propre rythme : un changement peut apparaître un"
+" peu plus tard."
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Change photo every"
+msgstr "Changer de photo"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "5 minutes"
+msgstr "5 minutes"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "15 minutes"
+msgstr "15 minutes"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "30 minutes"
+msgstr "30 minutes"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "60 minutes"
+msgstr "60 minutes"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Once a day"
+msgstr "Une fois par jour"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "The layout reads the album in the background. Screen updates use the saved photos."
+msgstr "La vue lit l’album en arrière-plan. Les mises à jour de l’écran utilisent les photos enregistrées."
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Check the album for new photos"
+msgstr "Chercher de nouvelles photos dans l’album"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Every hour"
+msgstr "Toutes les heures"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Every 3 hours"
+msgstr "Toutes les 3 heures"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Every 6 hours"
+msgstr "Toutes les 6 heures"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid ""
+"Shuffle shows every photo once, in random order, before any photo repeats. Newest first goes from the most "
+"recent date taken to the oldest, then starts again."
+msgstr ""
+"Aléatoire montre chaque photo une fois, dans le désordre, avant d’en répéter une. Plus récentes d’abord va "
+"de la prise de vue la plus récente à la plus ancienne, puis recommence."
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Photo order"
+msgstr "Ordre des photos"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Shuffle"
+msgstr "Aléatoire"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Newest first"
+msgstr "Plus récentes d’abord"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid ""
+"Contain shows the whole photo over a blurred, darkened copy of itself. Cover fills the screen and crops the"
+" edges."
+msgstr ""
+"Entière montre toute la photo sur une copie floutée et assombrie d’elle-même. Plein écran remplit l’écran "
+"et rogne les bords."
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Photo fit"
+msgstr "Ajustement des photos"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Contain"
+msgstr "Entière"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Cover"
+msgstr "Plein écran"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Show the date the photo was taken in a small label in the corner."
+msgstr "Affiche la date de prise de vue dans une petite étiquette en coin."
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Show the date taken"
+msgstr "Afficher la date de prise de vue"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "No date"
+msgstr "Sans date"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Show the time of the screen update next to the date. The time changes only when the screen updates."
+msgstr ""
+"Affiche l’heure de la mise à jour de l’écran à côté de la date. L’heure ne change que lorsque l’écran se "
+"met à jour."
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Show the time"
+msgstr "Afficher l’heure"
+
+#: art-frames-layouts/layouts/photos/layout.json
+msgctxt "layout:photos"
+msgid "Clock on"
+msgstr "Avec l’heure"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Weather"
+msgstr "Météo"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid ""
+"Just the weather, over the day’s selected artwork: today first, with the temperature now, the hours ahead, "
+"sunrise and sunset, then the next seven days. This Astro layout owns its Open-Meteo integration."
+msgstr ""
+"La météo seule, par-dessus l’œuvre du jour : aujourd’hui d’abord, avec la température actuelle, les heures "
+"à venir, le lever et le coucher du soleil, puis les sept jours suivants. Cette vue Astro gère elle-même "
+"Open-Meteo."
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid ""
+"City, then optionally a department, region, state or country, or a postal code, for example Annecy, 74, "
+"75011 Paris or Boston, MA. The layout needs a city to show the weather."
+msgstr ""
+"Ville, puis éventuellement un département, une région, un État ou un pays, ou un code postal, par exemple "
+"Annecy, 74, 75011 Paris ou Boston, MA. La vue a besoin d’une ville pour afficher la météo."
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Weather location"
+msgstr "Lieu de la météo"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Temperature units"
+msgstr "Unité de température"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Fahrenheit"
+msgstr "Fahrenheit"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Celsius"
+msgstr "Celsius"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Language"
+msgstr "Langue"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Français"
+msgstr "Français"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "English"
+msgstr "English"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Turn this off to show the weather on a plain dark background on this TV."
+msgstr "Désactivez pour afficher la météo sur un fond sombre uni sur ce téléviseur."
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Show the artwork behind the weather"
+msgstr "Afficher l’œuvre derrière la météo"
+
+#: art-frames-layouts/layouts/weather/layout.json
+msgctxt "layout:weather"
+msgid "Art off"
+msgstr "Sans œuvre"
+
+#: art_frames/web.py
+msgid "Every hour. For dashboards that change slowly."
+msgstr "Toutes les heures. Pour les tableaux de bord qui changent peu."
+
+#: art_frames/templates/household.html
+msgid "Layout updates"
+msgstr "Mise à jour des vues"
+
+#: art_frames/templates/household.html
+msgid "How often weather, news and other layouts are redrawn. It does not change the daily artwork."
+msgstr "À quelle fréquence la météo, les infos… sont redessinées. Ne change pas l’œuvre du jour."
+
+#: art_frames/templates/household.html
+msgid "Redraw layouts"
+msgstr "Redessiner les vues"
+
+#: art_frames/templates/household.html
+msgid "Redraw each layout every"
+msgstr "Redessiner chaque vue toutes les"
+
+#: art_frames/templates/household.html
+#, python-format
+msgid ""
+"When no layout is scheduled, each TV shows one of your artworks (%(num)s included in Your artwork), picked "
+"separately for each TV, and changes it as often as you choose. When it is off, the TVs show a plain frame "
+"instead."
+msgid_plural ""
+"When no layout is scheduled, each TV shows one of your artworks (%(num)s included in Your artwork), picked "
+"separately for each TV, and changes it as often as you choose. When it is off, the TVs show a plain frame "
+"instead."
+msgstr[0] ""
+"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluse dans Vos œuvres), tirée "
+"pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
+msgstr[1] ""
+"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée"
+" pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
+msgstr[2] ""
+"Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée"
+" pour chaque téléviseur, et en change à la fréquence choisie. Désactivé : un cadre uni."
+
+#: art_frames/templates/household.html
+#, python-format
+msgid ""
+"Each TV gets one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and "
+"changes it as often as you choose."
+msgid_plural ""
+"Each TV gets one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and "
+"changes it as often as you choose."
+msgstr[0] ""
+"Chaque TV reçoit une de vos œuvres (%(num)s incluse dans Vos œuvres), tirée pour chaque téléviseur, et en "
+"change à la fréquence choisie."
+msgstr[1] ""
+"Chaque TV reçoit une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée pour chaque téléviseur, et en "
+"change à la fréquence choisie."
+msgstr[2] ""
+"Chaque TV reçoit une de vos œuvres (%(num)s incluses dans Vos œuvres), tirée pour chaque téléviseur, et en "
+"change à la fréquence choisie."
+
+#: art_frames/templates/household.html
+msgid "Artwork changes at"
+msgstr "L’œuvre change à"
+
+#: art_frames/templates/household.html
+msgid "Museums shown in Find art"
+msgstr "Musées proposés dans Trouver des œuvres"
+
+#: art_frames/templates/gallery.html
+msgid "Find art or upload an image to add to Your artwork."
+msgstr "Cherchez des œuvres ou envoyez une image pour remplir Vos œuvres."
+
+#: art_frames/templates/site-settings.html
+msgid "Shows a custom page"
+msgstr "Affiche une page personnalisée"
+
+msgid "Each artwork you add has “Include in daily artwork” checked by default."
+msgstr "Chaque œuvre ajoutée a « Inclure dans l’œuvre du jour » coché par défaut."
+
+msgid "This mat applies to this artwork. Display settings choose whether a TV shows mats."
+msgstr ""
+"Ce passe-partout vaut pour cette œuvre. Les réglages d’affichage disent si un téléviseur montre les passe-"
+"partout."
+
+msgid "Add artwork in Art Frames to show it here."
+msgstr "Ajoutez des œuvres dans Art Frames pour les voir ici."
+
+msgid "Turn on daily artwork in Art Frames to show it here."
+msgstr "Activez l’œuvre du jour dans Art Frames pour la voir ici."
+
