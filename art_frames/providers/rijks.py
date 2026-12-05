@@ -6,6 +6,10 @@ therefore resolved in parallel, and listings and works are kept for an hour. An 
 The search API filters a period only through `creationDate`: a year (works dated from or to that year) or a
 pattern such as 16??. Periods up to EXACT_YEARS long are asked year by year. Longer ones ask whole
 centuries as patterns, which on 2026-12-05 returned only part of the works of the century.
+
+A search shows only works classified as paintings and nothing else. Other or missing types are in doubt. So are
+photographs: all 34 looked at on 2026-12-05 were scanned with a margin, a card mount or a backdrop around the
+picture, and nothing in the records tells a clean scan apart.
 """
 
 from __future__ import annotations
@@ -19,7 +23,7 @@ from urllib.parse import urlencode
 
 from ..library import MAX_SIDE, Image
 from ..network import get_json
-from .base import LIMIT, UHD, Criteria, pixels, positive_id, resolve
+from .base import LIMIT, UHD, WORK_TYPES, Criteria, pixels, positive_id, resolve
 
 NAME = "Rijksmuseum"
 COLLECTION_URL = "https://www.rijksmuseum.nl/en/collection"
@@ -30,6 +34,7 @@ FILTERS = frozenset({"artist", "period", "work_type"})
 OFFERS_4K = True
 UNAVAILABLE = None
 WORKERS = 6
+SHOWN_TYPES = frozenset({"painting"})  # the work types a search shows: see above
 EXACT_YEARS = 100
 CACHE_SECONDS = 3600
 CACHE_ENTRIES = 2000
@@ -108,23 +113,19 @@ def _artist(production):
 
 def _work_type(data):
     labels = {label for entry in data.get("classified_as", []) for label in _notations(entry)}
-    if "painting" in labels:
-        return "painting"
-    # Photographs are often classified by their kind alone, such as "cabinet photograph".
-    return "photograph" if any(label.split()[-1:] == ["photograph"] for label in labels) else None
+    # Any other label leaves a doubt: a "carte-de-visite" or an album "page" is also labelled "photograph".
+    return next((kind for kind in WORK_TYPES if labels == {kind}), None)
 
 
 def _import_size(width, height, max_area):
-    """The IIIF size to import: just enough to cover 3840×2160, never enlarged, within the server's and the
+    """The pixel size to import: just enough to cover 3840×2160, never enlarged, within the server's and the
     library's limits. A shape too long for them (beyond about 1:1.5 upright or 3.7:1 wide) gets all they allow.
     """
     cover = max(UHD[0] / width, UHD[1] / height)
     area = min(max_area or Image.MAX_IMAGE_PIXELS, Image.MAX_IMAGE_PIXELS)
     scale = min(1, cover, (area / (width * height)) ** 0.5, MAX_SIDE / max(width, height))
-    if scale == 1:
-        return "max"
     # Round down to stay within the limits; the margin keeps 3839.9999999 at 3840.
-    return f"{int(width * scale + 1e-6)},{int(height * scale + 1e-6)}"
+    return int(width * scale + 1e-6), int(height * scale + 1e-6)
 
 
 def _read(object_id):
@@ -142,7 +143,9 @@ def _read(object_id):
     size = pixels(info.get("width"), info.get("height"))
     if not size["width"]:
         raise ValueError("This artwork has no approved museum image available")
-    wanted = _import_size(size["width"], size["height"], info.get("maxArea"))
+    original = (size["width"], size["height"])
+    imported = _import_size(*original, info.get("maxArea"))
+    wanted = "max" if imported == original else f"{imported[0]},{imported[1]}"
     license = "CC0" if all(OPEN_RIGHTS[right] == "CC0" for right in rights) else "PD"
     production = data.get("produced_by") or {}
     return {
@@ -153,11 +156,11 @@ def _read(object_id):
         "year": _english((production.get("timespan") or {}).get("identified_by", [])),
         "work_type": _work_type(data),
         "image": f"{base}/full/{wanted}/0/default.jpg",
-        "thumb": f"{base}/full/{'!640,640' if max(size.values()) > 640 else 'max'}/0/default.jpg",
+        "thumb": f"{base}/full/{'!640,640' if max(original) > 640 else 'max'}/0/default.jpg",
         "source_url": OBJECTS + object_id,
         "license": license,
         "rights": "Public domain · Rijksmuseum" + (" (CC0)" if license == "CC0" else ""),
-        **size,
+        **pixels(*imported),  # not the original's: covers_4k() must judge what an import gets
     }
 
 
@@ -187,6 +190,8 @@ def _candidate(object_id):
     item = _record(object_id)
     if item is None:
         raise ValueError("This artwork has no public-domain image available")
+    if item["work_type"] not in SHOWN_TYPES:
+        raise ValueError("This artwork's type leaves a doubt")
     return dict(item)
 
 
@@ -234,8 +239,7 @@ def _found(urls):
 
 def _searches(criteria):
     params = {"creator" if criteria.artist else "title": criteria.query.strip()}
-    if criteria.work_type:
-        params["type"] = criteria.work_type
+    params["type"] = "painting"  # the only shown type: asking for others would fill pages with hidden works
     params["imageAvailable"] = "true"
     if criteria.date_begin is None and criteria.date_end is None:
         return [f"{SEARCH}?{urlencode(params)}"]
@@ -245,7 +249,7 @@ def _searches(criteria):
 
 def search(criteria: Criteria, cursor: int | None = None):
     """The API pages by 100 through `next` links; our cursor stays a page number of LIMIT works."""
-    if not criteria.query.strip():
+    if not criteria.query.strip() or criteria.work_type not in (None, *SHOWN_TYPES):
         return [], None
     page = cursor or 1
     first = (page - 1) * LIMIT

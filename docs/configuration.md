@@ -132,7 +132,7 @@ The daily art key follows the configured local boundary and survives restarts. A
 
 ## Museum collections
 
-Cleveland, the Met, Chicago and the Rijksmuseum are available; existing saved source choices are preserved. The Rijksmuseum is off until you turn it on. It searches titles, or artist names, and a first search takes a few seconds. Enable a newly added collection in Settings. Artist searches and imports recheck public-domain rights and approved image hosts. Chicago can block API clients; that is reported separately from an empty page. Met records without downloadable open-access images are skipped with pagination retained. Users can also upload their own files.
+Cleveland, the Met, Chicago and the Rijksmuseum are available; existing saved source choices are preserved. The Rijksmuseum is off until you turn it on. It searches titles, or artist names, and a first search takes a few seconds. It shows paintings only: it hides works whose type is missing or unclear, and photographs, because the museum scans them with margins or mounts. Enable a newly added collection in Settings. Artist searches and imports recheck public-domain rights and approved image hosts. Chicago can block API clients; that is reported separately from an empty page. Met records without downloadable open-access images are skipped with pagination retained. Users can also upload their own files.
 
 ## Runtime environment
 

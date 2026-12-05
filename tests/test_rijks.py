@@ -86,8 +86,8 @@ def test_candidates_follow_the_contract_with_sizes_from_info_json(monkeypatch):
         "source_url": uri(NIGHT_WATCH),
         "image": "https://iiif.micr.io/PJEZO/full/3840,3187/0/default.jpg",
         "thumb": "https://iiif.micr.io/PJEZO/full/!640,640/0/default.jpg",
-        "width": 14645,
-        "height": 12158,
+        "width": 3840,  # the size imported, from a 14645×12158 original
+        "height": 3187,
     }
     assert "https://iiif.micr.io/PJEZO/info.json" in calls
     assert providers.covers_4k(items[1]["width"], items[1]["height"])
@@ -173,9 +173,10 @@ def sized(monkeypatch, width, height):
 
     monkeypatch.setattr(rijks, "get_json", get)
     item = rijks.artwork(NIGHT_WATCH)
-    assert (item["width"], item["height"]) == (width, height)
     wanted = item["image"].split("/full/")[1].split("/")[0]
-    return None if wanted == "max" else tuple(int(side) for side in wanted.split(","))
+    size = None if wanted == "max" else tuple(int(side) for side in wanted.split(","))
+    assert (item["width"], item["height"]) == (size or (width, height))  # what an import really gets
+    return size
 
 
 @pytest.mark.parametrize(
@@ -206,6 +207,12 @@ def test_a_shape_too_long_for_the_limits_is_imported_as_large_as_they_allow(monk
     assert not providers.covers_4k(width, height)  # no whole-picture size can: see the module's notes
 
 
+def test_a_long_original_that_covers_4k_does_not_claim_it_once_reduced(monkeypatch):
+    assert providers.covers_4k(20000, 4000)
+    assert sized(monkeypatch, 20000, 4000) == (7680, 1536)  # announced as such, checked by sized()
+    assert not providers.covers_4k(7680, 1536)
+
+
 # Search criteria
 
 
@@ -217,10 +224,12 @@ def test_empty_query_asks_nothing(monkeypatch):
 @pytest.mark.parametrize(
     "criteria, expected",
     [
-        (Criteria("windmill"), {"title": "windmill", "imageAvailable": "true"}),
-        (Criteria("Rembrandt van Rijn", artist=True), {"creator": "Rembrandt van Rijn", "imageAvailable": "true"}),
+        (Criteria("windmill"), {"title": "windmill", "type": "painting", "imageAvailable": "true"}),
+        (
+            Criteria("Rembrandt van Rijn", artist=True),
+            {"creator": "Rembrandt van Rijn", "type": "painting", "imageAvailable": "true"},
+        ),
         (Criteria("sea", work_type="painting"), {"title": "sea", "type": "painting", "imageAvailable": "true"}),
-        (Criteria("sea", work_type="photograph"), {"title": "sea", "type": "photograph", "imageAvailable": "true"}),
     ],
 )
 def test_artist_title_and_type_are_sent_to_the_api(monkeypatch, criteria, expected):
@@ -271,7 +280,7 @@ def test_period_results_are_chronological_without_duplicates(monkeypatch):
 def many(monkeypatch, search):
     """Pages of many works: every object resolves at once to its own ID."""
     calls = replay(monkeypatch, search=search)
-    monkeypatch.setattr(rijks, "_record", lambda object_id: {"source_id": object_id})
+    monkeypatch.setattr(rijks, "_record", lambda object_id: {"source_id": object_id, "work_type": "painting"})
     return calls
 
 
@@ -309,7 +318,7 @@ def test_a_page_is_resolved_in_parallel_within_a_bound(monkeypatch):
         time.sleep(0.05)
         with lock:
             running[0] -= 1
-        return {"source_id": object_id}
+        return {"source_id": object_id, "work_type": "painting"}
 
     monkeypatch.setattr(rijks, "_record", record)
     items, _ = rijks.search(Criteria("sea"))
@@ -377,22 +386,61 @@ def test_find_art_may_show_rijksmuseum_thumbnails(tmp_path):
     assert "https://iiif.micr.io" in policy.split("img-src", 1)[1].split(";", 1)[0]
 
 
-@pytest.mark.parametrize(
-    "label, expected",
-    [("cabinet photograph", "photograph"), ("painting", "painting"), ("miniature (painting)", None), ("print", None)],
-)
-def test_kinds_of_photograph_are_photographs(monkeypatch, label, expected):
-    replay(monkeypatch)
+def classified(monkeypatch, *labels, search=None):
+    """Every record is classified with these English type labels."""
+    calls = replay(monkeypatch, search=search)
     replayed = rijks.get_json
 
     def get(url, *, hosts):
         data = replayed(url, hosts=hosts)
         if data.get("type") == "HumanMadeObject":
-            data["classified_as"] = [{"id": "x", "notation": [{"@language": "en", "@value": label}]}]
+            data["classified_as"] = [{"id": "x", "notation": [{"@language": "en", "@value": label}]} for label in labels]
         return data
 
     monkeypatch.setattr(rijks, "get_json", get)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "labels, expected",
+    [
+        (["painting"], "painting"),
+        (["photograph"], "photograph"),
+        ([], None),
+        (["print"], None),
+        (["vase"], None),
+        (["miniature (painting)"], None),
+        (["painting", "print"], None),
+        (["cabinet photograph"], None),  # mounted on card: scanned with its borders
+        (["carte-de-visite", "photograph"], None),
+        (["page", "photograph"], None),
+        (["photomechanical print", "cabinet photograph"], None),
+    ],
+)
+def test_only_an_unambiguous_type_is_recognised(monkeypatch, labels, expected):
+    classified(monkeypatch, *labels)
     assert rijks.artwork(NIGHT_WATCH)["work_type"] == expected
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        [],  # no type
+        ["print"],  # not a type we recognise
+        ["painting", "print"],
+        ["cabinet photograph"],
+        ["carte-de-visite", "photograph"],
+        ["photograph"],  # the museum scans photographs with their margins or mounts
+    ],
+)
+def test_search_hides_works_of_a_doubtful_type_or_scan(monkeypatch, labels):
+    classified(monkeypatch, *labels)
+    assert rijks.search(Criteria("night")) == ([], None)
+
+
+def test_a_search_for_photographs_shows_none(monkeypatch):
+    monkeypatch.setattr(rijks, "get_json", lambda *args, **kwargs: pytest.fail("Queried"))
+    assert rijks.search(Criteria("sea", work_type="photograph")) == ([], None)
 
 
 @pytest.mark.parametrize(

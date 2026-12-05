@@ -8,7 +8,8 @@ and ``artwork(object_id)``.
 
 Only public-domain and CC0 works are candidates, and no adapter needs an API key.
 A candidate is a dict: source, source_id, title, artist, year, work_type (one of WORK_TYPES, or None for
-anything else), license (one of LICENSES), rights, source_url, image, thumb, width, height. Width and height are the pixel size of ``image``'s original, or None when unknown.
+anything else), license (one of LICENSES), rights, source_url, image, thumb, width, height. Width and height are the pixel size of ``image``'s original (of the size asked, when the
+adapter asks the server for a smaller one), or None when unknown.
 A cursor is None for the first page, and None again when there is no further page.
 """
 
