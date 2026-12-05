@@ -47,6 +47,7 @@ def search(source: str, query: str, page: int = 1, *, artist=False, era=None, co
     """
     criteria = Criteria(query.strip()[:120], artist=artist, sizes=True, content=content, era=era)
     items, cursor = _adapter(source).search(criteria, max(1, min(page, 100)))
+    items = [item for item in items if item.get("thumb")]  # no picture, no result
     if era:
         items = [item for item in items if item.get("era") == era]
     screened = [{**item, "flagged": screen(item, content)} for item in items]

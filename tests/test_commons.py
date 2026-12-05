@@ -825,6 +825,7 @@ def test_too_many_requests_makes_only_commons_unavailable(monkeypatch, refused_a
             return [{
                 "source": "nasa", "source_id": "1", "title": "Lake", "artist": "NASA", "year": "2020",
                 "work_type": "photograph", "subjects": ["Lake"], "license": "PD", "width": 4000, "height": 2500,
+                "thumb": "https://images-assets.nasa.gov/image/lake.jpg",
             }], None
 
     searcher = Searcher({"commons": commons, "nasa": Other()})

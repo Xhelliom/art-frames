@@ -63,6 +63,8 @@ def _work_key(item):
 
 def _matches(item, criteria: Criteria, filtered):
     """Whether a candidate passes the criteria its provider's API did not apply. Unknown values do not."""
+    if not item.get("thumb"):  # no picture, no result
+        return False
     width, height = item.get("width"), item.get("height")
     if criteria.uhd and "uhd" not in filtered and not covers_4k(width, height):
         return False
