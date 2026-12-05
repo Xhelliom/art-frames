@@ -134,7 +134,7 @@ Toute l'interface web d'Art Frames est disponible en français.
 
 ### Lot — Socle de traduction (launched, one at a time)
 
-- **Socle de traduction et réglage de langue** — review
+- **Socle de traduction et réglage de langue** — working
 
   Poser le socle de traduction de l'interface web avec Flask-Babel, d'après l'étude publiée sur la carte « Choisir comment traduire l'interface d'Art Frames » (livrable `traduction-interface.md`, à lire d'abord : sections 1 à 5).
   
@@ -397,7 +397,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
-- **Étudier le pilotage d'Art Frames depuis Cimaise** — review
+- **Étudier le pilotage d'Art Frames depuis Cimaise** — done
 
   Étudier comment piloter Art Frames depuis la TV, sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `pilotage-tv.md`).
   
@@ -411,11 +411,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Ne modifier aucun dépôt. Ne pas lancer les tests Python d'Art Frames.
 
-  - [ ] Liste courte des gestes à la télécommande pour une première version
-  - [ ] API proposée côté Art Frames, avec son authentification
-  - [ ] Ce qu'on sait du retour au mode Art, observations de Cimaise citées
-  - [ ] Découpage en cartes art-frames et cimaise avec leurs fichiers
-  - [ ] Livrable pilotage-tv.md publié sur la carte
+  - [x] Liste courte des gestes à la télécommande pour une première version
+  - [x] API proposée côté Art Frames, avec son authentification
+  - [x] Ce qu'on sait du retour au mode Art, observations de Cimaise citées
+  - [x] Découpage en cartes art-frames et cimaise avec leurs fichiers
+  - [x] Livrable pilotage-tv.md publié sur la carte
 
 ### Not in a lot
 
