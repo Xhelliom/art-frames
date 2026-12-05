@@ -3,16 +3,18 @@ import Frame from '../layouts/Frame.astro';
 import Glyph from '../components/Glyph.astro';
 import { weatherGlyph } from '../lib/glyphs';
 import { pageContext } from '../lib/context';
+import { texts } from '#server/i18n.mjs';
 import { dashboardView, weatherView, calendarSectionStyle, framingStyle } from '../lib/dashboard';
 const { snapshot, serverRendered, timeline } = pageContext(Astro.locals);
 const view = dashboardView(snapshot,{timeline});
-const weather = weatherView(view.plan?.weather);
+const t = texts(snapshot.language);
+const weather = weatherView(view.plan?.weather,snapshot.language);
 const showPlan = Boolean(snapshot.planner?.active && view.plan);
 const showArt = Boolean(snapshot.art?.image);
 ---
-<Frame title="Morning dashboard example" serverRendered={serverRendered}>
+<Frame title={t.pageTitle} lang={t.code} serverRendered={serverRendered}>
 <div id="screen">
-  <img id="art" src={showArt ? snapshot.art.image : undefined} alt={showArt ? snapshot.art.title : "Today's selected artwork"} hidden={!showArt} />
+  <img id="art" src={showArt ? snapshot.art.image : undefined} alt={showArt ? snapshot.art.title : t.artwork} hidden={!showArt} />
   <main id="plan" style={{...framingStyle(snapshot),...view.spacing}} class:list={{ weekend:view.weekend, "one-line":view.oneLine }} hidden={!showPlan}>
     <section class="calendar-panel">
       <header class="calendar-header">
@@ -31,24 +33,24 @@ const showArt = Boolean(snapshot.art?.image);
                 <div class="event-time"><span class="range-start">{item.times.start}</span></div>
                 <span class="rail-cell" aria-hidden="true"><span class="node"></span></span>
                 <div class="event-body"><h3>{item.title}</h3></div>
-                {item.duration && <span class="duration" aria-label={`Duration: ${item.duration}`}>{item.duration}</span>}
+                {item.duration && <span class="duration" aria-label={t.durationLabel(item.duration)}>{item.duration}</span>}
               </article>)}
             </section>)}
-            {!day.events.length && <p class="no-events">{view.plan?.calendar_syncing ? 'Loading calendar events…' : view.plan?.calendar_unavailable ? 'Calendar data is unavailable.' : view.plan?.calendar_connected === false ? 'Calendars aren’t connected.' : 'No events scheduled.'}</p>}
-            {(day.hiddenEarlier>0 || day.hiddenLater>0) && <p class="more-events">{[day.hiddenEarlier>0?`${day.hiddenEarlier} earlier`:null,day.hiddenLater>0?`${day.hiddenLater} later`:null].filter(Boolean).join(' · ')} {day.hiddenEarlier+day.hiddenLater===1?'event':'events'}</p>}
+            {!day.events.length && <p class="no-events">{view.plan?.calendar_syncing ? t.loading : view.plan?.calendar_unavailable ? t.unavailable : view.plan?.calendar_connected === false ? t.notConnected : t.noEvents}</p>}
+            {(day.hiddenEarlier>0 || day.hiddenLater>0) && <p class="more-events">{t.hidden(day.hiddenEarlier,day.hiddenLater)}</p>}
           </div>
         </section>)}
       </div>
       {view.status && <div class="sync-status" role="status"><span aria-hidden="true">{view.status.icon}</span><p><strong>{view.status.title}</strong><small>{view.status.detail}</small></p></div>}
-      <div id="tasks" hidden={!view.visibleTasks}><h2>Tasks</h2><ul id="todos">{(view.plan?.todos || []).slice(0,view.visibleTasks).map((title:string)=><li>{title}</li>)}</ul><p id="more-tasks" hidden={!(view.plan?.todos?.length > view.visibleTasks)}>+{(view.plan?.todos?.length || 0) - view.visibleTasks} more tasks</p></div>
+      <div id="tasks" hidden={!view.visibleTasks}><h2>{t.tasks}</h2><ul id="todos">{(view.plan?.todos || []).slice(0,view.visibleTasks).map((title:string)=><li>{title}</li>)}</ul><p id="more-tasks" hidden={!(view.plan?.todos?.length > view.visibleTasks)}>{t.moreTasks((view.plan?.todos?.length || 0) - view.visibleTasks)}</p></div>
     </section>
-    <section class="weather-panel"><p class="eyebrow">{weather.eyebrow}</p><div class="weather-now"><div class="current-reading"><svg class="condition-glyph" viewBox="0 0 24 24" fill="none" stroke="#f5f7f0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="weather-condition-glyph" d={weatherGlyph(weather.label)} /></svg><h2 id="temperature">{weather.current}</h2></div><p id="weather">{weather.label}</p></div><dl class="weather-stats">
-      <div><dt><Glyph name="high" />High</dt><dd id="weather-high">{weather.high}</dd></div><div><dt><Glyph name="low" />Low</dt><dd id="weather-low">{weather.low}</dd></div>
-      <div><dt><Glyph name="humidity" />Humidity</dt><dd id="weather-humidity">{weather.humidity}</dd></div><div><dt><Glyph name="sunset" />Sunset</dt><dd id="weather-sunset">{weather.sunset}</dd></div>
-      <div class="rain"><dt><Glyph name="rain" />Rain chance today</dt><dd id="weather-rain">{weather.rain}</dd>{weather.rainTiming && <p id="weather-rain-timing">{weather.rainTiming}</p>}</div>
+    <section class="weather-panel"><p class="eyebrow">{weather.eyebrow}</p><div class="weather-now"><div class="current-reading"><svg class="condition-glyph" viewBox="0 0 24 24" fill="none" stroke="#f5f7f0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="weather-condition-glyph" d={weatherGlyph(weather.glyphLabel)} /></svg><h2 id="temperature">{weather.current}</h2></div><p id="weather">{weather.label}</p></div><dl class="weather-stats">
+      <div><dt><Glyph name="high" />{t.high}</dt><dd id="weather-high">{weather.high}</dd></div><div><dt><Glyph name="low" />{t.low}</dt><dd id="weather-low">{weather.low}</dd></div>
+      <div><dt><Glyph name="humidity" />{t.humidity}</dt><dd id="weather-humidity">{weather.humidity}</dd></div><div><dt><Glyph name="sunset" />{t.sunset}</dt><dd id="weather-sunset">{weather.sunset}</dd></div>
+      <div class="rain"><dt><Glyph name="rain" />{t.rainToday}</dt><dd id="weather-rain">{weather.rain}</dd>{weather.rainTiming && <p id="weather-rain-timing">{weather.rainTiming}</p>}</div>
     </dl></section>
   </main>
-  <div id="empty" hidden={showPlan || showArt}><h1>Your collection,<br />your own rhythm.</h1><p>Add a few pieces or connect a calendar to begin.</p></div>
+  <div id="empty" hidden={showPlan || showArt}><h1>{t.emptyTitle[0]}<br />{t.emptyTitle[1]}</h1><p>{t.emptyText}</p></div>
 </div>
 </Frame>
 <style>

@@ -6,20 +6,21 @@ const page = Astro.locals.page as Record<string, any>;
 const forecast = page.forecast;
 const weather = forecast.weather;
 const layout = page.layout;
+const text = forecast.text;
 const degrees = (value: any) => typeof value === 'number' ? `${value}°` : '—';
-const percent = (value: any) => typeof value === 'number' ? `${value}%` : '—';
+const percent = (value: any) => typeof value === 'number' ? text.percent(value) : '—';
 // The renderer draws SVG without CSS colors, so each icon gets its stroke here.
 const ink = '#f5f7f0', muted = '#d8e2d7', rain = '#a9cbe6';
 const showRain = (value: any) => typeof value === 'number' && value >= 10;
 const laterToday = weather?.hours.every((hour: any) => !hour.later);
 ---
-<Frame title="Weather" serverRendered>
-<div id="screen" class:list={{ plain: !page.art }}>
+<Frame title={text.title} lang={forecast.lang} serverRendered>
+<div id="screen" class:list={{ plain: !page.art, french: forecast.lang === 'fr' }}>
   {page.art && <img id="art" src={page.art.image} alt="" />}
   <main id="content" style={layout.style}>
     <section class="day">
-      <p class="eyebrow">{forecast.place || 'Weather'}</p>
-      <p class="date">{forecast.day}, {forecast.date}</p>
+      <p class="eyebrow">{forecast.place || text.title}</p>
+      <p class="date">{forecast.day}{text.dateSeparator}{forecast.date}</p>
       {forecast.message && <div class="message">
         <p class="message-title">{forecast.message.title}</p>
         <p class="message-detail">{forecast.message.detail}</p>
@@ -29,37 +30,37 @@ const laterToday = weather?.hours.every((hour: any) => !hour.later);
         <p class="temperature">{degrees(weather.current)}</p>
         <div class="now-words">
           <p class="conditions">{weather.label}</p>
-          {typeof weather.feels === 'number' && <p class="feels">Feels like {weather.feels}°</p>}
+          {typeof weather.feels === 'number' && <p class="feels">{text.feels(weather.feels)}</p>}
         </div>
       </div>}
       {weather && <dl class="facts">
-        <div><dt>High</dt><dd>{degrees(weather.high)}</dd></div>
-        <div><dt>Low</dt><dd>{degrees(weather.low)}</dd></div>
+        <div><dt>{text.high}</dt><dd>{degrees(weather.high)}</dd></div>
+        <div><dt>{text.low}</dt><dd>{degrees(weather.low)}</dd></div>
         <div><dt>{weather.rainLabel}</dt><dd>{percent(weather.rain)}</dd></div>
-        {weather.sunrise && <div class="sun"><dt>Sunrise</dt><dd>{weather.sunrise}</dd></div>}
-        {weather.sunset && <div class="sun"><dt>Sunset</dt><dd>{weather.sunset}</dd></div>}
+        {weather.sunrise && <div class="sun"><dt>{text.sunrise}</dt><dd>{weather.sunrise}</dd></div>}
+        {weather.sunset && <div class="sun"><dt>{text.sunset}</dt><dd>{weather.sunset}</dd></div>}
       </dl>}
       {weather?.hours.length > 0 && <div class="hourly">
-        <p class="eyebrow">{laterToday ? 'Later today' : 'Next hours'}</p>
+        <p class="eyebrow">{laterToday ? text.laterToday : text.nextHours}</p>
         <ol class="hours">
           {weather.hours.map((hour: any) => <li class:list={{ later: hour.later, 'new-day': hour.day }}>
             {!laterToday && <span class="hour-day">{hour.day || '\u00a0'}</span>}
             <span class="hour-time">{hour.time}</span>
             <svg class="hour-glyph" viewBox="0 0 24 24" fill="none" stroke={muted} stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={glyph(hour.icon)} /></svg>
             <span class="hour-temp">{degrees(hour.temperature)}</span>
-            <span class="hour-rain">{showRain(hour.rain) ? `${hour.rain}%` : ' '}</span>
+            <span class="hour-rain">{showRain(hour.rain) ? text.percent(hour.rain) : ' '}</span>
           </li>)}
         </ol>
       </div>}
       {forecast.updated && <p class="updated">{forecast.updated}</p>}
     </section>
     {weather?.week.length > 0 && <section class="week">
-      <p class="eyebrow">This week</p>
+      <p class="eyebrow">{text.week}</p>
       <ol>
-        {weather.week.map((day: any) => <li class:list={{ today: day.name === 'Today' }}>
+        {weather.week.map((day: any) => <li class:list={{ today: day.today }}>
           <span class="week-name">{day.name}</span>
           <svg class="week-glyph" viewBox="0 0 24 24" fill="none" stroke={ink} stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={glyph(day.icon)} /></svg>
-          <span class="week-rain">{showRain(day.rain) ? `${day.rain}%` : ' '}</span>
+          <span class="week-rain">{showRain(day.rain) ? text.percent(day.rain) : ' '}</span>
           <span class="week-low">{degrees(day.low)}</span>
           <span class="week-bar"><span class="track">
             <span class="fill" style={`left:${day.bar.left.toFixed(1)}%;width:${day.bar.width.toFixed(1)}%;background:linear-gradient(90deg,${day.bar.from},${day.bar.to})`}></span>
@@ -98,6 +99,8 @@ const laterToday = weather?.hours.every((hour: any) => !hour.later);
   .temperature { flex: 0 0 auto; font-size: calc(var(--u) * 10); font-weight: 400; line-height: 1; letter-spacing: -.05em; margin-right: calc(var(--u) * 1.8); }
   .now-words { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .conditions { font-size: calc(var(--u) * 2.2); line-height: 1.2; letter-spacing: -.02em; }
+  /* “Partiellement” must fit on one line beside a temperature such as -18°. */
+  .french .conditions { font-size: calc(var(--u) * 1.9); }
   .feels { font-size: calc(var(--u) * 1.3); line-height: 1.3; color: var(--muted); margin-top: calc(var(--u) * .4); }
   .facts { display: flex; margin-top: calc(var(--u) * 1.8); padding-top: calc(var(--u) * 1.1); border-top: 1px solid var(--line); }
   .facts > div { flex: 1 1 0; width: 16%; }
@@ -124,6 +127,8 @@ const laterToday = weather?.hours.every((hour: any) => !hour.later);
   .week li { display: flex; align-items: center; height: calc(var(--u) * 4.6); border-top: 1px solid var(--line); }
   .week-name { flex: 0 0 auto; width: calc(var(--u) * 6.2); font-size: calc(var(--u) * 1.55); line-height: 1.2; }
   .week li.today .week-name { font-weight: 600; }
+  /* “Aujourd’hui” is wider than “Today”; the bar gives up the room. */
+  .french .week-name { width: calc(var(--u) * 9.4); }
   .week-glyph { flex: 0 0 auto; width: calc(var(--u) * 2.5); height: calc(var(--u) * 2.5); margin-right: calc(var(--u) * .9); }
   .week-rain { flex: 0 0 auto; width: calc(var(--u) * 3.6); font-size: calc(var(--u) * 1.05); font-weight: 600; color: var(--rain); line-height: 1.2; }
   .week-low { flex: 0 0 auto; width: calc(var(--u) * 3.4); text-align: right; font-size: calc(var(--u) * 1.55); color: var(--muted); line-height: 1.2; font-variant-numeric: tabular-nums; }

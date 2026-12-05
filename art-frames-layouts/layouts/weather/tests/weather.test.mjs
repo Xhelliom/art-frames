@@ -33,7 +33,7 @@ test('the forecast request asks one fixed host for eight days in local time',()=
 });
 
 test('the day: now, feels like, high and low, rain chance, sunrise and sunset',()=>{
-  const view=weatherView(pruneForecast(fixture),{now:morning,timezone:zone});
+  const view=weatherView(pruneForecast(fixture),{language:'English',now:morning,timezone:zone});
   assert.equal(view.current,45);assert.equal(view.feels,40);
   assert.equal(view.label,'Mostly clear');assert.equal(view.icon,'sun');
   assert.equal(view.high,54);assert.equal(view.low,41);assert.equal(view.rain,10);assert.equal(view.rainLabel,'Rain');
@@ -43,12 +43,12 @@ test('the day: now, feels like, high and low, rain chance, sunrise and sunset',(
 
 test('the hourly strip covers the rest of the morning and runs into tomorrow in the evening',()=>{
   const raw=pruneForecast(fixture);
-  const view=weatherView(raw,{now:morning,timezone:zone});
+  const view=weatherView(raw,{language:'English',now:morning,timezone:zone});
   assert.deepEqual(view.hours.map(hour=>hour.time),['9 AM','11 AM','1 PM','3 PM','5 PM','7 PM','9 PM','11 PM']);
   assert.deepEqual(view.hours.map(hour=>hour.temperature),[46,50,53,54,50,48,47,46]);
   assert.equal(view.hours.every(hour=>!hour.later),true);
   assert.equal(view.hours.at(-1).rain,55);
-  const evening=weatherView(raw,{now:new Date('2026-11-03T00:40:00Z'),timezone:zone,fetchedAt:morning.valueOf()});
+  const evening=weatherView(raw,{language:'English',now:new Date('2026-11-03T00:40:00Z'),timezone:zone,fetchedAt:morning.valueOf()});
   assert.deepEqual(evening.hours.map(hour=>hour.time),['8 PM','10 PM','12 AM','2 AM','4 AM','6 AM','8 AM','10 AM']);
   assert.deepEqual(evening.hours.map(hour=>hour.day),['','','Tue','','','','','']);
   assert.equal(evening.hours[2].later,true);
@@ -58,15 +58,15 @@ test('the hourly strip covers the rest of the morning and runs into tomorrow in 
 test('night hours get night icons',()=>{
   const raw=pruneForecast(fixture);
   raw.hourly.weather_code[22]=0;
-  const view=weatherView(raw,{now:new Date('2026-11-03T00:40:00Z'),timezone:zone,fetchedAt:morning.valueOf()});
+  const view=weatherView(raw,{language:'English',now:new Date('2026-11-03T00:40:00Z'),timezone:zone,fetchedAt:morning.valueOf()});
   assert.equal(view.hours[1].icon,'moon');assert.equal(view.hours[1].label,'Clear');
-  assert.deepEqual(conditions(2,{day:false}),{label:'Partly cloudy',icon:'partly-night'});
-  assert.deepEqual(conditions(0),{label:'Sunny',icon:'sun'});
-  assert.equal(conditions(86).icon,'snow');assert.equal(conditions(66).icon,'sleet');assert.equal(conditions(null).label,'Conditions unavailable');
+  assert.deepEqual(conditions(2,{day:false,language:'English'}),{label:'Partly cloudy',icon:'partly-night'});
+  assert.deepEqual(conditions(0,{language:'English'}),{label:'Sunny',icon:'sun'});
+  assert.equal(conditions(86).icon,'snow');assert.equal(conditions(66).icon,'sleet');assert.equal(conditions(null,{language:'English'}).label,'Conditions unavailable');
 });
 
 test('the week starts today and shows seven days',()=>{
-  const view=weatherView(pruneForecast(fixture),{now:morning,timezone:zone});
+  const view=weatherView(pruneForecast(fixture),{language:'English',now:morning,timezone:zone});
   assert.deepEqual(view.week.map(day=>day.name),['Today','Tue','Wed','Thu','Fri','Sat','Sun']);
   assert.deepEqual(view.week.map(day=>[day.low,day.high]),[[41,54],[44,51],[40,49],[35,47],[37,52],[44,58],[46,56]]);
   assert.deepEqual(view.week.map(day=>day.rain),[10,85,40,0,5,10,20]);
@@ -75,17 +75,17 @@ test('the week starts today and shows seven days',()=>{
 
 test('after midnight a saved forecast moves on a day; an old one is not shown as today',()=>{
   const raw=pruneForecast(fixture);
-  const tomorrow=weatherView(raw,{now:new Date('2026-11-03T14:00:00Z'),timezone:zone,fetchedAt:morning.valueOf()});
+  const tomorrow=weatherView(raw,{language:'English',now:new Date('2026-11-03T14:00:00Z'),timezone:zone,fetchedAt:morning.valueOf()});
   assert.equal(tomorrow.high,51);
   assert.equal(tomorrow.week[0].name,'Today');assert.equal(tomorrow.week.length,7,'Eight days cover a one-day-old forecast');
-  assert.equal(weatherView(raw,{now:new Date('2026-11-20T14:00:00Z'),timezone:zone,fetchedAt:morning.valueOf()}),null);
+  assert.equal(weatherView(raw,{language:'English',now:new Date('2026-11-20T14:00:00Z'),timezone:zone,fetchedAt:morning.valueOf()}),null);
 });
 
 test('celsius and the 12-hour clock',()=>{
-  const view=weatherView(sampleForecast(morning,zone,{units:'celsius'}),{now:morning,timezone:zone,units:'celsius'});
+  const view=weatherView(sampleForecast(morning,zone,{units:'celsius'}),{language:'English',now:morning,timezone:zone,units:'celsius'});
   assert.equal(view.unit,'C');assert.equal(view.high,12);assert.equal(view.current,7);
   assert.equal(view.hours[0].time,'9 AM','12-hour clock in every unit, like morning and news');
-  assert.equal(clockLabel('2026-11-02T00:05'),'12:05 AM');assert.equal(clockLabel('2026-11-02T12:30'),'12:30 PM');assert.equal(clockLabel(null),'');
+  assert.equal(clockLabel('2026-11-02T00:05','English'),'12:05 AM');assert.equal(clockLabel('2026-11-02T12:30','English'),'12:30 PM');assert.equal(clockLabel(null,'English'),'');
 });
 
 test('the sample forecast moves to any day and follows the hour',()=>{
@@ -94,7 +94,7 @@ test('the sample forecast moves to any day and follows the hour',()=>{
   assert.equal(raw.daily.time[0],'2026-12-15');
   assert.equal(raw.daily.sunrise[0],'2026-12-15T06:23');
   assert.equal(raw.current.temperature_2m,fixture.hourly.temperature_2m[15]);
-  const view=weatherView(raw,{now:later,timezone:zone});
+  const view=weatherView(raw,{language:'English',now:later,timezone:zone});
   assert.equal(view.week[0].name,'Today');assert.equal(view.week[1].name,'Wed');
 });
 
@@ -112,7 +112,7 @@ test('a forecast saved late yesterday still fills the hourly strip this evening'
   const raw=pruneForecast(full);
   assert.equal(raw.hourly.time.length,maxHours);
   // Fetched 9 PM day 1, shown 8 PM day 2 (EST is UTC-5).
-  const view=weatherView(raw,{now:new Date('2026-11-04T01:00:00Z'),timezone:zone,fetchedAt:Date.parse('2026-11-03T02:00:00Z')});
+  const view=weatherView(raw,{language:'English',now:new Date('2026-11-04T01:00:00Z'),timezone:zone,fetchedAt:Date.parse('2026-11-03T02:00:00Z')});
   assert.equal(view.hours.length,8);
   assert.deepEqual(view.hours.map(hour=>hour.time),['9 PM','11 PM','1 AM','3 AM','5 AM','7 AM','9 AM','11 AM']);
   // Two saved forecasts stay far below the cache file's 1 MB limit.

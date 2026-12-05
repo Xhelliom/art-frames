@@ -2,29 +2,25 @@ import {weatherCache,weatherRequest} from './cache.mjs';
 import {weatherSettings,displaySettings,timezoneOr,hostTimezone} from './settings.mjs';
 import {weatherView} from './weather.mjs';
 import {framingStyle,opening} from './view.mjs';
+import {texts} from './i18n.mjs';
 
 const staleMs=45*60000;
 
-export function timeAgo(then,now) {
+export function timeAgo(then,now,language) {
+  const text=texts(language);
   const minutes=Math.floor((now-then)/60000);
   if (!Number.isFinite(minutes)) return '';
-  if (minutes<1) return 'Just now';
-  if (minutes<60) return `${minutes} min ago`;
+  if (minutes<1) return text.justNow;
+  if (minutes<60) return text.minutesAgo(minutes);
   const hours=Math.floor(minutes/60);
-  if (hours<24) return `${hours} hr ago`;
-  const days=Math.floor(hours/24);
-  return days===1 ? 'Yesterday' : `${days} days ago`;
+  if (hours<24) return text.hoursAgo(hours);
+  return text.daysAgo(Math.floor(hours/24));
 }
 
-const hints={
-  'network':'Open-Meteo could not be reached.',
-  'timeout':'Open-Meteo did not respond in time.',
-  'rate-limited':'Open-Meteo is limiting requests.',
-  'too-large':'The forecast is larger than the download limit.',
-  'access-denied':'Open-Meteo refused the request.',
-  'blocked-address':'Open-Meteo resolved to a blocked address.',
+export const issue=(code,language)=>{
+  const {hints,unavailable}=texts(language);
+  return Object.hasOwn(hints,code) ? hints[code] : unavailable;
 };
-export const issue=code=>Object.hasOwn(hints,code) ? hints[code] : 'The weather service is unavailable.';
 
 // Bar colors by temperature in °F: cold blue, mild sage, warm straw, hot apricot.
 const stops=[[10,[156,190,226]],[32,[176,208,224]],[50,[200,222,178]],[65,[232,214,150]],[80,[238,182,132]],[95,[232,146,118]]];
@@ -52,30 +48,29 @@ export function rangeBars(week,{current=null,units='fahrenheit'}={}) {
     const left=at(day.low),width=Math.max(4,at(day.high)-left);
     const bar={left:Math.min(left,100-width),width,from:temperatureColor(day.low,units),to:temperatureColor(day.high,units)};
     // Today's dot marks the temperature now.
-    if (index===0 && day.name==='Today' && typeof current==='number') bar.now=at(current);
+    if (index===0 && day.today && typeof current==='number') bar.now=at(current);
     return {...day,bar};
   });
 }
 
 export function buildWeather(read,settings,{now,timezone}) {
   const time=now.valueOf();
-  const day=now.toLocaleDateString('en-US',{weekday:'long',timeZone:timezone});
-  const date=now.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:timezone});
-  const base={day,date,place:settings.city};
-  if (!settings.city) return {...base,message:{title:'No city set',detail:'Set your city in this layout’s settings to see the weather.'}};
+  const {language}=settings,text=texts(language);
+  const base={day:text.day(now,timezone),date:text.date(now,timezone),place:settings.city,lang:text.lang,text:text.page};
+  if (!settings.city) return {...base,message:{...text.noCity}};
   const entry=read.weather;
-  const view=entry?.value ? weatherView(entry.value,{now,timezone,units:settings.units,fetchedAt:entry.at ?? time}) : null;
+  const view=entry?.value ? weatherView(entry.value,{now,timezone,units:settings.units,language,fetchedAt:entry.at ?? time}) : null;
   if (!view) {
-    const detail=entry?.error==='unknown-city' ? `Couldn’t find “${settings.city}”. Check the city in this layout’s settings.`
-      : entry?.error ? issue(entry.error)
-      : 'The saved forecast is out of date.';
-    return {...base,message:{title:'Weather is unavailable',detail}};
+    const detail=entry?.error==='unknown-city' ? text.unknownCity(settings.city)
+      : entry?.error ? issue(entry.error,language)
+      : text.outOfDate;
+    return {...base,message:{title:text.failedTitle,detail}};
   }
   const ago=entry.at ? time-entry.at : 0;
   const notes=[];
   // A recent forecast is still good, so a failed refresh stays quiet until the data is stale.
-  if (ago>staleMs) notes.push(`Updated ${timeAgo(entry.at,time).toLowerCase()}`);
-  if (ago>staleMs && entry.error) notes.push(entry.error==='unknown-city' ? 'Couldn’t find the city' : 'Couldn’t refresh. '+issue(entry.error));
+  if (ago>staleMs) notes.push(text.updated(timeAgo(entry.at,time,language)));
+  if (ago>staleMs && entry.error) notes.push(entry.error==='unknown-city' ? text.cityLost : text.refreshFailed(issue(entry.error,language)));
   return {...base,weather:{...view,week:rangeBars(view.week,{current:view.current,units:settings.units})},updated:notes.join(' · ')};
 }
 

@@ -5,8 +5,8 @@ import { readConfig } from '#server/settings.mjs';
 import { sampleCache, sampleConfig } from '#server/sample.mjs';
 
 // Production renders the host's snapshot from the saved cache. Development can
-// add ?data=sample for fixtures, with art=off, mat=on, stale=on, units=celsius,
-// city=off, weather=off and time=HH:MM to try each state.
+// add ?data=sample for fixtures, with art=off, mat=on, stale=on,
+// units=fahrenheit, language=English, city=off, weather=off and time=HH:MM to try each state.
 export const onRequest = defineMiddleware(async (context, next) => {
   const query = context.url.searchParams;
   let page;
@@ -18,7 +18,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const time = query.get('time') || '';
     if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) snapshot.now = snapshot.now.slice(0, 11) + time + snapshot.now.slice(16);
     const config: Record<string, any> = structuredClone(sampleConfig);
-    if (query.get('units') === 'celsius') config.units = 'celsius';
+    if (query.get('units') === 'fahrenheit') config.units = 'fahrenheit';
+    if (query.get('language') === 'English') config.language = 'English';
     if (query.get('city') === 'off') config.city = '';
     const now = new Date(snapshot.now);
     // weather=off: no saved forecast and a failed first load.

@@ -11,7 +11,7 @@ export const refreshMs=20*60000;
 const maxEntries=2;
 
 export function weatherRequest(settings,timezone) {
-  return settings.city && timezone ? {key:weatherKey(settings.city,settings.units,timezone),city:settings.city,units:settings.units,timezone} : null;
+  return settings.city && timezone ? {key:weatherKey(settings.city,settings.units,timezone,settings.language),city:settings.city,units:settings.units,timezone,language:settings.language} : null;
 }
 
 const validEntry=entry=>entry && typeof entry==='object' && (entry.at===null || Number.isSafeInteger(entry.at))

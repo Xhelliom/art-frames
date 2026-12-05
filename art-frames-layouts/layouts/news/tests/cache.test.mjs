@@ -95,7 +95,7 @@ test('prune drops feeds that are no longer configured',async()=>{
 test('weather uses the host timezone and is skipped without a city',()=>{
   assert.equal(newsRequest(newsSettings({}),'America/New_York').weather,null);
   const weather=newsRequest(newsSettings({city:'Boston, MA'}),'America/New_York').weather;
-  assert.deepEqual(weather,{key:JSON.stringify(['Boston, MA','fahrenheit','America/New_York']),city:'Boston, MA',units:'fahrenheit',timezone:'America/New_York'});
+  assert.deepEqual(weather,{key:JSON.stringify(['Boston, MA','celsius','America/New_York']),city:'Boston, MA',units:'celsius',timezone:'America/New_York'});
   assert.equal(newsRequest(newsSettings({city:'Boston, MA'}),null).weather,null,'Background refresh waits for a timezone');
 });
 

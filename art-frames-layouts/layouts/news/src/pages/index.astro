@@ -9,7 +9,7 @@ const weather = news.weather;
 const degrees = (value: any) => typeof value === 'number' ? `${value}°` : '—';
 const headlines = news.headlines.slice(0, layout.count);
 ---
-<Frame title="News & weather" serverRendered>
+<Frame title={news.text.title} lang={news.text.lang} serverRendered>
 <div id="screen" class:list={{ plain: !page.art }}>
   {page.art && <img id="art" src={page.art.image} alt="" />}
   <main id="content" style={layout.style}>
@@ -17,20 +17,20 @@ const headlines = news.headlines.slice(0, layout.count);
       <h1 class="day">{news.day}</h1>
       <p class="date">{news.date}</p>
       {weather && (weather.unavailable
-        ? <div class="weather"><p class="eyebrow"><span>Outside</span>{weather.location && <span class="place"> · {weather.location}</span>}</p><p class="weather-message">{weather.message}</p></div>
+        ? <div class="weather"><p class="eyebrow"><span>{news.text.outside}</span>{weather.location && <span class="place"> · {weather.location}</span>}</p><p class="weather-message">{weather.message}</p></div>
         : <div class="weather">
-            <p class="eyebrow"><span>Outside</span>{weather.location && <span class="place"> · {weather.location}</span>}</p>
+            <p class="eyebrow"><span>{news.text.outside}</span>{weather.location && <span class="place"> · {weather.location}</span>}</p>
             <div class="now">
-              <svg class="now-glyph" viewBox="0 0 24 24" fill="none" stroke="#f5f7f0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={weatherGlyph(weather.label)} /></svg>
+              <svg class="now-glyph" viewBox="0 0 24 24" fill="none" stroke="#f5f7f0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={weatherGlyph(weather.icon)} /></svg>
               <p class="temperature">{typeof weather.current === 'number' ? `${weather.current}°${weather.unit}` : '—'}</p>
             </div>
             <p class="conditions">{weather.label}</p>
-            <p class="range"><span>High {degrees(weather.high)}</span><span>Low {degrees(weather.low)}</span>{typeof weather.rain === 'number' && weather.rain >= 20 && <span>Rain {weather.rain}%</span>}</p>
+            <p class="range"><span>{news.text.high} {degrees(weather.high)}</span><span>{news.text.low} {degrees(weather.low)}</span>{typeof weather.rain === 'number' && weather.rain >= 20 && <span>{news.text.rain(weather.rain)}</span>}</p>
             {weather.updated && <p class="weather-updated">{weather.updated}</p>}
             {weather.hours.length > 0 && <ol class="hours">
               {weather.hours.map((hour: any) => <li>
                 <span class="hour-time">{hour.time}</span>
-                <svg class="hour-glyph" viewBox="0 0 24 24" fill="none" stroke="#d8e2d7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={weatherGlyph(hour.label)} /></svg>
+                <svg class="hour-glyph" viewBox="0 0 24 24" fill="none" stroke="#d8e2d7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={weatherGlyph(hour.icon)} /></svg>
                 <span class="hour-temp">{degrees(hour.temperature)}</span>
               </li>)}
             </ol>}

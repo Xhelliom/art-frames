@@ -6,14 +6,15 @@ import {weatherSettings} from '../src/server/settings.mjs';
 
 const zone='America/New_York';
 const now=new Date('2026-11-02T13:15:00Z');
-const settings=weatherSettings({city:'Boston, MA'});
+const english={units:'fahrenheit',language:'English'};
+const settings=weatherSettings({city:'Boston, MA',...english});
 const saved=(extra={})=>({weather:{value:sampleForecast(now,zone),at:now.valueOf()-6*60000,error:null,loading:false,...extra}});
 
 test('time ago reads naturally',()=>{
-  assert.equal(timeAgo(now-20000,now),'Just now');
-  assert.equal(timeAgo(now-12*60000,now),'12 min ago');
-  assert.equal(timeAgo(now-3*3600000,now),'3 hr ago');
-  assert.equal(timeAgo(now-30*3600000,now),'Yesterday');
+  assert.equal(timeAgo(now-20000,now,'English'),'Just now');
+  assert.equal(timeAgo(now-12*60000,now,'English'),'12 min ago');
+  assert.equal(timeAgo(now-3*3600000,now,'English'),'3 hr ago');
+  assert.equal(timeAgo(now-30*3600000,now,'English'),'Yesterday');
 });
 
 test('a fresh forecast shows the day and the week with no status line',()=>{
@@ -44,16 +45,16 @@ test('no forecast, no city or an unknown city each say so plainly, never with sa
   assert.equal(down.weather,undefined);
   const loading=buildWeather({weather:{value:null,at:null,error:null,loading:true}},settings,{now,timezone:zone});
   assert.equal(loading.message.detail,'The saved forecast is out of date.','A first load returns 202 before this point, so there is no loading message');
-  const lost=buildWeather({weather:{value:null,at:null,error:'unknown-city',loading:false}},weatherSettings({city:'Atlantis, XX'}),{now,timezone:zone});
+  const lost=buildWeather({weather:{value:null,at:null,error:'unknown-city',loading:false}},weatherSettings({city:'Atlantis, XX',...english}),{now,timezone:zone});
   assert.equal(lost.message.detail,'Couldn’t find “Atlantis, XX”. Check the city in this layout’s settings.');
-  const none=buildWeather({weather:null},weatherSettings({}),{now,timezone:zone});
+  const none=buildWeather({weather:null},weatherSettings(english),{now,timezone:zone});
   assert.equal(none.message.title,'No city set');
   const old=buildWeather({weather:{value:sampleForecast(now,zone),at:now.valueOf(),error:null,loading:false}},settings,{now:new Date(now.valueOf()+20*86400000),timezone:zone});
   assert.equal(old.message.detail,'The saved forecast is out of date.');
 });
 
 test('range bars share one scale for the week, and today marks the temperature now',()=>{
-  const week=[{name:'Today',low:40,high:50},{name:'Tue',low:30,high:60},{name:'Wed',low:45,high:45}];
+  const week=[{name:'Today',today:true,low:40,high:50},{name:'Tue',low:30,high:60},{name:'Wed',low:45,high:45}];
   const bars=rangeBars(week,{current:45});
   assert.deepEqual(bars.map(day=>[Math.round(day.bar.left),Math.round(day.bar.width)]),[[33,33],[0,100],[50,4]]);
   assert.equal(rangeBars([{name:'Tue',low:60,high:60},{name:'Wed',low:30,high:60}])[0].bar.left,96,'A short bar still fits in the track');
@@ -84,11 +85,12 @@ test('show_art off removes the artwork; a mat keeps the content in the opening',
 
 test('the dev sample renders through the real cache path without fetching',async()=>{
   const snapshot={now:'2026-11-02T08:15:00-05:00',timezone:zone,display_settings:{show_art:true},art:{image:'/dayframe-art.jpg'}};
-  const page=await weatherPage(snapshot,sampleConfig,{cache:sampleCache(new Date(snapshot.now),zone),waitMs:0});
+  const config={...sampleConfig,...english};
+  const page=await weatherPage(snapshot,config,{cache:sampleCache(new Date(snapshot.now),zone,{config}),waitMs:0});
   assert.equal(page.forecast.place,'Boston, MA');
   assert.equal(page.forecast.weather.week[0].bar.now>0,true);
-  const stale=await weatherPage(snapshot,sampleConfig,{cache:sampleCache(new Date(snapshot.now),zone,{stale:true}),waitMs:0});
+  const stale=await weatherPage(snapshot,config,{cache:sampleCache(new Date(snapshot.now),zone,{config,stale:true}),waitMs:0});
   assert.match(stale.forecast.updated,/^Updated 3 hr ago · Couldn’t refresh\./);
-  const failed=await weatherPage(snapshot,sampleConfig,{cache:sampleCache(new Date(snapshot.now),zone,{failed:true}),waitMs:0});
+  const failed=await weatherPage(snapshot,config,{cache:sampleCache(new Date(snapshot.now),zone,{config,failed:true}),waitMs:0});
   assert.equal(failed.forecast.message.title,'Weather is unavailable');
 });

@@ -2,8 +2,10 @@
 import fixture from '../fixtures/sample-forecast.json' with {type:'json'};
 import {createWeatherCache} from './cache.mjs';
 import {localClock,pruneForecast,weatherKey} from './weather.mjs';
+import {weatherSettings} from './settings.mjs';
 
-export const sampleConfig={city:'Boston, MA',units:'fahrenheit'};
+// Only a city, so the sample shows the manifest defaults.
+export const sampleConfig={city:'Boston, MA'};
 
 const shiftDay=(day,days)=>new Date(Date.parse(day+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
 const toCelsius=value=>typeof value==='number' ? Math.round((value-32)*5/9*10)/10 : value;
@@ -32,10 +34,10 @@ export function sampleForecast(now,timezone,{units='fahrenheit'}={}) {
 // marks one failed refresh. `failed` has no forecast and a failed first load.
 export function sampleCacheState(now,timezone,{stale=false,failed=false,config=sampleConfig}={}) {
   const at=now.valueOf()-(stale ? 3*3600000 : 6*60000);
-  const units=config.units==='celsius' ? 'celsius' : 'fahrenheit';
+  const {units,language}=weatherSettings(config);
   const weather={};
-  if (config.city && failed) weather[weatherKey(config.city,units,timezone)]={at:null,value:null,failed_at:now.valueOf()-60000,failures:1,error:'network'};
-  else if (config.city) weather[weatherKey(config.city,units,timezone)]={at,value:sampleForecast(now,timezone,{units}),failed_at:stale ? now.valueOf()-60000 : null,failures:stale ? 1 : 0,error:stale ? 'timeout' : null};
+  if (config.city && failed) weather[weatherKey(config.city,units,timezone,language)]={at:null,value:null,failed_at:now.valueOf()-60000,failures:1,error:'network'};
+  else if (config.city) weather[weatherKey(config.city,units,timezone,language)]={at,value:sampleForecast(now,timezone,{units}),failed_at:stale ? now.valueOf()-60000 : null,failures:stale ? 1 : 0,error:stale ? 'timeout' : null};
   return {version:1,weather};
 }
 

@@ -2,38 +2,31 @@ import {newsCache,newsRequest} from './cache.mjs';
 import {newsSettings,displaySettings,timezoneOr,hostTimezone} from './settings.mjs';
 import {weatherView} from './weather.mjs';
 import {fitPage} from './view.mjs';
+import {textsFor,defaultLanguage} from './i18n.mjs';
 
 const maxAgeMs=72*3600000,staleMs=45*60000;
 
-export function timeAgo(then,now) {
-  const minutes=Math.floor((now-then)/60000);
+export function timeAgo(then,now,language=defaultLanguage) {
+  const minutes=Math.floor((now-then)/60000),text=textsFor(language);
   if (!Number.isFinite(minutes)) return '';
-  if (minutes<1) return 'Just now';
-  if (minutes<60) return `${minutes} min ago`;
+  if (minutes<1) return text.justNow;
+  if (minutes<60) return text.minutesAgo(minutes);
   const hours=Math.floor(minutes/60);
-  if (hours<24) return `${hours} hr ago`;
+  if (hours<24) return text.hoursAgo(hours);
   const days=Math.floor(hours/24);
-  return days===1 ? 'Yesterday' : `${days} days ago`;
+  return days===1 ? text.yesterday : text.daysAgo(days);
 }
 
-const hints={
-  'network':'Google News could not be reached.',
-  'timeout':'Google News did not respond in time.',
-  'rate-limited':'Google News is limiting requests.',
-  'invalid-feed':'Google News returned an unreadable feed.',
-  'too-large':'The feed is larger than the download limit.',
-  'access-denied':'Google News refused the request.',
-  'not-found':'Google News has no feed for this topic.',
-  'redirect':'Google News moved this feed.',
-  'blocked-address':'Google News resolved to a blocked address.',
-};
-export const issue=code=>Object.hasOwn(hints,code) ? hints[code] : 'The news service is unavailable.';
-const summary=feeds=>feeds.slice(0,2).map(feed=>feed.label).join(', ')+(feeds.length>2 ? ` +${feeds.length-2} more` : '');
+export function issue(code,language=defaultLanguage) {
+  const text=textsFor(language);
+  return Object.hasOwn(text.hints,code) ? text.hints[code] : text.unavailableService;
+}
+const summary=(feeds,text)=>feeds.slice(0,2).map(feed=>feed.label).join(', ')+(feeds.length>2 ? text.more(feeds.length-2) : '');
 const key=title=>title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
 // One merged list: the top story of each topic in turn, then the next, without
 // repeats. A topic label appears only when more than one topic is set.
-export function mergeHeadlines(feeds,{count,now}) {
+export function mergeHeadlines(feeds,{count,now,language=defaultLanguage}) {
   const lists=feeds.map(feed=>(feed.value || []).filter(item=>{
     const published=Date.parse(item.published_at);
     return !Number.isFinite(published) || now-published<=maxAgeMs;
@@ -45,7 +38,7 @@ export function mergeHeadlines(feeds,{count,now}) {
       if (!item || merged.length>=count || seen.has(key(item.title))) return;
       seen.add(key(item.title));
       const published=Date.parse(item.published_at);
-      merged.push({title:item.title,source:item.source,age:Number.isFinite(published) ? timeAgo(published,now) : '',topic:feeds.length>1 ? feeds[feedIndex].label : ''});
+      merged.push({title:item.title,source:item.source,age:Number.isFinite(published) ? timeAgo(published,now,language) : '',topic:feeds.length>1 ? feeds[feedIndex].label : ''});
     });
   }
   return merged;
@@ -54,29 +47,32 @@ export function mergeHeadlines(feeds,{count,now}) {
 export function buildNews(read,settings,{now,timezone}) {
   const time=now.valueOf();
   const feeds=read.feeds;
-  const headlines=mergeHeadlines(feeds,{count:settings.count,now:time});
+  const {language}=settings,text=textsFor(language);
+  const headlines=mergeHeadlines(feeds,{count:settings.count,now:time,language});
   const failed=feeds.filter(feed=>!feed.value && feed.error);
   const refreshFailed=feeds.filter(feed=>feed.value && feed.error);
   const saved=feeds.filter(feed=>feed.value && Number.isFinite(feed.at)).map(feed=>feed.at);
   const oldest=saved.length ? Math.min(...saved) : null;
   const allFailed=failed.length>0 && failed.length===feeds.length;
-  const status=allFailed ? {title:'Headlines couldn’t load',detail:issue(failed[0].error)}
-    : failed.length ? {title:`${summary(failed)} couldn’t load`,detail:failed.length===1 ? issue(failed[0].error) : 'Showing the topics that loaded.'}
-    : refreshFailed.length ? {title:'Showing saved headlines',detail:`${summary(refreshFailed)} couldn’t refresh. ${issue(refreshFailed[0].error)}`} : null;
+  const status=allFailed ? {title:text.allFailed,detail:issue(failed[0].error,language)}
+    : failed.length ? {title:text.someFailed(summary(failed,text)),detail:failed.length===1 ? issue(failed[0].error,language) : text.showingLoaded}
+    : refreshFailed.length ? {title:text.showingSaved,detail:text.refreshFailed(summary(refreshFailed,text),issue(refreshFailed[0].error,language))} : null;
   let weather=null;
   if (read.weather) {
-    const view=read.weather.value ? weatherView(read.weather.value,{now,timezone,units:settings.units,fetchedAt:read.weather.at,location:settings.city}) : null;
+    const view=read.weather.value ? weatherView(read.weather.value,{now,timezone,units:settings.units,language,fetchedAt:read.weather.at,location:settings.city}) : null;
     const ago=read.weather.at ? time-read.weather.at : 0;
-    weather=view ? {...view,updated:ago>staleMs ? `Forecast updated ${timeAgo(read.weather.at,time).toLowerCase()}` : ''}
-      : {unavailable:true,location:settings.city,message:read.weather.loading && !read.weather.error ? 'Loading the forecast…' : 'Weather is unavailable.'};
+    weather=view ? {...view,updated:ago>staleMs ? text.forecastUpdated(timeAgo(read.weather.at,time,language)) : ''}
+      : {unavailable:true,location:settings.city,message:read.weather.loading && !read.weather.error ? text.forecastLoading : text.weatherUnavailable};
   }
-  const day=now.toLocaleDateString('en-US',{weekday:'long',timeZone:timezone});
-  const date=now.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:timezone});
+  const day=now.toLocaleDateString(text.locale,{weekday:'long',timeZone:timezone});
+  const date=text.date(now,timezone);
+  const {lang,title,outside,high,low,rain}=text;
   return {
     day,date,weather,headlines,status,
-    heading:feeds.length===1 ? feeds[0].label : 'Headlines',
-    updated:oldest!==null && time-oldest>staleMs ? `Updated ${timeAgo(oldest,time).toLowerCase()}` : '',
-    empty:headlines.length || allFailed ? '' : 'No recent headlines.',
+    text:{lang,title,outside,high,low,rain},
+    heading:feeds.length===1 ? feeds[0].label : text.headlines,
+    updated:oldest!==null && time-oldest>staleMs ? text.updated(timeAgo(oldest,time,language)) : '',
+    empty:headlines.length || allFailed ? '' : text.noHeadlines,
   };
 }
 

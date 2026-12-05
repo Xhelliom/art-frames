@@ -9,7 +9,7 @@ test('production server keeps contexts separate and renders safe provider errors
   const directory=await fs.mkdtemp('/tmp/art-frames-site-');
   const socket=path.join(directory,'site.sock');
   const config=path.join(directory,'config.json');
-  await fs.writeFile(config,JSON.stringify({work_calendar_url:'https://127.0.0.1/SYNTHETIC-PRIVATE-FEED'}),{mode:0o600});
+  await fs.writeFile(config,JSON.stringify({language:'English',work_calendar_url:'https://127.0.0.1/SYNTHETIC-PRIVATE-FEED'}),{mode:0o600});
   const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,DAYFRAME_SITE_SOCKET:socket,DAYFRAME_SITE_CONFIG:config},stdio:['ignore','pipe','pipe']});
   try {
     await new Promise((resolve,reject)=>{
@@ -38,20 +38,20 @@ test('production server keeps contexts separate and renders safe provider errors
     assert.doesNotMatch(first.html,/data:image\/jpeg;base64,|glass_theme|dark-glass/);
     assert.equal(first.html.includes(artwork),false);
     assert.match(first.html,/data-dayframe-server-rendered/);
-    await fs.writeFile(config,JSON.stringify({calendars:[{id:'new',title:'',url:'https://127.0.0.1/NEW-PRIVATE-LINK',color:'#8850a8'}]}));
+    await fs.writeFile(config,JSON.stringify({language:'English',calendars:[{id:'new',title:'',url:'https://127.0.0.1/NEW-PRIVATE-LINK',color:'#8850a8'}]}));
     const failed=await request(base);
     assert.equal(failed.status,200);
     assert.match(failed.html,/Calendar 1[\s\S]*couldn’t sync/);
     assert.match(failed.html,/Calendar data is unavailable/);
     assert.doesNotMatch(failed.html,/No events scheduled|NEW-PRIVATE-LINK/);
-    await fs.writeFile(config,JSON.stringify({calendars:Array.from({length:8},(_,i)=>({id:'feed-'+i,title:'Calendar '+i,url:'https://127.0.0.1/PRIVATE-FEED-'+i,color:'#8850a8'}))}));
+    await fs.writeFile(config,JSON.stringify({language:'English',calendars:Array.from({length:8},(_,i)=>({id:'feed-'+i,title:'Calendar '+i,url:'https://127.0.0.1/PRIVATE-FEED-'+i,color:'#8850a8'}))}));
     const many=await request(base);
     assert.equal(many.status,200);
     assert.match(many.html,/6 more/);
     assert.doesNotMatch(many.html,/PRIVATE-FEED-/);
     // The layout has no display hours: the planner shows at any time and for any render purpose.
     // Saved values for removed settings (morning_start, morning_end, glass_theme) are ignored.
-    await fs.writeFile(config,JSON.stringify({calendars:[],glass_theme:'Dark',morning_start:'07:00',morning_end:'09:30'}));
+    await fs.writeFile(config,JSON.stringify({language:'English',calendars:[],glass_theme:'Dark',morning_start:'07:00',morning_end:'09:30'}));
     const evening={...base,now:'2026-10-26T22:00:00Z'};
     for(const extra of [{},{render_purpose:'scheduled'},{render_purpose:'preview'},{render_purpose:'preview',ignore_display_hours:false},{render_purpose:'preview',ignore_display_hours:true},{display_settings:{show_calendar:false}}]) {
       const page=await request({...evening,...extra});

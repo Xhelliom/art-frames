@@ -52,16 +52,16 @@ test('a provider outage on the first load renders the failure, not sample data',
   for (let tries=0;result.status===202 && tries<5;tries++) result=await site.render(snapshot());
   assert.equal(result.status,200);
   assert.match(result.type,/text\/html/);
-  assert.match(result.html,/Headlines couldn’t load/);
-  assert.match(result.html,/Google News could not be reached\./);
+  assert.match(result.html,/Impossible de charger les titres/);
+  assert.match(result.html,/Google Actualités est injoignable\./);
   assert.doesNotMatch(result.html,/Headlines are unavailable/);
-  assert.match(result.html,/Weather is unavailable\./);
-  assert.doesNotMatch(result.html,/Harbor Daily|Circuit Notes|City council/,'No fixture headlines in production');
+  assert.match(result.html,/Météo indisponible\./);
+  assert.doesNotMatch(result.html,/Harbor Daily|Circuit Notes|City council|Le Quotidien du Port|Notes de Circuit|Le conseil municipal/,'No fixture headlines in production');
 });
 
 test('saved headlines render escaped, with art, and without art when show_art is off',async(t)=>{
   const now=new Date();
-  const config={topics:[{id:'top',topic:'Top stories',query:''}],city:'Boston, MA'};
+  const config={language:'English',topics:[{id:'top',topic:'Top stories',query:''}],city:'Boston, MA'};
   const state=sampleCacheState(now,'America/New_York',{config});
   state.feeds[feedUrl({topic:'Top stories'})].value.unshift({title:'<script>alert("x")</script><img src=x onerror=alert(1)> Sample',source:'<b>Evil</b>',published_at:new Date(now.valueOf()-5*60000).toISOString()});
   const site=await start(t,{network:offline,config,state});

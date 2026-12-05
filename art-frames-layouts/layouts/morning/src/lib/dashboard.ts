@@ -1,3 +1,4 @@
+import { texts, weekdayName } from '#server/i18n.mjs';
 const colors: Record<string,string> = {green:'#3e785c',blue:'#386c9b',orange:'#a96a2c',red:'#b83b3b',grey:'#65716a',maroon:'#af2842',lilac:'#8850a8'};
 function opening(snapshot: Record<string,any>) {
   const viewport=snapshot.art?.viewport;
@@ -51,17 +52,18 @@ export function calendarSectionStyle(event: any) {
   while ((luminance(rgb)+.05)/(backdrop+.05)<4.5) rgb=rgb.map(channel=>Math.ceil(channel+(255-channel)*.08));
   return {'--calendar-color':`#${rgb.map(channel=>channel.toString(16).padStart(2,'0')).join('')}`,'--calendar-rail':`rgba(${rgb},.85)`};
 }
-export function clockTime(value?: string) {
+export function clockTime(value?: string, language?: string) {
   if (!value) return '—';
   const [hour, minute] = value.split(':').map(Number);
-  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  return texts(language).clock(hour, minute);
 }
-export function eventTimes(value: string) {
+export function eventTimes(value: string, language?: string) {
   const [start, end] = value.split(' – ');
-  const format = (time: string) => /^\d{2}:\d{2}$/.test(time) ? clockTime(time) : time;
+  // The calendar worker writes 'All day'; clock times are 'HH:MM'.
+  const format = (time: string) => /^\d{2}:\d{2}$/.test(time) ? clockTime(time,language) : time==='All day' ? texts(language).allDay : time;
   return {start:format(start), end:end ? format(end) : ''};
 }
-export function eventDuration(event: any) {
+export function eventDuration(event: any, language?: string) {
   if (event.all_day) return '';
   const start=Date.parse(event.starts_at),end=Date.parse(event.ends_at);
   let minutes;
@@ -79,33 +81,16 @@ export function eventDuration(event: any) {
     if (!minutes) return '';
   }
   const days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60),rest=minutes%60;
-  if (days) return [`${days}d`,hours?`${hours}h`:'',rest?`${rest}m`:''].filter(Boolean).join(' ');
-  return [hours?`${hours} hr`:'',rest?`${rest} min`:''].filter(Boolean).join(' ');
+  return texts(language).duration(days,hours,rest);
 }
-export function calendarIssue(source:any) {
-  const hints:Record<string,string>={
-    'invalid-address':'Use the secret iCal address in this layout’s settings.',
-    'unsupported-address':'Use the secret iCal address in this layout’s settings.',
-    'access-denied':'Check calendar access in this layout’s settings.',
-    'not-found':'Check the saved private iCal link.',
-    'redirect':'Use the secret iCal address instead of a calendar webpage.',
-    'invalid-feed':'The calendar did not return a readable iCal feed.',
-    'too-large':'The calendar feed exceeds the download limit.',
-    'projection-limit':'This calendar contains too much display data.',
-    'parse-timeout':'This calendar took too long to process.',
-    'memory-limit':'This calendar exceeds the processing limit.',
-    'event-limit':'This calendar exceeds the event limit.',
-    'recurrence-limit':'This calendar contains an unsupported recurrence.',
-    'network':'The calendar service could not be reached.',
-    'timeout':'The calendar service timed out.',
-    'rate-limited':'The calendar service is limiting requests.',
-  };
-  const hint=Object.hasOwn(hints,source.issue) ? hints[source.issue] : 'Showing available calendars';
-  return Number.isInteger(source.http_status) && source.http_status>=100 && source.http_status<=599 ? `HTTP ${source.http_status} · ${hint}` : source.issue==='timeout' ? 'No response before the calendar timeout.' : hint;
+export function calendarIssue(source:any, language?:string) {
+  const t=texts(language),hints:Record<string,string>=t.hints;
+  const hint=Object.hasOwn(hints,source.issue) ? hints[source.issue] : t.showingAvailable;
+  return Number.isInteger(source.http_status) && source.http_status>=100 && source.http_status<=599 ? `HTTP ${source.http_status} · ${hint}` : source.issue==='timeout' ? t.noResponse : hint;
 }
-export function sourceSummary(sources:any[]) {
+export function sourceSummary(sources:any[], language?:string) {
   const names=sources.slice(0,2).map(source=>source.name.length>24 ? source.name.slice(0,23)+'…' : source.name);
-  return names.join(', ')+(sources.length>2 ? ` +${sources.length-2} more` : '');
+  return names.join(', ')+(sources.length>2 ? ' '+texts(language).more(sources.length-2) : '');
 }
 // Start clock order: all-day first, untimed last. The sort is stable, so ties keep feed order.
 const startKey=(event:any)=>event.all_day ? -1 : /^\d{2}:\d{2}/.test(event.time) ? Number(event.time.slice(0,2))*60+Number(event.time.slice(3,5)) : 1440;
@@ -122,7 +107,8 @@ export function legendLines(names:string[],width:number) {
 export function dashboardView(snapshot: Record<string, any>, {timeline='grouped'}: {timeline?: string} = {}) {
   const chronological=timeline==='chronological';
   const plan = snapshot.planner?.plan;
-  const format = (date: string) => new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', {month:'short',day:'numeric',timeZone:'UTC'});
+  const language: string | undefined = snapshot.language, t = texts(language);
+  const timezone = snapshot.timezone || 'Europe/Paris';
   const days = plan?.calendar_days || [{date: snapshot.now.slice(0,10),label:'Today',events:plan?.today || []}];
   const weekend = days.length === 2;
   const calendars = new Map<string, string>();
@@ -130,7 +116,7 @@ export function dashboardView(snapshot: Record<string, any>, {timeline='grouped'
     if (event.calendar) calendars.set(event.calendar, eventColor(event));
   }
   const today=plan?.date || snapshot.now.slice(0,10);
-  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:snapshot.timezone || 'UTC',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(snapshot.now));
+  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(snapshot.now));
   const nowInstant=Date.parse(snapshot.now);
   const exactNext=days.flatMap((day:any)=>day.date>=today ? day.events || [] : []).filter((event:any)=>!event.all_day && /^\d{2}:\d{2}/.test(event.time) && Date.parse(event.starts_at)>nowInstant).reduce((best:any,event:any)=>!best || Date.parse(event.starts_at)<Date.parse(best.starts_at) ? event : best,null);
   let nextMarked=false;
@@ -146,18 +132,18 @@ export function dashboardView(snapshot: Record<string, any>, {timeline='grouped'
       else if(instants ? startsAt<=now : start<=clock) state='now';
     }
     if(!nextMarked && (!exactNext || event===exactNext) && day.date>=today && timed && (instants ? startsAt>now : day.date>today || start>clock)) {state='next';nextMarked=true;}
-    return {...event,state,times:eventTimes(event.time),duration:eventDuration(event)};
+    return {...event,state,times:eventTimes(event.time,language),duration:eventDuration(event,language)};
   })}));
   const sources=plan?.calendars || Array.from(calendars, ([name,color])=>({name,color}));
-  const calendarKey=(name:any,source:any)=>JSON.stringify([name || 'Calendar',eventColor(source)]);
+  const calendarKey=(name:any,source:any)=>JSON.stringify([name || t.calendar,eventColor(source)]);
   const sourceOrder=plan?.calendars ? sources.map((source:any)=>calendarKey(source.name,source)) : days.flatMap((day:any)=>day.events || []).map((event:any)=>calendarKey(event.calendar,event));
   const frame=opening(snapshot),scale=frame?.scale || 1;
   const panelWidth=34*(frame?.width ?? 1)/scale,room=.9*56.25*(frame?.height ?? 1)/scale-safety,titleWidth=Math.min(20,panelWidth-14);
   for (const day of agendaDays) for (const event of day.events) event.lines=Math.min(2,lineCount(event.title,1.25,titleWidth,-.025));
   const unavailable=sources.filter((source:any)=>source.status==='unavailable'),syncing=sources.filter((source:any)=>['syncing','refreshing'].includes(source.status)),stale=sources.filter((source:any)=>source.status==='stale');
-  const status=unavailable.length ? {icon:'!',title:`${sourceSummary(unavailable)} couldn’t sync`,detail:unavailable.length===1 ? calendarIssue(unavailable[0]) : 'Showing available calendars'}
-    : syncing.length ? {icon:'↻',title:`Updating ${sourceSummary(syncing)}`,detail:'Calendar downloads run in the background'}
-    : stale.length ? {icon:'!',title:'Showing saved calendar data',detail:`${sourceSummary(stale)} couldn’t refresh`} : null;
+  const status=unavailable.length ? {icon:'!',title:t.couldNotSync(sourceSummary(unavailable,language)),detail:unavailable.length===1 ? calendarIssue(unavailable[0],language) : t.showingAvailable}
+    : syncing.length ? {icon:'↻',title:t.updating(sourceSummary(syncing,language)),detail:t.background}
+    : stale.length ? {icon:'!',title:t.savedData,detail:t.couldNotRefresh(sourceSummary(stale,language))} : null;
   const statusHeight=status ? .6+.75+border+Math.max(1,.8*textLine*lineCount(status.title,.85,panelWidth-1.5)+.15+.75*textLine*lineCount(status.detail,.75,panelWidth-1.5)) : 0;
   const todos:string[]=plan?.todos || [];
   const tasksHeight=(shown:number)=>{
@@ -178,13 +164,13 @@ export function dashboardView(snapshot: Record<string, any>, {timeline='grouped'
     const visible=day.events.filter((event:any)=>selected.has(event)),groups=new Map<string,any>();
     for (const event of visible) {
       const key=calendarKey(event.calendar,event);
-      if (!groups.has(key)) groups.set(key,{name:event.calendar || 'Calendar',color:eventColor(event),events:[]});
+      if (!groups.has(key)) groups.set(key,{name:event.calendar || t.calendar,color:eventColor(event),events:[]});
       groups.get(key).events.push(event);
     }
     const sorted=Array.from(groups,([key,group])=>({...group,order:sourceOrder.indexOf(key),headingLines:1})).sort((left,right)=>(left.order<0?sourceOrder.length:left.order)-(right.order<0?sourceOrder.length:right.order));
     // Chronological: one rail per day, calendars interleaved, with a legend in place of the calendar headings.
     const calendars=sorted.map(({name,color})=>({name,color}));
-    return {...day,visible,dateLabel:format(day.date),
+    return {...day,label:weekdayName(day.date+'T12:00:00Z',language),visible,dateLabel:t.shortDate(day.date),
       groups:!chronological ? sorted : visible.length ? [{chronological:true,calendars,headingLines:legendLines(calendars.map(calendar=>calendar.name),panelWidth-7.4),events:[...visible].sort((left,right)=>startKey(left)-startKey(right))}] : [],
       hiddenEarlier:day.events.filter((event:any)=>event.state==='past' && !selected.has(event)).length,
       hiddenLater:day.events.filter((event:any)=>event.state!=='past' && !selected.has(event)).length};
@@ -212,23 +198,28 @@ export function dashboardView(snapshot: Record<string, any>, {timeline='grouped'
     plan, days:fit.layout, weekend, chronological, unavailable, syncing, stale, status, visibleTasks:fit.shown,
     space:{available:room,used}, oneLine:step.lines===1,
     spacing:{'--header-gap':step.header,'--event-pad':step.event,'--group-gap':step.group,'--heading-gap':step.headingGap,'--day-gap':step.dayGap,'--day-pad':step.dayPad},
-    date: weekend ? `${format(days[0].date)} – ${format(days[1].date)}` : format(days[0].date),
-    heading: weekend ? 'This weekend' : new Date(snapshot.now).toLocaleDateString('en-US',{weekday:'long',timeZone:snapshot.timezone || 'UTC'}),
+    date: weekend ? t.weekendRange(days[0].date,days[1].date) : t.singleDate(days[0].date),
+    heading: weekend ? t.weekend : weekdayName(snapshot.now,language,timezone),
     calendars: plan?.calendars || Array.from(calendars, ([name,color])=>({name,color})),
   };
 }
-export function weatherView(weather: any) {
+export function weatherView(weather: any, language?: string) {
+  const t = texts(language), conditions: Record<string,string> = t.conditions;
+  const condition = Object.hasOwn(conditions, weather?.condition) ? weather.condition : null;
   const temperature = (value: any) => typeof value === 'number' ? `${value}°` : '—';
+  const label: string = (condition ? conditions[condition] : weather?.label) || t.weatherUnavailable;
   return {
     current: typeof weather?.current === 'number' ? `${weather.current}°${weather.unit}` : '—',
-    label: weather?.label || 'Weather unavailable',
-    eyebrow: weather?.stale ? 'Outside · Saved forecast' : 'Outside',
+    label,
+    // The glyph is chosen from the English wording, whatever the display language.
+    glyphLabel: condition ? (texts('English').conditions as Record<string,string>)[condition] : label,
+    eyebrow: weather?.stale ? t.savedForecast : t.outside,
     high: temperature(weather?.high), low: temperature(weather?.low),
     humidity: typeof weather?.humidity === 'number' ? `${weather.humidity}%` : '—',
-    sunset: clockTime(weather?.sunset),
+    sunset: clockTime(weather?.sunset,language),
     rain: typeof weather?.rain_probability === 'number' ? `${weather.rain_probability}%` : '—',
     rainTiming: weather?.rain_windows?.length
-      ? weather.rain_windows.map((window: any) => `${window.ongoing ? 'Now' : clockTime(window.start)} – ${clockTime(window.end)}`).join(' · ')
-      : weather?.rain_probability>=20 && weather?.rain_peak_time ? `Highest chance around ${clockTime(weather.rain_peak_time)}` : '',
+      ? weather.rain_windows.map((window: any) => `${window.ongoing ? t.now : clockTime(window.start,language)} – ${clockTime(window.end,language)}`).join(' · ')
+      : weather?.rain_probability>=20 && weather?.rain_peak_time ? t.highestChance(clockTime(weather.rain_peak_time,language)) : '',
   };
 }

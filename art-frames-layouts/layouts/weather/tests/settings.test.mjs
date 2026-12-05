@@ -16,17 +16,17 @@ test('a missing config.json applies the manifest defaults',async(t)=>{
   t.after(()=>{if(previous===undefined) delete process.env.DAYFRAME_SITE_CONFIG; else process.env.DAYFRAME_SITE_CONFIG=previous;});
   const config=await readConfig();
   assert.deepEqual(config,{});
-  assert.deepEqual(weatherSettings(config),{city:'',units:defaults.units});
+  assert.deepEqual(weatherSettings(config),{city:'',units:defaults.units,language:defaults.language});
   await fs.writeFile(process.env.DAYFRAME_SITE_CONFIG,'[1,2]');
   await assert.rejects(readConfig(),/Layout settings are unavailable/);
 });
 
 test('saved values are cleaned and invalid ones fall back to defaults',()=>{
-  assert.deepEqual(weatherSettings({city:'  Boston,   MA ',units:'kelvin'}),{city:'Boston, MA',units:'fahrenheit'});
-  assert.equal(weatherSettings({units:'celsius'}).units,'celsius');
+  assert.deepEqual(weatherSettings({city:'  Boston,   MA ',units:'kelvin'}),{city:'Boston, MA',units:'celsius',language:'Français'});
+  assert.equal(weatherSettings({units:'fahrenheit'}).units,'fahrenheit');
   assert.equal(weatherSettings({city:42}).city,'');
   assert.equal(weatherSettings({city:'x'.repeat(300)}).city.length,100);
-  assert.deepEqual(manifest.settings.map(setting=>setting.key),['city','units']);
+  assert.deepEqual(manifest.settings.map(setting=>setting.key),['city','units','language']);
 });
 
 test('show_art defaults on and turns off only for false; bad timezones fall back',()=>{
@@ -34,6 +34,6 @@ test('show_art defaults on and turns off only for false; bad timezones fall back
   assert.equal(setting.default,true);
   assert.deepEqual(displaySettings({}),{show_art:true});
   assert.deepEqual(displaySettings({display_settings:{show_art:false}}),{show_art:false});
-  assert.equal(timezoneOr('Europe/Paris'),'Europe/Paris');
-  assert.equal(timezoneOr('Mars/Olympus'),'America/New_York');
+  assert.equal(timezoneOr('America/New_York'),'America/New_York');
+  assert.equal(timezoneOr('Mars/Olympus'),'Europe/Paris');
 });

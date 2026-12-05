@@ -10,14 +10,18 @@ import {sampleCacheState} from '../src/server/sample.mjs';
 // module that replaces DNS/HTTPS so no test reaches the internet.
 async function start(t,{config,state,network}) {
   const directory=await fs.mkdtemp('/tmp/weather-site-');
-  t.after(()=>fs.rm(directory,{recursive:true,force:true}));
+  let child;
+  // Stop the server before removing its folder: it may still be saving state.
+  t.after(async()=>{
+    if(child && child.exitCode===null && child.signalCode===null){const stopped=new Promise(resolve=>child.once('exit',resolve));child.kill();await stopped;}
+    await fs.rm(directory,{recursive:true,force:true});
+  });
   const socket=path.join(directory,'site.sock'),stateDir=path.join(directory,'state'),mock=path.join(directory,'mock.mjs');
   await fs.mkdir(stateDir,{mode:0o700});
   if (config) await fs.writeFile(path.join(directory,'config.json'),JSON.stringify(config));
   if (state) await fs.writeFile(path.join(stateDir,'weather-cache.json'),JSON.stringify(state),{mode:0o600});
   await fs.writeFile(mock,network);
-  const child=spawn(process.execPath,['--import',mock,'server.mjs'],{env:{...process.env,DAYFRAME_SITE_SOCKET:socket,DAYFRAME_SITE_CONFIG:path.join(directory,'config.json'),DAYFRAME_SITE_STATE:stateDir},stdio:['ignore','pipe','pipe']});
-  t.after(async()=>{if(child.exitCode===null && child.signalCode===null){const stopped=new Promise(resolve=>child.once('exit',resolve));child.kill();await stopped;}});
+  child=spawn(process.execPath,['--import',mock,'server.mjs'],{env:{...process.env,DAYFRAME_SITE_SOCKET:socket,DAYFRAME_SITE_CONFIG:path.join(directory,'config.json'),DAYFRAME_SITE_STATE:stateDir},stdio:['ignore','pipe','pipe']});
   await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(new Error('Website socket did not become ready')),10000);
     child.stdout.once('data',()=>{clearTimeout(timer);resolve();});
@@ -45,8 +49,27 @@ test('the first render returns 202 while the forecast loads for the first time',
   assert.ok(Date.now()-started<8000,'The render does not wait for the 10-second download');
 });
 
-test('with no config.json the page asks for a city and fetches nothing',async(t)=>{
-  const site=await start(t,{network:`import https from 'node:https';https.get=()=>{throw new Error('No request without a city');};`});
+const silent=`import https from 'node:https';https.get=()=>{throw new Error('No request without a city');};`;
+test('with no config.json the page asks for a city in French and fetches nothing',async(t)=>{
+  const site=await start(t,{network:silent});
+  const result=await site.render(snapshot());
+  assert.equal(result.status,200);
+  assert.match(result.html,/<html lang="fr"/);
+  assert.match(result.html,/Aucune ville définie/);
+  assert.match(result.html,/Indiquez votre ville dans les réglages de cet écran/);
+});
+
+test('a saved city alone renders the whole screen in French',async(t)=>{
+  const config={city:'Lyon'};
+  const site=await start(t,{network:offline,config,state:sampleCacheState(new Date(),'Europe/Paris',{config})});
+  const result=await site.render({...snapshot(),timezone:'Europe/Paris'});
+  assert.equal(result.status,200);
+  for (const text of [/Cette semaine/,/Aujourd’hui/,/Lever/,/Coucher/,/Ressenti/,/Max\./,/Min\./,/Plus tard aujourd’hui|Prochaines heures/,/<title>Météo<\/title>/]) assert.match(result.html,text);
+  assert.doesNotMatch(result.html,/This week|Today|Sunrise|Feels like|\d (AM|PM)\b|°F/);
+});
+
+test('English with no city keeps the English screen',async(t)=>{
+  const site=await start(t,{network:silent,config:{language:'English'}});
   const result=await site.render(snapshot());
   assert.equal(result.status,200);
   assert.match(result.html,/No city set/);
@@ -54,7 +77,7 @@ test('with no config.json the page asks for a city and fetches nothing',async(t)
 });
 
 test('a provider outage on the first load renders the failure, not sample data',async(t)=>{
-  const site=await start(t,{network:offline,config:{city:'Boston, MA'}});
+  const site=await start(t,{network:offline,config:{city:'Boston, MA',language:'English'}});
   let result=await site.render(snapshot());
   for (let tries=0;result.status===202 && tries<5;tries++) result=await site.render(snapshot());
   assert.equal(result.status,200);
@@ -66,7 +89,7 @@ test('a provider outage on the first load renders the failure, not sample data',
 
 test('a saved forecast renders the day and the week, escaped, with and without art',async(t)=>{
   const now=new Date();
-  const config={city:'<b>Boston</b>, MA'};
+  const config={city:'<b>Boston</b>, MA',language:'English'};
   const state=sampleCacheState(now,'America/New_York',{config});
   const site=await start(t,{network:offline,config,state});
   const shown=await site.render(snapshot());

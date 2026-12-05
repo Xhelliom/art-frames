@@ -1,4 +1,5 @@
 import {ProviderError,cached,fetchText} from './fetch.mjs';
+import {texts,languageOr} from './i18n.mjs';
 
 // Open-Meteo adapter, adapted from the news layout. The background refresh
 // fetches an eight-day forecast and the cache keeps it. Each render reads today
@@ -11,20 +12,42 @@ export const hosts={geocoding:'geocoding-api.open-meteo.com',forecast:'api.open-
 // Open-Meteo's hourly data starts at midnight of the first day. Keep four days,
 // so a forecast saved late in the evening still fills the strip a day later.
 export const forecastDays=8,maxHours=96;
-export const weatherKey=(city,units,timezone)=>JSON.stringify([city,units,timezone]);
+// The language can change which place a city name means, so it is part of the key.
+export const weatherKey=(city,units,timezone,language)=>JSON.stringify([city,units,timezone,languageOr(language)]);
 
-async function locate(city) {
-  return cached('city:'+city,3600,async()=>{
-    const params=new URLSearchParams({name:city.split(',')[0].trim(),count:'10',language:'en',format:'json'});
-    const result=JSON.parse(await fetchText(`https://${hosts.geocoding}/v1/search?`+params,[hosts.geocoding],1_000_000,{timeoutMs:10000}));
-    const suffix=city.split(',')[1]?.trim();
-    const code=suffix?.toUpperCase();
-    // A 2-letter suffix can be a US state or a country code ("Toronto, CA").
-    // Try the state or region name first, then the country code.
-    const regions=suffix ? [states[code] || suffix,countries[code] || (code.length===2 ? code : null)].filter(Boolean).map(value=>value.toLowerCase()) : [null];
-    const places=result.results || [];
-    const fits=region=>item=>!region || [item.admin1,item.admin1_code,item.country,item.country_code].some(value=>value?.toLowerCase()===region);
-    const match=regions.map(region=>places.find(fits(region))).find(Boolean);
+// Compare place names without case, accents, hyphens or a leading French article.
+const fold=value=>typeof value==='string' ? value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[-’'\s]+/g,' ').trim().replace(/^(?:la|le|les|l) /,'') : null;
+const frenchNames=new Intl.DisplayNames(['fr'],{type:'region'});
+const frenchCountry=code=>/^[A-Z]{2}$/.test(code ?? '') ? frenchNames.of(code) : null;
+// Regions and countries first, then departments and counties (admin2).
+const levels=[item=>[item.admin1,item.admin1_code,item.country,item.country_code,frenchCountry(item.country_code)],item=>[item.admin2]];
+
+// The first place that fits the text after the comma in “City, precision”.
+export function findPlace(places,suffix) {
+  if (!suffix) return places[0];
+  const code=suffix.toUpperCase();
+  // A 2-letter suffix can be a US state or a country code ("Toronto, CA").
+  // Try the state or region name first, then the country code.
+  for (const region of [states[code] || suffix,countries[code] || (code.length===2 ? code : null)].filter(Boolean).map(fold)) {
+    for (const names of levels) {
+      const match=places.find(item=>names(item).some(value=>fold(value)===region));
+      if (match) return match;
+    }
+  }
+}
+
+async function locate(city,language) {
+  return cached(`city:${languageOr(language)}:${city}`,3600,async()=>{
+    const name=city.split(',')[0].trim(),suffix=city.split(',')[1]?.trim();
+    // A precision is matched against English names first, which US state codes
+    // expand to, then against French ones. A bare city name uses the setting.
+    let match;
+    for (const answer of suffix ? ['en','fr'] : [texts(language).geocoding]) {
+      const params=new URLSearchParams({name,count:suffix ? '100' : '10',language:answer,format:'json'});
+      const result=JSON.parse(await fetchText(`https://${hosts.geocoding}/v1/search?`+params,[hosts.geocoding],1_000_000,{timeoutMs:10000}));
+      match=findPlace(result.results || [],suffix);
+      if (match) break;
+    }
     if (!match || !Number.isFinite(match.latitude) || !Number.isFinite(match.longitude)) throw new ProviderError('unknown-city');
     return {latitude:match.latitude,longitude:match.longitude};
   },{failSeconds:300});
@@ -54,36 +77,38 @@ export function forecastUrl({latitude,longitude},{units,timezone}) {
   return `https://${hosts.forecast}/v1/forecast?`+params;
 }
 
-export async function fetchForecast({city,units,timezone}) {
-  const location=await locate(city);
+export async function fetchForecast({city,units,timezone,language}) {
+  const location=await locate(city,language);
   return pruneForecast(JSON.parse(await fetchText(forecastUrl(location,{units,timezone}),[hosts.forecast],2_000_000,{timeoutMs:10000})));
 }
 
 // WMO weather codes as words and an icon name. Finer than morning and news,
 // because here the weather is the whole screen.
-export function conditions(code,{day=true}={}) {
+export function conditions(code,{day=true,language}={}) {
+  const words=texts(language).conditions;
+  const is=(key,icon)=>({label:words[key],icon});
   const sky=(clear,night)=>day ? clear : night;
-  if (code==null) return {label:'Conditions unavailable',icon:'cloud'};
-  if (code===0) return {label:sky('Sunny','Clear'),icon:sky('sun','moon')};
-  if (code===1) return {label:'Mostly clear',icon:sky('sun','moon')};
-  if (code===2) return {label:'Partly cloudy',icon:sky('partly','partly-night')};
-  if (code===3) return {label:'Cloudy',icon:'cloud'};
-  if (code===45 || code===48) return {label:'Fog',icon:'fog'};
-  if (code>=51 && code<=55) return {label:'Drizzle',icon:'drizzle'};
-  if (code===56 || code===57) return {label:'Freezing drizzle',icon:'sleet'};
-  if (code===61) return {label:'Light rain',icon:'rain'};
-  if (code===63) return {label:'Rain',icon:'rain'};
-  if (code===65) return {label:'Heavy rain',icon:'rain'};
-  if (code===66 || code===67) return {label:'Freezing rain',icon:'sleet'};
-  if (code===71) return {label:'Light snow',icon:'snow'};
-  if (code===73 || code===77) return {label:'Snow',icon:'snow'};
-  if (code===75) return {label:'Heavy snow',icon:'snow'};
-  if (code===80) return {label:'Showers',icon:'drizzle'};
-  if (code===81 || code===82) return {label:'Heavy showers',icon:'rain'};
-  if (code===85 || code===86) return {label:'Snow showers',icon:'snow'};
-  if (code===95) return {label:'Thunderstorms',icon:'storm'};
-  if (code===96 || code===99) return {label:'Storms with hail',icon:'storm'};
-  return {label:'Cloudy',icon:'cloud'};
+  if (code==null) return is('unknown','cloud');
+  if (code===0) return is(sky('sunny','clear'),sky('sun','moon'));
+  if (code===1) return is('mostlyClear',sky('sun','moon'));
+  if (code===2) return is('partlyCloudy',sky('partly','partly-night'));
+  if (code===3) return is('cloudy','cloud');
+  if (code===45 || code===48) return is('fog','fog');
+  if (code>=51 && code<=55) return is('drizzle','drizzle');
+  if (code===56 || code===57) return is('freezingDrizzle','sleet');
+  if (code===61) return is('lightRain','rain');
+  if (code===63) return is('rain','rain');
+  if (code===65) return is('heavyRain','rain');
+  if (code===66 || code===67) return is('freezingRain','sleet');
+  if (code===71) return is('lightSnow','snow');
+  if (code===73 || code===77) return is('snow','snow');
+  if (code===75) return is('heavySnow','snow');
+  if (code===80) return is('showers','drizzle');
+  if (code===81 || code===82) return is('heavyShowers','rain');
+  if (code===85 || code===86) return is('snowShowers','snow');
+  if (code===95) return is('storms','storm');
+  if (code===96 || code===99) return is('hail','storm');
+  return is('cloudy','cloud');
 }
 
 export function localClock(date,timezone) {
@@ -91,18 +116,12 @@ export function localClock(date,timezone) {
   const value=key=>parts.find(part=>part.type===key).value;
   return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`;
 }
-// 12-hour clock in every unit, like morning and news; the layouts can share one TV.
-export const hourLabel=time=>{
-  const hour=Number(time.slice(11,13));
-  return `${hour%12 || 12} ${hour<12 ? 'AM' : 'PM'}`;
-};
-export const clockLabel=time=>{
+export const hourLabel=(time,language)=>texts(language).hour(Number(time.slice(11,13)));
+export const clockLabel=(time,language)=>{
   if (typeof time!=='string' || time.length<16) return '';
-  const hour=Number(time.slice(11,13));
-  return `${hour%12 || 12}:${time.slice(14,16)} ${hour<12 ? 'AM' : 'PM'}`;
+  return texts(language).clock(Number(time.slice(11,13)),time.slice(14,16));
 };
 const round=value=>typeof value==='number' ? Math.round(value) : null;
-const weekday=(day,style)=>new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{weekday:style,timeZone:'UTC'});
 
 // Points on the hourly strip, two hours apart. Eight points cover the rest of a
 // morning; later in the day the strip runs on into tomorrow.
@@ -110,7 +129,9 @@ export const stripPoints=8,stripStep=2;
 
 // The view of a saved forecast for one render: now, today, the strip and the week.
 // fetchedAt decides whether "current" is still current; otherwise use this hour's forecast.
-export function weatherView(raw,{now,timezone,units='fahrenheit',fetchedAt=now.valueOf()}) {
+export function weatherView(raw,{now,timezone,units='fahrenheit',language,fetchedAt=now.valueOf()}) {
+  const text=texts(language);
+  const weekday=day=>text.weekday(new Date(day+'T12:00:00Z'));
   const clock=localClock(now,timezone),day=clock.slice(0,10);
   const daily=raw?.daily || {},hourly=raw?.hourly || {};
   const today=(daily.time || []).indexOf(day);
@@ -127,25 +148,25 @@ export function weatherView(raw,{now,timezone,units='fahrenheit',fetchedAt=now.v
   }
   const sunrise=daily.sunrise?.[today] ?? null,sunset=daily.sunset?.[today] ?? null;
   if (isDay==null && sunrise && sunset) isDay=clock>=sunrise && clock<sunset ? 1 : 0;
-  const sky=conditions(code ?? daily.weather_code?.[today] ?? null,{day:isDay!==0});
+  const sky=conditions(code ?? daily.weather_code?.[today] ?? null,{day:isDay!==0,language});
 
   const strip=[];
   const first=hours.findIndex(time=>time && time>clock);
   for (let index=first;first>=0 && index<hours.length && strip.length<stripPoints;index+=stripStep) {
     const temp=round(hourly.temperature_2m?.[index]);
     if (temp==null || !hours[index]) continue;
-    const {label,icon}=conditions(hourly.weather_code?.[index] ?? null,{day:hourly.is_day?.[index]!==0});
+    const {label,icon}=conditions(hourly.weather_code?.[index] ?? null,{day:hourly.is_day?.[index]!==0,language});
     const later=hours[index].slice(0,10)!==day;
-    strip.push({time:hourLabel(hours[index]),temperature:temp,label,icon,rain:round(hourly.precipitation_probability?.[index]),
-      day:later && (!strip.length || !strip.at(-1).later) ? weekday(hours[index].slice(0,10),'short') : '',later});
+    strip.push({time:hourLabel(hours[index],language),temperature:temp,label,icon,rain:round(hourly.precipitation_probability?.[index]),
+      day:later && (!strip.length || !strip.at(-1).later) ? weekday(hours[index].slice(0,10)) : '',later});
   }
 
   const week=[];
   for (let index=today;index<(daily.time || []).length && week.length<7;index++) {
     const high=round(daily.temperature_2m_max?.[index]),low=round(daily.temperature_2m_min?.[index]);
     if (high==null || low==null || !daily.time[index]) continue;
-    const {label,icon}=conditions(daily.weather_code?.[index] ?? null);
-    week.push({date:daily.time[index],name:index===today ? 'Today' : weekday(daily.time[index],'short'),label,icon,high,low,rain:round(daily.precipitation_probability_max?.[index])});
+    const {label,icon}=conditions(daily.weather_code?.[index] ?? null,{language});
+    week.push({date:daily.time[index],today:index===today,name:index===today ? text.today : weekday(daily.time[index]),label,icon,high,low,rain:round(daily.precipitation_probability_max?.[index])});
   }
 
   return {
@@ -154,8 +175,8 @@ export function weatherView(raw,{now,timezone,units='fahrenheit',fetchedAt=now.v
     high:round(daily.temperature_2m_max?.[today]),low:round(daily.temperature_2m_min?.[today]),
     rain:round(daily.precipitation_probability_max?.[today]),
     // Open-Meteo gives one chance for any precipitation; name the likely kind.
-    rainLabel:conditions(daily.weather_code?.[today] ?? null).icon==='snow' ? 'Snow' : 'Rain',
-    sunrise:clockLabel(sunrise),sunset:clockLabel(sunset),
+    rainLabel:conditions(daily.weather_code?.[today] ?? null).icon==='snow' ? text.snowFact : text.rainFact,
+    sunrise:clockLabel(sunrise,language),sunset:clockLabel(sunset,language),
     hours:strip,week,
   };
 }

@@ -2,6 +2,7 @@ import { ProviderError } from './fetch.mjs';
 import {calendarCache,cacheKey} from './calendar-cache.mjs';
 import {calendarParser,parsed} from './calendar-parser.mjs';
 import { weather } from './weather.mjs';
+import {languageOf,texts,weekdayName} from './i18n.mjs';
 import { localDate,displayDays,syncDay } from './dates.mjs';
 import {settings,calendarFeeds,calendarSchedule,calendarTimezone,hostTimezone} from './settings.mjs';
 export {settings,displayDays};
@@ -47,6 +48,8 @@ export async function dashboard(snapshot,config,{mode='current',deferWhenSyncing
   const now=new Date(snapshot.now), timezone=calendarTimezone(config,snapshot.timezone);
   void hostTimezone.set(snapshot.timezone);
   result.timezone=timezone;
+  result.language=languageOf(config.language);
+  const t=texts(result.language);
   const day=localDate(now,timezone);
   const clock=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
   // The TV's Schedule decides when this layout shows, so every render shows the planner.
@@ -61,19 +64,21 @@ export async function dashboard(snapshot,config,{mode='current',deferWhenSyncing
   let calendarUnavailable=false;
   const deadline=Date.now()+17000;
   const schedule=calendarSchedule(config);
-  const forecast=weather(config,day,clock,timezone).catch(()=>{errors.push('Weather provider is unavailable');return null;});
+  const forecast=weather(config,day,clock,timezone).catch(()=>{errors.push(t.weatherError);return null;});
   const load=async(index)=>{
     const feed=feeds[index];
     const name=typeof feed.title==='string' ? feed.title.replace(/\s+/g,' ').trim().slice(0,100) : '';
     const color=/^#[0-9a-fA-F]{6}$/.test(feed.color) ? feed.color : '#af2842';
     try {
       const found=await calendar(feed.url,days,timezone,name,color,now.toISOString(),{deadline,...schedule});
-      calendars[index]={name:found.name,color,status:found.sync_status,updated_at:found.updated_at,issue:found.warning?.code,http_status:found.warning?.status,skipped_events:found.skipped || 0};
-      for(const value of days) events[value].push(...(found.events[value] || []));
+      // The parser names an untitled feed 'Calendar'; show that fallback in the screen's language.
+      const rename=!name && found.name==='Calendar' ? t.calendar : null;
+      calendars[index]={name:rename || found.name,color,status:found.sync_status,updated_at:found.updated_at,issue:found.warning?.code,http_status:found.warning?.status,skipped_events:found.skipped || 0};
+      for(const value of days) events[value].push(...(found.events[value] || []).map(event=>rename ? {...event,calendar:rename} : event));
     } catch(error) {
       calendarUnavailable ||= error.code!=='syncing';
-      calendars[index]={name:name || `Calendar ${index+1}`,color,status:error.code==='syncing'?'syncing':'unavailable',issue:error instanceof ProviderError ? error.code : 'unavailable',http_status:error.status,phase:error.phase,transport:error.transport,received_bytes:error.received_bytes,limit_bytes:error.limit_bytes};
-      if(error.code!=='syncing') errors.push(name ? name+' calendar is unavailable' : `Calendar ${index+1} is unavailable`);
+      calendars[index]={name:name || t.numberedCalendar(index+1),color,status:error.code==='syncing'?'syncing':'unavailable',issue:error instanceof ProviderError ? error.code : 'unavailable',http_status:error.status,phase:error.phase,transport:error.transport,received_bytes:error.received_bytes,limit_bytes:error.limit_bytes};
+      if(error.code!=='syncing') errors.push(name ? t.calendarError(name) : t.numberedCalendarError(index+1));
     }
   };
   let next=0;
@@ -85,6 +90,6 @@ export async function dashboard(snapshot,config,{mode='current',deferWhenSyncing
   }
   const weatherResult=await forecast;
   for (const values of Object.values(events)) values.sort((left,right)=>Number(Boolean(right.all_day))-Number(Boolean(left.all_day)) || (Date.parse(left.starts_at)-Date.parse(right.starts_at)) || left.sort.localeCompare(right.sort));
-  result.planner.plan={date:day,calendar_days:days.map(value=>({date:value,label:new Date(value+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'}),events:events[value]})),today:events[day] || [],tomorrow:[],todos:[],weather:weatherResult,errors,calendar_connected:feeds.length>0,calendar_unavailable:calendarUnavailable,calendar_syncing:syncing,calendars};
+  result.planner.plan={date:day,calendar_days:days.map(value=>({date:value,label:weekdayName(value+'T12:00:00Z',result.language),events:events[value]})),today:events[day] || [],tomorrow:[],todos:[],weather:weatherResult,errors,calendar_connected:feeds.length>0,calendar_unavailable:calendarUnavailable,calendar_syncing:syncing,calendars};
   return result;
 }

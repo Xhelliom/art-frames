@@ -8,6 +8,16 @@
   "memory_mb": 512,
   "settings": [
     {
+      "key": "language",
+      "label": "Language",
+      "type": "choice",
+      "default": "Français",
+      "choices": [
+        "Français",
+        "English"
+      ]
+    },
+    {
       "key": "city",
       "label": "Weather location",
       "type": "text",
@@ -17,7 +27,7 @@
       "key": "units",
       "label": "Temperature units",
       "type": "choice",
-      "default": "fahrenheit",
+      "default": "celsius",
       "choices": [
         "fahrenheit",
         "celsius"

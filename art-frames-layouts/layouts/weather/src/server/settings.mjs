@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import {createStateFile} from './state-file.mjs';
+import {languageOr} from './i18n.mjs';
 
 // config.json exists only after the user saves settings once. A missing file
 // means every manifest default applies.
@@ -17,7 +18,8 @@ export async function readConfig() {
 export function weatherSettings(config={}) {
   return {
     city:typeof config.city==='string' ? config.city.replace(/\s+/g,' ').trim().slice(0,100) : '',
-    units:config.units==='celsius' ? 'celsius' : 'fahrenheit',
+    units:config.units==='fahrenheit' ? 'fahrenheit' : 'celsius',
+    language:languageOr(config.language),
   };
 }
 
@@ -30,7 +32,7 @@ const validZone=zone=>{
   if(typeof zone!=='string' || !zone.trim() || zone.length>64) return false;
   try {new Intl.DateTimeFormat('en-US',{timeZone:zone.trim()}).format();return true;} catch {return false;}
 };
-export const timezoneOr=(zone,fallback='America/New_York')=>validZone(zone) ? zone.trim() : fallback;
+export const timezoneOr=(zone,fallback='Europe/Paris')=>validZone(zone) ? zone.trim() : fallback;
 // The background refresh runs without a render, so remember the host's last timezone.
 export function createHostTimezone(file) {
   let zone=null,loaded=null;
