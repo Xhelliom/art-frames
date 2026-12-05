@@ -11,6 +11,7 @@ import re
 import secrets
 import socket
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
@@ -66,7 +67,6 @@ from .config import (
     DAY_FULL_LABELS,
     DAY_KEYS,
     DAY_LABELS,
-    DAY_NAMES,
     DEFAULT_SWAP_SECONDS,
     MAX_BLOCKS,
     CardError,
@@ -89,7 +89,7 @@ from .env import env
 from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
 from .jobs import Job, Jobs, QueueFull
-from .layouts import REFRESH_CHOICES, apply_presets, display_values, preset_choice
+from .layouts import REFRESH_CHOICES, apply_presets, choice_words, display_values, layout_text, preset_choice
 from .library import Library
 from .network import FetchError
 from .reach import Reach, host_allowed
@@ -315,12 +315,13 @@ def wake_words(week, between=", "):
 
 def block_places(week, app_id):
     """Where a layout's blocks are, in plain words: "7:00 to 9:00 AM every day", "6:00 to 8:00 PM on Mon"."""
-    places = [f"{span_text(block.start, block.end)} every day" for block in week.default.blocks if block.app == app_id]
+    places = [_("%(times)s every day", times=span_text(block.start, block.end))
+              for block in week.default.blocks if block.app == app_id]
     for weekday, key in enumerate(DAY_KEYS):
         plan = week.days.get(key)
         if plan is not None:
-            places += [f"{span_text(block.start, block.end)} on {DAY_NAMES[weekday]}" for block in plan.blocks
-                       if block.app == app_id]
+            places += [_("%(times)s on %(day)s", times=span_text(block.start, block.end), day=DAY_LABELS[weekday])
+                       for block in plan.blocks if block.app == app_id]
     return places
 
 
@@ -698,9 +699,9 @@ def help_parts(text):
 
 
 REFRESH_PRESETS = (  # Household settings → Refresh: (value, label, minutes, line under it)
-    ("often", "Often", 5, "Every 5 min. For photos and clocks."),
-    ("normal", "Normal", 15, "Every 15 min. Good for most layouts."),
-    ("calm", "Calm", 60, "Every hour. For art and dashboards that change slowly."),
+    ("often", lazy_gettext("Often"), 5, lazy_gettext("Every 5 min. For photos and clocks.")),
+    ("normal", lazy_pgettext("refresh preset", "Normal"), 15, lazy_gettext("Every 15 min. Good for most layouts.")),
+    ("calm", lazy_gettext("Calm"), 60, lazy_gettext("Every hour. For art and dashboards that change slowly.")),
 )
 
 
@@ -713,7 +714,8 @@ def refresh_preset(minutes):
 
 
 def refresh_saved(minutes):
-    return f"Saved. Layouts refresh every {duration(minutes * 60)}, starting with the next update."
+    return _("Saved. Layouts refresh every %(duration)s, starting with the next update.",
+             duration=duration(minutes * 60))
 
 
 def changed_count(fields, values, configured=()):
@@ -729,10 +731,20 @@ def changed_count(fields, values, configured=()):
     return count
 
 
-def choice_label(value):
-    """A choice value as people read it: "cover" is "Cover", "top_stories" is "Top stories"."""
-    words = str(value).replace("_", " ")
-    return words[:1].upper() + words[1:]
+def choice_label(value, layout_id=None):
+    """A choice value as people read it: "cover" is "Cover", "top_stories" is "Top stories". With the
+    layout's ID, in the page's language."""
+    words = choice_words(value)
+    return layout_text(layout_id, words) if layout_id else words
+
+
+def shown_value(layout_id, setting, value):
+    """A saved value in a before-and-after list: a choice in the page's language, anything else as saved."""
+    if setting.type != "choice":
+        return str(value)
+    words = choice_words(value)
+    shown = layout_text(layout_id, words)
+    return str(value) if shown == words else shown
 
 
 SOURCE_LIMIT = 8_192  # .dayframe-source.json is a few hundred bytes
@@ -756,15 +768,16 @@ def app_source(chosen):
     text = lambda key: str(record.get(key) or "")[:200]  # noqa: E731
     kind, label, commit, ref = text("kind"), text("label"), text("commit")[:7], text("ref")
     if kind == "path":
-        line = f"Local folder {label}" if label else "A local folder"
+        line = _("Local folder %(name)s", name=label) if label else _("A local folder")
     else:
-        line = text("repository") or label or "A Git repository"
+        line = text("repository") or label or _("A Git repository")
         if ref:
             line += f" · {ref}"
     if commit:
-        line += f" at {commit}"
+        line = _("%(source)s at %(commit)s", source=line, commit=commit)
     try:
-        installed = datetime.fromisoformat(text("installed_at")).strftime("%b %-d, %Y") if text("installed_at") else ""
+        installed = format_date(datetime.fromisoformat(text("installed_at")), pgettext("date format", "MMM d, y"),
+                                locale=current_locale()) if text("installed_at") else ""
     except ValueError:
         installed = ""
     url = text("url")
@@ -790,7 +803,7 @@ def copy_matches(path, digest):
         return False
 
 
-OPTIONS_STALE = "This layout's options changed after the page opened. Here are its latest options."
+OPTIONS_STALE = lazy_gettext("This layout's options changed after the page opened. Here are its latest options.")
 
 
 def missing_secrets(chosen, root):
@@ -809,11 +822,13 @@ def setting_words(label):
     return label if len(first) > 1 and first.isupper() else label[:1].lower() + label[1:]
 
 
-def setup_text(name, missing):
+def setup_text(chosen, missing):
     """Why a layout needs setup, in one sentence: "Photos needs a shared album link before it can show anything." """
-    words = setting_words(missing[0].label)
-    article = "an" if words[:1].lower() in "aeiou" else "a"
-    return f"{name} needs {article} {words} before it can show anything."
+    label = missing[0].label
+    values = {"name": layout_text(chosen.id, chosen.name), "setting": setting_words(layout_text(chosen.id, label))}
+    if setting_words(label)[:1].lower() in "aeiou":  # the article follows the English word
+        return _("%(name)s needs an %(setting)s before it can show anything.", **values)
+    return _("%(name)s needs a %(setting)s before it can show anything.", **values)
 
 
 def test_text(record, now):
@@ -1023,7 +1038,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         duration=duration, choices=choices, day_names=day_names, rule_label=rule_label, clock=clock,
         help_parts=help_parts, choice_label=choice_label, setting_words=setting_words, changed_count=changed_count,
         SWITCH_CHOICES=SWITCH_CHOICES, REFRESH_CHOICES=REFRESH_CHOICES, REFRESH_OPTIONS=REFRESH_OPTIONS, refresh_preset=refresh_preset, DAYS=DAY_LABELS,
-        scale_label=scale_label,
+        scale_label=scale_label, layout_text=layout_text,
         DEFAULT_SWAP_SECONDS=DEFAULT_SWAP_SECONDS,
     )
     # Resolve a stable target from each URL, never from another tab's session state.
@@ -1491,8 +1506,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # The badges of the layout this TV shows now; layouts that take turns show each badge once.
         for shown in screen.controller.plan(cfg, now, available).apps:
             values = site.display_settings(cfg, screen.library, shown) or {}
-            badges += [item.badge for item in shown.manifest.display_settings
-                       if item.badge and values.get(item.key) != item.default and item.badge not in badges]
+            changed = (layout_text(shown.id, item.badge) for item in shown.manifest.display_settings
+                       if item.badge and values.get(item.key) != item.default)
+            badges += [badge for badge in changed if badge not in badges]
         summary = now_summary(screen, available)
         return {
             "id": screen_id, "name": cfg.tv_name, "status": state("tv_status", {}),
@@ -2419,7 +2435,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def run():
             image = request.files.get("image")
             if not image:
-                raise ValueError("Choose an image")
+                raise ValueError(_("Choose an image"))
             library.add(
                 image.read(), title=request.form.get("title", ""), artist=request.form.get("artist", "")
             )
@@ -2453,10 +2469,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 save()
             except (ValueError, OSError) as error:
                 app.logger.info("Artwork framing was rejected: %s", failure(error))
-                return {"status": "failed", "message": "Your changes could not be saved. Try again."}, 400
+                return {"status": "failed", "message": _("Your changes could not be saved. Try again.")}, 400
             except Exception as error:
                 app.logger.warning("Artwork framing could not be saved: %s", failure(error))
-                return {"status": "failed", "message": "Your changes could not be saved. Try again."}, 500
+                return {"status": "failed", "message": _("Your changes could not be saved. Try again.")}, 500
             return {"status": "saved"}
         return operation(save)
 
@@ -2531,8 +2547,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return redirect(url_for("app_page", app_id=chosen.id), 301 if request.args.get("app") else 302)
 
     # Shown under the settings card when its form was drawn for an older version of the layout.
-    APP_STALE = ("This layout changed after the page opened. Here are its latest settings. "
-                 "Make your change again if you still need it.")
+    APP_STALE = lazy_gettext("This layout changed after the page opened. Here are its latest settings. "
+                             "Make your change again if you still need it.")
 
     def app_usage(chosen, available=None):
         """Every TV, whether its schedule shows the layout and where (its blocks' words),
@@ -2564,17 +2580,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         used = [row for row in usage if row["used"]]
         state = {"missing_keys": [item.key for item in missing], "text": "", "failing": failing}
         if missing:
-            return {**state, "tone": "setup", "word": "Needs setup", "text": setup_text(chosen.name, missing)}
+            return {**state, "tone": "setup", "word": _("Needs setup"), "text": setup_text(chosen, missing)}
         if failing:
             names = names_text(row["name"] for row in failing)
             error = (failing[0]["failed"].last_error or "").rstrip(".")
-            return {**state, "tone": "failing", "word": "Not refreshing",
-                    "text": f"{chosen.name} could not refresh on {names}." + (f" {error}." if error else "")}
+            text = _("%(name)s could not refresh on %(tvs)s.", name=layout_text(chosen.id, chosen.name), tvs=names)
+            return {**state, "tone": "failing", "word": _("Not refreshing"),
+                    "text": text + (f" {error}." if error else "")}
         if not used:
-            return {**state, "tone": "unused", "word": "Not on a TV", "text": "Use it on a TV from its page."}
+            return {**state, "tone": "unused", "word": _("Not on a TV"), "text": _("Use it on a TV from its page.")}
         if not any(row["refreshed"] for row in used):
-            return {**state, "tone": "waiting", "word": "Not refreshed yet"}
-        return {**state, "tone": "ok", "word": "Working"}
+            return {**state, "tone": "waiting", "word": _("Not refreshed yet")}
+        return {**state, "tone": "ok", "word": pgettext("layout state", "Working")}
 
     @app.route("/apps", methods=["GET", "POST"], defaults={"rest": ""})
     @app.route("/apps/<path:rest>", methods=["GET", "POST"])
@@ -2626,7 +2643,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             presets.append({"preset": preset, "choice": choice, "refresh": refresh,
                             "needs": needs if needs and refresh > needs else None})
         return render_template(
-            "site-settings.html", presets=presets,
+            "site-settings.html", presets=presets, tr=partial(layout_text, manifest.id),
             manifest=manifest, manifest_token=store.fingerprint(manifest),
             values=public, configured=configured, app_id=chosen.id, errors=errors,
             usage=usage, state=app_state(chosen, usage), source=app_source(chosen),
@@ -2655,34 +2672,36 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def save_app(app_id):
         if not configs.load().site.path and apps.find(app_id) is None:
             # An open page of a layout that was removed since: say so instead of a bare 404.
-            flash("This layout is no longer installed.", "error")
+            flash(_("This layout is no longer installed."), "error")
             return redirect(url_for("apps_index"))
         chosen = settings_app(app_id)
         store = chosen.store(root)
         manifest = store.manifest()
         if manifest is None or request.form.get("manifest") != store.fingerprint(manifest):
-            flash(APP_STALE, "card-settings:error")
+            flash(str(APP_STALE), "card-settings:error")
             return redirect(url_for("app_page", app_id=chosen.id, _anchor="settings"))
         form = apply_presets(manifest, request.form)
 
         def change(form):
             if any(key.startswith("clear_") and form.get(key[6:]) for key in form):
-                raise CardError("Choose Replace or Remove, not both.")
+                raise CardError(_("Choose Replace or Remove, not both."))
             try:
                 store.update(form)
             except ValueError as error:
                 if str(error).startswith("Site changed"):
-                    raise CardError(APP_STALE) from error
+                    raise CardError(str(APP_STALE)) from error
                 if "size limit" in str(error):
-                    raise CardError("These settings are too long to save. Shorten a list or a text field.") from error
+                    raise CardError(_("These settings are too long to save. Shorten a list or a text field.")) from error
                 if "settings item" in str(error):
-                    raise CardError("A list on this page changed. Reload the page, then make your change again.") from error
+                    raise CardError(
+                        _("A list on this page changed. Reload the page, then make your change again.")) from error
                 raise
         def message():
             if not any(row["used"] for row in app_usage(chosen, apps.installed())):
-                return "Saved."
+                return _("Saved.")
             minutes = displays.configs.load().site.refresh_minutes
-            return f"Saved. TVs that show {chosen.name} change at their next update, within {duration(minutes * 60)}."
+            return _("Saved. TVs that show %(name)s change at their next update, within %(duration)s.",
+                     name=layout_text(chosen.id, chosen.name), duration=duration(minutes * 60))
         return save_card(change, lambda edit, code: app_page_view(chosen, edit, code), "settings",
                          posted_settings(manifest, form), form, endpoint="app_page", url_values={"app_id": chosen.id},
                          message=message)
@@ -2718,7 +2737,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # The form names its layout by manifest ID; the first layout's form always did.
         chosen = apps.find(request.form.get("manifest", ""), available)
         if chosen is None:
-            flash("The installed layout changed. Reload the page.", "error")
+            flash(_("The installed layout changed. Reload the page."), "error")
             return redirect(url_for("tv_overview"))
         known = {item["id"] for item in displays.items()}
         posted = request.form.getlist("tvs")
@@ -2727,7 +2746,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if form.get("options") != options_fingerprint(chosen.manifest):
                 raise StaleForm("on-each-tv", OPTIONS_STALE)
             if any(tv not in known for tv in posted):
-                raise CardError("A TV on this page was removed. Reload the page, then make your change again.")
+                raise CardError(_("A TV on this page was removed. Reload the page, then make your change again."))
             scopes = {item.scope for item in available}
             for tv in dict.fromkeys(posted):
                 values = {item.key: f"tv.{tv}.{item.key}" in form for item in chosen.manifest.display_settings}
@@ -3270,7 +3289,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     def app_name(app_id, available):
         found = apps.find(app_id, available)
-        return found.name if found else app_id
+        return layout_text(found.id, found.name) if found else app_id
 
     def switch_word(value):
         return on_off("on" if value else "off")
@@ -3299,18 +3318,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         for app_id, values in options.items():
             chosen = apps.find(app_id, available)
             current = display_values(chosen.manifest, cfg.app_settings.get(chosen.scope, {}))
-            labels = {item.key: item.label for item in chosen.manifest.display_settings}
+            labels = {item.key: layout_text(app_id, item.label) for item in chosen.manifest.display_settings}
             for key, value in values.items():
-                line(_("%(name)s on this TV: %(setting)s", name=chosen.name, setting=labels[key]),
+                line(_("%(name)s on this TV: %(setting)s", name=app_name(app_id, available), setting=labels[key]),
                      switch_word(current[key]), switch_word(value))
         for app_id, values in settings.items():
             chosen = apps.find(app_id, available)
             store = chosen.store(root)
             public, _private = store.public_values(store.manifest())
-            labels = {item.key: item.label for item in chosen.manifest.settings}
+            known = {item.key: item for item in chosen.manifest.settings}
             for key, value in values.items():
-                line(_("%(name)s on every TV: %(setting)s", name=chosen.name, setting=labels[key]),
-                     str(public.get(key, "")), str(value))
+                setting = layout_text(app_id, known[key].label)
+                line(_("%(name)s on every TV: %(setting)s", name=app_name(app_id, available), setting=setting),
+                     shown_value(app_id, known[key], public.get(key, "")), shown_value(app_id, known[key], value))
         if plan.art:
             line(_("Daily artwork on every TV"), switch_word(shared.art.enabled), switch_word(True))
         if plan.refresh and shared.site.refresh_minutes > plan.refresh:
@@ -3320,7 +3340,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             store = photos.store(root)
             manifest = store.manifest()
             if any(item.key == "album_url" for item in manifest.settings) and "album_url" not in store.public_values(manifest)[1]:
-                album = next(item for item in manifest.settings if item.key == "album_url")
+                found = next(item for item in manifest.settings if item.key == "album_url")
+                album = {"label": layout_text(photos.id, found.label)}
         return {"lines": lines, "notes": notes, "after": after, "options": options, "settings": settings,
                 "album": album, "wake_note": wake_note}
 
@@ -3468,7 +3489,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             labels = {item.key: item.label for item in chosen.manifest.settings}
             restore = {key: change["before"] for key, change in values.items()
                        if change["after"] is not None and current.get(key) == change["after"]}
-            kept += [f"{chosen.name} {labels.get(key, key)}" for key, change in values.items()
+            kept += [f"{app_name(app_id, available)} {layout_text(app_id, labels.get(key, key))}"
+                     for key, change in values.items()
                      if key not in restore and current.get(key) != change["before"]]
             if restore:
                 store.set_values(restore)
@@ -3530,7 +3552,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def household():
         return household_page()
 
-    def save_household(card, values, change, message="Saved."):
+    def save_household(card, values, change, message=None):
         """Save one Household settings card into the shared settings."""
         return save_card(displays.configs.mutate, household_page, card, values, change, endpoint="household",
                          message=message)
@@ -3540,7 +3562,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         values = {"timezone": request.form.get("timezone", "").strip()}
         # "pst" -> America/Los_Angeles; "EST" stays
         return save_household("timezone", values, lambda raw: raw.update(timezone=timezones.normalize(values["timezone"])),
-                              message=lambda: f"Saved. Schedules use {displays.configs.load().timezone} now.")
+                              message=lambda: _("Saved. Schedules use %(zone)s now.",
+                                                zone=displays.configs.load().timezone))
 
     @app.post("/household/language")
     def save_language():
@@ -3595,7 +3618,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             except (ValueError, RecursionError):  # RecursionError: data nested too deep
                 data = None
             if not isinstance(data, dict):
-                raise CardError('Page data must be a JSON object, such as {"city": "Lisbon"}.')
+                raise CardError(_('Page data must be a JSON object, such as {"city": "Lisbon"}.'))
             if not locked:  # an installed layout sets its own folder and entry page
                 raw["site"].update(path=values["path"], entry=values["entry"] or "index.html")
             raw["site"].update(ready_selector=values["ready_selector"], data=data)
@@ -3606,7 +3629,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """A TV with its own website settings uses the household's again. Making new per-TV settings is gone."""
         target = request.form.get("display", "")
         if target not in {item.id for item in displays.configs.load().displays}:
-            flash("This TV no longer exists.", "card-website:error")
+            flash(_("This TV no longer exists."), "card-website:error")
             return redirect(url_for("household", _anchor="website"))
 
         def change(raw):

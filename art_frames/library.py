@@ -12,6 +12,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+from flask_babel import gettext as _
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
 from .config import private_write
@@ -111,7 +112,7 @@ class Library:
         with self.connection() as db:
             row = db.execute("SELECT * FROM artwork WHERE id=?", (art_id,)).fetchone()
             if row is None:
-                raise ValueError("Artwork was not found")
+                raise ValueError(_("Artwork was not found"))
             return dict(row)
 
     def path_for(self, art_id: str, variant="display") -> Path:
@@ -134,7 +135,7 @@ class Library:
         rights="User supplied",
     ) -> str:
         if not title.strip() or len(title) > 300 or len(artist) > 300:
-            raise ValueError("Give the artwork a title up to 300 characters")
+            raise ValueError(_("Give the artwork a title up to 300 characters"))
         source_id = source_id or str(uuid.uuid4())
         with self.connection() as db:
             existing = db.execute(
@@ -144,9 +145,9 @@ class Library:
                 return existing[0]
         with Image.open(io.BytesIO(data)) as raw:
             if raw.format not in {"JPEG", "PNG", "WEBP"}:
-                raise ValueError("Upload a JPEG, PNG, or WebP image")
+                raise ValueError(_("Upload a JPEG, PNG, or WebP image"))
             if raw.width * raw.height > Image.MAX_IMAGE_PIXELS:
-                raise ValueError("Image exceeds the 40 megapixel limit")
+                raise ValueError(_("Image exceeds the 40 megapixel limit"))
             image = ImageOps.exif_transpose(raw).convert("RGB")
             image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
         art_id = str(uuid.uuid4())
@@ -218,9 +219,9 @@ class Library:
         mat_width = current["mat_width"] if mat_width is None else mat_width
         mat_color = current["mat_color"] if mat_color is None else mat_color
         if fit not in {"contain", "crop"} or not 0 <= x <= 1 or not 0 <= y <= 1 or not 1 <= zoom <= 1.5:
-            raise ValueError("Invalid fitting options")
+            raise ValueError(_("Invalid fitting options"))
         if not 0 <= mat_width <= 0.1 or not isinstance(mat_color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", mat_color):
-            raise ValueError("Choose a mat from 0–10% and a six-digit hex color")
+            raise ValueError(_("Choose a mat from 0–10% and a six-digit hex color"))
         mat_color = mat_color.lower()
         with Image.open(self.path_for(art_id, "original")) as image:
             self._render(art_id, image, fit, x, y, zoom, mat_width, mat_color)
@@ -249,7 +250,7 @@ class Library:
                 return art, self._plain(art), None
             if border:
                 with Image.open(self.path_for(art_id, "original")) as original:
-                    _, (width, height) = _art_geometry(original.size, art["fit"], art["zoom"], border)
+                    _scale, (width, height) = _art_geometry(original.size, art["fit"], art["zoom"], border)
                 viewport = {"x": (SIZE[0]-width)//2, "y": (SIZE[1]-height)//2, "width": width, "height": height}
             return art, self._display(art), viewport
 
