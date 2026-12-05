@@ -1507,9 +1507,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         until = rotation.hold_until_next_change(plan, now)
         nearest = plan.next_change is not None and until == plan.next_change
         hours = int(rotation.MAX_HOLD.total_seconds() // 3600)
-        following = (_("At the next change (%(time)s)", time=when(until, now)) if nearest else
-                     ngettext("In %(num)s hour (%(time)s)", "In %(num)s hours (%(time)s)", hours,
-                              time=when(until, now)))
+        if nearest:
+            names = names_text(source_name(item) for item in plan.next_apps) or _("The schedule")
+            following = _("Until the next slot (%(name)s %(time)s)", name=names, time=at(until, now))
+        else:
+            following = ngettext("%(num)s hour, then back to the schedule (until %(time)s)",
+                                 "%(num)s hours, then back to the schedule (until %(time)s)", hours,
+                                 time=when(until, now))
         return {"tv": screen.id, "apps": available, "artworks": library.all(),
                 # Layouts with an empty private setting cannot show anything yet: the menu links to their settings.
                 "setup": setup_keys(available),

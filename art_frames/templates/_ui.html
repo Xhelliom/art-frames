@@ -139,10 +139,11 @@
   <summary class="button {{ variant }}">{{ icon('play') }}{{ label }}{{ icon('down') }}</summary>
   <form class="dropdown-content show-now-menu" method="post" action="{{ url_for('show_app', tv=menu.tv) }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-    <fieldset class="show-now-hold"><legend class="dropdown-label">{{ _('The schedule resumes:') }}</legend>
+    <fieldset class="show-now-hold"><legend class="dropdown-label">{{ _('For how long?') }}</legend>
+      <p class="show-now-help">{{ _('Show a layout right away, then the schedule takes over again.') }}</p>
       <label class="check"><input type="radio" name="hold" value="next-change" checked>{{ menu.next }}</label>
-      <label class="check"><input type="radio" name="hold" value="hour">{{ _('In 1 hour') }}</label>
-      <label class="check"><input type="radio" name="hold" value="resumed">{{ _('When I decide') }}</label>
+      <label class="check"><input type="radio" name="hold" value="hour">{{ _('For 1 hour') }}</label>
+      <label class="check"><input type="radio" name="hold" value="resumed">{{ _('Until I resume') }}</label>
     </fieldset>
     <hr class="dropdown-separator">
     <p class="dropdown-label">{{ _('Pick a layout') }}</p>
