@@ -1,11 +1,16 @@
-"""Art Institute of Chicago. Its records answer; its image server refuses automated clients."""
+"""Art Institute of Chicago. https://api.artic.edu/docs/#images
+
+Its image server refuses clients that do not name themselves (see network.HOST_HEADERS), and a browser cannot
+send that header: this server fetches the thumbnails too. It only serves some widths, up to 1686 px, and for
+some images it redirects a larger request to 843 px: the stated size can then be above the imported one.
+"""
 
 from __future__ import annotations
 
 import json
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
-from ..network import get_json
+from ..network import FetchError, fetch, get_json
 from .base import LIMIT, Criteria, photo_era, pixels, positive_id, resolve
 
 NAME = "Art Institute of Chicago"
@@ -13,21 +18,66 @@ COLLECTION_URL = "https://www.artic.edu/collection"
 API = "https://api.artic.edu/api/v1"
 HOSTS = {"api.artic.edu", "www.artic.edu"}
 FILTERS = frozenset({"artist", "period", "work_type"})
-# Measured on 2026-12-05. Searches and imports are still tried, so they work again if the block is lifted.
-OFFERS_4K = True
-UNAVAILABLE = "The image server refuses automated downloads (Cloudflare, HTTP 403)"
+OFFERS_4K = False  # no allowed width reaches 4K
+UNAVAILABLE = None
+PROXY_THUMBS = True  # the pages show thumbnail(), not the "thumb" address
+WIDTHS = (112, 200, 400, 600, 800, 843, 1200, 1686)  # those allowed for public-domain images
+THUMB_WIDTH = 843  # the width the museum recommends, and the one it most likely has cached
+KEPT_THUMBS = 500
+_thumbs: dict[str, str] = {}  # thumbnail addresses of the records read lately, to spare the API a call
 TYPE_IDS = {"painting": 1, "photograph": 2}  # artwork_type_id
+
+
+def _iiif_url(raw):
+    """The base of the image addresses, as the API gives it, on an approved host. Without it, no image."""
+    url = str((raw.get("config") or {}).get("iiif_url") or "").rstrip("/")
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.hostname not in HOSTS:
+        raise ValueError("The museum gave no usable image server address")
+    return url
+
+
+def _width(original, most):
+    """The largest allowed width up to ``most`` that does not enlarge the original: the server refuses that."""
+    try:
+        original = int(original or 0)
+    except (TypeError, ValueError):
+        original = 0
+    if original <= 0:
+        return THUMB_WIDTH
+    fitting = [width for width in WIDTHS if width <= min(original, most)]
+    if not fitting:
+        raise ValueError("This artwork's image is too small")
+    return fitting[-1]
+
+
+def thumbnail(object_id) -> bytes:
+    """The JPEG thumbnail of a work. Raises when there is none to show."""
+    key = str(positive_id(object_id))
+    url = _thumbs.get(key) or artwork(key)["thumb"]
+    data = fetch(url, hosts=HOSTS, limit=5_000_000)
+    if not data.startswith(b"\xff\xd8"):
+        raise FetchError("Source sent no image")
+    return data
 
 
 def artwork(object_id):
     object_id = positive_id(object_id)
-    data = get_json(f"{API}/artworks/{object_id}", hosts=HOSTS)["data"]
+    raw = get_json(f"{API}/artworks/{object_id}", hosts=HOSTS)
+    data = raw["data"]
     if not data.get("is_public_domain") or not data.get("image_id"):
         raise ValueError("This artwork has no public-domain image available")
-    # The documented IIIF image URL is constructed locally, not accepted from a browser.
-    base = f"https://www.artic.edu/iiif/2/{data['image_id']}/full/"
     thumbnail = data.get("thumbnail") or {}  # its width and height are those of the original image
     subjects = [*(data.get("subject_titles") or []), *(data.get("term_titles") or [])]
+    original, height = thumbnail.get("width"), thumbnail.get("height")
+    image, thumb = _width(original, WIDTHS[-1]), _width(original, THUMB_WIDTH)
+    base = f"{_iiif_url(raw)}/{data['image_id']}/full/"
+    if len(_thumbs) >= KEPT_THUMBS:
+        _thumbs.clear()
+    _thumbs[str(object_id)] = f"{base}{thumb},/0/default.jpg"
+    size = pixels(original, height)
+    if size["width"]:
+        size = pixels(image, round(image * size["height"] / size["width"]))
     work_type = next((k for k, v in TYPE_IDS.items() if v == data.get("artwork_type_id")), None)
     return {
         "source": "artic",
@@ -38,12 +88,12 @@ def artwork(object_id):
         "work_type": work_type,
         "era": photo_era(work_type, data.get("date_start"), data.get("date_end")),
         "subjects": list(dict.fromkeys(subjects)),  # the two lists overlap
-        "image": base + "!3840,3840/0/default.jpg",
-        "thumb": base + "!640,640/0/default.jpg",
+        "image": f"{base}{image},/0/default.jpg",
+        "thumb": _thumbs[str(object_id)],
         "source_url": f"https://www.artic.edu/artworks/{object_id}",
         "license": "CC0",
         "rights": "Public domain · Art Institute of Chicago (CC0)",
-        **pixels(thumbnail.get("width"), thumbnail.get("height")),
+        **size,
     }
 
 
@@ -74,7 +124,7 @@ def _search_parameters(criteria, page):
 
 
 def search(criteria: Criteria, cursor: int | None = None):
-    if not criteria.query.strip():
+    if not criteria.query.strip() or criteria.uhd:
         return [], None
     page = cursor or 1
     raw = get_json(f"{API}/artworks/search?{urlencode(_search_parameters(criteria, page))}", hosts=HOSTS)

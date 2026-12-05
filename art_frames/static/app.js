@@ -1390,3 +1390,17 @@ document.querySelectorAll("[data-browser-zone]").forEach((button) => {
   button.textContent = `Use ${zone.split("/").pop().replace(/_/g, " ")} time`;
   button.hidden = false;
 });
+
+// Find art: a work whose thumbnail does not load is no result (discover.html [data-discovery-results]).
+document.querySelectorAll("[data-discovery-results]").forEach((grid) => {
+  const drop = (image) => {
+    image.closest("article")?.remove();
+    if (grid.querySelector("article")) return;
+    grid.hidden = true;
+    grid.parentElement.querySelector("[data-no-image]").hidden = false;
+  };
+  grid.querySelectorAll(".discovery-image img").forEach((image) => {
+    if (image.complete && !image.naturalWidth) drop(image); // it failed before this script ran
+    else image.addEventListener("error", () => drop(image));
+  });
+});

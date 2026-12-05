@@ -1401,6 +1401,8 @@ class Controller:
             self._prewake_used(device)
         if show is not None and result in {"published", "unconfirmed", "same-image"}:
             rotation.set_hold(show)
+            if show.art_id:
+                self.library.mark_shown(show.art_id)
         elif preview_revision is not None and app is not None and result in {"published", "same-image"}:
             if not schedule.rotate and schedule.app is not None and app.id == schedule.app.id:
                 rotation.resume()  # the schedule's own layout is on screen again: a hold of another layout ends

@@ -2,11 +2,12 @@
 
 import html
 import re
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 from test_app_schedule import three_apps  # noqa: F401  (a fixture)
+from test_i18n import ENGLISH, FRENCH
 from test_web import PASSWORD, auth, csrf
 
 from art_frames import apps
@@ -359,8 +360,10 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
         page = client.get(path, headers=auth()).text
         menu = page[page.index('class="dropdown show-now"'):]
         menu = menu[:menu.index("</details>")]
-        assert "The schedule resumes:" in menu and "In 1 hour" in menu and "When I decide" in menu
-        assert re.search(r"At the next change \(.+\)|In 4 hours \(.+\)", menu) and "Pick a layout" in menu
+        assert "For how long?" in menu and "For 1 hour" in menu and "Until I resume" in menu
+        assert "Show a layout right away, then the schedule takes over again." in menu
+        assert re.search(r"Until the next slot \(.+\)|4 hours, then back to the schedule \(.+\)", menu)
+        assert "Pick a layout" in menu
         assert 'name="app" value="news"' in menu and 'action="/screen/show-app?tv=main"' in menu
         assert "hold-banner" not in page
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos"))
@@ -375,6 +378,33 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos", datetime(2099, 1, 1, tzinfo=UTC)))
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(NEXT + r"[^<]+ on \w{3} at [^<]+ \(after the hold\)</a>", page)
+
+
+# The first choice of Show now, on a Monday: News starts at 7:00 on weekdays.
+@pytest.mark.parametrize(("clock_time", "french", "english"), [
+    # The next slot is within 4 hours: the choice names it.
+    (time(5, 0), "Jusqu’au prochain créneau (News à 07:00)", "Until the next slot (News at 7:00 AM)"),
+    # Exactly 4 hours away still counts.
+    (time(3, 0), "Jusqu’au prochain créneau (News à 07:00)", "Until the next slot (News at 7:00 AM)"),
+    # The next slot is further away: the choice says the 4 hours and when they end.
+    (time(12, 0), "4 heures, puis retour au planning (jusqu’à 16:00)",
+     "4 hours, then back to the schedule (until 4:00 PM)"),
+])
+def test_the_first_show_now_choice_says_when_the_schedule_resumes(site, monkeypatch, clock_time, french, english):
+    app, configs, client = site
+    paired(app)
+    moment = datetime.combine(date(2026, 12, 7), clock_time, ZoneInfo(configs.load().timezone))
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return moment.astimezone(tz) if tz else moment.replace(tzinfo=None)
+
+    monkeypatch.setattr("art_frames.web.datetime", Frozen)
+    for headers, words in ((FRENCH, french), (ENGLISH, english)):
+        page = html.unescape(client.get("/tv/main", headers={**auth(), **headers}).text)
+        choice = re.search(r'value="next-change" checked>([^<]*)</label>', page).group(1)
+        assert choice == words
 
 
 # The Now page's side panel: the label over the value.

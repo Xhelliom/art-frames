@@ -137,14 +137,15 @@ def test_the_artwork_page_says_works_are_included_and_shows_one_way_to_save(site
     assert "vaut pour ce téléviseur" in read(client, "/tv/main/picture", FRENCH)
 
 
-def test_show_now_asks_when_the_schedule_resumes_and_add_tv_says_what_is_shared(site):
+def test_show_now_asks_for_how_long_and_add_tv_says_what_is_shared(site):
     _, _, client = site
     page = read(client, "/tv/main", FRENCH)
     menu = re.search(r'<fieldset class="show-now-hold">.*?</fieldset>', page, re.S).group(0)
-    for words in ("Le planning reprend", "Dans 1 h", "Quand je le décide"):
+    for words in ("Pendant combien de temps ?", "Affiche une vue tout de suite, puis le planning reprend la main.",
+                  ">1 heure<", ">Jusqu’à ce que je reprenne<"):
         assert words in menu
     # The first choice depends on the time of day: the next change, or the longest hold.
-    assert re.search(r"Au prochain changement \(|Dans 4 h \(", menu)
+    assert re.search(r"Jusqu’au prochain créneau \(|4 heures, puis retour au planning \(", menu)
     assert ("Chaque téléviseur a son planning ; vues, œuvres et réglages du foyer sont communs."
             in read(client, "/tvs/new", FRENCH))
 
