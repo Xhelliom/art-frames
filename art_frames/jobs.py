@@ -80,13 +80,17 @@ class Job:
         return self.step_text
 
     def public(self):
-        """Only fixed labels, the TV's own name, times and result text; never addresses or tokens."""
+        """Only fixed labels, the TV's own name, times and result text; never addresses or tokens.
+
+        A label or a result can be a lazy text (flask_babel): str() puts it in the language of the page
+        that reads the record. Pages get these plain strings, which templates escape.
+        """
         stamp = lambda value: value.isoformat(timespec="seconds") if value else None  # noqa: E731
         return {
-            "id": self.id, "tv": self.tv, "tv_name": self.tv_name, "label": self.label, "source": self.source,
+            "id": self.id, "tv": self.tv, "tv_name": self.tv_name, "label": str(self.label), "source": self.source,
             "state": self.state, "step": self.step(), "queued_at": stamp(self.queued_at),
             "started_at": stamp(self.started_at), "finished_at": stamp(self.finished_at),
-            "duration": self.duration, "message": self.message, "category": self.category,
+            "duration": self.duration, "message": str(self.message), "category": self.category,
             "place": self.place, **{key: self.extra[key] for key in EXTRA if key in self.extra},
         }
 
