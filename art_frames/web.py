@@ -1262,8 +1262,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "same-origin",
                 "X-Frame-Options": "DENY",
-                # The tile image URL carries its SHA-256, so its content never changes.
-                "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else "no-store",
+                # The tile image URL carries its SHA-256, so its content never changes. The API sets
+                # g.cache_control for its own picture addresses (api_web.py).
+                "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
                 "img-src 'self' https://images.metmuseum.org https://www.artic.edu https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
                 "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu; "

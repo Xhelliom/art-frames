@@ -19,6 +19,7 @@ from .config import private_write
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
 MAX_SIDE = 7680  # a stored original is reduced to this on its long side
+TILE_SIZE = (480, 270)  # the small picture of the JSON API (api_web.py)
 
 
 def _art_geometry(size, fit, zoom, border):
@@ -117,7 +118,7 @@ class Library:
     def path_for(self, art_id: str, variant="display") -> Path:
         # Never interpolate arbitrary browser paths into filesystem operations.
         normalized = str(uuid.UUID(art_id))
-        if normalized != art_id or variant not in {"original", "display", "thumb", "plain"}:
+        if normalized != art_id or variant not in {"original", "display", "thumb", "plain", "tile"}:
             raise ValueError("Invalid artwork path")
         return self.images / f"{art_id}-{variant}.jpg"
 
@@ -169,6 +170,7 @@ class Library:
 
     def _render(self, art_id, image, fit, x, y, zoom=1.0, mat_width=0.0, mat_color="#e9e2d7"):
         display = self._compose(image, fit, x, y, zoom, mat_width, mat_color)
+        self.path_for(art_id, "tile").unlink(missing_ok=True)  # stale framing; tile() makes it again
         for variant, size in (("display", SIZE), ("thumb", (800, 450))):
             output = io.BytesIO()
             display.resize(size, Image.Resampling.LANCZOS).save(output, "JPEG", quality=90)
@@ -206,6 +208,37 @@ class Library:
             display.save(output, "JPEG", quality=90)
             private_write(path, output.getvalue())
         return path.read_bytes()
+
+    def revision(self, art_id):
+        """How many times the framing was saved. It changes whenever the artwork's pictures can change."""
+        return self.state("art_revision:" + art_id, 0)
+
+    def tile(self, art_id):
+        """The framed painting at TILE_SIZE, and its revision. Made on first use and cached until the framing changes.
+
+        Raises ValueError for an unknown artwork, and OSError without any picture to make it from.
+        """
+        with self.presentation_lock:
+            art = self.get(art_id)
+            path = self.path_for(art_id, "tile")
+            if not path.exists():
+                data = self._display(art)  # may rebuild the display, which removes the tile
+                with Image.open(io.BytesIO(data)) as display:
+                    output = io.BytesIO()
+                    display.resize(TILE_SIZE, Image.Resampling.LANCZOS).save(output, "JPEG", quality=90)
+                private_write(path, output.getvalue())
+            return path.read_bytes(), self.revision(art_id)
+
+    def selection(self, after=None, limit=24):
+        """The selected artworks, newest first, as the Artwork page lists them. `after` is the last ID of the page
+        before; it still counts when that artwork has left the selection. An unknown ID raises ValueError."""
+        where, args = "selected=1", ()
+        if after is not None:
+            mark = self.get(after)["created_at"]
+            where, args = where + " AND (created_at<? OR created_at=? AND id>?)", (mark, mark, after)
+        with self.connection() as db:
+            query = f"SELECT * FROM artwork WHERE {where} ORDER BY created_at DESC, id LIMIT ?"
+            return [dict(row) for row in db.execute(query, (*args, limit))]
 
     def update(self, art_id, *, selected: bool, fit: str, x: float, y: float, zoom: float | None = None,
                mat_width: float | None = None, mat_color: str | None = None):
