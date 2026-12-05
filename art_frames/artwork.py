@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .ipc import JPEG_QUALITY
 from .library import SIZE
-from .site import art_day
+from .site import art_period
 
 # Change it when the picture for the same settings changes, so each TV gets the new one.
 VERSION = 1
@@ -29,10 +29,10 @@ OFF = "Turn on daily artwork in Art Frames to show it here."
 
 
 def todays(cfg, library, now):
-    """The day's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off."""
+    """The current period's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off."""
     if not cfg.art.enabled:
         return None
-    return library.choose(art_day(cfg, now), cfg.art.order)
+    return library.choose(art_period(cfg, now), cfg.art.order)
 
 
 def revision(cfg, library, now):
