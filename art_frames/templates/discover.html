@@ -9,19 +9,61 @@
 <nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}" aria-current="page">{{ _('Find art') }}</a></nav>
 <form method="get" class="search-form">
   <input type="hidden" name="tv" value="{{ screen_id }}">
+  {% if view != 'grid' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
   <div class="card search-bar"><label><span class="sr-only">{{ _('Search artwork') }}</span><input type="search" name="q" value="{{ filters.query }}" placeholder="{{ _('Monet, water lilies, a favorite place…') }}" maxlength="120"></label>
   <button class="button" type="submit">{{ _('Search') }}</button></div>
   {{ search_filters(filters, museums, remove=remove, clear=clear, focus=focus) }}
 </form>
 {% if more_collections %}<p class="result-note">{{ pgettext('before a link', 'More museums are available:') }} <a href="{{ url_for('household', _anchor='museum-sources') }}">{{ _('turn them on') }}</a></p>{% endif %}
 {% for tv, hold in holds %}{{ hold_banner(hold, tv, 'discover', current=screen_id) }}{% endfor %}
+{% if importing %}<div class="card import-progress" data-import-progress="{{ importing.id }}"><p data-import-step>{{ importing.step or importing.label }}</p><progress aria-label="{{ importing.label }}" max="{{ importing.progress.total }}" value="{{ importing.progress.done }}"></progress></div>{% endif %}
+{% if answers %}<ul class="provider-states" aria-label="{{ _('Answers of the museums') }}">{% for key, name, state, count in answers %}<li class="badge outline state-{{ state }}" id="provider-{{ key }}"><span class="status-dot tone-{{ {'ok': 'done', 'partial': 'warning'}.get(state, 'failed') }}" aria-hidden="true"></span>{{ name }} · {% if state == 'ok' %}{{ ngettext('%(num)s work', '%(num)s works', count) }}{% elif state == 'partial' %}{{ _('slow') }}{% else %}{{ _('unavailable') }}{% endif %}</li>{% endfor %}</ul>{% endif %}
 {% for key, reason in failed.items() %}<p class="result-note">{{ providers[key] }} : {{ reason }}</p>{% endfor %}
 {% if slow %}<p class="result-note">{{ _('Still waiting for %(museums)s: their works come on the next page, or when you reload this one.', museums=slow | join(', ')) }}</p>{% endif %}
 {% if unavailable %}
   <section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('Collection temporarily unavailable.') }}</h2><p>{{ unavailable }} {{ _('Your saved artwork is still available.') }}</p>{% if collection_url %}<p>{{ _('Try another enabled collection, or <a href="%(museum)s" target="_blank" rel="noopener noreferrer">browse this museum directly ↗</a> and upload a downloaded image in <a href="%(gallery)s">Your artwork</a>.', museum=collection_url, gallery=url_for('gallery')) }}</p>{% endif %}</section>
 {% elif results %}
-  <p class="result-note">{{ _('page %(number)s', number=page) }} · {{ _('public-domain images') }}</p>
-  <div class="gallery-grid" data-discovery-results>{% for art in results %}<article class="card art-card"><button class="discovery-image" type="submit" form="add-{{ loop.index }}" aria-label="{{ _('Add to your artwork: %(title)s', title=art.title) }}"><img src="{{ url_for('discover_thumbnail', source=art.source, object_id=art.source_id) if art.source in proxied else art.thumb }}" alt="" loading="lazy" referrerpolicy="no-referrer"></button><div class="art-info">{{ flag_badges(art.flagged) }}<p class="eyebrow">{{ providers[art.source] }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p>{{ art.artist }}</p><form id="add-{{ loop.index }}" method="post" action="{{ url_for('import_image') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="source" value="{{ art.source }}"><input type="hidden" name="source_id" value="{{ art.source_id }}"><input type="hidden" name="back" value="discover"><div class="show-on-tv">{# Add comes first, so Enter in this form only adds. #}<button class="button outline sm" type="submit">{{ icon('plus') }}{{ _('Add to your artwork') }}</button><span class="show-on-tv-target">{{ tv_select() }}<button class="button sm" type="submit" formaction="{{ url_for('show_artwork', page=page, **values) }}">{{ icon('play') }}{{ _('Show now') }}</button></span></div></form><p class="rights">{{ art.rights }} · <a href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer">{{ _('Museum record ↗') }}</a></p></div></article>{% endfor %}</div>
+  <div class="result-bar">
+    <p class="result-note">{{ _('page %(number)s', number=page) }} · {{ _('public-domain images') }} · {{ _('Tap a picture to check it.') }}</p>
+    <nav class="tabs" aria-label="{{ _('Display') }}">{% for key, label, address in views %}<a class="tab" href="{{ address }}" id="view-{{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  </div>
+  {# One form for every card: the bar below adds or shows the checked works; a card's own button names its work. #}
+  <form id="found" method="post" action="{{ url_for('import_image', page=page, **values) }}" data-selection>
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="discover">
+    {# The first submit button: Enter on a box adds the checked works, never one card's. #}
+    <button class="sr-only" type="submit" tabindex="-1" aria-hidden="true"></button>
+    <div class="gallery-grid results" data-discovery-results data-view="{{ view }}">
+    {% for art in results %}{% set key = art.source ~ ':' ~ art.source_id %}{% set mine = (art.source, art.source_id | string) in owned %}{% set picture = url_for('discover_thumbnail', source=art.source, object_id=art.source_id) if art.source in proxied else art.thumb %}
+      <article class="card art-card">
+        <div class="work-picture">
+          <label class="discovery-image"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}><img src="{{ picture }}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="work-check" aria-hidden="true">{{ icon('check') }}</span></label>
+          <a class="button secondary icon sm work-preview" href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-preview aria-label="{{ _('Larger view: %(title)s', title=art.title) }}">{{ icon('info') }}</a>
+        </div>
+        <div class="art-info">{{ flag_badges(art.flagged) }}<p class="eyebrow">{{ providers[art.source] }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p>{{ art.artist }}</p>
+          <div class="work-action">{% if mine %}<span class="badge secondary work-owned">{{ icon('check') }}{{ _('Already in your artwork') }}</span>{% else %}<button class="button sm" type="submit" name="only" value="{{ key }}" aria-label="{{ _('Add to your artwork: %(title)s', title=art.title) }}">{{ icon('plus') }}{{ pgettext('one work', 'Add') }}</button>{% endif %}</div>
+          <p class="rights"><span data-work-facts>{% if art.width and art.height %}{{ art.width }} × {{ art.height }} · {% endif %}{{ art.rights }}</span> · <a href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-record>{{ _('Museum record ↗') }}</a></p>
+        </div>
+      </article>
+    {% endfor %}
+    </div>
+    {# Without JavaScript the bar always shows; with it, once a work is checked. #}
+    <div class="card selection-bar" data-selection-bar role="region" aria-label="{{ _('Checked works') }}">
+      <button class="button sm" type="submit" data-selection-add data-one="{{ _('Add 1 work to your artwork') }}" data-many="{{ _('Add {count} works to your artwork') }}">{{ icon('plus') }}<span data-selection-label>{{ _('Add the checked works to your artwork') }}</span></button>
+      <span class="show-on-tv-target" data-selection-show>{{ tv_select() }}<button class="button outline sm" type="submit" formaction="{{ url_for('show_artwork', page=page, **values) }}">{{ icon('play') }}{{ _('Show on TV') }}</button></span>
+      <button class="button ghost sm" type="button" data-selection-clear hidden>{{ _('Uncheck all') }}</button>
+    </div>
+  </form>
+  <dialog class="work-dialog" data-preview-work aria-labelledby="work-dialog-title">
+    <img alt="" referrerpolicy="no-referrer">
+    <p class="eyebrow" data-preview-museum></p><h2 id="work-dialog-title"></h2><p data-preview-artist></p>
+    <p class="small" data-preview-facts></p>
+    <p class="small"><a target="_blank" rel="noopener noreferrer" data-preview-record>{{ _('Museum record ↗') }}</a></p>
+    <div class="work-dialog-actions">
+      <button class="button sm" type="submit" form="found" name="only" data-preview-add>{{ icon('plus') }}{{ _('Add to your artwork') }}</button>
+      <button class="button outline sm" type="button" data-preview-check data-check="{{ _('Check') }}" data-uncheck="{{ _('Uncheck') }}"></button>
+      <button class="button ghost sm" type="button" data-preview-close>{{ _('Close') }}</button>
+    </div>
+  </dialog>
   <section class="card empty-state" data-no-image hidden><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('No free images on this page.') }}</h2><p>{{ _('Try the next page, other filters, or another search.') }}</p></section>
 {% elif filters.query and not hidden and not slow %}
   <section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('No free images on this page.') }}</h2><p>{{ _('Try the next page, other filters, or another search.') }}</p></section>

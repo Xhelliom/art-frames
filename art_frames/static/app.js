@@ -227,6 +227,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     }
     if (!watched || reloading || !main.dataset.job) return;
     const entry = entries().find(job => job.id === watched);
+    showImport(entry);
     if (!entry || !finished(entry)) return;
     const reload = ['display', 'options', 'power', 'standby', 'setup', 'artwork'].includes(main.dataset.jobPlace);
     // The open drawer already shows the result. Reloading now would close it under the reader,
@@ -242,6 +243,14 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     document.querySelectorAll('.notice.queued').forEach(note => note.remove());
     main.querySelector('[data-job-notes]').replaceChildren(text('div', entry.message, `alert notice ${tone(entry)}`));
     forget();
+  };
+  // A bulk import's progress, on the page that started it (discover.html [data-import-progress]).
+  const showImport = (entry) => {
+    const panel = entry && document.querySelector(`[data-import-progress="${CSS.escape(entry.id)}"]`);
+    if (!panel || !entry.progress) return;
+    panel.querySelector('progress').value = entry.progress.done;
+    if (entry.step) panel.querySelector('[data-import-step]').textContent = entry.step;
+    panel.hidden = finished(entry);
   };
   const schedule = () => {
     clearTimeout(timer);
@@ -1395,9 +1404,10 @@ document.querySelectorAll("[data-browser-zone]").forEach((button) => {
 document.querySelectorAll("[data-discovery-results]").forEach((grid) => {
   const drop = (image) => {
     image.closest("article")?.remove();
+    grid.dispatchEvent(new Event("change", {bubbles: true}));  // a checked work may have left
     if (grid.querySelector("article")) return;
-    grid.hidden = true;
-    grid.parentElement.querySelector("[data-no-image]").hidden = false;
+    grid.closest("form").hidden = true;
+    document.querySelector("[data-no-image]").hidden = false;
   };
   grid.querySelectorAll(".discovery-image img").forEach((image) => {
     if (image.complete && !image.naturalWidth) drop(image); // it failed before this script ran
@@ -1476,5 +1486,96 @@ document.querySelectorAll("[data-multiselect]").forEach((list) => {
     const next = at + (event.key === "ArrowDown" ? 1 : -1);
     if (next < 0) search.focus();
     else boxes[Math.min(next, boxes.length - 1)].focus();
+  });
+});
+
+// Find art: a tap on a picture checks its work (a <label>, so it works without this). Here the bar at the
+// bottom shows once a work is checked and says what it will do, and the icon or a long press on a picture
+// opens it larger with its facts (discover.html [data-selection] and [data-preview-work]).
+document.querySelectorAll("[data-selection]").forEach((form) => {
+  const bar = form.querySelector("[data-selection-bar]");
+  const add = bar.querySelector("[data-selection-add]");
+  const show = bar.querySelector("[data-selection-show]");
+  const clear = bar.querySelector("[data-selection-clear]");
+  const boxes = () => [...form.querySelectorAll('input[name="work"]')];
+  const update = () => {
+    const checked = boxes().filter((box) => box.checked);
+    const fresh = checked.filter((box) => !box.hasAttribute("data-owned")).length;
+    bar.hidden = !checked.length;
+    add.hidden = !fresh;
+    add.querySelector("[data-selection-label]").textContent =
+      (fresh === 1 ? add.dataset.one : add.dataset.many).replace("{count}", fresh);
+    show.hidden = checked.length !== 1;
+    clear.hidden = false;
+    boxes().forEach((box) => box.closest("article").classList.toggle("checked", box.checked));
+  };
+  form.addEventListener("change", update);
+  clear.addEventListener("click", () => { boxes().forEach((box) => { box.checked = false; }); update(); });
+  window.addEventListener("pageshow", update);  // the browser may restore the boxes on "back"
+  update();
+
+  const dialog = document.querySelector("[data-preview-work]");
+  if (typeof dialog.showModal !== "function") return;  // the icon then opens the museum record
+  const part = {
+    add: dialog.querySelector("[data-preview-add]"), check: dialog.querySelector("[data-preview-check]"),
+    museum: dialog.querySelector("[data-preview-museum]"), artist: dialog.querySelector("[data-preview-artist]"),
+    facts: dialog.querySelector("[data-preview-facts]"), record: dialog.querySelector("[data-preview-record]"),
+    close: dialog.querySelector("[data-preview-close]"),
+  };
+  let shown = null;
+  const label = () => {
+    const button = part.check;
+    button.textContent = shown.checked ? button.dataset.uncheck : button.dataset.check;
+  };
+  const open = (card) => {
+    shown = card.querySelector('input[name="work"]');
+    const image = card.querySelector(".discovery-image img");
+    dialog.querySelector("img").src = image.currentSrc || image.src;
+    dialog.querySelector("img").alt = card.querySelector("h2").textContent;
+    dialog.querySelector("h2").textContent = card.querySelector("h2").textContent;
+    part.museum.textContent = card.querySelector(".eyebrow").textContent;
+    part.artist.textContent = card.querySelector(".art-info h2 + p").textContent;
+    part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
+    part.record.href = card.querySelector("[data-work-record]").href;
+    part.add.value = shown.value;
+    part.add.hidden = shown.hasAttribute("data-owned");
+    label();
+    dialog.showModal();
+  };
+  part.check.addEventListener("click", () => { shown.checked = !shown.checked; label(); update(); });
+  part.close.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });  // the backdrop
+
+  let timer = null, held = false, start = null;
+  const cancel = () => clearTimeout(timer);
+  form.addEventListener("pointerdown", (event) => {
+    const picture = event.target.closest(".discovery-image");
+    held = false;
+    if (!picture || event.button) return;
+    start = [event.clientX, event.clientY];
+    timer = setTimeout(() => { held = true; open(picture.closest("article")); }, 500);
+  });
+  form.addEventListener("pointermove", (event) => {
+    if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10) cancel();  // a scroll
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((type) => form.addEventListener(type, cancel));
+  // A long press on a touch screen would otherwise open the browser's image menu.
+  form.addEventListener("contextmenu", (event) => { if (event.target.closest(".discovery-image")) event.preventDefault(); });
+  // The click that ends a long press must not check the work, wherever it lands. A touch screen may send
+  // none: the next gesture must then work, so the mark never outlives the press.
+  const release = () => setTimeout(() => { held = false; });  // after the click, if one comes
+  document.addEventListener("pointerup", release, true);
+  document.addEventListener("pointercancel", release, true);
+  document.addEventListener("click", (event) => {
+    if (!held) return;
+    held = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  form.addEventListener("click", (event) => {
+    const icon = event.target.closest("[data-work-preview]");
+    if (!icon) return;
+    event.preventDefault();
+    open(icon.closest("article"));
   });
 });

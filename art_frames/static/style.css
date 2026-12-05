@@ -556,9 +556,49 @@ details > .small { margin-top: 8px; }
 .mat-settings { border-top: 1px solid var(--border); padding-top: 12px; }
 .mat-settings input[type='color'] { width: 100%; }
 [data-framing-status] { min-height: 20px; margin-top: 8px; }
-.discovery-image { width: 100%; height: 240px; border: 0; background: var(--muted); padding: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.discovery-image:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
-.discovery-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
+/* Find art: a picture is the label of its box. A checked work has an outline and a tick in the corner. */
+.work-picture { position: relative; }
+label.discovery-image { position: relative; width: 100%; height: 240px; margin: 0; background: var(--muted); padding: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.discovery-image img { max-width: 100%; max-height: 100%; object-fit: contain; -webkit-user-drag: none; }
+.discovery-image input { position: absolute; top: 10px; left: 10px; z-index: 1; width: 24px; height: 24px; margin: 0; opacity: 0; }
+.work-check { position: absolute; top: 10px; left: 10px; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid #fff; border-radius: 999px; background: #0006; color: transparent; box-shadow: 0 0 0 1px #0006; pointer-events: none; }
+.discovery-image input:checked ~ .work-check { background: var(--accent); color: var(--accent-foreground); }
+.discovery-image input:focus-visible ~ .work-check { outline: 3px solid var(--ring); outline-offset: 2px; }
+.art-card.checked, .art-card:has(input[name='work']:checked) { outline: 3px solid var(--accent); outline-offset: -1px; }
+.work-preview { position: absolute; top: 8px; right: 8px; }
+.work-action { display: flex; margin-top: 12px; }
+.work-owned { gap: 6px; }
+.result-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.provider-states { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 16px 0 0; padding: 0; list-style: none; }
+.provider-states li { gap: 6px; }
+.import-progress { display: grid; gap: var(--space-2); margin-top: 16px; padding: 16px; }
+.import-progress p { margin: 0; }
+.import-progress progress { width: 100%; accent-color: var(--accent); }
+/* Mosaic: the pictures keep their shape and fill columns; only the title and the button stay under them. */
+.gallery-grid.results[data-view='mosaic'] { display: block; columns: 3 220px; column-gap: 12px; }
+.results[data-view='mosaic'] .art-card { display: inline-block; width: 100%; margin-bottom: 12px; break-inside: avoid; }
+.results[data-view='mosaic'] label.discovery-image { height: auto; min-height: 96px; padding: 0; }
+.results[data-view='mosaic'] .discovery-image img { width: 100%; max-height: none; }
+.results[data-view='mosaic'] .art-info { padding: 8px 10px 10px; }
+.results[data-view='mosaic'] .art-info > p, .results[data-view='mosaic'] .art-info h2 + p { display: none; }
+.results[data-view='mosaic'] .art-info h2 { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.results[data-view='mosaic'] .work-action { margin-top: 8px; }
+/* List: a small picture, then everything about the work. */
+.gallery-grid.results[data-view='list'] { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.results[data-view='list'] .art-card { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); }
+.results[data-view='list'] label.discovery-image { height: 100%; min-height: 150px; padding: 8px; }
+.results[data-view='list'] .discovery-image img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+/* The bar of the checked works stays at the bottom of the window while the results scroll. */
+.card.selection-bar { position: sticky; bottom: 8px; z-index: var(--z-header); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 16px; padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); box-shadow: var(--shadow-lg); }
+.selection-bar[hidden], .selection-bar [hidden] { display: none; }
+.selection-bar label { margin: 0; }
+.selection-bar .show-on-tv-target { flex: 0 1 auto; }
+.work-dialog { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 16px; overflow-y: auto; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.work-dialog::backdrop { background: var(--overlay); }
+.work-dialog img { display: block; width: 100%; max-height: 62vh; margin-bottom: 12px; object-fit: contain; background: var(--muted); }
+.work-dialog p { margin: 4px 0; }
+.work-dialog-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 12px; }
+.work-dialog-actions [hidden] { display: none; }
 .tv-card { display: flex; flex-direction: column; }
 /* The Show now menu opens below the card, so the card must not clip it. The picture keeps the round top corners. */
 .card.tv-card { overflow: visible; }
@@ -784,6 +824,11 @@ summary.chip::marker { content: ''; }
   .button.sm { min-height: 40px; }
   .card { padding: 16px; }
   .gallery-grid, .form-grid, .search-bar, .screen-sidebar { grid-template-columns: 1fr; }
+  .gallery-grid.results[data-view='mosaic'] { columns: 2; column-gap: 8px; }
+  .results[data-view='list'] .art-card { grid-template-columns: 112px minmax(0, 1fr); }
+  .results[data-view='list'] .art-info { padding: 12px; }
+  .selection-bar > .button, .selection-bar .show-on-tv-target { flex: 1 1 100%; }
+  .selection-bar .show-on-tv-target .button { flex: 1; }
   .preview-toolbar { gap: 12px; padding: 12px; flex-wrap: wrap; }
   .preview-toolbar > form:first-child { flex-basis: 100%; }
   .preview-toolbar > form:last-child { width: 100%; }
