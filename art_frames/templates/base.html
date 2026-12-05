@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ current_locale() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,6 +10,8 @@
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {# The texts of app.js in this page's language. A data block: the browser never runs it. #}
+  {% set catalog = script_catalog() %}{% if catalog %}<script type="application/json" id="i18n">{{ catalog | tojson }}</script>{% endif %}
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
 <body>

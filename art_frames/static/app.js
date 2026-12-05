@@ -1,3 +1,14 @@
+// Texts in the page's language (docs/translating.md). base.html injects the catalog, except on English
+// pages. The English text is the key: t('{start} to {end}', {start: '7', end: '9'}).
+// BEGIN i18n
+const i18n = (() => {
+  const node = document.getElementById('i18n');
+  return node ? JSON.parse(node.textContent) : {hour24: false, messages: {}};
+})();
+const t = (message, values = {}) => (i18n.messages[message] || message)
+  .replace(/\{(\w+)\}/g, (found, name) => (name in values ? values[name] : found));
+// END i18n
+
 // A sign-in that ended (signed out elsewhere, or 30 days without a visit) makes each page poll get 401
 // with X-Sign-In. Reload once, so the page shows the sign-in form instead of stale data.
 (() => {
@@ -897,29 +908,37 @@ const timelineMath = (() => {
   const hhmm = (minute) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
   // Where a dropped layout's 2-hour block starts: at the pointer, snapped, and inside the day.
   const dropStart = (minute) => clamp(snap(minute), 0, DAY - NEW_BLOCK);
-  // web.span_text: "7:00 to 9:00 AM", "10:00 PM to 12:00 AM", "all day".
+  // A time as [time, "AM" or "PM"], or ["07:00", ""] on a 24-hour clock (config._twelve_hour).
   const twelve = (minute) => {
+    if (i18n.hour24) return [hhmm(minute), ''];
     const hour = Math.floor(minute / 60) % 24;
     return [`${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')}`, hour < 12 ? 'AM' : 'PM'];
   };
+  // A time in words: "7:00 AM" or "07:00".
+  const clockText = (minute) => twelve(minute).join(' ').trim();
+  // web.span_text: "7:00 to 9:00 AM", "10:00 PM to 12:00 AM", "all day".
   const spanText = (start, end) => {
-    if (start === 0 && end === DAY) return 'all day';
+    if (start === 0 && end === DAY) return t('all day');
     const [one, half] = twelve(start), [two, other] = twelve(end);
-    return half === other ? `${one} to ${two} ${half}` : `${one} ${half} to ${two} ${other}`;
+    const times = half === other ? {start: one, end: `${two} ${half}`} : {start: `${one} ${half}`, end: `${two} ${other}`};
+    return t('{start} to {end}', times).trim();
   };
-  // web.tight_span, a block's label: "6–9 AM", "11:30 AM–1 PM", "All day".
+  // web.tight_span, a block's label: "6–9 AM", "11:30 AM–1 PM", "All day", or "6–9 h" and "11:30–13:00".
   const tightSpan = (start, end) => {
-    if (start === 0 && end === DAY) return 'All day';
+    if (start === 0 && end === DAY) return t('All day');
+    if (i18n.hour24) {
+      return start % 60 || end % 60 ? `${hhmm(start)}–${hhmm(end)}` : `${start / 60}–${end / 60} h`;
+    }
     const [one, half] = twelve(start), [two, other] = twelve(end);
     const short = (value) => value.replace(/:00$/, '');
     return half === other ? `${short(one)}–${short(two)} ${half}` : `${short(one)} ${half}–${short(two)} ${other}`;
   };
   // Shorter labels for a narrow block, longest first: "7–9 AM", "7–9", "7". The last is the start only.
   const labelSteps = (label) => {
-    const bare = label.replace(/ [AP]M/g, '');
+    const bare = label.replace(/ (?:[AP]M|h\b)/g, '');
     return [...new Set([label, bare, bare.split('–')[0]])];
   };
-  return {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, twelve, spanText, tightSpan, labelSteps};
+  return {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, spanText, tightSpan, labelSteps};
 })();
 // END timeline-math
 
@@ -975,7 +994,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
   const timeline = root && root.querySelector('.timeline');
   if (!timeline) return;
   const MOVED = 4;
-  const {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, twelve, tightSpan} = timelineMath;
+  const {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, tightSpan} = timelineMath;
   const toMinutes = (value) => { const [hour, minute] = value.split(':').map(Number); return hour * 60 + minute; };
   const percent = (minute) => `${(minute / DAY) * 100}%`;
   const box = () => timeline.querySelector('.lane-wake .track').getBoundingClientRect();  // every track has the same width
@@ -1119,7 +1138,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
       const draw = (minute) => {
         pin.style.left = percent(minute);
         pin.classList.toggle('late', minute > DAY * 0.85);
-        label.textContent = twelve(minute).join(' ');
+        label.textContent = clockText(minute);
       };
       follow(pin, event, {
         begin: () => pin.classList.add('dragging'),

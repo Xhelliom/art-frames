@@ -29,6 +29,8 @@ from flask import (
     session,
     url_for,
 )
+from flask_babel import gettext as _
+from flask_babel import refresh as refresh_language
 from PIL import Image
 from pydantic import ValidationError
 from samsungtvws.exceptions import ConnectionFailure
@@ -56,8 +58,10 @@ from . import (
 from .activity import view as activity_lines
 from .activity import when as activity_time
 from .config import (
+    DAY_FULL_LABELS,
     DAY_FULL_NAMES,
     DAY_KEYS,
+    DAY_LABELS,
     DAY_NAMES,
     DEFAULT_SWAP_SECONDS,
     MAX_BLOCKS,
@@ -66,6 +70,7 @@ from .config import (
     ScheduleError,
     StaleForm,
     day_names,
+    days_in_sentence,
     minutes,
     parse_schedule,
     private_write,
@@ -77,6 +82,8 @@ from .config import (
 from .controller import ERRORS, Busy, Controller, app_copy
 from .displays import Displays
 from .env import env
+from .i18n import hour24
+from .i18n import init_app as init_i18n
 from .jobs import Job, Jobs, QueueFull
 from .layouts import REFRESH_CHOICES, apply_presets, display_values, preset_choice
 from .library import Library
@@ -156,13 +163,12 @@ REFUSALS = {
 # The Schedule page saves each card on its own. POST /settings no longer changes the schedule or the turn-on time.
 # "Switch every" choices for a rule whose layouts take turns, in seconds. The refresh choices are layouts.REFRESH_CHOICES.
 SWITCH_CHOICES = (30, 60, 120, 300, 600, 900, 1800, 3600)
-DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 # The page a form POST belongs to, so a page drawn again after an error keeps its sidebar item and TV switcher.
 PAGE_OF = {
     **dict.fromkeys(("save_turns", "add_block", "save_block", "delete_block", "save_wake",
                      "delete_wake", "customize_day", "reset_day", "apply_plan", "undo_plan"), "tv_schedule"),
     "save_tv_settings": "tv_settings", "save_mats": "tv_picture", "save_tv_setup": "tv_setup", "setup_pair": "tv_setup",
-    **dict.fromkeys(("save_timezone", "save_refresh", "save_artwork", "save_website", "follow_shared"), "household"),
+    **dict.fromkeys(("save_timezone", "save_language", "save_refresh", "save_artwork", "save_website", "follow_shared"), "household"),
     **dict.fromkeys(("sensors.find", "sensors.connect", "sensors.save_readings", "sensors.save_control",
                      "sensors.save_point", "sensors.switch", "sensors.save_away", "sensors.resume", "sensors.remove"),
                     "sensors.sensor_page"),
@@ -232,13 +238,26 @@ def first_upper(text):
 
 def dash_span(start, end):
     """A stretch of the day in short words for a list: "6:00–8:00 AM", "11:00 AM–6:00 PM"."""
-    return span_label(start, end).replace(" to ", "–")
+    if (start, end) == ("00:00", "24:00"):
+        return span_label(start, end)
+    (one, half), (two, other) = short_time(start), short_time(end)
+    if hour24():
+        return f"{start}–{end}"
+    one, two = (time if ":" in time else f"{time}:00" for time in (one, two))
+    return f"{one}–{two} {half}" if half == other else f"{one} {half}–{two} {other}"
 
 
 def tight_span(start, end):
-    """A block's label, as short as it can be: "6–9 AM", "11:30 AM–1 PM", "10 PM–12 AM"."""
+    """A block's label, as short as it can be: "6–9 AM", "11:30 AM–1 PM", "10 PM–12 AM".
+
+    On a 24-hour clock: "6–9 h", "11:30–13:00".
+    """
     if (start, end) == ("00:00", "24:00"):
-        return "All day"
+        return _("All day")
+    if hour24():
+        if start.endswith(":00") and end.endswith(":00"):
+            return f"{int(start[:2])}–{int(end[:2])} h"
+        return f"{start}–{end}"
     (one, half), (two, other) = short_time(start), short_time(end)
     return f"{one}–{two} {half}" if half == other else f"{one} {half}–{two} {other}"
 
@@ -274,8 +293,7 @@ def wake_words(week, between=", "):
             groups.setdefault(at, []).append(weekday)
     parts = []
     for at, weekdays in sorted(groups.items()):
-        days = day_names(weekdays)
-        parts.append(clock(at) + between + (days.lower() if days == "Every day" else days))
+        parts.append(clock(at) + between + days_in_sentence(weekdays))
     return "; ".join(parts)
 
 
@@ -365,7 +383,7 @@ def day_timeline(day, available):
         kind = "artwork" if not ids else "turns" if len(ids) > 1 else "one"
         text = "Artwork" if not ids else " + ".join(shown) + " take turns" if kind == "turns" else names_text(shown)
         strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
-                      "when": "All day" if item["end"] - item["start"] == 1440 else
+                      "when": _("All day") if item["end"] - item["start"] == 1440 else
                       dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
                       "left": percent(item["start"]), "width": percent(item["end"] - item["start"])})
     return {"lanes": lanes, "strip": strip}
@@ -405,6 +423,7 @@ FIELD_ERRORS = {
     "broadcast": "Use a private broadcast address, such as 192.168.1.255.",
     "tv_name": "Give the TV a name of 1 to 60 characters.",
     "timezone": "Pick a timezone from the list, such as America/New_York.",
+    "language": "Pick a language from the list.",
     "refresh_minutes": "Refresh every 1 minute to 24 hours.",
     "change_at": "Pick a time for the new day of artwork.",
     "entry": "Use a page inside the website folder, such as index.html.",
@@ -486,9 +505,18 @@ def scheduler_alive(displays):
 
 
 def clock(value):
-    """A stored 24-hour "HH:MM" as "7:00 AM"."""
+    """A stored 24-hour "HH:MM" as "7:00 AM", or "07:00" in a language with a 24-hour clock."""
     hour, minute = (int(part) for part in value.split(":"))
+    if hour24():
+        return f"{hour:02d}:{minute:02d}"
     return f"{hour % 12 or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
+
+
+def scale_label(hour):
+    """An hour on the Schedule timeline's scale (0 to 24): "12 AM", "3 PM", or "15 h"."""
+    if hour24():
+        return f"{hour} h"
+    return f"{hour % 12 or 12} {'AM' if hour % 24 < 12 else 'PM'}"
 
 
 def panel_notes(place):
@@ -915,6 +943,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         TRUSTED_HOSTS=None if lan_hosts else hosts,
         TESTING=testing,
     )
+    init_i18n(app, lambda: displays.configs.load().language)
     app.extensions.update(
         configs=configs, library=library, controller=controller, displays=displays, tv_discovery=TVDiscovery(), jobs=jobs,
         auth=signin, reach=reach, updates=updates,
@@ -933,7 +962,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         timezone_choices=timezones.choices,  # for timezone_field() in _ui.html
         duration=duration, choices=choices, day_names=day_names, rule_label=rule_label, clock=clock,
         help_parts=help_parts, choice_label=choice_label, setting_words=setting_words, changed_count=changed_count,
-        SWITCH_CHOICES=SWITCH_CHOICES, REFRESH_CHOICES=REFRESH_CHOICES, REFRESH_OPTIONS=REFRESH_OPTIONS, refresh_preset=refresh_preset, DAYS=DAYS,
+        SWITCH_CHOICES=SWITCH_CHOICES, REFRESH_CHOICES=REFRESH_CHOICES, REFRESH_OPTIONS=REFRESH_OPTIONS, refresh_preset=refresh_preset, DAYS=DAY_LABELS,
+        scale_label=scale_label,
         DEFAULT_SWAP_SECONDS=DEFAULT_SWAP_SECONDS,
     )
     # Resolve a stable target from each URL, never from another tab's session state.
@@ -2856,8 +2886,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if edit:
             cards[edit["card"]] = edit["values"]
             errors[edit["card"]] = edit["error"]
-        tabs = [{"key": "every", "label": "Every day", "custom": False}] + [
-            {"key": key, "label": DAY_NAMES[index], "custom": week.custom(index)} for index, key in enumerate(DAY_KEYS)]
+        tabs = [{"key": "every", "label": _("Every day"), "custom": False}] + [
+            {"key": key, "label": DAY_LABELS[index], "custom": week.custom(index)} for index, key in enumerate(DAY_KEYS)]
         plan, status, line = now_line(cfg, now, available) if available else (None, None, None)
         shown = apps.sources(cfg, available)
         return render_template(
@@ -3099,7 +3129,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 lines.append({"label": label, "before": before, "after": now})
         days = [day] + ([key for key in DAY_KEYS] if plan.weekdays_only and day == "every" else [])
         for key in days:
-            label = "Every day" if key == "every" else DAY_FULL_NAMES[DAY_KEYS.index(key)]
+            label = _("Every day") if key == "every" else DAY_FULL_LABELS[DAY_KEYS.index(key)]
             source = (saved["week"]["default"] if key == "every" else saved["week"]["days"].get(key))
             target = (after["week"]["default"] if key == "every" else after["week"]["days"].get(key))
             line(label, plan_day_words(source, available), plan_day_words(target, available))
@@ -3114,7 +3144,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         for app_id, values in settings.items():
             chosen = apps.find(app_id, available)
             store = chosen.store(root)
-            public, _ = store.public_values(store.manifest())
+            public, _private = store.public_values(store.manifest())
             labels = {item.key: item.label for item in chosen.manifest.settings}
             for key, value in values.items():
                 line(f"{chosen.name} on every TV: {labels[key]}", str(public.get(key, "")), str(value))
@@ -3134,7 +3164,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def starter_bar(plan):
         """The plan's day as bar parts for a small 24-hour picture: [{left, width, kind}] in percent."""
         parts = [{"left": 0, "width": 100, "kind": "rest"}]  # Artwork, where no block is
-        for _, start, end in plan.blocks:
+        for _app, start, end in plan.blocks:
             begin, finish = minutes(start), minutes(end)
             parts.append({"left": round(begin / 14.4, 2), "width": round((finish - begin) / 14.4, 2), "kind": "block"})
         if plan.wake:
@@ -3317,6 +3347,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         installed = apps.usable(shared)
         cards = {
             "timezone": {"timezone": shared.timezone},
+            "language": {"language": shared.language},
             "refresh": {"refresh": shared.site.refresh_minutes},
             "artwork": {"enabled": shared.art.enabled, "order": shared.art.order, "change_at": shared.art.change_at,
                         "sources": list(shared.art.sources), "supply": "art" in shared.site.providers},
@@ -3347,6 +3378,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # "pst" -> America/Los_Angeles; "EST" stays
         return save_household("timezone", values, lambda raw: raw.update(timezone=timezones.normalize(values["timezone"])),
                               message=lambda: f"Saved. Schedules use {displays.configs.load().timezone} now.")
+
+    @app.post("/household/language")
+    def save_language():
+        values = {"language": request.form.get("language", "")}
+        # The page and its note use the new language at once.
+        return save_card(displays.configs.mutate, household_page, "language", values,
+                         lambda raw: raw.update(language=values["language"]), endpoint="household",
+                         done=refresh_language, message=lambda: _("Saved."))
 
     @app.post("/household/refresh")
     def save_refresh():
