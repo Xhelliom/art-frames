@@ -1,23 +1,35 @@
-"""Wikimedia Commons. Licences are mixed and photographs are uneven: only public-domain and CC0
-reproductions of paintings pass, never visitors' photos, nor copies of works the museums here offer.
-When in doubt, a file is left out. Defects (blur, borders, colour charts, damage) are known only from
-the file's name and categories: the image itself is not examined."""
+"""Wikimedia Commons. Licences are mixed and photographs are uneven: only public-domain and CC0 files pass,
+never copies of works the museums here offer. A search shows reproductions of paintings, never visitors'
+photos of them, or, when asked for photographs, those of three pools: Featured pictures, Quality images and
+Carol M. Highsmith's. When in doubt, a file is left out. Defects (blur, borders, colour charts, damage) are
+known only from the file's name and categories, and only looked for in paintings: the image itself is not
+examined.
+
+A photograph's subjects are its categories and, from its structured data, the sensitive things it depicts.
+A TIFF is never downloaded: Wikimedia's JPEG rendering of it is.
+
+Wikimedia limits the pace of requests: API calls are spaced, and a search's answers are kept for an hour.
+A refusal (HTTP 429) is raised, so that only this source is unavailable for that search.
+"""
 
 from __future__ import annotations
 
 import re
+import threading
 from html.parser import HTMLParser
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from math import ceil
+from time import monotonic, sleep
+from urllib.parse import unquote, urlencode, urlsplit, urlunsplit
 
 from ..network import FetchError, get_json
-from .base import LIMIT, UHD, Criteria, covers_4k, pixels, positive_id
+from .base import LIMIT, MAX_UPSCALE, UHD, Criteria, covers_4k, pixels, positive_id
 
 NAME = "Wikimedia Commons"
 COLLECTION_URL = "https://commons.wikimedia.org/wiki/Category:Paintings"
 API = "https://commons.wikimedia.org/w/api.php"
 IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 HOSTS = {"commons.wikimedia.org", *IMAGE_HOSTS}
-FILTERS = frozenset({"uhd"})  # every search is limited to 4K files
+FILTERS = frozenset({"work_type", "uhd"})  # every search is limited to 4K files of one type
 OFFERS_4K = True
 UNAVAILABLE = None
 # extmetadata "License" values: our code, then the "LicenseShortName" and "Copyrighted" that must agree.
@@ -28,6 +40,28 @@ SEARCH = (
     f'filetype:bitmap filew:>{UHD[0] - 1} fileh:>{UHD[1] - 1} incategory:"{REPRODUCTION}"'
     ' incategory:"CC-PD-Mark|CC-Zero"'  # leaves out most CC BY files; the licence is still checked on each one
 )
+PHOTO_POOLS = ("Featured pictures on Wikimedia Commons", "Quality images", "Photographs by Carol M. Highsmith")
+PHOTO_SEARCH = (
+    f"filetype:bitmap filew:>{ceil(UHD[0] / MAX_UPSCALE) - 1} fileh:>{ceil(UHD[1] / MAX_UPSCALE) - 1}"
+    " haswbstatement:P275=Q6938433|P6216=Q19652"  # CC0 licence, or public domain
+    f' incategory:"{"|".join(PHOTO_POOLS)}"'
+)
+PHOTO_MIMES = {"image/jpeg", "image/tiff"}  # the pools' PNG files are mostly not photographs
+# The pools also hold paintings, posters, maps and the like.
+NOT_A_PHOTOGRAPH = re.compile(
+    r"\b(2D work|paintings|drawings|prints|engravings|etchings|lithographs|woodcuts|posters|maps|manuscripts"
+    r"|cartoons|caricatures|diagrams|illustrations|renderings|computer[ -]generated)\b",
+    re.IGNORECASE,
+)
+# What a file "depicts" (P180), for the Wikidata items the content filter should know about.
+DEPICTED = {
+    "Q10791": "nudity", "Q198": "war", "Q178561": "battle", "Q124490": "violence", "Q132821": "murder",
+    "Q48422": "corpse",
+}
+SPACING = 1.0  # seconds between two API calls
+CACHE_SECONDS, CACHE_ENTRIES = 3600, 200
+MORE_CATEGORIES = 5  # further answers read when a page's categories do not fit in one
+THUMBNAIL_NAME_BYTES = 160  # a longer file name is replaced in its thumbnails' addresses
 RENDERING, THUMBNAIL = 3840, 960  # two of the widths Wikimedia renders
 MIMES = {"image/jpeg", "image/png", "image/tiff"}
 IMPORT_BYTES, IMPORT_PIXELS = 25_000_000, 40_000_000  # what the download and the library accept
@@ -79,6 +113,9 @@ MUSEUM_COPY = re.compile(
     r"|rijksmuseum\.nl|hdl\.handle\.net/10934/|\bRijksmuseum\b(?![ -](Twenthe|Kröller|Muiderslot|voor|van)\b)",
     re.IGNORECASE,
 )
+_cache: dict = {}
+_lock = threading.Lock()
+_next_call = 0.0  # when the next API call may start
 
 
 class _Text(HTMLParser):
@@ -164,6 +201,7 @@ def _rank(page):
     meta = _metadata(page)
     assessments = set(meta.get("Assessments", "").split("|"))
     categories = meta["Categories"].split("|")
+    categories += [row["title"].removeprefix("Category:") for row in page.get("categories", [])]
     for rank, (values, category) in enumerate(MARKS):
         if values & assessments or any(category.search(text) for text in categories):
             return rank
@@ -198,29 +236,132 @@ def _candidate(page):
     if info["mime"] not in MIMES or info["width"] < UHD[0] or info["height"] < UHD[1]:
         raise ValueError("This artwork has no 4K image available")
     rendering = _url(info["thumburl"], IMAGE_HOSTS)
+    thumb = rendering.replace(f"/{RENDERING}px-", f"/{THUMBNAIL}px-")
+    return _item(
+        page, meta, licence, label, "painting", _subjects(categories), _image(info, rendering), thumb,
+        (info["width"], info["height"]),
+    )
+
+
+def _small(rendering):
+    """The thumbnail's address, from that of the 3840 px rendering."""
+    return re.sub(rf"/((?:lossy-page1-)?){RENDERING}px-", rf"/\g<1>{THUMBNAIL}px-", rendering)
+
+
+def _photo_image(info):
+    """The image to import, its thumbnail and its size: the 3840 px rendering, or the original of a JPEG
+    that is no wider or whose rendering is too low for 4K."""
+    rendering, original = _url(info["thumburl"], IMAGE_HOSTS), _url(info["url"], IMAGE_HOSTS)
+    size = (info["thumbwidth"], info["thumbheight"])
+    tiff = info["mime"] == "image/tiff"
+    # For a narrow file the API announces 3840 px, but gives the original or, for a TIFF, a 1920 px rendering.
+    wanted = f"/lossy-page1-{RENDERING}px-" if tiff else f"/{RENDERING}px-"
+    if wanted in rendering and rendering.lower().endswith((".jpg", ".jpeg")) and covers_4k(*size):
+        return rendering, _small(rendering), size
+    size = (info["width"], info["height"])
+    if tiff or info["size"] > IMPORT_BYTES or size[0] * size[1] > IMPORT_PIXELS:
+        raise ValueError("This image is too large to import in 4K")
+    if "/thumb/" in rendering:
+        return original, _small(rendering), size
+    name = original.rsplit("/", 1)[1]
+    short = "thumbnail.jpg" if len(unquote(name).encode()) > THUMBNAIL_NAME_BYTES else name
+    thumb = original.replace("/wikipedia/commons/", "/wikipedia/commons/thumb/", 1)
+    return original, f"{thumb}/{THUMBNAIL}px-{short}", size
+
+
+def _photograph(page, depicted=()):
+    info = page["imageinfo"][0]
+    meta = _metadata(page)
+    # The metadata's categories leave out most hidden ones, the pools among them.
+    listed = {row["title"].removeprefix("Category:"): bool(row.get("hidden")) for row in page["categories"]}
+    categories = list(dict.fromkeys([*listed, *meta["Categories"].split("|")]))
+    licence, label = _licence(meta, categories)
+    credit = meta.get("Credit", "")
+    if (
+        not set(PHOTO_POOLS) & set(listed)
+        or any(NOT_A_PHOTOGRAPH.search(text) for text in categories)
+        or not _plain(credit)  # unknown origin
+    ):
+        raise ValueError("This file is not a photograph of the selected pools")
+    if MUSEUM_COPY.search(credit):  # not in categories: a museum's building is a fine subject
+        raise ValueError("This work is offered by its own museum")
+    if info["mime"] not in PHOTO_MIMES or not covers_4k(info["width"], info["height"]):
+        raise ValueError("This artwork has no 4K image available")
+    if info["width"] <= info["height"]:
+        raise ValueError("This photograph is not a landscape")
+    image, thumb, size = _photo_image(info)
+    topics = [name for name, hidden in listed.items() if not hidden and not LICENCE_MARK.match(name)]
+    rest = [name for name in listed if not LICENCE_MARK.match(name)]
+    # Hidden categories are mostly upkeep: alone, they do not tell what the picture shows.
+    subjects = list(dict.fromkeys([*topics, *rest, *depicted])) if topics or depicted else []
+    return _item(page, meta, licence, label, "photograph", subjects, image, thumb, size)
+
+
+def _item(page, meta, licence, label, work_type, subjects, image, thumb, size):
+    name = page["title"].removeprefix("File:").rsplit(".", 1)[0]
     return {
         "source": "commons",
         "source_id": str(positive_id(page["pageid"])),
         "title": _plain(meta.get("ObjectName", ""), english=True) or name[:300],
         "artist": _plain(meta.get("Artist", "")) or "Unknown artist",
         "year": _plain(meta.get("DateTimeOriginal", "")),
-        "work_type": "painting",
-        "subjects": _subjects(categories),
-        "image": _image(info, rendering),
-        "thumb": rendering.replace(f"/{RENDERING}px-", f"/{THUMBNAIL}px-"),
-        "source_url": _url(info["descriptionurl"], {"commons.wikimedia.org"}),
+        "work_type": work_type,
+        "subjects": subjects,
+        "image": image,
+        "thumb": thumb,
+        "source_url": _url(page["imageinfo"][0]["descriptionurl"], {"commons.wikimedia.org"}),
         "license": licence,
         "rights": f"{label} · {NAME}",
-        **pixels(info["width"], info["height"]),
+        **pixels(*size),
     }
 
 
-def _query(**params):
+def clear_cache():
+    global _next_call
+    with _lock:
+        _cache.clear()
+        _next_call = 0.0
+
+
+def _wait_turn():
+    """Keep SPACING seconds between the starts of two calls, whichever threads make them."""
+    global _next_call
+    with _lock:
+        now = monotonic()
+        start = max(now, _next_call)
+        _next_call = start + SPACING
+    if start > now:
+        sleep(start - now)
+
+
+def _get(params, *, cached):
+    """One API call. Only good answers are kept."""
+    url = f"{API}?{urlencode(params)}"
+    if cached:
+        with _lock:
+            hit = _cache.get(url)
+        if hit and hit[0] > monotonic():
+            return hit[1]
+    _wait_turn()
+    raw = get_json(url, hosts=HOSTS)
+    if "error" in raw:
+        raise FetchError("Wikimedia Commons refused the request")
+    if cached:
+        with _lock:
+            _cache.pop(url, None)
+            while len(_cache) >= CACHE_ENTRIES:
+                del _cache[next(iter(_cache))]  # the oldest entry
+            _cache[url] = (monotonic() + CACHE_SECONDS, raw)
+    return raw
+
+
+def _query(*, cached=False, categories=False, **params):
+    """Files with their information and, if asked, all their categories."""
     params = {
         "action": "query",
         "format": "json",
         "formatversion": 2,
-        "prop": "imageinfo",
+        "prop": "imageinfo|categories" if categories else "imageinfo",
         "iiprop": "url|size|mime|extmetadata",
         "iiurlwidth": RENDERING,
         "iiextmetadatalanguage": "en",
@@ -229,42 +370,80 @@ def _query(**params):
             "ObjectName", "Artist", "DateTimeOriginal", "Credit", "Categories", "Assessments",
         )),
         "uselang": "en",
+        **({"cllimit": "max", "clprop": "hidden"} if categories else {}),
         **params,
     }
-    raw = get_json(f"{API}?{urlencode(params)}", hosts=HOSTS)
-    if "error" in raw:
-        raise FetchError("Wikimedia Commons refused the request")
-    return raw
+    raw = _get(params, cached=cached)
+    if "clcontinue" not in raw.get("continue", {}):
+        return raw
+    pages = {}
+    for _ in range(MORE_CATEGORIES + 1):
+        for row in raw.get("query", {}).get("pages", []):
+            kept = pages.setdefault(row["pageid"], {**row, "categories": []})
+            kept["categories"] += row.get("categories", [])
+        following = raw.get("continue", {})
+        if "clcontinue" not in following:
+            return {**raw, "query": {"pages": list(pages.values())}}
+        raw = _get({**params, **following}, cached=cached)
+    raise FetchError("Wikimedia Commons sent too many categories")
+
+
+def _depicted(ids, *, cached=False):
+    """For each file, the words of the sensitive things its structured data says it depicts."""
+    if not ids:
+        return {}
+    entities = "|".join(f"M{object_id}" for object_id in ids)
+    raw = _get({"action": "wbgetentities", "format": "json", "ids": entities, "props": "claims"}, cached=cached)
+    found = {}
+    for key, entity in raw.get("entities", {}).items():
+        claims = (entity.get("statements") or {}).get("P180", [])  # an empty list when there is none
+        items = [claim.get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("id") for claim in claims]
+        found[key.removeprefix("M")] = [DEPICTED[item] for item in items if item in DEPICTED]
+    return found
 
 
 def artwork(object_id):
-    pages = _query(pageids=positive_id(object_id)).get("query", {}).get("pages", [])
+    """A fresh record, checked again: a painting if it is declared a reproduction, else a photograph."""
+    object_id = positive_id(object_id)
+    pages = _query(categories=True, pageids=object_id).get("query", {}).get("pages", [])
     try:
-        return _candidate(pages[0])
+        page = pages[0]
+        if REPRODUCTION in _metadata(page).get("Categories", "").split("|"):
+            return _candidate(page)
+        item = _photograph(page)  # refused before asking more
+        return _photograph(page, _depicted([item["source_id"]]).get(item["source_id"], []))
     except (KeyError, IndexError, TypeError):
         raise ValueError("This artwork has no public-domain image available") from None
 
 
 def search(criteria: Criteria, cursor: int | None = None):
+    """Paintings, or photographs when the criteria ask for them; those are all landscapes."""
     words = criteria.query.replace('"', " ").strip()  # a quote could swallow the filters
-    if not words or criteria.work_type == "photograph":
+    photographs = criteria.work_type == "photograph"
+    if not words or (photographs and criteria.orientation == "portrait"):
         return [], None
     page = cursor or 1
     raw = _query(
+        cached=True,
+        categories=photographs,
         generator="search",
         gsrnamespace=6,  # files
-        gsrsearch=f"{SEARCH} {words}",
+        gsrsearch=f"{PHOTO_SEARCH if photographs else SEARCH} {words}",
         gsrlimit=LIMIT,
         gsroffset=(page - 1) * LIMIT,
     )
+    read = _photograph if photographs else _candidate
     found = []
     # The API lists pages by ID; `index` is their rank in the search.
     for row in sorted(raw.get("query", {}).get("pages", []), key=lambda row: row.get("index", 0)):
         try:
-            item = _candidate(row)
+            item = read(row)
         except (ValueError, KeyError, IndexError, TypeError):
             continue
         if not criteria.artist or all(word in item["artist"].casefold() for word in words.casefold().split()):
-            found.append((_rank(row), item))
-    items = [item for _, item in sorted(found, key=lambda pair: pair[0])]  # quality marks first
+            found.append((_rank(row), row, item))
+    if photographs:
+        depicted = _depicted([item["source_id"] for _, _, item in found], cached=True)
+        found = [(rank, row, _photograph(row, depicted.get(item["source_id"], []))) for rank, row, item in found]
+    items = [item for _, _, item in sorted(found, key=lambda entry: entry[0])]  # quality marks first
     return items, page + 1 if "gsroffset" in raw.get("continue", {}) else None
