@@ -104,23 +104,23 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
         method: 'POST', headers: {Accept: 'application/json'}, body: new URLSearchParams({csrf: drawer.dataset.csrf}),
       });
       const data = await response.json();
-      status.textContent = response.ok ? `Cancelled: ${entry.label}.` : data.message;
+      status.textContent = response.ok ? t('Cancelled: {label}.', {label: entry.label}) : data.message;
     } catch {
-      status.textContent = 'The command could not be cancelled. Try again.';
+      status.textContent = t('The command could not be cancelled. Try again.');
       button.disabled = false;
     }
     poll();
   };
   const when = (entry) => {
     const line = text('p', entry.status, 'small');
-    if (!finished(entry)) line.append(` since ${entry.time}`);
+    if (!finished(entry)) line.append(' ', t('since {time}', {time: entry.time}));
     else {
       const ago = text('span', ` ${entry.ago}`);
       ago.title = entry.time;
       line.append(ago);
-      if (entry.took) line.append(` · took ${entry.took}`);
+      if (entry.took) line.append(' · ', t('took {duration}', {duration: entry.took}));
     }
-    if (entry.source === 'schedule') line.append(' · From the schedule');
+    if (entry.source === 'schedule') line.append(' · ', t('From the schedule'));
     return line;
   };
   // One line: status dot · time · TV · action · result. The line is a button that shows the details.
@@ -146,14 +146,14 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     if (entry.message) detail.append(text('p', entry.message, `alert notice ${tone(entry)}`));
     if (line.count > 1) {
       const times = text('ul', '', 'activity-repeats small');
-      times.setAttribute('aria-label', 'Times');
+      times.setAttribute('aria-label', t('Times'));
       line.entries.forEach(item => times.append(text('li', item.time)));
       detail.append(times);
     }
     if (entry.state === 'queued') {
-      const stop = text('button', 'Cancel', 'button outline sm');
+      const stop = text('button', t('Cancel'), 'button outline sm');
       stop.type = 'button';
-      stop.setAttribute('aria-label', `Cancel ${entry.label} on ${entry.tv_name}`);
+      stop.setAttribute('aria-label', t('Cancel {label} on {tv}', {label: entry.label, tv: entry.tv_name}));
       stop.addEventListener('click', () => cancel(entry, stop));
       detail.append(stop);
     }
@@ -196,14 +196,14 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     empty.hidden = lines.length > 0;
   };
   const drawFilters = (view) => {
-    const options = [['', 'All TVs'], ...view.tvs.map(tv => [tv.id, tv.name])];
+    const options = [['', t('All TVs')], ...view.tvs.map(tv => [tv.id, tv.name])];
     const shown = [...tvFilter.options].map(option => [option.value, option.textContent]);
     if (JSON.stringify(options) !== JSON.stringify(shown)) {
       tvFilter.replaceChildren(...options.map(([value, label]) => Object.assign(document.createElement('option'), {value, textContent: label})));
     }
     filters.filter_tv = view.filters.filter_tv;  // a removed TV falls back to all TVs
     showFilters();
-    drawer.querySelector('[data-activity-hidden]').textContent = view.hidden ? ` (${view.hidden} hidden)` : '';
+    drawer.querySelector('[data-activity-hidden]').textContent = view.hidden ? ' ' + t('({count} hidden)', {count: view.hidden}) : '';
     drawer.querySelector('[data-activity-section="schedule"]').hidden = !view.filters.schedule;
   };
   const mine = () => latest ? [...latest.running, ...latest.queued].filter(entry => entry.source === 'you').length : 0;
@@ -212,7 +212,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     const badge = toggle.querySelector('[data-activity-count]');
     badge.textContent = String(count);
     badge.hidden = !count;
-    toggle.querySelector('[data-activity-count-text]').textContent = count ? `: ${count} running or queued` : '';
+    toggle.querySelector('[data-activity-count-text]').textContent = count ? t(': {count} running or queued', {count}) : '';
     if (!drawer.hidden && latest.view) {
       drawFilters(latest.view);
       ['now', 'yours', 'schedule'].forEach(draw);
@@ -269,7 +269,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
       failed = true;
       // Keep the last rows; an empty message next to this error would contradict it.
       drawer.querySelectorAll('[data-activity-empty]').forEach(empty => { empty.hidden = true; });
-      if (!drawer.hidden) status.textContent = loaded ? 'Activity could not be updated. Art Frames tries again.' : 'Activity could not be loaded. Art Frames tries again.';
+      if (!drawer.hidden) status.textContent = loaded ? t('Activity could not be updated. Art Frames tries again.') : t('Activity could not be loaded. Art Frames tries again.');
     }
     schedule();
   }
