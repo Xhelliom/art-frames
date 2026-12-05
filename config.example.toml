@@ -2,6 +2,7 @@
 # Browser changes are saved in data/settings.json and override this entire snapshot.
 # Timezone names: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
 timezone = "UTC"
+language = "auto" # The web pages: "auto" (follow the browser), "en" or "fr".
 [site]
 path = "" # Bundled Astro build; or a relative folder under the sites mount.
 entry = "index.html"

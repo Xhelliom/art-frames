@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from flask_babel import gettext as _
+from flask_babel import lazy_gettext, lazy_pgettext
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -23,8 +25,11 @@ from pydantic import (
     SecretStr,
     field_serializer,
     field_validator,
+    model_serializer,
     model_validator,
 )
+
+from .i18n import hour24
 
 
 class Model(BaseModel):
@@ -53,7 +58,11 @@ class Wake(Model):
 LEGACY_WAKE = ("enabled", "at", "days")
 
 
-DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")  # English: stored plan keys use them
+# The same days for a page, in its language.
+DAY_LABELS = (lazy_pgettext("weekday", "Mon"), lazy_pgettext("weekday", "Tue"), lazy_pgettext("weekday", "Wed"),
+              lazy_pgettext("weekday", "Thu"), lazy_pgettext("weekday", "Fri"), lazy_pgettext("weekday", "Sat"),
+              lazy_pgettext("weekday", "Sun"))
 WEEK_MINUTES = 7 * 1440
 # An installed layout's ID, and its settings scope: the key for its saved values.
 APP_ID = r"[a-z][a-z0-9-]{0,63}"
@@ -122,11 +131,16 @@ def window_label(start, end, days):
 
 
 def _twelve_hour(value):
-    """ "07:00" as ("7:00", "AM"). A value that is not HH:MM comes back as is, with no AM or PM."""
+    """ "07:00" as ("7:00", "AM"), or ("07:00", "") on a 24-hour clock.
+
+    A value that is not HH:MM comes back as is, with no AM or PM.
+    """
     if value == "24:00":  # the end of a block at midnight
-        return "12:00", "AM"
+        return ("24:00", "") if hour24() else ("12:00", "AM")
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value or ""):
         return (value or "?"), ""
+    if hour24():
+        return value, ""
     hour, minute = minutes(value) // 60, minutes(value) % 60
     return f"{hour % 12 or 12}:{minute:02d}", "AM" if hour < 12 else "PM"
 
@@ -141,31 +155,35 @@ def day_names(days):
     """Days in plain words: "Every day", "Mon to Fri", "Sat and Sun" or "Mon, Wed, Fri"."""
     days = sorted(day for day in set(days) if day in range(7))
     if len(days) == 7:
-        return "Every day"
+        return _("Every day")
     if not days:
-        return "No days"
+        return _("No days")
     if len(days) >= 3 and days == list(range(days[0], days[-1] + 1)):
-        return f"{DAY_NAMES[days[0]]} to {DAY_NAMES[days[-1]]}"
-    names = [DAY_NAMES[day] for day in days]
-    return " and ".join(names) if len(names) == 2 else ", ".join(names)
+        return _("%(first)s to %(last)s", first=DAY_LABELS[days[0]], last=DAY_LABELS[days[-1]])
+    names = [str(DAY_LABELS[day]) for day in days]
+    return _("%(first)s and %(last)s", first=names[0], last=names[1]) if len(names) == 2 else ", ".join(names)
 
 
-ALL_DAY = "all day"  # a block from 12:00 AM to midnight, in the middle of a sentence
+def days_in_sentence(days):
+    """day_names() in the middle of a sentence: "every day" and "no days" start with a small letter."""
+    text = day_names(days)
+    return text.lower() if len(set(days) & set(range(7))) in {0, 7} else text
 
 
 def span_label(start, end):
     """A stretch of the day in plain words, such as "7:00 to 10:00 AM", "10:00 PM to 12:00 AM" or "all day"."""
     if (start, end) == ("00:00", "24:00"):
-        return ALL_DAY
+        return _("all day")  # a block from 12:00 AM to midnight, in the middle of a sentence
     (one, half), (two, other) = _twelve_hour(start), _twelve_hour(end)
-    times = f"{one} to {two} {half}" if half == other else f"{one} {half} to {two} {other}"
+    first = one if half == other else f"{one} {half}"
+    last = f"{two} {half if half == other else other}"
+    times = _("%(start)s to %(end)s", start=first, end=last)
     return " ".join(times.split())
 
 
 def rule_label(start, end, days):
     """A time rule in plain words, such as "7:00 to 10:00 AM, Mon to Fri"."""
-    days = day_names(days)
-    return f"{span_label(start, end)}, {days.lower() if days in {'Every day', 'No days'} else days}"
+    return f"{span_label(start, end)}, {days_in_sentence(days)}"
 
 
 class AppWindow(AppSlot):
@@ -221,6 +239,9 @@ class LegacySchedule(Model):
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DAY_FULL_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+DAY_FULL_LABELS = (lazy_gettext("Monday"), lazy_gettext("Tuesday"), lazy_gettext("Wednesday"),
+                   lazy_gettext("Thursday"), lazy_gettext("Friday"), lazy_gettext("Saturday"),
+                   lazy_gettext("Sunday"))
 # The most blocks the Schedule page adds to one day.
 MAX_BLOCKS = 24
 # The most blocks a saved day can have. Older time rules can give more than MAX_BLOCKS: 12 rules of 6 layouts,
@@ -759,6 +780,8 @@ class Display(TVOptions):
 class Config(TVOptions):
     # Top-level tv, wake, tv_name, mats and app_settings belong to the main TV.
     timezone: str = "UTC"
+    # The language of the web pages. "auto" follows the browser.
+    language: Literal["auto", "en", "fr"] = "auto"
     site: Site = Field(default_factory=Site)
     wake: Wake = Field(default_factory=Wake)
     art: Art = Field(default_factory=Art)
@@ -776,6 +799,14 @@ class Config(TVOptions):
         if len(ids) != len(set(ids)) or len(addresses) != len(set(addresses)) or len(names) != len(set(names)):
             raise ValueError("Each TV needs its own name, identity, and address")
         return self
+
+    @model_serializer(mode="wrap")
+    def without_default_language(self, handler):
+        # Saved only when someone picks a language, so an older Art Frames can still read the settings.
+        data = handler(self)
+        if data.get("language") == "auto":
+            del data["language"]
+        return data
 
     @field_validator("timezone")
     @classmethod

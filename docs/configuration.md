@@ -7,6 +7,7 @@ Copy `config.example.toml` to ignored `config.local.toml`. Runtime browser saves
 | Section | Responsibility |
 | --- | --- |
 | `timezone` | IANA timezone for the host clock and wake schedule |
+| `language` | Language of the web pages: `auto` (default, follows the browser), `en` or `fr`. Art Frames saves it only when it is not `auto`. Before you go back to an Art Frames without this setting, pick Automatic. See [translating](translating.md) |
 | `site` | Static build folder/entry, refresh minutes, readiness selector, generic JSON data and optional `art` context |
 | `wake` | The bounded grace window of a scheduled wake. The wake times are in `app_schedule` |
 | `art` | Library enabled state, shuffle/sequential rotation, daily boundary and museum sources |

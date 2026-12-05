@@ -87,7 +87,7 @@ A check against real hardware is a manual step, not a test. Do it by hand and wr
 - **Artwork sources.** A source adapter needs a public-domain check and a fixed list of allowed hosts. Keep the source URL and rights information with each imported artwork.
 - **Renderer.** The renderer stays networkless, with no app, NAS, config or credential mounts. Never fix a sandbox failure with a privileged container or `SYS_ADMIN`. A change to the private socket messages must update both sides and their contract tests.
 - **Website.** Astro is an example, not a requirement. Keep the website replaceable and the artwork context opt-in. Test local assets, path and symlink rejection, size limits, deadlines and a real 4K render.
-- **UI.** Describe the user's action, not how the code works. Test an empty library, an unavailable provider, a rejected image and a narrow screen. Styles live in `art_frames/static/style.css`. Bundle scripts and fonts; do not load them from a CDN.
+- **UI.** Describe the user's action, not how the code works. Test an empty library, an unavailable provider, a rejected image and a narrow screen. Styles live in `art_frames/static/style.css`. Bundle scripts and fonts; do not load them from a CDN. To translate a text, see [translating](docs/translating.md).
 
 ## Dependencies and lock files
 
