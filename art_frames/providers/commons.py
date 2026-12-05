@@ -63,10 +63,12 @@ MARKS = (
     ({"quality", "valued"}, re.compile(r"^(Quality|Valued) images\b")),
     (set(), re.compile(r"\bGoogle Art Project\b")),
 )
-# Commons copies much of these two museums, which are searched at the source.
+# Commons copies much of these museums, which are searched at the source. Other Dutch "Rijksmuseum"
+# names belong to other museums.
 MUSEUM_COPY = re.compile(
     r"metmuseum\.org|Metropolitan Museum of Art"
-    r"|\bnga\.gov|Images from the National Gallery of Art|National Gallery of Art,? Washington",
+    r"|\bnga\.gov|Images from the National Gallery of Art|National Gallery of Art,? Washington"
+    r"|rijksmuseum\.nl|hdl\.handle\.net/10934/|\bRijksmuseum\b(?![ -](Twenthe|Kröller|Muiderslot|voor|van)\b)",
     re.IGNORECASE,
 )
 

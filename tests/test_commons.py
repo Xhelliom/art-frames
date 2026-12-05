@@ -120,7 +120,7 @@ def test_recorded_room_photos_open_licences_and_museum_copies_are_left_out(monke
         {"Categories": "CC-PD-Mark"},  # not declared a reproduction of a flat work
         {"Credit": '<a href="https://www.metmuseum.org/art/collection/search/1">Source</a>'},
         {"Credit": '<a href="https://www.nga.gov/collection/art-object-page.61374.html">Source</a>'},
-        {"Categories": "Artworks digital representation of 2D work|Google Art Project works in National Gallery of Art, Washington DC"},
+        {"Categories": "Artworks digital representation of 2D work|Paintings by Claude Monet|Google Art Project works in National Gallery of Art, Washington DC"},
     ],
 )
 def test_room_photos_other_works_and_museum_copies_are_recognised(monkeypatch, meta):
@@ -129,6 +129,28 @@ def test_room_photos_other_works_and_museum_copies_are_recognised(monkeypatch, m
 
 def test_other_national_galleries_are_not_taken_for_the_nga(monkeypatch):
     meta = {"Categories": "Artworks digital representation of 2D work|Paintings by Claude Monet in the National Gallery, London"}
+    assert one(monkeypatch, changed(MAGPIE, meta))
+
+
+@pytest.mark.parametrize(
+    "meta",
+    [
+        {"Credit": '<a href="https://www.rijksmuseum.nl/en/collection/SK-C-5">Source</a>'},
+        {"Credit": '<a href="http://hdl.handle.net/10934/RM0001.COLLECT.5216">Source</a>'},
+        {"Credit": '<a href="https://id.rijksmuseum.nl/200107928">Source</a>'},
+        {"Credit": "Rijksmuseum Amsterdam"},
+        {"Categories": "Artworks digital representation of 2D work|Paintings in the Rijksmuseum"},
+        {"Categories": "Artworks digital representation of 2D work|Paintings in the Rijksmuseum Amsterdam"},
+        {"Categories": "Artworks digital representation of 2D work|Paintings by Claude Monet|Google Art Project works in the Rijksmuseum"},
+    ],
+)
+def test_rijksmuseum_copies_are_left_out(monkeypatch, meta):
+    assert one(monkeypatch, changed(MAGPIE, meta)) == []
+
+
+@pytest.mark.parametrize("museum", ["Rijksmuseum Twenthe", "Rijksmuseum Kröller-Müller", "Rijksmuseum voor Volkenkunde"])
+def test_other_rijksmuseums_are_not_taken_for_the_one_in_amsterdam(monkeypatch, museum):
+    meta = {"Categories": f"Artworks digital representation of 2D work|Paintings in the {museum}"}
     assert one(monkeypatch, changed(MAGPIE, meta))
 
 
