@@ -21,9 +21,8 @@ from datetime import date
 from time import monotonic
 from urllib.parse import urlencode
 
-from ..library import MAX_SIDE, Image
 from ..network import get_json
-from .base import LIMIT, UHD, WORK_TYPES, Criteria, pixels, positive_id, resolve
+from .base import LIMIT, WORK_TYPES, Criteria, import_size, pixels, positive_id, resolve
 
 NAME = "Rijksmuseum"
 COLLECTION_URL = "https://www.rijksmuseum.nl/en/collection"
@@ -117,17 +116,6 @@ def _work_type(data):
     return next((kind for kind in WORK_TYPES if labels == {kind}), None)
 
 
-def _import_size(width, height, max_area):
-    """The pixel size to import: just enough to cover 3840×2160, never enlarged, within the server's and the
-    library's limits. A shape too long for them (beyond about 1:1.5 upright or 3.7:1 wide) gets all they allow.
-    """
-    cover = max(UHD[0] / width, UHD[1] / height)
-    area = min(max_area or Image.MAX_IMAGE_PIXELS, Image.MAX_IMAGE_PIXELS)
-    scale = min(1, cover, (area / (width * height)) ** 0.5, MAX_SIDE / max(width, height))
-    # Round down to stay within the limits; the margin keeps 3839.9999999 at 3840.
-    return int(width * scale + 1e-6), int(height * scale + 1e-6)
-
-
 def _read(object_id):
     data = _get(OBJECTS + object_id)
     visual = _get(data["shows"][0]["id"])
@@ -144,7 +132,7 @@ def _read(object_id):
     if not size["width"]:
         raise ValueError("This artwork has no approved museum image available")
     original = (size["width"], size["height"])
-    imported = _import_size(*original, info.get("maxArea"))
+    imported = import_size(*original, info.get("maxArea"))
     wanted = "max" if imported == original else f"{imported[0]},{imported[1]}"
     license = "CC0" if all(OPEN_RIGHTS[right] == "CC0" for right in rights) else "PD"
     production = data.get("produced_by") or {}
