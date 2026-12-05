@@ -42,7 +42,8 @@ def thread_stacks():
 
 class DisplayLibrary:
     # Shared catalog access only. Any state-reading method must be namespaced below.
-    SHARED = frozenset({"add", "all", "get", "mark_shown", "path_for", "presentation", "update", "root", "images", "path"})
+    SHARED = frozenset({"add", "all", "delete", "get", "is_blacklisted", "keep", "mark_shown", "path_for", "presentation",
+                        "reject", "update", "root", "images", "path"})
 
     def __init__(self, library, display_id):
         self.library, self.display_id = library, display_id

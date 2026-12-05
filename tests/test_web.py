@@ -402,3 +402,25 @@ def test_gallery_separates_my_selection_from_discoveries_with_keep_and_never_sho
     assert not library.path_for(unwanted, "original").exists()
     assert "No discoveries" in client.get("/gallery?view=discoveries", headers=auth()).text
     assert "Found keeper" in client.get("/gallery", headers=auth()).text
+
+
+def test_keep_and_never_show_again_work_on_an_added_tv(app, image_bytes):
+    client = app.test_client()
+    token = csrf(client)
+    library = app.extensions["library"]
+    second = app.extensions["displays"].add("Den", "192.168.1.51")
+    keeper = library.add(image_bytes, title="Found keeper", source="met", source_id="1", kind="discovery")
+    unwanted = library.add(image_bytes, title="Found unwanted", source="met", source_id="2", kind="discovery")
+    page = client.get(f"/gallery?view=discoveries&tv={second}", headers=auth()).text
+    for art_id, action in ((keeper, "keep"), (unwanted, "reject")):
+        url = f"/artwork/{art_id}/{action}?tv={second}"
+        assert url in page
+        response = client.post(url, headers=auth(), data={"csrf": token}, follow_redirects=True)
+        assert "That action could not be completed" not in response.text
+    assert [(art["id"], art["kind"]) for art in library.all()] == [(keeper, "selection")]
+    assert library.is_blacklisted("met", "2")
+    assert not library.path_for(unwanted, "original").exists()
+    screen = app.extensions["displays"].get(second).library
+    assert screen.is_blacklisted("met", "2")
+    screen.delete(keeper)
+    assert library.all() == []
