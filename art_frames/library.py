@@ -90,6 +90,11 @@ class Library:
                     artwork_id TEXT NOT NULL REFERENCES artwork(id),
                     PRIMARY KEY(display_id, day)
                 );
+                CREATE TABLE IF NOT EXISTS art_turns(
+                    display_id TEXT NOT NULL, day TEXT NOT NULL, source TEXT NOT NULL,
+                    artwork_id TEXT, done INTEGER NOT NULL DEFAULT 0, tried_at TEXT,
+                    PRIMARY KEY(display_id, day)
+                );
                 CREATE TABLE IF NOT EXISTS blacklist(
                     source TEXT NOT NULL, source_id TEXT NOT NULL, PRIMARY KEY(source, source_id)
                 );
@@ -284,6 +289,8 @@ class Library:
                 db.execute("INSERT OR IGNORE INTO blacklist(source,source_id) VALUES (?,?)", (art["source"], art["source_id"]))
             for table in ("art_days", "display_art_days"):
                 db.execute(f"DELETE FROM {table} WHERE artwork_id=?", (art_id,))
+            # The turn stays done: its change gets no second new work.
+            db.execute("UPDATE art_turns SET artwork_id=NULL WHERE artwork_id=?", (art_id,))
             db.execute("DELETE FROM state WHERE key=?", ("art_revision:" + art_id,))
             cycle = db.execute("SELECT value FROM state WHERE key='art_cycle'").fetchone()
             if cycle:
@@ -462,26 +469,74 @@ class Library:
                          art["mat_width"], art["mat_color"])
         return path.read_bytes()
 
+    # The turns of the daily artwork: which source each day has, and the discovery made ready for it.
+
+    def art_turn(self, day, *, display_id="main"):
+        with self.connection() as db:
+            row = db.execute("SELECT * FROM art_turns WHERE display_id=? AND day=?", (display_id, day)).fetchone()
+            return dict(row) if row else None
+
+    def previous_art_source(self, day, *, display_id="main"):
+        """The source of the last turn before this day, or None."""
+        query = "SELECT source FROM art_turns WHERE display_id=? AND day<? ORDER BY day DESC LIMIT 1"
+        with self.connection() as db:
+            row = db.execute(query, (display_id, day)).fetchone()
+            return row[0] if row else None
+
+    def unshown_discovery(self, search_id, day, *, display_id="main"):
+        """A discovery of this search made ready for an earlier day of this TV and never shown, or None."""
+        query = ("SELECT a.id FROM art_turns t JOIN artwork a ON a.id=t.artwork_id WHERE t.display_id=? AND t.day<? "
+                 "AND a.search_id=? AND a.kind='discovery' AND a.selected=1 AND a.shown_at IS NULL ORDER BY t.day LIMIT 1")
+        with self.connection() as db:
+            row = db.execute(query, (display_id, day, search_id)).fetchone()
+            return row[0] if row else None
+
+    def is_chosen(self, day, *, display_id="main"):
+        """True once this day has its artwork on this TV."""
+        table, scope, args = self._days(day, display_id)
+        with self.connection() as db:
+            return db.execute(f"SELECT 1 FROM {table} d WHERE d.day=?{scope}", args).fetchone() is not None
+
+    def set_art_turn(self, day, source, *, artwork_id=None, done=False, tried_at=None, display_id="main"):
+        with self.connection() as db:
+            db.execute(
+                "INSERT INTO art_turns(display_id,day,source,artwork_id,done,tried_at) VALUES (?,?,?,?,?,?) "
+                "ON CONFLICT(display_id,day) DO UPDATE SET source=excluded.source, artwork_id=excluded.artwork_id, "
+                "done=excluded.done, tried_at=excluded.tried_at",
+                (display_id, day, source, artwork_id, done, tried_at),
+            )
+
+    @staticmethod
+    def _days(day, display_id):
+        """The table of daily choices of this TV, with the condition and the values that pick one day."""
+        if display_id == "main":
+            return "art_days", "", (day,)
+        return "display_art_days", " AND d.display_id=?", (day, display_id)
+
     def choose(self, day: str, order="shuffle", *, display_id="main"):
-        primary = display_id == "main"
-        table = "art_days" if primary else "display_art_days"
-        scope = "" if primary else " AND d.display_id=?"
-        args = (day,) if primary else (day, display_id)
+        """The day's artwork for a TV: the discovery made ready for it, else a work of My selection.
+        A discovery shows only on the day it was made ready for."""
+        table, scope, args = self._days(day, display_id)
         query = f"SELECT a.* FROM {table} d JOIN artwork a ON a.id=d.artwork_id WHERE d.day=? AND a.selected=1{scope}"
+        ready = ("SELECT a.* FROM art_turns t JOIN artwork a ON a.id=t.artwork_id WHERE t.display_id=? AND t.day=? "
+                 "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NULL)")
+        pool_query = "SELECT * FROM artwork WHERE selected=1 AND kind='selection'"
         with self.connection() as db:
             # Most calls only read; take the write lock only when a choice must be made.
             current = db.execute(query, args).fetchone()
             if current:
                 return dict(current)
-            if not db.execute("SELECT 1 FROM artwork WHERE selected=1 LIMIT 1").fetchone():
+            if not (db.execute(ready, (display_id, day)).fetchone() or db.execute(pool_query).fetchone()):
                 return None
             db.execute("BEGIN IMMEDIATE")
             current = db.execute(query, args).fetchone()
             if current:
                 return dict(current)
-            candidates = db.execute(
-                "SELECT * FROM artwork WHERE selected=1 ORDER BY created_at,id"
-            ).fetchall()
+            prepared = db.execute(ready, (display_id, day)).fetchone()
+            if prepared:
+                self._record_choice(db, table, day, display_id, prepared)
+                return dict(prepared)
+            candidates = db.execute(pool_query + " ORDER BY created_at,id").fetchall()
             if not candidates:
                 return None
             previous = db.execute(
@@ -504,24 +559,27 @@ class Library:
                 pool = [row for row in pool if row["id"] != previous[0]]
             picked = secrets.choice(pool) if order == "shuffle" else pool[0]
             cycle.append(picked["id"])
-            if picked["kind"] == "discovery":
-                self._mark_shown(db, picked["id"])
             db.execute(
                 "INSERT INTO state(key,value) VALUES ('art_cycle',?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (json.dumps(cycle),),
             )
-            if primary:
-                db.execute(
-                    "INSERT INTO art_days(day,artwork_id) VALUES (?,?) ON CONFLICT(day) DO UPDATE SET artwork_id=excluded.artwork_id",
-                    (day, picked["id"]),
-                )
-            else:
-                db.execute(
-                    "INSERT INTO display_art_days(display_id,day,artwork_id) VALUES (?,?,?) ON CONFLICT(display_id,day) DO UPDATE SET artwork_id=excluded.artwork_id",
-                    (display_id, day, picked["id"]),
-                )
+            self._record_choice(db, table, day, display_id, picked)
             return dict(picked)
+
+    def _record_choice(self, db, table, day, display_id, art):
+        if art["kind"] == "discovery":
+            self._mark_shown(db, art["id"])
+        if table == "art_days":
+            db.execute(
+                "INSERT INTO art_days(day,artwork_id) VALUES (?,?) ON CONFLICT(day) DO UPDATE SET artwork_id=excluded.artwork_id",
+                (day, art["id"]),
+            )
+        else:
+            db.execute(
+                "INSERT INTO display_art_days(display_id,day,artwork_id) VALUES (?,?,?) ON CONFLICT(display_id,day) DO UPDATE SET artwork_id=excluded.artwork_id",
+                (display_id, day, art["id"]),
+            )
 
     def state(self, key, default=None):
         with self.connection() as db:

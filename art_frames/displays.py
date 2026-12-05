@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from . import analytics
 from .config import Config, Display, Television
 from .controller import Controller
+from .search import Searcher
 
 log = logging.getLogger(__name__)
 # A pass can wait for wakes and eight renders; a healthy loop still finishes well inside this.
@@ -56,6 +57,21 @@ class DisplayLibrary:
 
     def choose(self, day, order="shuffle"):
         return self.library.choose(day, order, display_id=self.display_id)
+
+    def art_turn(self, day):
+        return self.library.art_turn(day, display_id=self.display_id)
+
+    def previous_art_source(self, day):
+        return self.library.previous_art_source(day, display_id=self.display_id)
+
+    def unshown_discovery(self, search_id, day):
+        return self.library.unshown_discovery(search_id, day, display_id=self.display_id)
+
+    def is_chosen(self, day):
+        return self.library.is_chosen(day, display_id=self.display_id)
+
+    def set_art_turn(self, day, source, **values):
+        self.library.set_art_turn(day, source, display_id=self.display_id, **values)
 
     def state(self, key, default=None):
         if key.startswith("art_revision:"):
@@ -121,8 +137,10 @@ class Screen:
 
 
 class Displays:
-    def __init__(self, configs, library, controller, *, demo=False, clock=time.monotonic, exit_process=os._exit):
+    def __init__(self, configs, library, controller, *, demo=False, clock=time.monotonic, exit_process=os._exit,
+                 searcher=None):
         self.configs, self.library, self.demo = configs, library, demo
+        self.searcher = searcher or Searcher()  # web.py gives Find art's, so they share its cache
         self.screens = {"main": Screen("main", configs, library, controller)}
         self.lock = threading.RLock()
         self.stopping = threading.Event()
@@ -169,6 +187,13 @@ class Displays:
         finally:
             self.step = self.step_started = None
 
+    def _prepare_artwork(self, item, controller):
+        """Make the next artwork ready. A failure leaves that day to My selection."""
+        try:
+            controller.prepare_artwork(self.searcher)
+        except Exception as error:
+            log.warning("TV %s: the next artwork could not be prepared (%s)", item["id"], type(error).__name__)
+
     def _purge(self):
         """Remove the discoveries nobody kept. A failure waits for the next pass."""
         try:
@@ -195,6 +220,11 @@ class Displays:
                 return
             self._begin(f"the update of TV {item['id']}")
             self._pass(item, controller, "update", "Scheduled update", controller.run_once)
+        # After the updates: a slow museum never delays a TV's wake or picture.
+        for item, controller in controllers:
+            if not self.stopping.is_set():
+                self._begin(f"the next artwork of TV {item['id']}")
+                self._prepare_artwork(item, controller)
         for item, controller in controllers:  # read-only analytics sample; skipped while the TV is busy
             if not self.stopping.is_set():
                 self._begin(f"the analytics sample of TV {item['id']}")
