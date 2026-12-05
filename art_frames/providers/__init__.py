@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-from dataclasses import dataclass
 
 from PIL import Image
 
@@ -20,13 +19,6 @@ PROVIDERS = {key: adapter.NAME for key, adapter in ADAPTERS.items()}
 COLLECTIONS = {key: adapter.COLLECTION_URL for key, adapter in ADAPTERS.items()}
 
 
-@dataclass
-class SearchPage:
-    items: list[dict]
-    has_more: bool = False
-    hidden: int = 0  # works the content filter left out of this page
-
-
 class Filtered(ValueError):
     """An automatic import the content filter refused."""
 
@@ -35,24 +27,6 @@ def _adapter(source: str):
     if source not in ADAPTERS:
         raise ValueError("Unknown museum")
     return ADAPTERS[source]
-
-
-def search(source: str, query: str, page: int = 1, *, artist=False, era=None, content=STRICT, reveal=False):
-    """One numbered page of one museum, for Find art. Each adapter's cursor is its page number.
-
-    ``era``, one of ERAS, keeps only photographs surely of that era.
-
-    Works the content filter leaves out are only counted, unless ``reveal``: each item then has ``flagged``,
-    the reasons it would be left out.
-    """
-    criteria = Criteria(query.strip()[:120], artist=artist, sizes=True, content=content, era=era)
-    items, cursor = _adapter(source).search(criteria, max(1, min(page, 100)))
-    items = [item for item in items if item.get("thumb")]  # no picture, no result
-    if era:
-        items = [item for item in items if item.get("era") == era]
-    screened = [{**item, "flagged": screen(item, content)} for item in items]
-    kept = [item for item in screened if reveal or not item["flagged"]]
-    return SearchPage(kept, cursor is not None, len(screened) - len(kept))
 
 
 def _add(library, item, image):
@@ -90,5 +64,5 @@ def import_discovery(library, source: str, object_id, content=STRICT):
 
 __all__ = [
     "ADAPTERS", "CATEGORIES", "COLLECTIONS", "ERAS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
-    "Filtered", "SearchPage", "covers_4k", "import_artwork", "import_discovery", "search",
+    "Filtered", "covers_4k", "import_artwork", "import_discovery",
 ]

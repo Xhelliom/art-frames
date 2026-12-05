@@ -2,7 +2,7 @@
 
 An adapter is a module with NAME, COLLECTION_URL, HOSTS (the only hosts it may reach), FILTERS (the
 criteria its museum's API applies itself, among "artist", "period", "work_type", "orientation" and "uhd"; the caller
-checks the others on the candidates, and "era" always), OFFERS_4K (False: its images never pass the 4K criterion, so a
+checks the others on the candidates, and "era" always), OFFERS (the WORK_TYPES it has works of, for the filters to say), OFFERS_4K (False: its images never pass the 4K criterion, so a
 "uhd" search returns nothing), UNAVAILABLE (why its works cannot be used right now, or None), ``search(criteria, cursor) -> (candidates, next_cursor)``
 and ``artwork(object_id)``. An adapter whose images a browser cannot load sets PROXY_THUMBS and has
 ``thumbnail(object_id) -> JPEG bytes``: the pages then take the thumbnails from this server.

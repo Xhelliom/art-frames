@@ -437,7 +437,7 @@ def test_contract_and_registration(monkeypatch):
     assert Art(sources=["nasa"]).sources == ["nasa"]
     assert "nasa" not in Art().sources  # opt-in
     answer(monkeypatch)
-    assert providers.search("nasa", "launch").items
+    assert nasa.search(Criteria("launch"))[0]
 
 
 def test_import_revalidates_and_downloads_the_original(monkeypatch, library, image_bytes):
