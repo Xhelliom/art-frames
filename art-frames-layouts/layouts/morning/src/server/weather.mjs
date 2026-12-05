@@ -1,6 +1,7 @@
-import { cached, fetchText } from './fetch.mjs';
+import { ProviderError, cached, fetchText } from './fetch.mjs';
 import { createStateFile } from './state-file.mjs';
 import { languageOf, texts } from './i18n.mjs';
+import {formerRegion,isDepartment,inDepartment,fitting,readCity,readPostalCode,findByPostalCode} from './french-places.mjs';
 
 // The last good forecast per location/units/timezone, kept in memory and on disk.
 // An outage shows it for up to six hours, marked stale; failures are cached five minutes.
@@ -58,18 +59,37 @@ const countryName=code=>/^[A-Z]{2}$/i.test(code || '') ? frenchCountries.of(code
 // Case, accents, hyphens and apostrophes do not tell two places apart.
 const plain=value=>value?.normalize('NFD').replace(/\p{M}/gu,'').replace(/[-'’\s]+/g,' ').trim().toLowerCase();
 
-// `City, precision`: a US state, region, department or country (English or French name, or code).
+// The results that fit one precision, as written first, then as a former region.
+function narrow(results,precision) {
+  if (isDepartment(precision)) return results.filter(item=>inDepartment(item,precision));
+  for (const region of [states[precision.toUpperCase()] || precision,formerRegion(precision)].filter(Boolean).map(plain)) {
+    const matches=results.filter(item=>[item.admin1,item.admin1_code,item.admin2,item.country,item.country_code,countryName(item.country_code)].some(value=>plain(value)===region));
+    if (matches.length) return matches;
+  }
+  return [];
+}
+
+// `City, precision, …`: US states, regions (current or former), departments (name or number)
+// or countries (English or French name, or code). A French postal code also works.
 // The screen's language is searched first, then the other one, so both spellings of a place work.
 async function geocode(city, language) {
-  const [name,suffix]=city.split(',').map(part=>part.trim());
-  const region=plain(states[suffix?.toUpperCase()] || suffix);
-  for (const code of languageOf(language)==='English' ? ['en','fr'] : ['fr','en']) {
-    const params=new URLSearchParams({name,count:region ? '100' : '10',language:code,format:'json'});
-    const result=JSON.parse(await fetchText('https://geocoding-api.open-meteo.com/v1/search?'+params,['geocoding-api.open-meteo.com']));
-    const match=(result.results || []).find(item => !region || [item.admin1,item.admin1_code,item.admin2,item.country,item.country_code,countryName(item.country_code)].some(value=>plain(value)===region));
+  const search=async(name,count,code)=>{
+    const params=new URLSearchParams({name,count,language:code,format:'json'});
+    return JSON.parse(await fetchText('https://geocoding-api.open-meteo.com/v1/search?'+params,['geocoding-api.open-meteo.com'])).results || [];
+  };
+  const postal=readPostalCode(city);
+  if (postal) {
+    // A code is French, so its other precisions are matched against French names.
+    const match=await findByPostalCode(postal,name=>search(name,'100','fr'),narrow);
     if (match) return match;
+  } else {
+    const {name,precisions}=readCity(city);
+    for (const code of languageOf(language)==='English' ? ['en','fr'] : ['fr','en']) {
+      const [match]=fitting(await search(name,precisions.length ? '100' : '10',code),precisions,narrow);
+      if (match) return match;
+    }
   }
-  throw new Error('Location unavailable');
+  throw new ProviderError('unknown-city');
 }
 
 export async function weather(settings, day, clock, timezone, {memory=weatherMemory}={}) {

@@ -291,7 +291,7 @@ Night hours use moon icons. Times use the 12-hour clock in both units, like morn
 
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `city` | text | blank | City and state or country, for example `Boston, MA`. Blank shows "No city set" and fetches nothing. |
+| `city` | text | blank | City, then optionally one or more precisions separated by commas, which a place must all fit: a US state, a region (former French regions such as `Alsace` included), a department name or number (`Annecy, 74`) or a country, for example `Boston, MA`. A French postal code also works, before or after the city or alone (`75011 Paris`, `Saint-Savin, 38300, France`). Morning and news read the city the same way. Blank shows "No city set" and fetches nothing. |
 | `units` | choice | fahrenheit | `fahrenheit` or `celsius`. |
 
 ### Data and failures
@@ -300,7 +300,7 @@ Night hours use moon icons. Times use the 12-hour clock in both units, like morn
 2. Each refresh asks Open-Meteo for eight days, so a forecast saved yesterday still fills a full week today.
 3. The layout saves the forecast in `/site-state/weather-cache.json` (mode 0600). Restarts reuse it. It also saves the host's last timezone in `/site-state/host.json`, so the background refresh can run before the first render after a restart.
 4. Renders read the saved copy. Only the first load waits, for up to 3 seconds. If it is still loading, the render returns `202`.
-5. When a refresh fails, the screen keeps the saved forecast. After 45 minutes it shows "Updated 2 hr ago" and why the refresh failed. With no usable forecast, it shows "Weather is unavailable" and the reason, for example "Couldn't find “Bostn, MA”. Check the city in this layout's settings." Production never shows sample data.
+5. When a refresh fails, the screen keeps the saved forecast. After 45 minutes it shows "Updated 2 hr ago" and why the refresh failed. With no usable forecast, it shows "Weather is unavailable" and the reason, for example "Couldn't find “Bostn, MA”. Try “City, department” or a postal code in this layout's settings." Production never shows sample data.
 
 The layout fetches only the two Open-Meteo hosts, with the same hardened helper as morning and news: HTTPS only, public DNS pinning, size limits and deadlines.
 

@@ -1,5 +1,6 @@
 import {ProviderError,cached,fetchText} from './fetch.mjs';
 import {texts,languageOr} from './i18n.mjs';
+import {formerRegion,isDepartment,inDepartment,fitting,readCity,readPostalCode,findByPostalCode} from './french-places.mjs';
 
 // Open-Meteo adapter, adapted from the news layout. The background refresh
 // fetches an eight-day forecast and the cache keeps it. Each render reads today
@@ -22,31 +23,42 @@ const frenchCountry=code=>/^[A-Z]{2}$/.test(code ?? '') ? frenchNames.of(code) :
 // Regions and countries first, then departments and counties (admin2).
 const levels=[item=>[item.admin1,item.admin1_code,item.country,item.country_code,frenchCountry(item.country_code)],item=>[item.admin2]];
 
-// The first place that fits the text after the comma in “City, precision”.
-export function findPlace(places,suffix) {
-  if (!suffix) return places[0];
-  const code=suffix.toUpperCase();
+// The places that fit one precision, best interpretation first.
+function narrow(places,precision) {
+  if (isDepartment(precision)) return places.filter(item=>inDepartment(item,precision));
+  const code=precision.toUpperCase();
   // A 2-letter suffix can be a US state or a country code ("Toronto, CA").
   // Try the state or region name first, then the country code.
-  for (const region of [states[code] || suffix,countries[code] || (code.length===2 ? code : null)].filter(Boolean).map(fold)) {
+  for (const region of [states[code] || precision,formerRegion(precision),countries[code] || (code.length===2 ? code : null)].filter(Boolean).map(fold)) {
     for (const names of levels) {
-      const match=places.find(item=>names(item).some(value=>fold(value)===region));
-      if (match) return match;
+      const matches=places.filter(item=>names(item).some(value=>fold(value)===region));
+      if (matches.length) return matches;
     }
   }
+  return [];
 }
+// The first place that fits every precision of “City, precision, precision”.
+export const findPlace=(places,...precisions)=>fitting(places,precisions.filter(Boolean),narrow)[0];
 
 async function locate(city,language) {
   return cached(`city:${languageOr(language)}:${city}`,3600,async()=>{
-    const name=city.split(',')[0].trim(),suffix=city.split(',')[1]?.trim();
-    // A precision is matched against English names first, which US state codes
-    // expand to, then against French ones. A bare city name uses the setting.
-    let match;
-    for (const answer of suffix ? ['en','fr'] : [texts(language).geocoding]) {
-      const params=new URLSearchParams({name,count:suffix ? '100' : '10',language:answer,format:'json'});
+    const search=async(name,count,answer)=>{
+      const params=new URLSearchParams({name,count,language:answer,format:'json'});
       const result=JSON.parse(await fetchText(`https://${hosts.geocoding}/v1/search?`+params,[hosts.geocoding],1_000_000,{timeoutMs:10000}));
-      match=findPlace(result.results || [],suffix);
-      if (match) break;
+      return result.results || [];
+    };
+    const postal=readPostalCode(city);
+    let match;
+    // A code is French, so its other precisions are matched against French names.
+    if (postal) match=await findByPostalCode(postal,name=>search(name,'100','fr'),narrow);
+    else {
+      const {name,precisions}=readCity(city);
+      // A precision is matched against English names first, which US state codes
+      // expand to, then against French ones. A bare city name uses the setting.
+      for (const answer of precisions.length ? ['en','fr'] : [texts(language).geocoding]) {
+        match=findPlace(await search(name,precisions.length ? '100' : '10',answer),...precisions);
+        if (match) break;
+      }
     }
     if (!match || !Number.isFinite(match.latitude) || !Number.isFinite(match.longitude)) throw new ProviderError('unknown-city');
     return {latitude:match.latitude,longitude:match.longitude};

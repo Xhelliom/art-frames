@@ -92,7 +92,7 @@
       "key": "city",
       "label": "Weather location",
       "type": "text",
-      "description": "City and state or country, for example Boston, MA. Leave blank to hide the weather."
+      "description": "City, then optionally a department, region, state or country, or a postal code, for example Annecy, 74, 75011 Paris or Boston, MA. Leave blank to hide the weather."
     },
     {
       "key": "units",
