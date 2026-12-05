@@ -393,7 +393,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     const matWidth = Number(form.elements.mat_width.value);
     const border = Math.round(2160 * matWidth);
     form.querySelector("[data-zoom-value]").textContent = `${Math.round(zoom * 100)}%`;
-    form.querySelector('[data-mat-width]').textContent = matWidth ? `${Number((matWidth * 100).toFixed(1))}%` : 'Off';
+    form.querySelector('[data-mat-width]').textContent = matWidth ? `${Number((matWidth * 100).toFixed(1))}%` : t('Off');
     stage.style.backgroundColor = border ? form.elements.mat_color.value : '';  // '' uses var(--art-ground)
     viewport.style.top = viewport.style.bottom = `${border / 2160 * 100}%`;
     viewport.style.left = viewport.style.right = `${border / 3840 * 100}%`;
@@ -631,9 +631,10 @@ document.querySelectorAll('[data-app-list]').forEach((list) => {
   let added = 0, removed = 0;
   const update = () => {
     add.disabled = rows.children.length >= Number(list.dataset.max);
-    const changes = [added && `${added} added`, removed && `${removed} removed`].filter(Boolean);
-    status.textContent = changes.length ? `${changes.join(', ')}. Save to apply your changes.`
-      : rows.children.length ? '' : `No ${list.dataset.itemLabel.toLowerCase()}s added.`;
+    const changes = [added && t('{count} added', {count: added}), removed && t('{count} removed', {count: removed})]
+      .filter(Boolean);
+    status.textContent = changes.length ? t('{changes}. Save to apply your changes.', {changes: changes.join(', ')})
+      : rows.children.length ? '' : t('No {item}s added.', {item: list.dataset.itemLabel.toLowerCase()});
   };
   list.addEventListener('click', (event) => {
     const remove = event.target.closest('[data-list-remove]');
@@ -771,7 +772,7 @@ document.querySelectorAll('[data-timezone-field]').forEach((field) => {
     if (!shown.length) {
       const empty = document.createElement('li');
       empty.className = 'dropdown-label';
-      empty.textContent = 'No matching timezone. Try a city, an abbreviation such as EST, or an IANA name.';
+      empty.textContent = t('No matching timezone. Try a city, an abbreviation such as EST, or an IANA name.');
       list.append(empty);
     }
     list.hidden = false;
