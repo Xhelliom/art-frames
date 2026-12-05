@@ -129,7 +129,7 @@ Write docs, UI text, commit messages and pull request descriptions in plain lang
 
 ## Project scope
 
-Art Frames supports up to eight TVs per installation, replaceable layouts, three museum sources and local file storage. See [the architecture](docs/architecture.md#multiple-tvs-and-reusable-sites). You can add display adapters and artwork sources through the existing seams.
+Art Frames supports up to eight TVs per installation, replaceable layouts, four museum sources and local file storage. See [the architecture](docs/architecture.md#multiple-tvs-and-reusable-sites). You can add display adapters and artwork sources through the existing seams.
 
 Do not add cloud accounts, AI services, telemetry or bulk downloads of museum collections.
 

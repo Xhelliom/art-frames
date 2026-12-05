@@ -64,7 +64,7 @@ def pixels(width, height):
     return {"width": width if known else None, "height": height if known else None}
 
 
-def resolve(ids, artwork):
+def resolve(ids, artwork, *, workers=3):
     """Fetch one record per ID. Skip rejected works; raise only when no record could be read."""
 
     def candidate(object_id):
@@ -77,7 +77,7 @@ def resolve(ids, artwork):
         except ValueError:
             return None, None
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         resolved = list(pool.map(candidate, ids))
     items = [item for item, _ in resolved if item]
     if not items:
