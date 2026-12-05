@@ -42,6 +42,7 @@ def artwork(object_id):
         "artist": data.get("artistDisplayName", ""),
         "year": data.get("objectDate", ""),
         "work_type": _work_type(data),
+        "subjects": [tag["term"] for tag in data.get("tags") or [] if tag.get("term")],
         "image": data["primaryImage"],
         "thumb": data.get("primaryImageSmall") or data["primaryImage"],
         "source_url": f"https://www.metmuseum.org/art/collection/search/{object_id}",
