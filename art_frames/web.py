@@ -90,7 +90,7 @@ from .env import env
 from .filters import SearchFilters
 from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
-from .jobs import Job, Jobs, QueueFull
+from .jobs import Job, Jobs, QueueFull, import_job
 from .layouts import REFRESH_CHOICES, apply_presets, choice_words, display_values, layout_text, preset_choice
 from .library import Library
 from .network import FetchError
@@ -153,6 +153,8 @@ NOTE_PLACES = {**PANELS, "recovery": "address-recovery"}
 TV_PAGES = ("tv_overview", "tv_schedule", "tv_picture", "tv_health", "tv_settings", "sensors.sensor_page", "tv_setup")
 # Pages outside one TV that still keep the chosen TV in ?tv=, so switching TVs stays on them.
 TV_AWARE_PAGES = ("gallery", "discover", "app_page", "apps_index", "activity", "household")
+RESULT_VIEWS = ("grid", "mosaic", "list")  # how Find art shows its results; the first is the default
+MAX_IMPORT = 250  # works checked at once: more than one page of results can hold
 # Why an Art Mode action did nothing, after "Not done: ". The TV or Art Frames refused it,
 # so the job shows "Not done", not "Failed".
 REFUSALS = {
@@ -2614,10 +2616,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             abort(400)
         if any(key not in enabled for key in filters.museums):
             abort(400, _("That museum is not enabled"))
+        view = request.args.get("view")
+        view = view if view in RESULT_VIEWS else RESULT_VIEWS[0]
+        shape = {"view": view} if view != RESULT_VIEWS[0] else {}  # how the results show: kept in every link
         if changed:
             # A filter's button: open the address that says the new filters, from the first page.
             tv = {"tv": request.args["tv"]} if "tv" in request.args else {}
-            return redirect(url_for("discover", focus=toggle, **tv, **changed.narrowed(enabled).to_args(household)))
+            return redirect(url_for("discover", focus=toggle, **tv, **shape,
+                                    **changed.narrowed(enabled).to_args(household)))
         filters = filters.narrowed(enabled)
         reveal = request.args.get("reveal") == "1"
         found, unavailable = Results([], {}, None), ""
@@ -2630,17 +2636,29 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         asked = filters.sources(enabled)
         values = filters.to_args(household)
         removable = ("museums", "types", "period", "artist", "orientation", "uhd")
-        remove = {name: url_for("discover", **filters.without(name, household).to_args(household)) for name in removable}
         if filters.content != household:
-            remove["content"] = url_for("discover", **filters.without("content", household).to_args(household))
+            removable += ("content",)
+        remove = {name: url_for("discover", **shape, **filters.without(name, household).to_args(household))
+                  for name in removable}
+        values = {**values, **shape, **({"reveal": "1"} if reveal else {})}
+        owned = {(art["source"], art["source_id"]) for art in library.all() if art["kind"] == "selection"}
+        job = jobs.get(request.args.get("job", "")) if "job" in request.args else None
         return render_template(
             "discover.html",
             results=found.items,
             filters=filters,
             museums=museum_choices(enabled),
-            values={**values, **({"reveal": "1"} if reveal else {})},
+            values=values,
             remove=remove,
-            clear=url_for("discover", q=filters.query or None),
+            clear=url_for("discover", q=filters.query or None, **shape),
+            view=view,
+            views=[(key, label, url_for("discover", **{**values, "view": key if key != RESULT_VIEWS[0] else None},
+                                        page=page if page > 1 else None))
+                   for key, label in zip(RESULT_VIEWS, (_("Grid"), _("Mosaic"), _("List")), strict=True)],
+            owned=owned,
+            importing=job.public() if job and job.progress and not job.finished else None,
+            answers=[(key, providers.PROVIDERS[key], state, sum(art["source"] == key for art in found.items))
+                     for key, state in found.status.items()],
             focus=request.args.get("focus", ""),
             page=page,
             unavailable=unavailable,
@@ -2655,31 +2673,68 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
         )
 
-    def import_found():
-        """Add the search result the form names ("source", "source_id") to Your artwork. Returns its ID."""
-        source = request.form.get("source")
-        if source not in configs.load().art.sources:
+    def checked_works():
+        """The works a form of Find art names, as (source, source_id): the one of a card's button ("only"),
+        else every checked one ("work", each "source:id"). 400 for a name that is not one."""
+        names = request.form.getlist("only") or request.form.getlist("work")
+        works = list(dict.fromkeys(tuple(name.partition(":")[::2]) for name in names))
+        if len(works) > MAX_IMPORT or not all(source and ident and len(ident) <= 300 for source, ident in works):
+            abort(400)
+        return works
+
+    def import_work(screen, source, object_id):
+        """Add one search result to Your artwork, checked again here. Returns its ID. It needs no request:
+        a bulk import runs it in the background."""
+        if source not in screen.configs.load().art.sources:
             raise ValueError("Museum is not enabled")
-        return providers.import_artwork(library, source, request.form.get("source_id", ""))
+        return providers.import_artwork(screen.library, source, object_id)
+
+    def import_found(work=None):
+        """Add the search result ``work``, by default the one the form names ("source", "source_id"),
+        to Your artwork. Returns its ID."""
+        source, object_id = work or (request.form.get("source"), request.form.get("source_id", ""))
+        return import_work(g.screen, source, object_id)
 
     @app.post("/import")
     def import_image():
-        return operation(import_found)
+        """Add one search result at once ("source", "source_id"), or queue the works checked in Find art."""
+        if "source" in request.form:
+            return operation(import_found)
+        works = checked_works()
+        endpoint, values = back_page()
+        if not works:
+            flash(_("Check at least one work."), "error")
+            return redirect(url_for(endpoint, **values))
+        screen = g.screen
+        job = import_job(screen.id, screen.configs.load().tv_name, works, partial(import_work, screen))
+        try:
+            job, added = jobs.submit(job)
+        except QueueFull as error:
+            flash(str(error), "error")
+            return redirect(url_for(endpoint, **values))
+        if not job.finished:
+            said = _("Queued: %(label)s", label=job.label) if added else _("Already queued: %(label)s", label=job.label)
+            flash(said, "info queued")
+        return redirect(url_for(endpoint, job=job.id, **values))
 
     @app.post("/screen/show-artwork")
     def show_artwork():
         """"Show on TV": one artwork on one TV now, as POST /api/v1/show does with artMode.
 
-        The form names the artwork ("artwork"), or a search result to add first ("source", "source_id"),
-        the TV ("tv", by default the one in the address) and how long to hold it ("hold", as show_app).
+        The form names the artwork ("artwork"), or a search result to add first ("source", "source_id", or
+        the one work checked in Find art), the TV ("tv", by default the one in the address) and how long to hold it ("hold", as show_app).
         """
         screen = api_web.find_screen(request.form.get("tv", g.screen.id))
         if screen is None:
             abort(404, UNKNOWN_TV)
         endpoint, values = back_page()
         found = {"id": request.form.get("artwork", "")}
-        if "source" in request.form:
-            text, category = saved(lambda: found.update(id=import_found()), request.endpoint)
+        works = checked_works()
+        if len(works) > 1 or not works and request.form.get("back") == "discover" and "source" not in request.form:
+            flash(_("Check one work to show it on a TV."), "error")
+            return redirect(url_for(endpoint, **values))
+        if works or "source" in request.form:
+            text, category = saved(lambda: found.update(id=import_found(*works)), request.endpoint)
             if category != "success":
                 flash(str(text), category)
                 return redirect(url_for(endpoint, **values))
@@ -3089,7 +3144,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if back in ("gallery", "discover"):
             # Find art keeps its search and filters (museum, type and hide_* are lists).
             kept = (("q", "museum", "source", "page", "artist", "type", "era", "from", "to", "orientation", "uhd",
-                     "filtered", "reveal", *(f"hide_{kind}" for kind in providers.WORK_TYPES))
+                     "filtered", "reveal", "view", *(f"hide_{kind}" for kind in providers.WORK_TYPES))
                     if back == "discover" else ())
             values = {key: request.args.getlist(key) for key in kept if key in request.args}
             # Resume on another TV's banner names the page's TV in "current", so the page stays on it.

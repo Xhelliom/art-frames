@@ -434,8 +434,8 @@ def test_show_now_on_a_search_result_imports_it_then_shows_it(house, monkeypatch
     search(monkeypatch, library)
     browser = app.test_client()
     page = read(browser, "/discover?source=met&q=green")
-    action = re.search(r'formaction="(/screen/show-artwork\?[^"]+)"[^>]*><svg.*?</svg>Show now</button>', page).group(1)
-    assert "</svg>Afficher maintenant</button>" in read(browser, "/discover?source=met&q=green", FRENCH)
+    action = re.search(r'formaction="(/screen/show-artwork\?[^"]+)"[^>]*><svg.*?</svg>Show on TV</button>', page).group(1)
+    assert "</svg>Afficher sur la TV</button>" in read(browser, "/discover?source=met&q=green", FRENCH)
     response = post(browser, action, {"source": "met", "source_id": "7", "back": "discover"})
     assert response.status_code == 302 and response.location.startswith("/discover?")
     assert "q=green" in response.location and "museum=met" in response.location
