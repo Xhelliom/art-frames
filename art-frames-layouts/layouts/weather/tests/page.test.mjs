@@ -36,7 +36,7 @@ test('stale data stays on screen with when it was updated and why it did not ref
   const lostRecent=buildWeather(saved({at:now.valueOf()-21*60000,error:'unknown-city'}),settings,{now,timezone:zone});
   assert.equal(lostRecent.updated,'');
   const lostOld=buildWeather(saved({at:now.valueOf()-2*3600000,error:'unknown-city'}),settings,{now,timezone:zone});
-  assert.equal(lostOld.updated,'Updated 2 hr ago · Couldn’t find the city');
+  assert.equal(lostOld.updated,'Updated 2 hr ago · Couldn’t find the city. Try “City, department” or a postal code.');
 });
 
 test('no forecast, no city or an unknown city each say so plainly, never with sample data',()=>{
@@ -46,7 +46,7 @@ test('no forecast, no city or an unknown city each say so plainly, never with sa
   const loading=buildWeather({weather:{value:null,at:null,error:null,loading:true}},settings,{now,timezone:zone});
   assert.equal(loading.message.detail,'The saved forecast is out of date.','A first load returns 202 before this point, so there is no loading message');
   const lost=buildWeather({weather:{value:null,at:null,error:'unknown-city',loading:false}},weatherSettings({city:'Atlantis, XX',...english}),{now,timezone:zone});
-  assert.equal(lost.message.detail,'Couldn’t find “Atlantis, XX”. Check the city in this layout’s settings.');
+  assert.equal(lost.message.detail,'Couldn’t find “Atlantis, XX”. Try “City, department” or a postal code in this layout’s settings.');
   const none=buildWeather({weather:null},weatherSettings(english),{now,timezone:zone});
   assert.equal(none.message.title,'No city set');
   const old=buildWeather({weather:{value:sampleForecast(now,zone),at:now.valueOf(),error:null,loading:false}},settings,{now:new Date(now.valueOf()+20*86400000),timezone:zone});

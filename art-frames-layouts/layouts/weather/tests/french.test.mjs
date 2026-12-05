@@ -67,10 +67,10 @@ test('French durations, empty states and errors',()=>{
   const stale=buildWeather(saved({at:now.valueOf()-2*3600000,error:'network'}),settings,{now,timezone:zone});
   assert.equal(stale.updated,'Mis à jour il y a 2 h · Actualisation impossible. Open-Meteo est injoignable.');
   const lostOld=buildWeather(saved({at:now.valueOf()-2*3600000,error:'unknown-city'}),settings,{now,timezone:zone});
-  assert.equal(lostOld.updated,'Mis à jour il y a 2 h · Ville introuvable');
+  assert.equal(lostOld.updated,'Mis à jour il y a 2 h · Ville introuvable. Essayez « Ville, département » ou un code postal.');
   assert.deepEqual(buildWeather({weather:null},weatherSettings({}),{now,timezone:zone}).message,{title:'Aucune ville définie',detail:'Indiquez votre ville dans les réglages de cet écran pour afficher la météo.'});
   const lost=buildWeather({weather:{value:null,at:null,error:'unknown-city',loading:false}},weatherSettings({city:'Atlantide'}),{now,timezone:zone});
-  assert.deepEqual(lost.message,{title:'Météo indisponible',detail:'Ville « Atlantide » introuvable. Vérifiez la ville dans les réglages de cet écran.'});
+  assert.deepEqual(lost.message,{title:'Météo indisponible',detail:'Ville « Atlantide » introuvable. Essayez « Ville, département » ou un code postal dans les réglages de cet écran.'});
   const old=buildWeather({weather:{value:null,at:null,error:null}},settings,{now,timezone:zone});
   assert.equal(old.message.detail,'La prévision enregistrée est périmée.');
 });

@@ -64,7 +64,13 @@ export async function dashboard(snapshot,config,{mode='current',deferWhenSyncing
   let calendarUnavailable=false;
   const deadline=Date.now()+17000;
   const schedule=calendarSchedule(config);
-  const forecast=weather(config,day,clock,timezone).catch(()=>{errors.push(t.weatherError);return null;});
+  const forecast=weather(config,day,clock,timezone).catch(error=>{
+    if(error.code!=='unknown-city') {errors.push(t.weatherError);return null;}
+    // The weather panel shows this label in place of the conditions.
+    const label=t.unknownCity(config.city);
+    errors.push(label);
+    return {label};
+  });
   const load=async(index)=>{
     const feed=feeds[index];
     const name=typeof feed.title==='string' ? feed.title.replace(/\s+/g,' ').trim().slice(0,100) : '';

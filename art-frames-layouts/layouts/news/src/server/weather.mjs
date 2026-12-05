@@ -1,5 +1,6 @@
-import {cached,fetchText} from './fetch.mjs';
+import {ProviderError,cached,fetchText} from './fetch.mjs';
 import {textsFor,defaultLanguage} from './i18n.mjs';
+import {formerRegion,isDepartment,inDepartment,readPostalCode,findByPostalCode} from './french-places.mjs';
 
 // Open-Meteo adapter, adapted from the morning layout. The background refresh
 // fetches a two-day forecast and the cache keeps it; each render reads today's
@@ -16,26 +17,35 @@ const frenchCountry=code=>/^[A-Z]{2}$/.test(code || '') ? frenchCountries.of(cod
 // Among those, a place with exactly the searched name wins over a longer one.
 function pick(results,name,suffix) {
   if (!suffix) return results[0];
-  const region=plain(states[suffix.toUpperCase()] || suffix);
-  const within=fields=>results.filter(item=>fields(item).some(value=>plain(value)===region));
+  const within=(fields,area=states[suffix.toUpperCase()] || suffix)=>results.filter(item=>fields(item).some(value=>plain(value)===plain(area)));
   // A state or country match comes first, so a county of the same name cannot take its place.
   const wide=within(item=>[item.admin1,item.admin1_code,item.country,item.country_code,frenchCountry(item.country_code)]);
-  const inRegion=wide.length ? wide : within(item=>[item.admin2]);
+  let inRegion=wide.length ? wide : within(item=>[item.admin2]);
+  const current=formerRegion(suffix);
+  if (!inRegion.length && current) inRegion=within(item=>[item.admin1],current);
+  if (isDepartment(suffix)) inRegion=results.filter(item=>inDepartment(item,suffix));
   return inRegion.find(item=>plain(item.name)===plain(name)) || inRegion[0];
 }
 
 async function locate(city) {
   return cached('city:'+city,3600,async()=>{
-    const [name,suffix]=city.split(',').map(part=>part.trim());
-    let match;
-    // English names first (`Boston, MA`); French ones if nothing fits (`Londres, Royaume-Uni`).
-    for (const language of ['en','fr']) {
-      const params=new URLSearchParams({name,count:suffix ? '100' : '10',language,format:'json'});
+    const search=async(name,count,language)=>{
+      const params=new URLSearchParams({name,count,language,format:'json'});
       const result=JSON.parse(await fetchText('https://geocoding-api.open-meteo.com/v1/search?'+params,['geocoding-api.open-meteo.com'],1_000_000,{timeoutMs:10000}));
-      match=pick(result.results || [],name,suffix);
-      if (match) break;
+      return result.results || [];
+    };
+    const postal=readPostalCode(city);
+    let match;
+    if (postal) match=await findByPostalCode(postal,name=>search(name,'100','fr'));
+    else {
+      const [name,suffix]=city.split(',').map(part=>part.trim());
+      // English names first (`Boston, MA`); French ones if nothing fits (`Londres, Royaume-Uni`).
+      for (const language of ['en','fr']) {
+        match=pick(await search(name,suffix ? '100' : '10',language),name,suffix);
+        if (match) break;
+      }
     }
-    if (!match || !Number.isFinite(match.latitude) || !Number.isFinite(match.longitude)) throw new Error('Location unavailable');
+    if (!match || !Number.isFinite(match.latitude) || !Number.isFinite(match.longitude)) throw new ProviderError('unknown-city');
     return {latitude:match.latitude,longitude:match.longitude};
   },{failSeconds:300});
 }

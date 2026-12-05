@@ -62,7 +62,7 @@ export function buildNews(read,settings,{now,timezone}) {
     const view=read.weather.value ? weatherView(read.weather.value,{now,timezone,units:settings.units,language,fetchedAt:read.weather.at,location:settings.city}) : null;
     const ago=read.weather.at ? time-read.weather.at : 0;
     weather=view ? {...view,updated:ago>staleMs ? text.forecastUpdated(timeAgo(read.weather.at,time,language)) : ''}
-      : {unavailable:true,location:settings.city,message:read.weather.loading && !read.weather.error ? text.forecastLoading : text.weatherUnavailable};
+      : {unavailable:true,location:settings.city,message:read.weather.error==='unknown-city' ? text.unknownCity : read.weather.loading && !read.weather.error ? text.forecastLoading : text.weatherUnavailable};
   }
   const day=now.toLocaleDateString(text.locale,{weekday:'long',timeZone:timezone});
   const date=text.date(now,timezone);
