@@ -27,6 +27,7 @@ def artwork(object_id):
     # The documented IIIF image URL is constructed locally, not accepted from a browser.
     base = f"https://www.artic.edu/iiif/2/{data['image_id']}/full/"
     thumbnail = data.get("thumbnail") or {}  # its width and height are those of the original image
+    subjects = [*(data.get("subject_titles") or []), *(data.get("term_titles") or [])]
     return {
         "source": "artic",
         "source_id": str(object_id),
@@ -34,6 +35,7 @@ def artwork(object_id):
         "artist": data.get("artist_title") or "Unknown artist",
         "year": data.get("date_display", ""),
         "work_type": next((k for k, v in TYPE_IDS.items() if v == data.get("artwork_type_id")), None),
+        "subjects": list(dict.fromkeys(subjects)),  # the two lists overlap
         "image": base + "!3840,3840/0/default.jpg",
         "thumb": base + "!640,640/0/default.jpg",
         "source_url": f"https://www.artic.edu/artworks/{object_id}",

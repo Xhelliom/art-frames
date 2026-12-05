@@ -41,6 +41,7 @@ def _candidate(data):
         "artist": "; ".join(creator.get("description", "") for creator in data.get("creators", [])),
         "year": data.get("creation_date", ""),
         "work_type": next((key for key, value in TYPES.items() if value == data.get("type")), None),
+        "subjects": [],  # the records have no subject field
         "image": image,
         "thumb": thumb,
         "source_url": "https://www.clevelandart.org/art/" + quote(str(data["accession_number"]), safe=""),
