@@ -196,3 +196,48 @@ def test_the_exact_search_asks_the_words_typed_and_says_so_without_a_note(client
 
 def test_an_english_query_shows_no_note(client):
     assert "Searched:" not in read(client, "/discover?q=flowers&orientation=landscape")
+
+
+# Dutch, for the Rijksmuseum
+
+
+def test_the_dutch_dictionary_gives_the_annex_b_terms():
+    assert query_terms.dutch("fleurs") == ("bloemen",)
+    assert query_terms.dutch("Noël") == ("kerstmis", "aanbidding der herders")
+    assert query_terms.dutch("nature morte") == ("stilleven",)
+    assert query_terms.dutch("Venise") == ("Venetië",)
+    assert query_terms.dutch("sea") == () and query_terms.dutch("Monet") == ()
+
+
+def test_the_dutch_data_file_is_well_formed():
+    path = Path(query_terms.__file__).with_name("query_terms_nl.json")
+    entries = {key: value for key, value in json.loads(path.read_text(encoding="utf-8")).items() if key != "_"}
+    french = {key for key in json.loads(Path(query_terms.DICTIONARY).read_text(encoding="utf-8")) if key != "_"}
+    assert len(entries) >= 100
+    for key, values in entries.items():
+        assert key in french, f"{key}: not a word of the French dictionary"
+        assert values and len(values) <= 2 and len(set(values)) == len(values), key
+        assert all(isinstance(value, str) and value and value.strip() == value for value in values), key
+
+
+def test_the_rijksmuseum_is_asked_the_dutch_terms_too_and_the_others_are_not():
+    fakes = {"met": Fake("met"), "rijks": Fake("rijks")}
+    Searcher(fakes).search(Criteria("fleurs"), ["met", "rijks"], translate=True)
+    assert sorted(fakes["met"].asked) == ["flower", "flowers"]
+    assert sorted(fakes["rijks"].asked) == ["bloemen", "flower", "flowers"]
+
+
+def test_no_dutch_for_an_exact_search_an_english_query_or_an_artist():
+    fakes = {"rijks": Fake("rijks")}
+    searcher = Searcher(fakes)
+    searcher.search(Criteria("fleurs"), ["rijks"])
+    searcher.search(Criteria("sea"), ["rijks"], translate=True)
+    searcher.search(Criteria("Noël", artist=True), ["rijks"], translate=True)
+    assert fakes["rijks"].asked == ["fleurs", "sea", "Noël"]
+
+
+def test_the_dutch_terms_come_after_the_english_ones_in_the_results():
+    fakes = {"rijks": Fake("rijks")}
+    results = Searcher(fakes).search(Criteria("fleurs"), ["rijks"], translate=True)
+    assert [item["title"] for item in results.items] == ["rijks flowers", "rijks flower", "rijks bloemen"]
+    assert results.terms == ("flowers", "flower")  # the note keeps saying the English words

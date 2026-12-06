@@ -25,6 +25,7 @@ from itertools import zip_longest
 from .filters import SearchFilters
 from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k, keys
 from .providers.content import screen, triggers
+from .query_terms import dutch
 from .query_terms import terms as translations
 
 TIMEOUT = 6  # seconds, per provider
@@ -34,6 +35,7 @@ OK, PARTIAL, UNAVAILABLE = "ok", "partial", "unavailable"
 COPIES = frozenset({"commons"})  # sources that largely republish museum works: the museum's record wins
 UNNAMED = frozenset({"", "unknown", "unknown artist", "anonymous"})
 MULTILINGUAL = frozenset({"commons"})  # sources that understand French: they get the typed words too
+DUTCH = frozenset({"rijks"})  # sources whose titles are Dutch: they get the Dutch terms too
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +158,8 @@ class Searcher:
         then has ``flagged``, the reasons, and ``triggers``, the words behind them.
 
         ``translate`` asks each source the English terms of the query (query_terms.py) in place of the words
-        typed, each term as a request of its own, and the multilingual sources the typed words as well.
+        typed, each term as a request of its own, the multilingual sources the typed words as well, and
+        the Rijksmuseum the Dutch terms after the English ones.
         An artist's name goes as typed. ``Results.terms`` says what was asked in place of the query.
         """
         sources = list(dict.fromkeys(sources))
@@ -170,11 +173,15 @@ class Searcher:
         # A size we do not know is a doubt. The filter is ours: it does not split the cache.
         asks = [replace(ask, sizes=True, content=ContentFilter()) for ask in asks]
         typed = asks[0].query
-        queries = translations(typed) if translate and not asks[0].artist else (typed,)
+        translated = translate and not asks[0].artist
+        queries = translations(typed) if translated else (typed,)
+        in_dutch = dutch(typed) if translated and queries != (typed,) else ()
         # What the cursor follows: a source, and a type and a term when it is asked for several.
         legs = {}
         for source in sources:
             words = queries + ((typed,) if source in MULTILINGUAL and typed not in queries else ())
+            if source in DUTCH:
+                words += tuple(word for word in in_dutch if word not in words)
             for ask in asks:
                 for word in words:
                     name = source + (f"/{ask.work_type}" if len(asks) > 1 else "") + (f"/{word}" if len(words) > 1 else "")

@@ -15,6 +15,7 @@ from functools import cache
 from pathlib import Path
 
 DICTIONARY = Path(__file__).with_name("query_terms.json")
+DUTCH = Path(__file__).with_name("query_terms_nl.json")  # the Rijksmuseum searches Dutch titles
 
 
 def normalise(text):
@@ -25,11 +26,20 @@ def normalise(text):
 
 
 @cache
-def _dictionary():
-    data = json.loads(DICTIONARY.read_text(encoding="utf-8"))
+def _read(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
     return {normalise(key): tuple(values) for key, values in data.items() if key != "_"}
+
+
+def _dictionary():
+    return _read(DICTIONARY)
 
 
 def terms(query):
     """The words to ask for ``query``, the main one first. The query itself when there is no entry."""
     return _dictionary().get(normalise(query)) or (str(query).strip(),)
+
+
+def dutch(query):
+    """The Dutch words to ask the Rijksmuseum for ``query``, after the English ones. Empty for a word not in the dictionary."""
+    return _read(DUTCH).get(normalise(query)) or ()
