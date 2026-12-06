@@ -680,9 +680,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   Tests : cas nature morte (anglais, néerlandais, français), vanité, bataille toujours masquée, photo de guerre toujours masquée.
 
 
-### Lot — Audit de la recherche (planned, one at a time)
+### Lot — Audit de la recherche (launched, one at a time)
 
-- **Auditer la recherche : ce qu'elle cherche, en quelle langue, et comment la rendre plus juste** — ready
+- **Auditer la recherche : ce qu'elle cherche, en quelle langue, et comment la rendre plus juste** — done
 
   Carte d'étude, aucun code de produit. L'opérateur trouve qu'on a du mal à trouver ce qu'on veut : il ne sait pas s'il doit taper « fleurs » ou « flower », ni ce que la recherche regarde (titre, artiste, sujets, description ?).
   
