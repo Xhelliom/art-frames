@@ -412,6 +412,10 @@ msgstr "Photo de %(name)s sur %(site)s"
 msgid "Unsplash License"
 msgstr "Licence Unsplash"
 
+#: art_frames/templates/_credit.html
+msgid "Pexels License"
+msgstr "Licence Pexels"
+
 #: art_frames/templates/apps.html art_frames/templates/site-settings.html
 msgctxt "layouts page"
 msgid "Layouts"
