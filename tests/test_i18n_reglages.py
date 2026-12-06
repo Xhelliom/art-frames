@@ -112,14 +112,15 @@ def test_household_settings_in_french_and_english(site):
         ">Fuseau horaire</h2>", ">Mise à jour des vues</h2>", "Souvent", "Calme", "Toutes les 15 min.",
         ">Œuvre du jour</h2>",
         "Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres", "Désactivé : un cadre uni.",
-        "Musées proposés dans Trouver des œuvres</h2>",
-        "Seuls les musées cochés apparaissent dans la liste de recherche.",
+        "Musées et banques d’images affichés dans Trouver des œuvres</h2>",
+        "Seules les sources cochées apparaissent dans la recherche.",
         "Réglages avancés", "Données de la page, en JSON", "Sélecteur « prêt »",
         'label="Heure de l’Est (EST/EDT), New York, UTC', 'label="Heure du Japon (JST), Tokyo, UTC+9"')
     english = main(read(client, "/household", ENGLISH))
     has(english, "<h1>Household settings</h1>", "Settings that every TV shares.", ">Daily artwork</h2>",
         "When no layout is scheduled, each TV shows one of your artworks",
-        "Museums shown in Find art</h2>", "Only the checked museums appear in the Find art search list.",
+        "Museums and image banks shown in Find art</h2>",
+        "Only the checked ones appear in the Find art search list.",
         "Often", "Every 15 min. Good for most layouts.", 'label="Eastern Time (EST/EDT), New York, UTC')
 
 

@@ -52,8 +52,11 @@
   {% endif %}
 {% endcall %}
 
-{% call(part) settings_card('museum-sources', _('Museums shown in Find art'), _('Only the checked museums appear in the Find art search list.'), url_for('save_museums'), errors.get('museum-sources')) %}
-  {% if part == 'fields' %}{% for key, label in providers.items() %}<label class="check"><input type="checkbox" name="sources" value="{{ key }}" {% if key in cards['museum-sources'].sources %}checked{% endif %}>{{ label }}</label>{% endfor %}{% endif %}
+{% call(part) settings_card('museum-sources', _('Museums and image banks shown in Find art'), _('Only the checked ones appear in the Find art search list. A source that needs an API key stays off until you save one.'), url_for('save_museums'), errors.get('museum-sources')) %}
+  {% if part == 'fields' %}{% for key, label in providers.items() %}{% set need = provider_keys.get(key) %}{% set locked = need and not need.saved %}<label class="check{% if locked %} muted{% endif %}"><input type="checkbox" name="sources" value="{{ key }}"{% if locked %} disabled{% elif key in cards['museum-sources'].sources %} checked{% endif %}>{{ label }}{% if locked %} <span class="badge secondary">{{ _('API key required') }}</span>{% endif %}</label>
+    {% if need %}<div class="provider-key stack"><label>{% if need.saved %}{{ _('Replace the API key') }}{% else %}{{ _('API key') }}{% endif %}<input type="password" name="key_{{ key }}" autocomplete="off" spellcheck="false" maxlength="128" placeholder="{{ _('Paste the key here') }}"></label>
+      <small>{% if need.saved %}{{ _('Key saved') }} · {% endif %}<a href="{{ need.url }}" target="_blank" rel="noopener noreferrer">{{ _('Create a key') }}</a> · {{ _('The key stays on this server. Leave the field empty to keep the saved key.') }}</small></div>{% endif %}
+  {% endfor %}{% endif %}
 {% endcall %}
 
 {% call fold_card('website', _('Advanced'), (_('Ready selector and page data. For custom websites.') if household_apps else _('Website folder, ready selector and page data. For custom websites.')), open=errors.get('website') or panel_notes('card-website'), action_label=_('Open')) %}

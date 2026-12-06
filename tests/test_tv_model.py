@@ -118,13 +118,13 @@ def test_household_explains_layout_updates_and_the_daily_artwork(site, image_byt
     daily = re.search(r'<section class="card settings-panel" id="artwork".*?</section>', page, re.S).group(0)
     assert 'name="sources"' not in daily
     museums = re.search(r'<section class="card settings-panel" id="museum-sources".*?</section>', page, re.S).group(0)
-    has(museums, ">Museums shown in Find art</h2>", 'name="sources"', 'action="/household/museums')
+    has(museums, ">Museums and image banks shown in Find art</h2>", 'name="sources"', 'action="/household/museums')
     library.add(image_bytes, title="Piece")
     page = french(client, "/household")
     has(page, ">Mise à jour des vues</h2>",
         "À quelle fréquence la météo, les infos… sont redessinées. Ne change pas l’œuvre du jour.",
         "chaque TV montre une de vos œuvres (1 incluse dans Vos œuvres), tirée pour chaque téléviseur",
-        "<label>L’œuvre change à<", ">Musées proposés dans Trouver des œuvres</h2>")
+        "<label>L’œuvre change à<", ">Musées et banques d’images affichés dans Trouver des œuvres</h2>")
     assert "Ajoutez des œuvres depuis" not in page
 
 
