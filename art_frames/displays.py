@@ -45,7 +45,10 @@ class DisplayLibrary:
     # Shared catalog access only. Any state-reading method must be namespaced below.
     SHARED = frozenset({"add", "all", "delete", "get", "is_blacklisted", "is_new", "keep", "mark_seen", "mark_shown",
                         "path_for", "presentation", "reject", "update", "root", "images", "path",
-                        "add_search", "delete_search", "get_search", "rename_search", "searches", "set_search_cursor"})
+                        "add_search", "delete_search", "get_search", "rename_search", "searches",
+                        "set_search_cursor",
+                        "add_playlist", "add_to_playlist", "delete_playlist", "get_playlist", "playlists",
+                        "remove_from_playlist", "update_playlist"})
 
     def __init__(self, library, display_id):
         self.library, self.display_id = library, display_id
@@ -55,8 +58,11 @@ class DisplayLibrary:
             raise AttributeError(f"{name} is not shared between TVs")
         return getattr(self.library, name)
 
-    def choose(self, day, order="shuffle"):
-        return self.library.choose(day, order, display_id=self.display_id)
+    def choose(self, day, order="shuffle", **playlist):
+        return self.library.choose(day, order, display_id=self.display_id, **playlist)
+
+    def previous_via(self, playlist_id, day):
+        return self.library.previous_via(playlist_id, day, display_id=self.display_id)
 
     def art_turn(self, day):
         return self.library.art_turn(day, display_id=self.display_id)

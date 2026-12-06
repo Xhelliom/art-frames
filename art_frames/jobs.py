@@ -121,9 +121,10 @@ def _import_result(added, failed):
     return " ".join([*([_added(added)] if added else []), *([_not_added(failed)] if failed else [])])
 
 
-def import_job(tv, tv_name, works, import_one):
+def import_job(tv, tv_name, works, import_one, *, into=""):
     """A bulk import: ``import_one(*work)`` for each of the ``works``, one at a time, counting as it goes.
-    A work that fails is counted and never stops the others. ``tv`` is the TV whose page asked."""
+    A work that fails is counted and never stops the others. ``tv`` is the TV whose page asked, ``into``
+    the playlist the works go to, if any."""
     works = tuple(works)
     progress = {"done": 0, "total": len(works), "failed": 0}
 
@@ -140,8 +141,8 @@ def import_job(tv, tv_name, works, import_one):
         return LazyString(_import_result, len(works) - failed, failed), category
 
     label = LazyString(lambda: ngettext("Add %(num)s work", "Add %(num)s works", len(works)))
-    return Job(tv, tv_name, label, (IMPORTS, *works), run=run, lane=f"{IMPORTS}:{tv}", progress=progress,
-               place="artwork")
+    key = (IMPORTS, *([into] if into else []), *works)
+    return Job(tv, tv_name, label, key, run=run, lane=f"{IMPORTS}:{tv}", progress=progress, place="artwork")
 
 
 class Jobs:

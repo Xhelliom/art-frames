@@ -1489,6 +1489,15 @@ document.querySelectorAll("[data-multiselect]").forEach((list) => {
   });
 });
 
+// Enter in the name of a new playlist creates it: the form's first button does something else.
+document.querySelectorAll("[data-playlist-name]").forEach((input) => {
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    input.closest("[data-playlist-choice]").querySelector('button[value="create"]').click();
+  });
+});
+
 // Find art: a tap on a picture checks its work (a <label>, so it works without this). Here the bar at the
 // bottom shows once a work is checked and says what it will do, and the icon or a long press on a picture
 // opens it larger with its facts (discover.html [data-selection] and [data-preview-work]).

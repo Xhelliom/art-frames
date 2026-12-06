@@ -1,12 +1,13 @@
 {% extends 'base.html' %}
 {% from '_ui.html' import icon, page_header, hold_banner, tv_select with context %}
 {% from '_content.html' import flag_badges %}
+{% from '_playlists.html' import playlist_choice with context %}
 {% from '_filters.html' import search_filters %}
 {% block title %}{{ _('Find art') }}{% endblock %}
 {% set crumbs = [(_('Artwork'), url_for('gallery')), (_('Find art'), none)] %}
 {% block content %}
 {{ page_header(_('Artwork'), _('Search public-domain museum collections. Works you add go to Your artwork.')) }}
-<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}" aria-current="page">{{ _('Find art') }}</a></nav>
+<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}" aria-current="page">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a></nav>
 <form method="get" class="search-form">
   <input type="hidden" name="tv" value="{{ screen_id }}">
   {% if view != 'grid' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
@@ -57,6 +58,7 @@
     <div class="card selection-bar" data-selection-bar role="region" aria-label="{{ _('Checked works') }}">
       <button class="button sm" type="submit" data-selection-add data-one="{{ _('Add 1 work to your artwork') }}" data-many="{{ _('Add {count} works to your artwork') }}">{{ icon('plus') }}<span data-selection-label>{{ _('Add the checked works to your artwork') }}</span></button>
       <span class="show-on-tv-target" data-selection-show>{{ tv_select() }}<button class="button outline sm" type="submit" formaction="{{ url_for('show_artwork', page=page, **values) }}">{{ icon('play') }}{{ _('Show on TV') }}</button></span>
+      {{ playlist_choice(playlists, url_for('add_to_playlist', page=page, **values)) }}
       <button class="button ghost sm" type="button" data-selection-clear hidden>{{ _('Uncheck all') }}</button>
     </div>
   </form>

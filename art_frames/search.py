@@ -221,16 +221,21 @@ class Searcher:
             results = self.find(filters, enabled, results.cursor, reveal=reveal)
         return results
 
-    def next_candidate(self, library, search_id, enabled):
+    def next_candidate(self, library, search_id, enabled, *, uhd=False, pick=None):
         """The next work of a saved search that is new to the library (Library.is_new) and meets its filters,
         among the museums ``enabled``; None when none is found now.
 
         It gives the same work until that work is imported or marked seen. The stored cursor asks for the page
         being read, so it only moves past a page with nothing new. After the last page it starts again, for the
         works the museums added since.
+
+        ``uhd`` asks for 4K works even of a search saved without that filter. ``pick`` chooses among the new
+        works of the page, instead of the first one.
         """
         saved = library.get_search(search_id)
         filters = saved_filters(saved)
+        if uhd:
+            filters = replace(filters, uhd=True)
         sources = filters.sources(enabled)
         stored = saved["cursor"]
         # A position says nothing about other museums: when they change, start again.
@@ -243,7 +248,8 @@ class Searcher:
                     break  # nobody answers: the stored place is kept
                 cursor, restarted = None, True  # the museums left do not answer: the others may have new works
                 continue
-            found = next((item for item in results.items if library.is_new(item["source"], item["source_id"])), None)
+            new = [item for item in results.items if library.is_new(item["source"], item["source_id"])]
+            found = (pick(new) if pick else new[0]) if new else None
             if not found:
                 cursor = results.cursor
             library.set_search_cursor(search_id, None if cursor is None else {"sources": sources, "at": cursor})

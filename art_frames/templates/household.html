@@ -44,7 +44,8 @@
   <fieldset id="daily-sources"><legend>{{ _('The artwork comes from') }}</legend>
     <label class="check"><input type="checkbox" name="daily" value="selection"{% if 'selection' in cards.artwork.daily %} checked{% endif %}>{{ _('My selection') }}</label>
     {% for item in searches %}<label class="check"><input type="checkbox" name="daily" value="{{ item.id }}"{% if item.id in cards.artwork.daily %} checked{% endif %}>{{ _('Saved search: %(name)s', name=item.name) }}</label>
-    {% endfor %}<p class="small">{% if searches %}{{ _('Checked sources take turns. A saved search brings one new work, prepared a few hours before the change. If that fails, a work of My selection shows.') }}{% else %}{{ _('Save a search in Find art to get new works here.') }}{% endif %}</p>
+    {% endfor %}{% for item in playlists %}<label class="check"><input type="checkbox" name="daily" value="{{ item.id }}"{% if item.id in cards.artwork.daily %} checked{% endif %}>{{ _('Playlist: %(name)s', name=item.name) }}</label>
+    {% endfor %}{% if playlists %}<p class="small">{{ _('During its period, a playlist replaces every other source, checked or not.') }}</p>{% endif %}<p class="small">{% if searches %}{{ _('Checked sources take turns. A saved search brings one new work, prepared a few hours before the change. If that fails, a work of My selection shows.') }}{% else %}{{ _('Save a search in Find art to get new works here.') }}{% endif %}</p>
   </fieldset>
   <input type="hidden" name="content_shown" value="1">
   <details id="content-filters" {% if errors.get('artwork') %}open{% endif %}><summary>{{ _('Content filters') }}</summary><p class="small">{{ _('Checked categories are left out of searches. Works whose content, type, size or licence is uncertain are always left out.') }}</p>{{ content_choices('exclude', {'painting': cards.artwork.exclude_painting, 'photograph': cards.artwork.exclude_photograph}) }}</details>

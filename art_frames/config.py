@@ -491,7 +491,8 @@ class Art(Model):
     sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty"]] = Field(
         default_factory=lambda: ["cleveland", "met", "artic"]
     )
-    # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches.
+    # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches
+    # and playlists.
     daily_sources: list[Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]] = (
         Field(default_factory=lambda: ["selection"], min_length=1, max_length=50))
     # Categories of sensitive content left out of searches, for paintings and for photographs.
