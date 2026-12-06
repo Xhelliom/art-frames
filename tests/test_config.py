@@ -61,8 +61,12 @@ def test_new_default_museums_apply_to_a_household_that_never_chose(configs):
     assert configs.load().art.sources == wanted
 
 
+def test_the_former_default_saved_in_settings_is_a_default_never_touched(configs):
+    configs.overrides.write_text('{"art": {"sources": ["cleveland", "met", "artic"]}}')
+    assert configs.load().art.sources == ["met", "cleveland", "artic", "nga", "commons", "rijks"]
+
+
 def test_an_already_saved_choice_of_museums_is_not_changed(configs):
-    configs.save(Config(art={"sources": ["cleveland", "met", "artic"]}))
-    assert configs.load().art.sources == ["cleveland", "met", "artic"]
-    configs.save(Config(art={"sources": ["met"]}))
-    assert configs.load().art.sources == ["met"]
+    for chosen in (["met"], ["met", "cleveland", "artic"], ["cleveland", "met"], ["cleveland", "met", "artic", "nga"]):
+        configs.save(Config(art={"sources": chosen}))
+        assert configs.load().art.sources == chosen

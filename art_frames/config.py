@@ -507,6 +507,17 @@ class Art(Model):
             raise ValueError("Check each source of the daily artwork once")
         return value
 
+    @model_validator(mode="before")
+    @classmethod
+    def old_default_museums(cls, data):
+        # Until now every save wrote the whole model, so nearly every household has the former default
+        # stored. That exact list, in that order, is a default never touched, not a choice: ignore it so the new
+        # default applies. Compromise: a household that really picked exactly these three, in this order, moves too.
+        # Any other content (another order, a subset, an addition) is left alone.
+        if isinstance(data, dict) and data.get("sources") == ["cleveland", "met", "artic"]:
+            data = {key: value for key, value in data.items() if key != "sources"}
+        return data
+
     @model_serializer(mode="wrap")
     def without_new_defaults(self, handler):
         # Saved only when someone picks something else, so an older Art Frames can still read the settings.
