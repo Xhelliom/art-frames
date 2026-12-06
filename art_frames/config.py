@@ -488,7 +488,7 @@ class Art(Model):
     change_at: str = "00:00"
     # How often the artwork changes. The shorter periods are counted from change_at.
     change_every: Literal["1h", "3h", "6h", "day"] = "day"
-    sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels"]] = Field(
+    sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels", "smk"]] = Field(
         default_factory=lambda: ["cleveland", "met", "artic"]
     )
     # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches
