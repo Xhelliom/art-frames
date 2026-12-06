@@ -18,19 +18,19 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
-#: art_frames/templates/_content.html
+#: art_frames/templates/_content.html art_frames/templates/_filters.html
 msgid "Paintings"
 msgstr "Peintures"
 
-#: art_frames/templates/_content.html
+#: art_frames/templates/_content.html art_frames/templates/_filters.html
 msgid "Photographs"
 msgstr "Photographies"
 
-#: art_frames/templates/_content.html
+#: art_frames/templates/_content.html art_frames/templates/_filters.html
 msgid "Nudes"
 msgstr "Nus"
 
-#: art_frames/templates/_content.html
+#: art_frames/templates/_content.html art_frames/templates/_filters.html
 msgid "Violence and macabre"
 msgstr "Violence et macabre"
 
@@ -50,7 +50,12 @@ msgstr "Taille inconnue"
 msgid "Uncertain licence"
 msgstr "Licence incertaine"
 
-#: art_frames/templates/discover.html art_frames/templates/household.html
+#: art_frames/templates/_content.html
+#, python-format
+msgid "Trigger word: %(word)s"
+msgstr "Mot déclencheur : %(word)s"
+
+#: art_frames/templates/_filters.html art_frames/templates/household.html
 msgid "Content filters"
 msgstr "Filtres de contenu"
 

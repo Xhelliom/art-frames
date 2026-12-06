@@ -47,19 +47,41 @@ TERMS = {
 }
 PAINTED_NUDES = _words(r"venus|aphrodite")  # in a photograph, more likely the planet
 SKULL = re.compile(r"\bcrânes?\b")  # with its accent: "cranes" are birds
-STILL_LIFE = re.compile(r"\bnatures? mortes?\b")
+FRENCH_STILL_LIFE = re.compile(r"\bnatures? mortes?\b")  # "morte" is part of the name of the genre
+# In French, English, Dutch and German, also inside a compound such as "jachtstilleven".
+STILL_LIFE = _words(FRENCH_STILL_LIFE.pattern, r"still li(?:fe|fes)", r"\w*stilleven\w*", r"\w*stil{2,3}eben\w*")
+# What a still life shows without being violent: game, and the skull (or crâne) of a vanitas.
+STILL_LIFE_TERMS = _words(r"dead|deaths?|skulls?|vanitas|vanites?|morte?s?")
+# Names and set phrases that only sound violent: places, a feast, plants, a ship, an instrument, a rank.
+NAMES = _words(
+    r"dead sea(?: scrolls)?|death valley|day of the dead|book of the dead|aigues mortes|hell s half acre",
+    r"hell gate|skull rock",
+    r"dead (?:(?:beech|oak|pine|elm|willow|birch) )?(?:trees?|branch(?:es)?)",
+    r"bleeding hearts?|dragon s blood|(?:man|men) of war|joueu(?:r|se) de viole|prince(?:ss|sse)? of the blood",
+)
+
+
+def triggers(item):
+    """The words of a candidate's title or subjects that flag it: {category: words}, without the other ones."""
+    raw = [str(text) for text in (item.get("title"), *(item.get("subjects") or [])) if text]
+    folded = [_folded(text) for text in raw]
+    # Never in a photograph, which shows the real thing.
+    still_life = item.get("work_type") != "photograph" and any(STILL_LIFE.search(text) for text in folded)
+    texts = [NAMES.sub(" ", FRENCH_STILL_LIFE.sub(" ", text)) for text in folded]
+    found = {category: [m[0] for text in texts for m in terms.finditer(text)] for category, terms in TERMS.items()}
+    if item.get("work_type") != "photograph":
+        found["nudity"] += [m[0] for text in texts for m in PAINTED_NUDES.finditer(text)]
+    found["violence"] += [m[0] for text in raw for m in SKULL.finditer(unicodedata.normalize("NFC", text.casefold()))]
+    if still_life:
+        found["violence"] = [
+            word for word in found["violence"] if not (STILL_LIFE_TERMS.fullmatch(word) or SKULL.fullmatch(word))
+        ]
+    return {category: tuple(dict.fromkeys(found[category])) for category in CATEGORIES if found[category]}
 
 
 def flags(item):
     """The categories a candidate's title or subjects belong to, in the order of CATEGORIES."""
-    raw = [str(text) for text in (item.get("title"), *(item.get("subjects") or [])) if text]
-    texts = [STILL_LIFE.sub(" ", _folded(text)) for text in raw]
-    found = {category for category, terms in TERMS.items() if any(terms.search(text) for text in texts)}
-    if item.get("work_type") != "photograph" and any(PAINTED_NUDES.search(text) for text in texts):
-        found.add("nudity")
-    if any(SKULL.search(unicodedata.normalize("NFC", text.casefold())) for text in raw):
-        found.add("violence")
-    return tuple(category for category in CATEGORIES if category in found)
+    return tuple(triggers(item))
 
 
 def screen(item, content: ContentFilter):
