@@ -301,3 +301,15 @@ Le banc le justifie : deux tiers des œuvres 4K trouvées ne sont pas affichées
 | nymphéas | water lilies | water lilies | waterlelies |
 
 Les scripts du banc, les réponses brutes (`raw.jsonl`) et les notes sont joints à la carte (`recherche-banc.zip`), hors du dépôt. Les vignettes notées ne sont pas jointes ; les sorties des sondes sont celles du tableau ci-dessus.
+
+## Mise en œuvre (recommandation 2, a + d)
+
+Le dictionnaire est `art_frames/query_terms.json` (clé en minuscules sans accents → termes anglais, le principal d'abord, trois au plus) ; `art_frames/query_terms.py` le lit. `Searcher.find()` demande chaque terme à chaque musée, Commons recevant aussi le texte tapé ; « chercher exactement » (`exact=1` dans l'adresse) envoie le texte tel quel. Un nom d'artiste ou un mot inconnu part inchangé. Pour enrichir : ajouter une ligne au fichier ; `tests/test_query_terms.py` vérifie sa forme.
+
+### Banc rejoué ? Non
+
+**Le banc de 30 requêtes n'a pas été rejoué avec ce code.** Les scripts, les réponses brutes et les notes sont dans `recherche-banc.zip`, joint à la carte d'audit, hors du dépôt : ils n'étaient pas à disposition, et le banc exige des appels réseau réels et une notation à l'œil. Il n'y a donc **aucun chiffre mesuré après** pour l'instant.
+
+Les seuls chiffres disponibles sont ceux de la **simulation A2** de l'audit (§ 4a), à partir des vraies réponses, 8 musées, filtres d'origine, 13 requêtes françaises : note 0,34 → 1,35, requêtes sans résultat 4 → 0 sur 13. Le dictionnaire livré reprend les variantes de l'annexe B, mais il n'est pas prouvé qu'il atteigne ces valeurs. À rejouer avant de citer ces chiffres comme mesurés dans la PR.
+
+Coût : chaque musée reçoit un appel par terme (2 à 3 pour un mot du dictionnaire, Commons un de plus pour le texte tapé). Les appels de Commons et du Met n'ont pas été chronométrés.
