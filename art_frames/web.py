@@ -114,6 +114,7 @@ from .tv_discovery import DiscoveryBusy, TVDiscovery, suggested_network
 from .updates import Updates, fetch_latest, forced_setting
 
 PACKAGE = Path(__file__).resolve().parent
+MAX_KEYWORDS = 8  # saved searches that one playlist makes from its keywords
 # The descriptions of two errors that have their own page (see the 404 and 400 handlers in create_app).
 UNKNOWN_TV = "This TV is not configured"
 STARTER_UNDO = "starter_undo"  # library state: the values before the last starter plan, for Undo
@@ -2723,28 +2724,51 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             period = (_("From %(start)s to %(end)s, every year", start=month_day(item["starts"]),
                         end=month_day(item["ends"])) if item["starts"] else _("No period"))
             listed.append({**item, "period": period,
+                           "keywords": [found["name"] for found in keyword_searches(item, searches.values())],
+                           "keyword_ids": [found["id"] for found in keyword_searches(item, searches.values())],
                            "artworks": [works[art_id] for art_id in item["works"] if art_id in works],
                            "feeds": [searches[key] for key in item["searches"] if key in searches]})
         months = get_month_names("wide", context="stand-alone", locale=current_locale())
-        return render_template("playlists.html", playlists=listed, searches=list(searches.values()),
+        return render_template("playlists.html", playlists=listed, max_keywords=MAX_KEYWORDS, searches=list(searches.values()),
                                months=[(number, months[number]) for number in range(1, 13)])
+
+    def posted_keywords(raw):
+        """The keywords typed, comma separated: trimmed, without doubles, at most MAX_KEYWORDS."""
+        found = {}
+        for word in raw.split(","):
+            word = " ".join(word.split())
+            if word:
+                found.setdefault(word.casefold(), word)
+        if len(found) > MAX_KEYWORDS:
+            raise ValueError(_("Give at most %(num)s keywords", num=MAX_KEYWORDS))
+        return list(found.values())
+
+    def keyword_searches(item, searches):
+        """The saved searches of a playlist that its keywords made: named by the keyword, asking for it
+        in every museum. A search attached by hand is not one, unless it looks like one."""
+        return [found for found in searches if found["id"] in item["searches"] and not found["providers"]
+                and found["criteria"].get("query") == playlists.english(found["name"])]
+
+    def keyword_search(cfg, word):
+        filters = SearchFilters(query=playlists.english(word), content=household_content(cfg))
+        criteria = filters.to_dict()
+        criteria.pop("museums")
+        return library.add_search(word, [], criteria)
 
     @app.post("/playlists")
     def create_playlist():
-        """A new playlist. "fill" gives it a saved search on its name, in every enabled museum. It is checked
-        among the sources of the daily artwork when it fills itself and has no period, which would else never
-        play, or when "all_year" asks for it."""
+        """A new playlist. "fill" gives it one saved search for each keyword ("keywords", the playlist's name
+        when none), in every enabled museum. It is checked among the sources of the daily artwork when it
+        fills itself and has no period, which would else never play, or when "all_year" asks for it."""
         cfg = configs.load()
         name = request.form.get("name", "").strip()
 
         def create():
             period = posted_period()
+            words = (posted_keywords(request.form.get("keywords", "")) or [name]) if "fill" in request.form else []
             playlist_id = library.add_playlist(name, period)
-            if "fill" in request.form:
-                filters = SearchFilters(query=playlists.english(name), content=household_content(cfg))
-                criteria = filters.to_dict()
-                criteria.pop("museums")
-                library.update_playlist(playlist_id, name, period, [library.add_search(name, [], criteria)])
+            if words:
+                library.update_playlist(playlist_id, name, period, [keyword_search(cfg, word) for word in words])
             if "all_year" in request.form or "fill" in request.form and period is None:
                 def check(raw):
                     daily = checked_sources(raw["art"].get("daily_sources", ["selection"]))
@@ -2756,10 +2780,25 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.post("/playlists/<playlist_id>")
     def save_playlist(playlist_id):
-        return change_playlists(
-            lambda: library.update_playlist(playlist_id, request.form.get("name", ""), posted_period(),
-                                            request.form.getlist("search")),
-            _("Playlist saved."), "playlist-" + playlist_id)
+        """Save a playlist. "keywords" is the whole list of its keywords: one that is new gets a saved search,
+        one that is gone loses its own. The searches checked ("search") are the ones attached by hand."""
+        cfg = configs.load()
+
+        def save():
+            item = library.get_playlist(playlist_id)
+            words = posted_keywords(request.form.get("keywords", ""))
+            known = keyword_searches(item, library.searches())
+            kept = {found["name"].casefold(): found["id"] for found in known if found["name"].casefold()
+                    in {word.casefold() for word in words}}
+            ids = [kept.get(word.casefold()) or keyword_search(cfg, word) for word in words]
+            library.update_playlist(playlist_id, request.form.get("name", ""), posted_period(),
+                                    [*request.form.getlist("search"), *ids])
+            for found in known:
+                if found["id"] not in ids and not any(found["id"] in other["searches"]
+                                                      for other in library.playlists()):
+                    library.delete_search(found["id"])
+
+        return change_playlists(save, _("Playlist saved."), "playlist-" + playlist_id)
 
     @app.post("/playlists/<playlist_id>/delete")
     def delete_playlist(playlist_id):

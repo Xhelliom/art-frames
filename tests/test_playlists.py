@@ -475,3 +475,44 @@ def test_now_names_a_checked_playlist_until_the_next_change(app, on_artwork):
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[playlist_id]))
     block = re.search(r'id="now-playlist".*?</div>', read(client, "/tv/main"), re.S).group()
     assert "Marines" in block and "Until the next change at 12:00 AM" in block
+
+
+def keywords_of(library, playlist_id):
+    return [library.get_search(key)["name"] for key in library.get_playlist(playlist_id)["searches"]]
+
+
+def test_keywords_make_one_saved_search_each(app):
+    client, library = app.test_client(), app.extensions["library"]
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, neige , Sapin,"})
+    (item,) = library.playlists()
+    assert keywords_of(library, item["id"]) == ["sapin", "neige"]
+    assert [library.get_search(key)["criteria"]["query"] for key in item["searches"]] == ["christmas tree", "snow"]
+    post(client, "/playlists", {"name": "Marines", "fill": "on"})  # no keyword: the name
+    assert keywords_of(library, library.playlists()[1]["id"]) == ["Marines"]
+    post(client, "/playlists", {"name": "Trop", "fill": "on", "keywords": ",".join(map(str, range(9)))})
+    assert len(library.playlists()) == 2
+
+
+def test_keywords_are_seen_added_and_removed_when_editing(app):
+    client, library = app.test_client(), app.extensions["library"]
+    by_hand = search(library, "À la main")
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, neige"})
+    (item,) = library.playlists()
+    assert 'value="sapin, neige"' in read(client, "/playlists")
+    first = item["searches"][0]
+    post(client, f"/playlists/{item['id']}", {"name": "Noël", "keywords": "sapin, crèche", "search": [by_hand]})
+    assert keywords_of(library, item["id"]) == ["À la main", "sapin", "crèche"]
+    assert library.get_playlist(item["id"])["searches"][1] == first  # kept, not made again
+    assert {found["name"] for found in library.searches()} == {"À la main", "sapin", "crèche"}  # neige is gone
+    post(client, f"/playlists/{item['id']}", {"name": "Noël", "keywords": "", "search": [by_hand]})
+    assert keywords_of(library, item["id"]) == ["À la main"]  # a search attached by hand stays
+
+
+def test_a_playlist_takes_the_works_of_each_keyword(app, searcher):
+    client, library = app.test_client(), app.extensions["library"]
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, neige", **DATES})
+    (item,) = library.playlists()
+    cfg = settings(item["id"])
+    for offset in range(2):
+        artwork.prepare(cfg, library, searcher, evening(DEC + timedelta(days=offset)))
+    assert len(library.get_playlist(item["id"])["works"]) == 2
