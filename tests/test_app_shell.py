@@ -23,7 +23,7 @@ def current_item(page):
 
 
 @pytest.mark.parametrize("path,label", [
-    ("/", "Home"), ("/tv/main", "Now"), ("/tv/main/schedule", "Schedule"), ("/tv/main/picture", "Display settings"),
+    ("/", "Home"), ("/tv/main", "Now"), ("/tv/main/schedule", "Schedule"), ("/tv/main/picture", "Picture"),
     ("/tv/main/health", "Health"), ("/tv/main/settings", "TV settings"), ("/household", "Household settings"),
 ])
 def test_each_page_marks_one_sidebar_item_as_current(shell, path, label):

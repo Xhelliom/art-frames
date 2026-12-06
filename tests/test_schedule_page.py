@@ -2,12 +2,11 @@
 
 import html
 import re
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 from test_app_schedule import three_apps  # noqa: F401  (a fixture)
-from test_i18n import ENGLISH, FRENCH
 from test_web import PASSWORD, auth, csrf
 
 from art_frames import apps
@@ -84,7 +83,7 @@ def strip(page):
                                                                  html.unescape(part))]
 
 
-BASE_LAYER = "Outside scheduled layouts, the TV shows the daily artwork."
+BASE_LAYER = "Artwork shows when no layout is scheduled."
 
 
 STALE_TEXT = "This schedule changed after the page opened. Here is the latest version."
@@ -101,7 +100,7 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     _, configs, client = site
     plan(configs)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("All day", "Daily artwork")]
+    assert strip(page) == [("All day", "Artwork")]
     assert BASE_LAYER in page and "make them take turns.</span> Artwork shows the rest of the day." in page
     # No rest-of-the-time choice: Artwork is always the base layer.
     assert 'id="usually-shows"' not in page and "The rest of the time" not in page and "Over the day" not in page
@@ -127,11 +126,11 @@ def test_overlapping_blocks_take_turns_on_the_strip(site):
     _, configs, client = site
     plan(configs, [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("12:00–7:00 AM", "Daily artwork"), ("7:00–9:00 AM", "News"),
+    assert strip(page) == [("12:00–7:00 AM", "Artwork"), ("7:00–9:00 AM", "News"),
                            ("9:00–10:00 AM", "News + Photos take turns"), ("10:00 AM–12:00 PM", "Photos"),
-                           ("12:00 PM–12:00 AM", "Daily artwork")]
+                           ("12:00 PM–12:00 AM", "Artwork")]
     assert "Over the day" not in page and "they take turns every 5 min" in page
-    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: Daily artwork">', page)
+    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: Artwork">', page)
     # A lane for each app with blocks. Each block links to its edit form.
     assert re.search(r'<a class="block hue-\d" href="#block-0" data-left="29\.1667" data-width="12\.5" '
                      r'data-block="0" data-start="07:00" data-end="10:00"', page)
@@ -331,8 +330,8 @@ def test_a_custom_website_has_no_timeline_to_change(tmp_path):
     app.extensions["configs"].mutate(lambda raw: raw["site"].update(path="my-site"))
     client = app.test_client()
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Frame 1 shows your custom page all the time. Blocks on the timeline work only with layouts." in page
-    assert re.search(r'<a href="/household[^"]*#website">Change it in the advanced settings</a>', page)
+    assert "Frame 1 shows your custom website all the time. Blocks on the timeline work only with layouts." in page
+    assert re.search(r'<a href="/household[^"]*#website">Change the website</a>', page)
     assert 'id="usually-shows"' not in page and 'class="app-chip"' not in page and BASE_LAYER not in page
     assert post(client, "/tv/main/schedule/every/blocks", {"app": "morning"}).status_code == 404
 
@@ -346,8 +345,7 @@ def test_schedule_with_no_app(tmp_path, monkeypatch):
     assert "Install a layout to choose what Frame 1 shows." in page and "How to install layouts" in page
     monkeypatch.setattr(apps, "supported", lambda: False)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "No layouts are installed on Frame 1 yet. Add your first artwork" in html.unescape(page)
-    assert "starter website" not in page
+    assert "No layouts are installed, so Frame 1 shows the starter website." in html.unescape(page)
     assert "How to install layouts" in page and "static profile" not in page
 
 
@@ -361,9 +359,7 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
         menu = page[page.index('class="dropdown show-now"'):]
         menu = menu[:menu.index("</details>")]
         assert "For how long?" in menu and "For 1 hour" in menu and "Until I resume" in menu
-        assert "Show a layout right away, then the schedule takes over again." in menu
-        assert re.search(r"Until the next slot \(.+\)|4 hours, then back to the schedule \(.+\)", menu)
-        assert "Pick a layout" in menu
+        assert re.search(r"Until .+ \(next change\)|For 4 hours \(until .+\)", menu) and "Pick a layout" in menu
         assert 'name="app" value="news"' in menu and 'action="/screen/show-app?tv=main"' in menu
         assert "hold-banner" not in page
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos"))
@@ -378,33 +374,6 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos", datetime(2099, 1, 1, tzinfo=UTC)))
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(NEXT + r"[^<]+ on \w{3} at [^<]+ \(after the hold\)</a>", page)
-
-
-# The first choice of Show now, on a Monday: News starts at 7:00 on weekdays.
-@pytest.mark.parametrize(("clock_time", "french", "english"), [
-    # The next slot is within 4 hours: the choice names it.
-    (time(5, 0), "Jusqu’au prochain créneau (News à 07:00)", "Until the next slot (News at 7:00 AM)"),
-    # Exactly 4 hours away still counts.
-    (time(3, 0), "Jusqu’au prochain créneau (News à 07:00)", "Until the next slot (News at 7:00 AM)"),
-    # The next slot is further away: the choice says the 4 hours and when they end.
-    (time(12, 0), "4 heures, puis retour au planning (jusqu’à 16:00)",
-     "4 hours, then back to the schedule (until 4:00 PM)"),
-])
-def test_the_first_show_now_choice_says_when_the_schedule_resumes(site, monkeypatch, clock_time, french, english):
-    app, configs, client = site
-    paired(app)
-    moment = datetime.combine(date(2026, 12, 7), clock_time, ZoneInfo(configs.load().timezone))
-
-    class Frozen(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return moment.astimezone(tz) if tz else moment.replace(tzinfo=None)
-
-    monkeypatch.setattr("art_frames.web.datetime", Frozen)
-    for headers, words in ((FRENCH, french), (ENGLISH, english)):
-        page = html.unescape(client.get("/tv/main", headers={**auth(), **headers}).text)
-        choice = re.search(r'value="next-change" checked>([^<]*)</label>', page).group(1)
-        assert choice == words
 
 
 # The Now page's side panel: the label over the value.
@@ -519,9 +488,8 @@ def test_household_cards_save_only_their_part(site):
     assert after.model_dump(exclude={"site"}) == before.model_dump(exclude={"site"})
     response = post(client, "/household/refresh", {"refresh": "nope"})
     assert response.status_code == 400 and configs.load().site.refresh_minutes == 30
-    response = post(client, "/household/artwork", {"order": "sequential", "change_at": "05:00"})
+    response = post(client, "/household/artwork", {"order": "sequential", "change_at": "05:00", "sources": ["met"]})
     assert response.status_code == 302
-    assert post(client, "/household/museums", {"sources": ["met"]}).status_code == 302
     art = configs.load().art
     assert (art.enabled, art.order, art.change_at, art.sources) == (False, "sequential", "05:00", ["met"])
     assert configs.load().site == after.site.model_copy(update={"refresh_minutes": 30})

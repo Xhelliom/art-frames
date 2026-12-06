@@ -32,18 +32,35 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Idem avec Ajouter à la playlist sur une playlist existante
   - [x] Un test de non-régression couvre le cas qui échouait
 
-### Lot — Remettre homelab à jour (PR #25, #27, #28) (planned, one at a time)
+### Lot — Remettre homelab à jour (PR #25, #27, #28) (launched, one at a time)
 
-- **Ramener sur homelab les 3 PR fusionnées dans main par erreur (#25, #27, #28)** — ready
+- **Ramener sur homelab les 3 PR fusionnées dans main par erreur (#25, #27, #28)** — done
 
   Les cartes des lots H et I sont parties de main (origin/HEAD) au lieu de homelab ; leurs PR ont fusionné dans main : 1742700 (#25, correction de l’ajout à une playlist depuis Trouver des œuvres — ce squash contient aussi tout homelab jusqu’à e051aa7), 8a53438 (#27, plusieurs mots-clés), d93e025 (#28, étude docs/ecran-tele-choisir.md + images). homelab (déployé par Flux) ne les a pas ; main a en plus homelab-sans-#26. À faire, sur une branche partie de origin/homelab : appliquer la seule correction de #25 = git diff e051aa7 1742700 restreint à ce qui n’est pas déjà dans homelab (vérifier fichier par fichier : art_frames/web.py, art_frames/jobs.py, art_frames/library.py, tests/test_playlists.py…), puis cherry-pick 8a53438 et d93e025 ; résoudre les conflits avec #26 (clé API, déjà sur homelab). Ne PAS toucher à main. Lancer tests/test_playlists.py et la suite rapide. PR vers homelab.
   
   MISE À JOUR : main a été remise au niveau de upstream/main (5edc5b0) à la demande de l’opérateur. Les 3 commits restent sur origin/backup/main-avant-remise-2026-12-06 (pointe sur d93e025) : fais git fetch origin et pars de là.
 
-  - [ ] Une PR vers homelab contient la correction de l’ajout à une playlist, les mots-clés multiples et l’étude de l’écran télé
-  - [ ] homelab garde la clé API (#26)
-  - [ ] Tests des playlists verts
-  - [ ] main n’est pas modifiée
+  - [x] Une PR vers homelab contient la correction de l’ajout à une playlist, les mots-clés multiples et l’étude de l’écran télé
+  - [x] homelab garde la clé API (#26)
+  - [x] Tests des playlists verts
+  - [x] main n’est pas modifiée
+
+### Lot — L. Tests plus rapides (launched, 2 at a time)
+
+- **Consigne aux agents : commiter d’abord, tests ciblés, la suite complète c’est la CI** — done
+
+  Les agents relancent toute la suite de tests en local (30-40 min sur une machine chargée), n’ont pas fini quand le lead passe, et brûlent leurs 5 tours sans commiter. Ajouter au fichier d’instructions des agents du dépôt (AGENTS.md, ou CLAUDE.md s’il est celui lu ; créer une section courte si absent) : 1) commiter dès que le code répond aux critères, avant les tests longs ; 2) lancer seulement les tests des fichiers touchés (pytest tests/test_<module>.py -q), sous `unshare --user --map-current-user --pid --fork --mount-proc --kill-child` ; 3) ne jamais lancer la suite complète en local : c’est la CI de la PR qui la passe ; 4) ne jamais lancer deux fois la même suite en parallèle ; 5) ne jamais importer un module de tests dans un autre fichier. Garder la section courte (≤ 15 lignes).
+
+  - [x] Le fichier d’instructions lu par les agents contient la consigne, en ≤ 15 lignes
+  - [x] La règle « suite complète = CI » et le lancement sous unshare y sont
+- **Accélérer la suite de tests (6 min en CI, 30-40 min en local)** — working
+
+  Constat : 3 563 tests en 6 min sur GitHub (étape « DAYFRAME_TEST_RENDER=1 uv run pytest » de .github/workflows/checks.yml, un seul processus) ; 30 à 40 min en local sur une machine 6 cœurs chargée, où la suite tourne sous `unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c` parce que des tests envoient des signaux (tests/test_app_install.py, test_ops.py, test_remote.py, test_layout_install.py…). SÉCURITÉ : ne jamais importer un module de tests dans un autre fichier ; `--collect-only` avant toute exécution à risque ; tout lancement de tests sous l’unshare ci-dessus. À faire : (1) mesurer : `pytest --durations=40` (sous l’unshare), publier le relevé en livrable ; (2) corriger les plus lents sans changer ce qu’ils prouvent : sleep et vraies attentes → horloge simulée ou temps injecté (tests/test_fast_wake.py, test_art_deadline.py, test_sensor_safety.py, test_screen_power.py…), fixtures coûteuses en scope module/session ; (3) essayer pytest-xdist (`-n auto`) : dépendance de dev dans pyproject.toml, marquer `serial` ce qui ne supporte pas le parallèle (signaux, ports fixes, fichiers partagés) ; (4) mettre la CI sur -n auto si c’est stable sur 3 passages. Toucher le moins possible au code de l’app et aux fichiers venus de l’upstream (lien avec brianmuse/art-frames). Cible : < 2 min en CI, et un relevé avant/après dans la PR.
+
+  - [ ] Un relevé des 40 tests les plus lents avant/après, publié
+  - [ ] La suite complète passe 3 fois de suite, en parallèle, sans test instable
+  - [ ] Durée CI de l’étape pytest divisée par 2 au moins
+  - [ ] Aucun test supprimé ni affaibli : ce qu’il prouve est inchangé
 
 ### Lot — Étudier les fournisseurs (launched, one at a time)
 
@@ -1123,9 +1140,9 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [ ] Une playlist inconnue ou vide est refusée avec un message, sans pause créée
   - [ ] Les tests existants passent, et de nouveaux tests couvrent la tenue, la fin et le refus
 
-### Lot — K. Étude : planning, œuvre du jour et playlists (planned, one at a time)
+### Lot — K. Étude : planning, œuvre du jour et playlists (launched, one at a time)
 
-- **Clarifier qui décide quoi et quand : planning, œuvre du jour et playlists** — ready
+- **Clarifier qui décide quoi et quand : planning, œuvre du jour et playlists** — review
 
   Retour de l’opérateur : le planning, la définition d’une playlist et « qui contrôle quoi et quand » restent confus. Étude d’ergonomie ET de modèle. État des lieux relu dans le code (à vérifier) : (1) forcer à la main (Afficher sur la TV, mode Art API, Jouer une playlist maintenant) jusqu’au prochain créneau ; (2) planning de la télé (art_frames/web.py tv_schedule, app_schedule) : quel écran à quelle heure ; (3) œuvre du jour : une œuvre par période tirée des sources cochées cfg.art.daily_sources (Ma sélection, découvertes, playlists cochées), art_frames/library.py choose(), art_frames/artwork.py todays ; (4) une playlist avec période (art_frames/playlists.py of_day, in_season) passe devant tout pendant ses dates ; (5) capteur de présence. Confusions repérées : une playlist se pilote à trois endroits (page Playlists, Œuvre du jour, planning) sans règle visible ; « toute l’année » vaut pour tout le foyer, pas pour une télé ; une playlist sans période non cochée ne joue jamais ; une playlist qui se remplit seule ne joue qu’après que ses découvertes ont été montrées ; le mot « Écran » est pris dans deux sens. À faire : (a) décrire le modèle actuel en un schéma simple avec l’ordre de priorité ; (b) proposer un modèle plus simple (par exemple : une seule page « Quand joue quoi » par télé, où une playlist se place sur un créneau ou une période ; ou « Œuvre du jour » réduite à un choix de source) en réutilisant le bandeau « ce qui joue et pourquoi » du lot J ; (c) maquetter 2-3 pistes publiées en livrable ; (d) recommander, dire ce qu’on migre sans casser les réglages existants ; (e) déposer les cartes d’implémentation sans les démarrer. Les décisions de goût vont dans les questions de la conclusion. Ne pas toucher aux cartes du lot J en cours : s’y adosser. Réponds en français.
   
@@ -1234,6 +1251,137 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Not in a lot
 
+- **Écrire la même règle partout : bandeau, Planning, documentation** — backlog
+  - after: Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer
+
+  La règle « qui décide » n’est écrite nulle part en entier, et les mots changent d’une page à l’autre (« œuvre du jour », « programme », « planning », « période »). Une fois « Ce qui tourne » en place, aligner les textes.
+  
+  À faire :
+  - art_frames/web.py, `now_summary` et `playlist_now` : le pourquoi du bandeau du lot J prend ses mots dans `playlists.playing()` : « choisi à la main », « au planning », « Ma sélection », « playlist X », « playlist X, seule jusqu’au … », « réglage de cette télé ».
+  - art_frames/templates/schedule.html : la phrase « Hors des vues programmées, la télé affiche l’œuvre du jour » renvoie à « Ce qui tourne » ; une ligne dit l’ordre : choix à la main, puis planning, puis ce qui tourne.
+  - art_frames/templates/gallery.html : libellé de l’interrupteur par œuvre (étude, § 8, n° 8 ; sauf réponse sur la carte : « Tourne sur la télé »).
+  - art_frames/templates/household.html : titre et description de la carte « Œuvre du jour » (rythme et filtres seulement).
+  - Le mot pour Météo, Matin… : « Vue » partout, y compris dans le bloc du lot J, si l’opérateur le confirme (étude, § 8, n° 7). Sans réponse, ne rien renommer.
+  - docs/using.md : une section « Qui décide ce que la télé affiche » avec les trois niveaux ; docs/configuration.md pour `daily_sources` par télé et la colonne arrêtée.
+  - Traductions françaises (toutes les familles touchées) ; tests de page existants à jour.
+  
+  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
+
+  - [ ] La page de la télé, le Planning et « Ce qui tourne » nomment la même chose avec les mêmes mots
+  - [ ] Le Planning dit en une ligne l’ordre : choix à la main, planning, ce qui tourne
+  - [ ] Le bandeau donne la raison exacte de l’œuvre à l’écran, playlist et dates comprises
+  - [ ] docs/using.md décrit les trois niveaux tels qu’ils fonctionnent
+  - [ ] Aucun texte ne parle plus de cocher une source dans les réglages du foyer
+- **Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer** — backlog
+  - after: Une playlist qui se remplit seule a des œuvres dès sa création
+
+  Ce qui tourne vaut pour tout le foyer (cfg.art.daily_sources), alors que le planning et « Afficher maintenant » sont par télé. Avec deux télés, on ne peut pas dire durablement « la chambre joue Marines ». Ajouter une exception facultative par télé, invisible quand il n’y a qu’une télé.
+  
+  À faire :
+  - art_frames/config.py : champ facultatif `daily_sources` sur `TVOptions` ou `Display` (même forme que `Art.daily_sources`, None par défaut). Écrit seulement quand il est réglé (voir `Art.without_new_defaults`), pour qu’une version plus ancienne relise les réglages.
+  - art_frames/displays.py, `DisplayConfig.load` : quand la télé a sa liste, elle remplace `cfg.art.daily_sources` pour cette télé. La télé principale (réglages au niveau du foyer) suit la même règle.
+  - art_frames/playlists.py : `sources()` lit déjà `cfg.art.daily_sources`. Une playlist dans ses dates passe seule sur toutes les télés, sauf sur une télé qui a son exception (question ouverte : prendre « l’exception gagne » sauf réponse sur la carte). `playing()` dit « réglage de cette télé ».
+  - art_frames/web.py et art_frames/templates/playing.html : bloc replié « Une télé joue autre chose », montré seulement avec deux télés ou plus ; pour chaque télé, « comme tout le foyer » ou un choix de sources. `POST /tv/<tv>/playing`.
+  - Bandeau du lot J (art_frames/templates/_ui.html, `now_summary` dans web.py) : quand l’exception s’applique, le pourquoi dit « réglage de cette télé » avec un lien.
+  - Une source supprimée sort de l’exception ; une exception vide revient à « comme tout le foyer ».
+  - Traductions françaises ; tests dans tests/test_playlists.py, tests/test_tv_model.py.
+  
+  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
+
+  - [ ] Avec une seule télé, rien de nouveau n’apparaît et l’affichage ne change pas
+  - [ ] Avec deux télés, on peut régler qu’une télé joue une playlist donnée pendant que l’autre suit le foyer
+  - [ ] Le planning de la télé continue de montrer ses vues à leurs heures : l’exception n’est pas une pause
+  - [ ] La page de la télé dit que l’œuvre vient du réglage de cette télé
+  - [ ] Remettre « comme tout le foyer » rend à la télé ce qui tourne dans le foyer
+  - [ ] Des réglages écrits avant la mise à jour se relisent sans erreur
+- **Une playlist qui se remplit seule a des œuvres dès sa création** — backlog
+  - after: Page Playlists : nom, mots-clés, interrupteur ; les dates en option repliée
+
+  Une playlist à mots-clés démarre vide : elle reçoit une œuvre nouvelle par tour (artwork.prepare), soit une tous les deux ou trois jours quand plusieurs sources alternent, et ses découvertes ne rejouent qu’une fois montrées (`Library._playlist_rows`). En attendant, Ma sélection joue à sa place. Ses découvertes non gardées s’effacent 30 jours après leur dernier passage (`Library.purge`, KEEP_DISCOVERY) : à vérifier d’abord par un test, c’est lu dans le code et pas observé.
+  
+  À faire :
+  - art_frames/web.py, `create_playlist` : quand la playlist se remplit seule, lancer un travail (art_frames/jobs.py, comme `import_job`) qui importe tout de suite quelques œuvres par ses mots-clés (5 au total, réparties entre les mots-clés), avec les mêmes garde-fous que `artwork._discover` : 4K, filtre de contenu du foyer, fournisseurs activés. Un échec n’empêche pas la création ; la page dit combien d’œuvres sont arrivées.
+  - art_frames/library.py, `_playlist_rows` : les œuvres importées à la création peuvent jouer sans avoir été montrées. Ne pas changer la règle pour les découvertes préparées tour par tour.
+  - art_frames/library.py, `purge` : selon la réponse de l’opérateur (étude, § 8, n° 6). Sauf réponse sur la carte : une découverte qui appartient à une playlist n’est pas effacée tant que la playlist existe.
+  - art_frames/templates/playlists.html : pendant l’import, « Recherche des premières œuvres… » (suivi de travail existant, `job`).
+  - Tests sans réseau : tests/test_playlists.py, tests/test_saved_searches.py.
+  
+  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
+
+  - [ ] Une playlist créée avec des mots-clés contient des œuvres dans la minute, si les musées répondent
+  - [ ] Allumée, elle montre une de ses œuvres dès son premier tour, sans passer par Ma sélection
+  - [ ] Si aucun musée ne répond, la playlist est créée quand même et la page le dit
+  - [ ] Une œuvre refusée par le filtre de contenu ou trop petite n’entre pas dans la playlist
+  - [ ] Les œuvres d’une playlist ne disparaissent pas toutes seules tant que la playlist existe
+- **Page Playlists : nom, mots-clés, interrupteur ; les dates en option repliée** — backlog
+  - after: Page « Ce qui tourne » dans Œuvres : un seul endroit pour ce qui passe en mode Art
+
+  La création d’une playlist pose cinq questions (nom, se remplir seule, mots-clés, dates, « La jouer aussi hors de sa période ») et une playlist faite d’œuvres cochées ne joue jamais sans que rien le dise. Ramener la page à ce que l’opérateur demande : des mots-clés, et ça tourne.
+  
+  À faire :
+  - art_frames/templates/playlists.html, formulaire de création : nom et mots-clés visibles, bouton « Créer et faire tourner ». « Se remplir seule » et les dates passent dans un `<details>` « Options ». La case « La jouer aussi hors de sa période » et la phrase « Sans période… » disparaissent.
+  - Sur chaque playlist : l’interrupteur « Tourne en mode Art » (routes `plays` de la carte moteur) et son état en clair, à côté de « Jouer sur la télé » du lot J. Dans « Modifier », les dates sous un `<details>` « Dates (option) » avec trois choix : toute l’année avec le reste ; seulement pendant ses dates ; toute l’année et seule pendant ses dates. Ces trois choix écrivent les dates et l’interrupteur, rien d’autre.
+  - art_frames/web.py : `create_playlist` allume toute playlist créée (avec ou sans dates, se remplissant seule ou non) ; `add_to_playlist` avec `do=create` (œuvres cochées dans Vos œuvres ou Trouver des œuvres) l’allume aussi. `save_playlist` lit le choix des dates.
+  - art_frames/templates/_playlists.html : `period_fields` inchangé.
+  - Le texte d’en-tête de la page dit la règle en une phrase et renvoie à « Ce qui tourne ».
+  - Traductions françaises (art_frames/translations/playlists) ; tests dans tests/test_playlists.py.
+  - Les playlists existantes ne changent pas d’état à la mise à jour.
+  
+  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
+
+  - [ ] Créer une playlist demande un nom ou des mots-clés et un bouton ; elle tourne sans autre geste
+  - [ ] Une playlist créée à partir d’œuvres cochées tourne dès sa création
+  - [ ] Chaque playlist montre un interrupteur et dit en clair si elle tourne, quand, ou si elle est arrêtée
+  - [ ] Les dates se règlent dans une option repliée, avec trois choix écrits en toutes lettres
+  - [ ] La case « La jouer aussi hors de sa période » n’existe plus
+  - [ ] Une playlist qui existait avant la mise à jour joue aux mêmes moments qu’avant
+- **Page « Ce qui tourne » dans Œuvres : un seul endroit pour ce qui passe en mode Art** — backlog
+  - after: Moteur : un interrupteur « tourne » par playlist, et une seule fonction qui dit ce qui tourne
+
+  Ce qui passe en mode Art se règle aujourd’hui dans Réglages du foyer › Œuvre du jour (cases « L’œuvre vient de »), loin des œuvres et des playlists. Le mettre dans « Œuvres », en premier onglet.
+  
+  À faire :
+  - art_frames/web.py : route `GET /playing` (`playing_page`) qui lit `playlists.playing()` (carte précédente) ; le menu « Œuvres » de art_frames/templates/_sidebar.html reste actif sur cette page.
+  - art_frames/templates/playing.html (nouveau) : la phrase « En mode Art, vos télés tirent au hasard parmi ce qui est allumé ici. », le rythme en une ligne avec un lien vers Réglages du foyer › Œuvre du jour, puis une ligne par source : interrupteur (formulaire qui poste sur les routes `plays`), nom, état en clair, nombre d’œuvres, mots-clés, trois vignettes (`artwork_image`, variante `thumb`). Une ligne « Nouvelle playlist » (mots-clés, bouton) qui poste sur `create_playlist`.
+  - En tête, le bandeau « ce qui joue et pourquoi » du lot J (macro de art_frames/templates/_ui.html), pour la télé courante.
+  - art_frames/templates/gallery.html, discover.html, playlists.html : l’onglet « Ce qui tourne » en premier dans la barre d’onglets.
+  - art_frames/templates/household.html : la carte « Œuvre du jour » perd le bloc `#daily-sources` et gagne un lien « Choisir ce qui tourne ». `save_artwork` dans web.py garde les sources enregistrées quand le formulaire ne les poste plus (c’est déjà le cas sans `daily_shown`).
+  - L’interrupteur marche sans JavaScript ; le script peut l’enregistrer sans recharger (comme `data-fit-form`).
+  - art_frames/static/style.css : la liste, lisible à 360 px de large.
+  - Traductions françaises (art_frames/translations/playlists, reglages) ; tests dans tests/test_playlists.py et tests/test_web.py.
+  - Questions ouvertes à l’opérateur (étude, § 8, n° 1 et 8) : sauf réponse sur la carte, l’onglet s’appelle « Ce qui tourne ».
+  
+  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
+
+  - [ ] La page « Œuvres » s’ouvre sur une liste : Ma sélection et chaque playlist, avec un interrupteur et un état écrit en clair
+  - [ ] Basculer un interrupteur change ce qui tourne sur les télés au prochain changement d’œuvre, sans passer par les réglages du foyer
+  - [ ] Une playlist avec des dates affiche ses dates dans son état ; une playlist éteinte affiche « arrêtée »
+  - [ ] Les réglages du foyer ne montrent plus les cases « L’œuvre vient de » et renvoient à la nouvelle page
+  - [ ] La page tient sur un téléphone de 360 px de large, sans débordement, et les interrupteurs marchent sans JavaScript
+  - [ ] Les textes sont en français
+- **Moteur : un interrupteur « tourne » par playlist, et une seule fonction qui dit ce qui tourne** — backlog
+  - after: Ranger le reste de la page de la télé sous le bloc, et aligner le menu de l’accueil
+
+  Aujourd’hui, savoir si une playlist joue demande de croiser deux choses rangées à deux endroits : la liste cochée du foyer (cfg.art.daily_sources) et ses dates (in_season). Aucun moyen d’arrêter une playlist qui a des dates, et une recherche enregistrée cochée fait doublon avec une playlist à mots-clés. Poser le socle, sans écran nouveau.
+  
+  À faire :
+  - art_frames/library.py : colonne `stopped` (0 par défaut) sur la table des playlists, renvoyée par `playlists()` et `get_playlist()` ; `set_playlist_stopped(playlist_id, stopped)`. Migration du schéma comme les colonnes déjà ajoutées.
+  - art_frames/playlists.py : `sources()` ignore une playlist arrêtée, dans ses dates comme hors de ses dates. Nouvelle fonction `playing(cfg, library, day)` : pour Ma sélection et chaque playlist, un état parmi « tourne », « seulement pendant ses dates », « toute l’année et seule pendant ses dates », « seule en ce moment », « arrêtée ». C’est elle que liront la page « Ce qui tourne », la page Playlists et le bandeau.
+  - art_frames/playlists.py : `switch(configs, library, source, on)`. Allumer une playlist sans dates l’ajoute à daily_sources ; avec dates, lève `stopped`. Éteindre la retire de daily_sources et, si elle a des dates, pose `stopped`. Ma sélection : ajout ou retrait de "selection". La liste ne reste jamais vide (règle actuelle de `checked_sources` : Ma sélection revient).
+  - Conversion, une fois, au démarrage (art_frames/__main__.py ou l’ouverture de la bibliothèque) : chaque recherche enregistrée présente dans daily_sources et qui ne nourrit aucune playlist devient une playlist du même nom, nourrie par cette recherche ; son identifiant dans daily_sources est remplacé par celui de la playlist. Rejouable sans effet. Une recherche non cochée n’est pas touchée.
+  - art_frames/web.py : `POST /playlists/<playlist_id>/plays` et `POST /playlists/selection/plays` (formulaire : on, back), sur le modèle de `change_playlists`. `daily_choices()` ne propose plus les recherches enregistrées.
+  - art_frames/api_web.py : `GET /api/v1/state` n’est pas changé.
+  - Tests : tests/test_playlists.py (états, interrupteur, playlist arrêtée dans ses dates, conversion rejouée deux fois), tests/test_config.py si la liste change de forme.
+  
+  Ne pas toucher aux gabarits (cartes suivantes), sauf household.html si la liste des recherches casse le rendu.
+  
+  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
+
+  - [ ] Éteindre une playlist qui a des dates l’empêche de jouer, même pendant ses dates ; la rallumer la fait rejouer
+  - [ ] Allumer une playlist sans dates la fait entrer dans le tirage au prochain changement d’œuvre, pour tout le foyer
+  - [ ] Après la mise à jour, une recherche enregistrée cochée est devenue une playlist du même nom, allumée, et la télé montre les mêmes œuvres qu’avant
+  - [ ] Les réglages existants (cases cochées, dates, rythme) donnent le même affichage qu’avant la mise à jour
+  - [ ] Les tests existants passent, et de nouveaux tests couvrent les états, l’interrupteur et la conversion
 - **Garder / Ne plus montrer une découverte par l'API** — backlog
   - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
 

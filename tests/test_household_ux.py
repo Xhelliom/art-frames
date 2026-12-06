@@ -298,27 +298,25 @@ def checklist(client):
     return page.split('id="checklist-title"')[1].split("</section>")[0] if "checklist-title" in page else ""
 
 
-def test_home_checklist_follows_each_step(three_apps, tmp_path, image_bytes):  # noqa: F811
+def test_home_checklist_follows_each_step(three_apps, tmp_path):  # noqa: F811
     app, client = make(tmp_path)
     configs, library = app.extensions["configs"], app.extensions["displays"].get("main").library
     text = checklist(client)
-    assert "Set up your first TV" in text and "1 of 6" in text
+    assert "Set up your first TV" in text and "1 of 5" in text
     assert 'class="next"' in text and "/tv/main/setup\">Start<" in text
     assert "data-browser-zone hidden" in text and 'value="UTC">Keep UTC<' in text
     configs.mutate(lambda raw: raw["tv"].update(ip="192.0.2.10", mac="AA:BB:CC:DD:EE:01"))
     library.set_state("tv_status", {"paired": True})
-    assert "3 of 6" in checklist(client)
+    assert "3 of 5" in checklist(client)
     client.post("/home/checklist/timezone", headers=auth(), data={"csrf": csrf(client), "timezone": "america/new_york"})
     assert app.extensions["displays"].configs.load().timezone == "America/New_York"
-    assert "4 of 6" in checklist(client)
+    assert "4 of 5" in checklist(client)
     configs.mutate(lambda raw: raw["app_schedule"]["week"]["default"].update(wake="07:00"))
-    assert "4 of 6" in checklist(client)  # a turn-on time alone schedules no app
+    assert "4 of 5" in checklist(client)  # a turn-on time alone schedules no app
     configs.mutate(lambda raw: raw["app_schedule"]["week"]["default"].update(
         blocks=[{"app": "news", "start": "07:00", "end": "09:00"}]))
-    assert "5 of 6" in checklist(client)  # no artwork yet
-    library.add(image_bytes, title="Piece")
     text = checklist(client)
-    assert "6 of 6" in text and "Setup is done" in text and "This list goes away tomorrow." in text
+    assert "5 of 5" in text and "Setup is done" in text and "This list goes away tomorrow." in text
     # A day later the list is gone.
     library.set_state("checklist_done_at", "2000-01-01T00:00:00+00:00")
     assert checklist(client) == ""
@@ -328,7 +326,7 @@ def test_keep_utc_and_hide_the_list(tmp_path):
     app, client = make(tmp_path)
     assert "Art Frames uses UTC." in client.get("/household", headers=auth()).text
     client.post("/home/checklist/timezone", headers=auth(), data={"csrf": csrf(client), "timezone": "UTC"})
-    assert "Set your timezone" in checklist(client) and "1 of 4" in checklist(client)
+    assert "Set your timezone" in checklist(client) and "1 of 3" in checklist(client)
     response = client.post("/home/checklist/timezone", headers=auth(), data={"csrf": csrf(client), "timezone": "Mars/Base"},
                            follow_redirects=True)
     assert "Art Frames does not know that timezone." in response.text

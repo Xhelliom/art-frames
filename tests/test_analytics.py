@@ -501,7 +501,7 @@ def test_page_renders_synthetic_data(app, tmp_path):
         text = response.text
         assert "Time by state each day" in text and "<svg" in text and "fill-awake" in text
         assert "heat-" in text and "line-brightness" in text and "Turned on between" in text
-        assert "The page could not be turned into an image." in text
+        assert "The website could not be turned into an image." in text
         assert "1 of 2 (50%)" in text and "10.0 s" in text
         assert "Off (deep standby)" in text and "fill-deep" in text and "Standby or off" not in text
         assert "<td>11 PM</td>" in text  # the heatmap table lists all 24 hours

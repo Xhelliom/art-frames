@@ -7,7 +7,6 @@ import importlib.util
 import json
 import os
 import shutil
-import signal
 import subprocess
 import tempfile
 from pathlib import Path
@@ -1071,17 +1070,8 @@ def test_stopped_update_puts_back_env_so_later_runs_save_the_right_one(tmp_path,
         (tmp_path / "bin/mv").chmod(0o700)
     else:
         # SIGKILL the update itself, the parent of build-check.sh, during the image check.
-        # Only a process whose command line is this test's update is killed: once the update
-        # is gone, build-check.sh belongs to a subreaper such as `systemd --user`.
-        # exit 1 stops build-check.sh before it checks another image.
-        (scripts / "check-containers.sh").write_text(
-            'target=$(ps -o ppid= -p "$PPID" | tr -d " ")\n'
-            f'case "$(ps -o args= -p "$target")" in "sh {scripts}/update-remote.sh compose.static.yaml")\n'
-            '    kill -9 "$target" ;;\n'
-            'esac\n'
-            'exit 1\n')
-    stopped = run_script(scripts, "update-remote.sh", env, "compose.static.yaml")
-    assert stopped.returncode == -signal.SIGKILL, stopped.stderr
+        (scripts / "check-containers.sh").write_text('kill -9 "$(ps -o ppid= -p "$PPID")"\nsleep 5\n')
+    run_script(scripts, "update-remote.sh", env, "compose.static.yaml")
     assert env_value(tmp_path, "DAYFRAME_LAYOUT_ID") == "news"  # written for the apps that never started
     (tmp_path / "bin/mv").unlink(missing_ok=True)
     (scripts / "check-containers.sh").write_text("true\n")

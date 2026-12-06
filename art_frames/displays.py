@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from . import analytics
 from .config import Config, Display, Television
 from .controller import Controller
-from .search import Searcher
 
 log = logging.getLogger(__name__)
 # A pass can wait for wakes and eight renders; a healthy loop still finishes well inside this.
@@ -43,13 +42,7 @@ def thread_stacks():
 
 class DisplayLibrary:
     # Shared catalog access only. Any state-reading method must be namespaced below.
-    SHARED = frozenset({"add", "all", "delete", "get", "is_blacklisted", "is_new", "keep", "mark_seen", "mark_shown",
-                        "path_for", "presentation", "reject", "update", "root", "images", "path",
-                        "default_fit", "set_default_fit", "framing", "ensure_framing",
-                        "add_search", "delete_search", "get_search", "rename_search", "searches",
-                        "set_search_cursor",
-                        "add_playlist", "add_to_playlist", "delete_playlist", "get_playlist", "playlists",
-                        "remove_from_playlist", "update_playlist"})
+    SHARED = frozenset({"add", "all", "get", "path_for", "presentation", "update", "root", "images", "path"})
 
     def __init__(self, library, display_id):
         self.library, self.display_id = library, display_id
@@ -59,26 +52,8 @@ class DisplayLibrary:
             raise AttributeError(f"{name} is not shared between TVs")
         return getattr(self.library, name)
 
-    def choose(self, day, order="shuffle", **playlist):
-        return self.library.choose(day, order, display_id=self.display_id, **playlist)
-
-    def previous_via(self, playlist_id, day):
-        return self.library.previous_via(playlist_id, day, display_id=self.display_id)
-
-    def art_turn(self, day):
-        return self.library.art_turn(day, display_id=self.display_id)
-
-    def previous_art_source(self, day):
-        return self.library.previous_art_source(day, display_id=self.display_id)
-
-    def unshown_discovery(self, search_id, day):
-        return self.library.unshown_discovery(search_id, day, display_id=self.display_id)
-
-    def is_chosen(self, day):
-        return self.library.is_chosen(day, display_id=self.display_id)
-
-    def set_art_turn(self, day, source, **values):
-        self.library.set_art_turn(day, source, display_id=self.display_id, **values)
+    def choose(self, day, order="shuffle"):
+        return self.library.choose(day, order, display_id=self.display_id)
 
     def state(self, key, default=None):
         if key.startswith("art_revision:"):
@@ -144,10 +119,8 @@ class Screen:
 
 
 class Displays:
-    def __init__(self, configs, library, controller, *, demo=False, clock=time.monotonic, exit_process=os._exit,
-                 searcher=None):
+    def __init__(self, configs, library, controller, *, demo=False, clock=time.monotonic, exit_process=os._exit):
         self.configs, self.library, self.demo = configs, library, demo
-        self.searcher = searcher or Searcher()  # web.py gives Find art's, so they share its cache
         self.screens = {"main": Screen("main", configs, library, controller)}
         self.lock = threading.RLock()
         self.stopping = threading.Event()
@@ -194,20 +167,6 @@ class Displays:
         finally:
             self.step = self.step_started = None
 
-    def _prepare_artwork(self, item, controller):
-        """Make the next artwork ready. A failure leaves that day to My selection."""
-        try:
-            controller.prepare_artwork(self.searcher)
-        except Exception as error:
-            log.warning("TV %s: the next artwork could not be prepared (%s)", item["id"], type(error).__name__)
-
-    def _purge(self):
-        """Remove the discoveries nobody kept. A failure waits for the next pass."""
-        try:
-            self.library.purge()
-        except Exception as error:
-            log.warning("Old discoveries could not be removed (%s)", type(error).__name__)
-
     def _tick(self):
         controllers = []
         for item in self.items():
@@ -227,18 +186,10 @@ class Displays:
                 return
             self._begin(f"the update of TV {item['id']}")
             self._pass(item, controller, "update", "Scheduled update", controller.run_once)
-        # After the updates: a slow museum never delays a TV's wake or picture.
-        for item, controller in controllers:
-            if not self.stopping.is_set():
-                self._begin(f"the next artwork of TV {item['id']}")
-                self._prepare_artwork(item, controller)
         for item, controller in controllers:  # read-only analytics sample; skipped while the TV is busy
             if not self.stopping.is_set():
                 self._begin(f"the analytics sample of TV {item['id']}")
                 analytics.sample_if_due(controller)
-        if not self.stopping.is_set():
-            self._begin("the removal of old discoveries")
-            self._purge()
         self.last_pass = self.clock()
 
     @property

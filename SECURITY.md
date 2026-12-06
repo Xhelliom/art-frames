@@ -39,7 +39,7 @@ Art Frames does not encrypt its data at rest. Protect the data volume or folder 
 
 The mDNS announcement (`art-frames.local`) tells devices on the home network that an Art Frames server is there and on which port. Turn it off with `ART_FRAMES_MDNS=0`.
 
-Image rights metadata describes the source at import time. The software does not grant additional rights to artwork. Public museum search queries and museum thumbnails go to their respective providers. National Gallery of Art searches stay on your server; when that museum is on, Art Frames downloads its public list of works from GitHub each week. Installed layouts define their own external integrations and must document data sent to their providers. There are no required AI APIs or uploads of user artwork to an AI service.
+Image rights metadata describes the source at import time. The software does not grant additional rights to artwork. Public museum search queries and museum thumbnails go to their respective providers. Installed layouts define their own external integrations and must document data sent to their providers. There are no required AI APIs or uploads of user artwork to an AI service.
 
 ## Website rendering boundary
 

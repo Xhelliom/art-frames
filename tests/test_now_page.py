@@ -54,8 +54,7 @@ def test_the_sent_picture_shows_large_with_its_app_and_confirmation(site):
                                        "image_sha256": digest})
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(rf'<img src="/screen/sent.jpg\?v={digest}&amp;size=large&amp;tv=main" alt="The last picture Art Frames sent to Frame 1">', page)
-    assert '<p class="now-value">Morning (redrawn every 15 min)</p>' in page and "Confirmed by the TV." in page
-    assert "On screen since " in page and "Sent 10 minutes ago" not in page
+    assert '<p class="now-value">Morning</p>' in page and "Sent 10 minutes ago · Confirmed by the TV." in page
     assert "Nothing shown yet" not in page
 
 
@@ -163,7 +162,7 @@ def test_home_tiles_show_now_next_and_health(site):
     library.set_state("last_display", {"device": identity(app), "at": now.isoformat()})
     sent(app)
     page = client.get("/", headers=auth()).text
-    assert "<dt>Now</dt><dd>Morning (redrawn every 15 min) · sent 10 minutes ago</dd>" in page
+    assert "<dt>Now</dt><dd>Morning · sent 10 minutes ago</dd>" in page
     assert re.search(r'<div class="tv-card-health"><p class="health-line tone-ok">.*?<a href="/tv/main/health">All good</a>', page, re.S)
     assert 'href="/tv/main/schedule"' in page
 
@@ -198,7 +197,7 @@ def test_after_a_rotation_swap_now_and_home_name_the_app_the_tv_shows(site):
     assert 'size=large' not in page  # Morning's picture is not shown as the TV's picture
     assert "Art Frames has no copy of this picture yet." in page and "Taking turns · switched just now" in page
     home = html.unescape(client.get("/", headers=auth()).text)
-    assert "<dt>Now</dt><dd>News (redrawn every 15 min) · taking turns</dd>" in home and "News is on the TV" in home
+    assert "<dt>Now</dt><dd>News · taking turns</dd>" in home and "News is on the TV" in home
     # With Art Frames' copy of News's stored image, both pages show that picture.
     image = jpeg("#334455")
     digest = hashlib.sha256(image).hexdigest()

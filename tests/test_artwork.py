@@ -167,11 +167,11 @@ def page(three_apps, tmp_path):  # noqa: F811
 def test_the_schedule_says_artwork_is_the_base_layer_and_how_to_fix_a_placeholder(page, image_bytes):
     app, schedule = page
     text = schedule()
-    assert "Outside scheduled layouts, the TV shows the daily artwork." in text and "No artwork is included yet." in text
-    assert re.search(r'Add artwork from <a href="/discover[^"]*">Find art</a>', text)
+    assert "Artwork shows when no layout is scheduled. No artwork is included yet." in text
+    assert '<a href="/gallery?tv=main">Add artwork</a>' in text
     app.extensions["library"].add(image_bytes, title="Piece")
     text = schedule()
-    assert "Outside scheduled layouts, the TV shows the daily artwork.</p>" in text and "Add artwork from" not in text
+    assert "Artwork shows when no layout is scheduled.</p>" in text and "Add artwork</a>" not in text
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(enabled=False))
     text = schedule()
     assert "Daily artwork is off" in text and re.search(r'<a href="/household[^"]*#artwork">Turn it on</a>', text)
@@ -249,8 +249,7 @@ def test_a_household_switch_names_what_it_turns_off(page):
     app, _ = page
     text = app.test_client().get("/household", headers=auth()).text
     assert "Show daily artwork on your TVs" in text and "Pick a new artwork each day" not in text
-    assert "When no layout is scheduled, each TV shows one of your artworks" in text
-    assert "When it is off, the TVs show a plain frame instead." in text
+    assert "Artwork shows on every TV when no layout is scheduled. When it is off, the TVs show a plain frame instead." in text
 
 
 def test_a_full_day_block_reads_all_day(page):

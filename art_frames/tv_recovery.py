@@ -24,8 +24,6 @@ from datetime import datetime, timedelta
 from datetime import time as clock_time
 from zoneinfo import ZoneInfo
 
-from flask_babel import lazy_gettext
-
 from . import tv_discovery
 from .config import wake_time
 from .television import WakeError
@@ -46,17 +44,16 @@ QUIET_BEFORE_WAKE_SECONDS = 5 * 60
 # Only one address search runs at a time across all TVs: each sweep uses twelve threads.
 SEARCH_SLOT = threading.Lock()
 
-# Only the result code is stored. The text is translated when a page draws it.
 MESSAGES = {
-    "updated": lazy_gettext("Found this TV at a new address and updated it."),
-    "reachable": lazy_gettext("The TV answered at its saved address."),
-    "not-found": lazy_gettext("No TV with this MAC address answered."),
-    "ambiguous": lazy_gettext("More than one device answered with this MAC address. The address was not changed."),
-    "conflict": lazy_gettext("The TV answered at an address that another TV uses. The address was not changed."),
-    "changed": lazy_gettext("The TV settings changed during the search. The address was not changed."),
-    "failed": lazy_gettext("The search could not complete."),
-    "proposed": lazy_gettext("Art Frames found a TV that reports this TV's MAC address at {ip}. Use this address?"),
-    "dismissed": lazy_gettext("You kept the saved address."),
+    "updated": "Found this TV at a new address and updated it.",
+    "reachable": "The TV answered at its saved address.",
+    "not-found": "No TV with this MAC address answered.",
+    "ambiguous": "More than one device answered with this MAC address. The address was not changed.",
+    "conflict": "The TV answered at an address that another TV uses. The address was not changed.",
+    "changed": "The TV settings changed during the search. The address was not changed.",
+    "failed": "The search could not complete.",
+    "proposed": "Art Frames found a TV that reports this TV's MAC address at {ip}. Use this address?",
+    "dismissed": "You kept the saved address.",
 }
 # Results that stay on the page after the TV answers at its saved address.
 KEPT_RESULTS = ("updated", "reachable")
@@ -92,7 +89,7 @@ def summary(library, cfg):
     proposal = state.get("proposal") if result == "proposed" else None
     if result not in MESSAGES or (result == "proposed" and not proposal):
         return None
-    return {"result": result, "text": str(MESSAGES[result]).format(ip=proposal), "at": state.get("at"),
+    return {"result": result, "text": MESSAGES[result].format(ip=proposal), "at": state.get("at"),
             "proposal": proposal}
 
 

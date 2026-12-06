@@ -60,7 +60,6 @@ Files the sign-in and update features add to the data folder:
 - `.session-secret`: the key that signs sign-in cookies. It stays across restarts and updates. Keep the data volume, or every device must sign in again.
 - `auth.json`: the household password as a scrypt hash, when you created it in the browser. To make a new password, use `ART_FRAMES_RESET_PASSWORD` (below).
 - `auth-before-reset.json`: the old `auth.json`, kept after a password reset.
-- `devices.json`: the devices of the JSON API (**Server → API access tokens**): each name and the SHA-256 of its token, never the token. Backups leave it out.
 - `setup-code`: the first-run setup code. Art Frames deletes it when the password exists.
 - `sessions.json`: the "Sign out everywhere" counter, for an install with a password file.
 - `updates.json`: the update check switch and the last answer.
@@ -127,7 +126,6 @@ Each setting also works with the old `DAYFRAME_` prefix. Art Frames reads `ART_F
 - A sign-in lasts 30 days after the last visit on that device. Each visit sends a fresh cookie.
 - After 5 wrong passwords in a minute from one client address, that address waits until the minute ends. Behind a reverse proxy, a tunnel or Docker Desktop's bridge network, every device reaches Art Frames from the same address, so they all share one limit. A wrong guess on one device can then make the others wait a minute.
 - **Server → Password and sign-in** has **Sign out** and **Sign out everywhere**. A new password also signs out every other device.
-- **Server → API access tokens** creates a token for a TV app or a script. It sends `Authorization: Bearer <token>` and reaches only the JSON API under `/api/v1` (today: `GET /api/v1/ping`), never a page or a setting. Art Frames shows the token once. A password change, **Sign out everywhere** and a password reset leave tokens in place: **Revoke** ends one.
 - Scripts can still send HTTP Basic auth (user `art-frames` or `dayframe`). Art Frames never asks for it, so browsers show the sign-in form. After **Sign out**, that browser must use the form again, even if it saved a Basic password.
 
 ### Reset a forgotten password
