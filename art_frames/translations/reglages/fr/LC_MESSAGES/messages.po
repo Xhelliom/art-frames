@@ -391,58 +391,8 @@ msgstr "Enregistré. Les plannings suivent désormais le fuseau %(zone)s."
 
 #: art_frames/web.py
 #, python-format
-msgid "%(name)s: OK, %(seconds)s s"
-msgstr "%(name)s : OK, %(seconds)s s"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s: slow, %(seconds)s s"
-msgstr "%(name)s : lent, %(seconds)s s"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s: a key is needed"
-msgstr "%(name)s : une clé est nécessaire"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s: key refused"
-msgstr "%(name)s : clé refusée"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s: blocked by an anti-robot protection"
-msgstr "%(name)s : bloqué par une protection anti-robot"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s: unreachable"
-msgstr "%(name)s : injoignable"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s: no 4K image found"
-msgstr "%(name)s : aucune image 4K trouvée"
-
-#: art_frames/web.py
-#, python-format
 msgid "That API key is not valid. Copy it again from the %(name)s page."
 msgstr "Cette clé API n’est pas valide. Copiez-la de nouveau depuis la page de %(name)s."
-
-#: art_frames/web.py
-#, python-format
-msgid "Key refused by %(name)s: check that it is %(kind)s."
-msgstr "Clé refusée par %(name)s : vérifiez que c'est %(kind)s."
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s: key not verified"
-msgstr "%(name)s : clé non vérifiée"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s: key valid ✓"
-msgstr "%(name)s : clé valide ✓"
 
 #: art_frames/web.py
 #, python-brace-format
@@ -452,22 +402,6 @@ msgstr "Les données de la page doivent être un objet JSON, tel que {\"city\": 
 #: art_frames/web.py
 msgid "This TV no longer exists."
 msgstr "Ce téléviseur n’existe plus."
-
-#: art_frames/providers/pexels.py
-msgid "Paste the API key of your Pexels account"
-msgstr "Collez la clé API de votre compte Pexels"
-
-#: art_frames/providers/pexels.py
-msgid "the API key of your Pexels account"
-msgstr "la clé API de votre compte Pexels"
-
-#: art_frames/providers/unsplash.py
-msgid "Paste the Access Key (not the Secret key)"
-msgstr "Collez l'Access Key (pas la Secret key)"
-
-#: art_frames/providers/unsplash.py
-msgid "the Access Key"
-msgstr "l'Access Key"
 
 #: art_frames/templates/_credit.html
 #, python-format
@@ -865,29 +799,11 @@ msgstr "Musées et banques d’images affichés dans Trouver des œuvres"
 msgid ""
 "Only the checked ones appear in the Find art search list. A source that needs an API key stays off until "
 "you save one."
-msgstr ""
-"Seules les sources cochées apparaissent dans la recherche. Une source qui demande une clé API reste "
-"désactivée tant que vous n’en avez pas enregistré une."
+msgstr "Seules les sources cochées apparaissent dans la recherche. Une source qui demande une clé API reste désactivée tant que vous n’en avez pas enregistré une."
 
 #: art_frames/templates/household.html
-msgid "Key refused"
-msgstr "Clé refusée"
-
-#: art_frames/templates/household.html
-msgid "Key needed"
-msgstr "Clé nécessaire"
-
-#: art_frames/templates/household.html
-msgid "Active"
-msgstr "Actif"
-
-#: art_frames/templates/household.html art_frames/templates/schedule.html
-msgid "Off"
-msgstr "Désactivé"
-
-#: art_frames/templates/household.html
-msgid "Test"
-msgstr "Tester"
+msgid "API key required"
+msgstr "Clé API nécessaire"
 
 #: art_frames/templates/household.html
 msgid "Replace the API key"
@@ -912,18 +828,6 @@ msgstr "Créer une clé"
 #: art_frames/templates/household.html
 msgid "The key stays on this server. Leave the field empty to keep the saved key."
 msgstr "La clé reste sur ce serveur. Laissez le champ vide pour garder la clé enregistrée."
-
-#: art_frames/templates/household.html
-msgid "Remove the key and turn this source off"
-msgstr "Retirer la clé et désactiver cette source"
-
-#: art_frames/templates/household.html
-msgid "Testing…"
-msgstr "Test en cours…"
-
-#: art_frames/templates/household.html
-msgid "Test all"
-msgstr "Tout tester"
 
 #: art_frames/templates/household.html
 msgid "Ready selector and page data. For custom websites."

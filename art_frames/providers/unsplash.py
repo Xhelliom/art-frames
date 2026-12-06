@@ -19,14 +19,12 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 from ..network import FetchError, get_json
 from . import keys
-from .base import LIMIT, N_, Criteria, import_size
+from .base import LIMIT, Criteria, import_size
 
 NAME = "Unsplash"
 COLLECTION_URL = "https://unsplash.com/"
 KEY_URL = "https://unsplash.com/oauth/applications"
 NEEDS_KEY = True
-KEY_HELP = N_("Paste the Access Key (not the Secret key)")  # under the field, in the household settings
-KEY_KIND = N_("the Access Key")  # what a refusal tells to check
 API = "https://api.unsplash.com"
 API_HOSTS = {"api.unsplash.com"}
 IMAGES = "images.unsplash.com"
@@ -140,12 +138,6 @@ def search(criteria: Criteria, cursor: int | None = None):
         except ValueError:
             continue  # too small, or doubtful: left out
     return items, page + 1 if page < int(found.get("total_pages") or 0) else None
-
-
-def check_key(key):
-    """Ask for one photograph with this key; FetchError (with its HTTP status) when the answer is not 200."""
-    params = urlencode({"query": "lake", "per_page": 1})
-    get_json(f"{API}/search/photos?{params}", hosts=API_HOSTS, headers={"Authorization": f"Client-ID {key}"})
 
 
 def imported(item):

@@ -41,6 +41,7 @@ class Museum:
     def __init__(self, count=9):
         self.works = {str(n): self.work(str(n)) for n in range(1, count + 1)}
         self.asked = []
+        self.by_query = {}  # query -> idents: when given, a search answers only the works of its query
 
     @staticmethod
     def work(ident, **changes):
@@ -53,7 +54,8 @@ class Museum:
 
     def search(self, criteria, cursor=None):
         self.asked.append(criteria)
-        return [dict(item) for item in self.works.values()], None
+        idents = self.by_query.get(criteria.query, self.works)
+        return [dict(self.works[ident]) for ident in idents], None
 
     def artwork(self, object_id):
         return dict(self.works[object_id])
@@ -397,6 +399,30 @@ def test_checked_results_make_a_playlist(app, monkeypatch):
     assert len(library.playlists()) == 1  # nothing was checked
 
 
+def test_checked_results_reach_the_playlist_when_the_import_runs_in_the_background(tmp_path, museum, monkeypatch):
+    """A real server imports on a worker thread, outside any request: the playlist still gets the works."""
+    from art_frames import web
+    from art_frames.jobs import Jobs
+    monkeypatch.setattr(web, "Jobs", lambda mode: Jobs(mode="thread"))
+    app = create_app(tmp_path, password=PASSWORD, testing=True)
+    configs = app.extensions["configs"]
+    config = configs.load()
+    config.art.sources = ["met"]
+    configs.save(config)
+    client, library, jobs = app.test_client(), app.extensions["library"], app.extensions["jobs"]
+    monkeypatch.setattr(providers, "import_artwork",
+                        lambda target, source, ident: target.add(picture(), title=ident, source=source, source_id=ident))
+    made = post(client, "/playlists/works?q=a", {"back": "discover", "do": "create", "playlist_name": "Noël",
+                                                 "work": ["met:1", "met:2"]})
+    assert jobs.wait(made.headers["Location"].split("job=")[1].split("&")[0], 20)
+    (item,) = library.playlists()
+    assert {library.get(i)["source_id"] for i in item["works"]} == {"1", "2"}
+    added = post(client, "/playlists/works?q=a", {"back": "discover", "do": "add", "playlist": item["id"],
+                                                  "work": ["met:3"]})
+    assert jobs.wait(added.headers["Location"].split("job=")[1].split("&")[0], 20)
+    assert len(library.get_playlist(item["id"])["works"]) == 3
+
+
 def test_works_of_my_selection_are_added_in_bulk_and_removed(app):
     client, library = app.test_client(), app.extensions["library"]
     first, second = (library.add(picture(), title=f"Mine {n}") for n in range(2))
@@ -451,3 +477,89 @@ def test_now_names_a_checked_playlist_until_the_next_change(app, on_artwork):
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[playlist_id]))
     block = re.search(r'id="now-playlist".*?</div>', read(client, "/tv/main"), re.S).group()
     assert "Marines" in block and "Until the next change at 12:00 AM" in block
+
+
+def keywords_of(library, playlist_id):
+    return [library.get_search(key)["name"] for key in library.get_playlist(playlist_id)["searches"]]
+
+
+def test_keywords_make_one_saved_search_each(app):
+    client, library = app.test_client(), app.extensions["library"]
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, neige , Sapin,"})
+    (item,) = library.playlists()
+    assert keywords_of(library, item["id"]) == ["sapin", "neige"]
+    assert [library.get_search(key)["criteria"]["query"] for key in item["searches"]] == ["christmas tree", "snow"]
+    post(client, "/playlists", {"name": "Marines", "fill": "on"})  # no keyword: the name
+    assert keywords_of(library, library.playlists()[1]["id"]) == ["Marines"]
+    post(client, "/playlists", {"name": "Trop", "fill": "on", "keywords": ",".join(map(str, range(9)))})
+    assert len(library.playlists()) == 2
+
+
+def test_keywords_are_seen_added_and_removed_when_editing(app):
+    client, library = app.test_client(), app.extensions["library"]
+    by_hand = search(library, "À la main")
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, neige"})
+    (item,) = library.playlists()
+    assert 'value="sapin, neige"' in read(client, "/playlists")
+    first = item["searches"][0]
+    post(client, f"/playlists/{item['id']}", {"name": "Noël", "keywords": "sapin, crèche", "search": [by_hand]})
+    assert keywords_of(library, item["id"]) == ["À la main", "sapin", "crèche"]
+    assert library.get_playlist(item["id"])["searches"][1] == first  # kept, not made again
+    assert {found["name"] for found in library.searches()} == {"À la main", "sapin", "crèche"}  # neige is gone
+    post(client, f"/playlists/{item['id']}", {"name": "Noël", "keywords": "", "search": [by_hand]})
+    assert keywords_of(library, item["id"]) == ["À la main"]  # a search attached by hand stays
+
+
+def test_a_search_attached_by_hand_with_a_filter_is_not_a_keyword(app):
+    client, library = app.test_client(), app.extensions["library"]
+    criteria = SearchFilters(query="sunflowers", artist=True).to_dict()
+    by_hand = library.add_search("sunflowers", criteria.pop("museums"), criteria)
+    post(client, "/playlists", {"name": "Fleurs"})
+    (item,) = library.playlists()
+    post(client, f"/playlists/{item['id']}", {"name": "Fleurs", "keywords": "", "search": [by_hand]})
+    assert 'value="sunflowers"' not in read(client, "/playlists")
+    post(client, f"/playlists/{item['id']}", {"name": "Fleurs", "keywords": "", "search": [by_hand]})
+    assert library.get_playlist(item["id"])["searches"] == [by_hand]
+    assert [found["id"] for found in library.searches()] == [by_hand]
+
+
+def test_a_too_long_keyword_creates_nothing(app):
+    client, library = app.test_client(), app.extensions["library"]
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, " + "x" * 90})
+    assert library.playlists() == [] and library.searches() == []
+
+
+def fill_from_keywords(app, museum, searcher, keep=None):
+    """A playlist fed by "sapin, neige": the tree gives works 1-3, the snow works 7-9. Returns the idents
+    it ends up with. With `keep`, only the saved search at that index is left."""
+    client, library = app.test_client(), app.extensions["library"]
+    museum.by_query = {"christmas tree": ["1", "2", "3"], "snow": ["7", "8", "9"]}
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, neige", **DATES})
+    (item,) = library.playlists()
+    if keep is not None:
+        wanted = item["searches"][keep]
+        post(client, f"/playlists/{item['id']}", {"name": "Noël", **DATES, "search": [wanted]})
+    cfg = settings(item["id"])
+    for offset in range(6):
+        artwork.prepare(cfg, library, searcher, evening(DEC + timedelta(days=offset)))
+    return {library.get(art_id)["source_id"] for art_id in library.get_playlist(item["id"])["works"]}
+
+
+def test_a_playlist_takes_the_works_of_each_keyword(app, museum, searcher):
+    found = fill_from_keywords(app, museum, searcher)
+    assert found & {"1", "2", "3"} and found & {"7", "8", "9"}
+
+
+def test_a_playlist_with_one_search_less_loses_its_works(app, museum, searcher):
+    assert not fill_from_keywords(app, museum, searcher, keep=0) & {"7", "8", "9"}
+
+
+def test_an_invalid_edit_leaves_no_orphan_search(app):
+    client, library = app.test_client(), app.extensions["library"]
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin"})
+    (item,) = library.playlists()
+    before = library.searches()
+    post(client, f"/playlists/{item['id']}", {"name": "Noël", "keywords": "sapin, neige", "start_month": "12"})
+    assert library.searches() == before
+    post(client, f"/playlists/{item['id']}", {"name": "", "keywords": "sapin, neige"})
+    assert library.searches() == before

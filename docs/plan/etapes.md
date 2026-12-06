@@ -15,15 +15,15 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — H. Playlists plus riches (launched, one at a time)
 
-- **Plusieurs mots-clés pour alimenter une playlist** — review
+- **Plusieurs mots-clés pour alimenter une playlist** — done
   - after: Corriger l’ajout à une playlist depuis « Trouver des œuvres »
 
   Aujourd’hui « Créer une playlist » avec « Se remplit seule » ne crée qu’une recherche enregistrée sur le nom entier (create_playlist, art_frames/web.py ~l.2733 ; playlists.english(name)). Permettre plusieurs mots-clés : un champ « Mots-clés » (séparés par des virgules, ex. « sapin, neige, crèche ») dans la création et dans l’édition d’une playlist (art_frames/templates/playlists.html, _playlists.html). Choix retenu : chaque mot-clé = sa propre recherche enregistrée, rattachée à la playlist (table playlist_searches existe déjà ; library.update_playlist, art_frames/library.py) ; la playlist se nourrit de tous (union, pas ET). Traduction FR→EN de chaque mot-clé comme aujourd’hui. Ajouter/retirer un mot-clé sur une playlist existante crée/retire la recherche liée ; les recherches enregistrées déjà rattachées à la main restent. Limite raisonnable (ex. 8 mots-clés). Traductions FR dans art_frames/translations/playlists. Tests dans tests/test_playlists.py. Même fichiers que la carte de correction du bug : à faire après elle.
 
-  - [ ] À la création, « sapin, neige » donne deux recherches enregistrées rattachées à la playlist
-  - [ ] Dans l’édition d’une playlist, on voit, ajoute et retire des mots-clés
-  - [ ] La playlist remplie par ses recherches reprend les œuvres de chaque mot-clé
-  - [ ] Textes en français, tests verts
+  - [x] À la création, « sapin, neige » donne deux recherches enregistrées rattachées à la playlist
+  - [x] Dans l’édition d’une playlist, on voit, ajoute et retire des mots-clés
+  - [x] La playlist remplie par ses recherches reprend les œuvres de chaque mot-clé
+  - [x] Textes en français, tests verts
 - **Corriger l’ajout à une playlist depuis « Trouver des œuvres »** — done
 
   Bug signalé par l’opérateur : dans Trouver des œuvres (recherche Internet, art_frames/templates/discover.html), cocher des œuvres puis « Créer une playlist » ou « Ajouter à la playlist » affiche une erreur ; depuis Vos œuvres (déjà importées) ça marche. Chemin : route add_to_playlist (art_frames/web.py ~l.2775), checked_works(), back_page(), import_job(into=…) dans art_frames/jobs.py, macro playlist_choice dans art_frames/templates/_playlists.html. Reproduire d’abord (client de test Flask : POST /playlists/works avec back=discover, work=source:id, do=create puis do=add ; cas « only » d’une carte ; cas où le formulaire envoie aussi playlist_name vide ou playlist absent), lire le message exact, trouver la cause, corriger. Ajouter un test dans tests/test_playlists.py qui échouait avant. Vérifier aussi que, la tâche finie, les œuvres sont bien dans la playlist (et que la tâche en file ne perd pas la playlist en cas de doublon de clé).
@@ -839,7 +839,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — Cadrage par défaut (launched, one at a time)
 
-- **Choisir le cadrage par défaut : œuvre entière ou remplir l'écran** — review
+- **Choisir le cadrage par défaut : œuvre entière ou remplir l'écran** — working
 
   Demande de l'opérateur (06/12) : pouvoir choisir par défaut que l'image remplisse tout l'écran, plutôt que de voir l'œuvre entière avec des bandes.
   Aujourd'hui chaque œuvre a son cadrage (library.py : fit 'contain' par défaut, ou 'crop' avec point focal et zoom ; _art_geometry), réglé une par une dans Œuvres › Cadrage.

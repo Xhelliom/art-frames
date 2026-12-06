@@ -15,17 +15,6 @@ def no_action_wait(monkeypatch):
     monkeypatch.setattr("art_frames.jobs.JOB_WAIT", 0)
 
 
-@pytest.fixture(autouse=True)
-def no_key_check(monkeypatch):
-    """Saving an API key asks the provider once: tests never reach the network, the provider is "down"."""
-    from art_frames.network import FetchError
-
-    def down(*args, **kwargs):
-        raise FetchError("offline")
-    for name in ("unsplash", "pexels"):
-        monkeypatch.setattr(f"art_frames.providers.{name}.get_json", down)
-
-
 @pytest.fixture
 def library(tmp_path):
     return Library(tmp_path)

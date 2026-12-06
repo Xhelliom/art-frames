@@ -160,8 +160,3 @@ def resolve(ids, artwork, *, workers=3):
         if error:
             raise error
     return items
-
-
-def N_(text):
-    """Marks an adapter's text for the catalogs. It stays English here: web.py translates it when a page is drawn."""
-    return text
