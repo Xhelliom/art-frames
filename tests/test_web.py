@@ -318,7 +318,7 @@ def test_museum_artist_search_and_empty_page_keep_pagination(app, monkeypatch):
     calls = []
     monkeypatch.setattr(providers.met, "search", lambda criteria, cursor: calls.append((criteria, cursor)) or ([], 2))
     page = app.test_client().get("/discover?source=met&q=Monet&artist=1", headers=auth())
-    assert calls == [(Criteria("Monet", artist=True, sizes=True, uhd=True, orientation="landscape"), None)]
+    assert calls == [(Criteria("Monet", artist=True, sizes=True, uhd=True, orientation=None), None)]
     assert b"Next page" in page.data and b"artist=1" in page.data
 
 

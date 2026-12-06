@@ -35,12 +35,13 @@ def _year(value):
 class SearchFilters:
     query: str = ""
     artist: bool = False  # the query is an artist name
+    exact: bool = False  # ask the museums the words as typed, without translating them
     museums: tuple[str, ...] = ()  # empty: every museum the household enabled
     types: tuple[str, ...] = ()  # of WORK_TYPES; empty: any work
     era: str | None = None  # of the photographs, one of ERAS
     date_begin: int | None = None
     date_end: int | None = None
-    orientation: str | None = "landscape"
+    orientation: str | None = None  # None: any; a saved search keeps the one it was saved with
     uhd: bool = True
     content: ContentFilter = STRICT
 
@@ -116,7 +117,7 @@ class SearchFilters:
     @classmethod
     def from_args(cls, args, household: ContentFilter):
         """The filters of a page address (a MultiDict). Without "filtered", the content filter is the household's."""
-        orientation = args.get("orientation") or "landscape"
+        orientation = args.get("orientation") or "any"
         content = household
         if "filtered" in args:
             content = ContentFilter(**{
@@ -125,6 +126,7 @@ class SearchFilters:
         return cls(
             query=args.get("q", ""),
             artist=args.get("artist") == "1",
+            exact=args.get("exact") == "1",
             museums=[*args.getlist("museum"), *args.getlist("source")],  # "source": older links
             types=args.getlist("type"),
             era=args.get("era") or None,
@@ -142,6 +144,8 @@ class SearchFilters:
             values["q"] = self.query
         if self.artist:
             values["artist"] = "1"
+        if self.exact:
+            values["exact"] = "1"
         if self.museums:
             values["museum"] = list(self.museums)
         if self.types:
@@ -152,8 +156,8 @@ class SearchFilters:
             values["from"] = str(self.date_begin)
         if self.date_end is not None:
             values["to"] = str(self.date_end)
-        if self.orientation != "landscape":
-            values["orientation"] = self.orientation or "any"
+        if self.orientation:
+            values["orientation"] = self.orientation
         if not self.uhd:
             values["uhd"] = "0"
         if self.content != household:

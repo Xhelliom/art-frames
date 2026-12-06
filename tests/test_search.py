@@ -192,7 +192,7 @@ def test_criteria_the_api_does_not_filter_are_checked_afterwards(criteria, name,
     assert ids(results) == ["a:1"]
     # An adapter that declares the criterion is trusted. Shown despite doubts: an unknown size or type is one.
     trusted = Searcher({"a": Fake(page, filters=[name])}).search(criteria, ["a"], reveal=True)
-    assert ids(trusted) == ["a:1", "a:2"]
+    assert sorted(ids(trusted)) == ["a:1", "a:2"]  # in any order: the ranking may put a 4K one first
 
 
 def test_sizes_are_requested_when_orientation_is_checked_afterwards():
@@ -238,3 +238,57 @@ def test_the_search_filters_photographs_by_their_date(era, expected):
 
 def test_a_wrong_era_is_not_counted_as_hidden_by_the_content_filters():
     assert Searcher({"a": photos()}).search(Criteria("x", era="old"), ["a"]).hidden == 0
+
+
+def test_merged_results_are_ranked_main_word_in_title_then_subjects_then_kind_then_4k():
+    mine = [
+        work("a", 1, artist="Berthe Morisot", title="A quiet field", subjects=["landscapes"], work_type="print"),
+        work("a", 2, artist="Alfred Sisley", title="A quiet field", subjects=["flowers"], width=1000, height=600),
+        work("a", 3, artist="Camille Pissarro", title="A quiet field", subjects=["flowers"]),
+        work("a", 4, artist="Mary Cassatt", title="Flowers in a vase", subjects=[], work_type="drawing"),
+        work("a", 5, artist="Paul Cezanne", title="Bouquet", subjects=[]),
+    ]
+    searcher = Searcher({"a": Fake(mine), "b": Fake([work("b", 1, artist="Edgar Degas", title="Field", subjects=["flowers"])])})
+    results = searcher.search(Criteria("flowers"), ["a", "b"], reveal=True)  # reveal: doubtful works stay in the list
+    # title first, even for a drawing; then subjects (4K before small, ties in the current order);
+    # then the rest, paintings before prints
+    assert ids(results) == ["a:4", "b:1", "a:3", "a:2", "a:5", "a:1"]
+
+
+def test_ranking_keeps_the_page_order_when_nothing_tells_works_apart():
+    searcher = Searcher({"a": Fake([work("a", n) for n in (1, 2, 3)]), "b": Fake([work("b", 1)])})
+    assert ids(searcher.search(Criteria("water"), ["a", "b"])) == ["a:1", "b:1", "a:2", "a:3"]
+
+
+def test_the_main_term_comes_before_its_variants():
+    items = [work("a", 1, artist="Berthe Morisot", title="A flower"), work("a", 2, artist="Alfred Sisley", title="Flowers")]
+    results = Searcher({"a": Fake(items)}).search(Criteria("fleurs"), ["a"], translate=True)
+    assert ids(results) == ["a:2", "a:1"]  # "flowers", the main term, before the variant "flower"
+
+
+def test_nasa_comes_after_the_museums_even_when_asked_first():
+    both = {"nasa": Fake([work("nasa", 1, artist="NASA", title="Flowers")]),
+            "a": Fake([work("a", 1, artist="Alfred Sisley", title="Flowers")])}
+    assert ids(Searcher(both).search(Criteria("flowers"), ["nasa", "a"])) == ["a:1", "nasa:1"]
+
+
+def test_an_artist_search_is_not_ranked():
+    items = [work("a", 1, title="Haystacks"), work("a", 2, title="Monet")]
+    results = Searcher({"a": Fake(items)}).search(Criteria("monet", artist=True), ["a"])
+    assert ids(results) == ["a:1", "a:2"]
+
+
+def test_a_dutch_title_from_the_rijksmuseum_comes_before_an_english_work_with_the_word_only_in_its_subjects():
+    english = work("a", 1, artist="Alfred Sisley", title="A quiet field", subjects=["flowers"])
+    dutch_title = work("rijks", 1, artist="Jan van Huysum", title="Bloemen in een vaas", subjects=[])
+    results = Searcher({"a": Fake([english]), "rijks": Fake([dutch_title])}).search(
+        Criteria("fleurs"), ["a", "rijks"], translate=True, reveal=True)
+    assert ids(results) == ["rijks:1", "a:1"]
+
+
+def test_a_french_title_from_commons_comes_before_an_english_work_with_the_word_only_in_its_subjects():
+    english = work("a", 1, artist="Alfred Sisley", title="A quiet field", subjects=["flowers"])
+    french = work("commons", 1, artist="Claude Monet", title="Fleurs au jardin", subjects=[])
+    results = Searcher({"a": Fake([english]), "commons": Fake([french])}).search(
+        Criteria("fleurs"), ["a", "commons"], translate=True, reveal=True)
+    assert ids(results) == ["commons:1", "a:1"]

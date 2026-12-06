@@ -2741,7 +2741,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             period = posted_period()
             playlist_id = library.add_playlist(name, period)
             if "fill" in request.form:
-                filters = SearchFilters(query=playlists.english(name), content=household_content(cfg))
+                filters = SearchFilters(query=playlists.english(name), orientation="landscape",
+                                        content=household_content(cfg))  # an import keeps its own criterion
                 criteria = filters.to_dict()
                 criteria.pop("museums")
                 library.update_playlist(playlist_id, name, period, [library.add_search(name, [], criteria)])
@@ -2885,6 +2886,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             more_collections=any(key not in enabled for key in providers.PROVIDERS),
             has_more=found.cursor is not None and page < MAX_SEARCH_PAGE,
             hidden=found.hidden,
+            searched=found.terms,
+            exact_values=dict(values, exact="1"),
             reveal=reveal,
             holds=artwork_holds(),
             proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
