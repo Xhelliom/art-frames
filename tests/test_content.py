@@ -5,6 +5,7 @@ import csv
 import html
 import io
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ from art_frames import providers
 from art_frames.config import Art
 from art_frames.providers import Criteria, artic, cleveland, commons, met, nga
 from art_frames.providers.base import ContentFilter
-from art_frames.providers.content import flags, screen
+from art_frames.providers.content import flags, screen, triggers
 from art_frames.search import Searcher
 from art_frames.web import create_app
 
@@ -106,6 +107,72 @@ def test_venus_is_a_nude_in_paint_but_a_planet_in_a_photograph():
     item = {"title": "Venus", "subjects": []}
     assert flags({**item, "work_type": "painting"}) == ("nudity",)
     assert flags({**item, "work_type": "photograph"}) == ()
+
+
+@pytest.mark.parametrize("title, subjects", [
+    ("Still Life with Dead Game, Fruit and Vegetables", []),
+    ("Still-Life with Dead Birds and a Basket of Oysters", []),
+    ("Still Life with a Dead Hare", []),
+    ("Hunting still life", ["Dead animals"]),
+    ("Still Life with a Skull and a Vase of Roses", ["Death"]),
+    ("Vanitas Still Life", ["Skulls", "Flowers"]),
+    ("A Table", ["Still Life", "Skulls"]),  # the museum's subjects say it
+    ("Vanitasstilleven met doodshoofd", ["skull"]),
+    ("Jachtstilleven", ["dead game"]),
+    ("Stillleben mit totem Hasen", ["death"]),
+    ("Stilleben", ["skull"]),
+    ("Nature morte au gibier mort", []),
+    ("Nature morte au crâne", []),
+    ("Natures mortes : vanité à la tête de mort", []),
+])
+def test_a_still_life_with_game_or_a_skull_is_not_violent(title, subjects):
+    assert flags({"title": title, "subjects": subjects, "work_type": "painting"}) == ()
+
+
+@pytest.mark.parametrize("title", [
+    "Still Life with a Blood-Stained Knife", "Still life after the massacre", "Nature morte sanglante",
+    "The Battle of Zama", "The Dead Christ", "Vanitas", "Pyramid of Skulls",
+])
+def test_violent_words_and_other_works_stay_flagged(title):
+    assert flags({"title": title, "subjects": [], "work_type": "painting"}) == ("violence",)
+
+
+@pytest.mark.parametrize("title", [
+    "Still Life with a Skull", "Nature morte au crâne", "Vanitas stilleven", "Civil War, the Dead at Antietam",
+])
+def test_the_rule_stays_strict_for_photographs(title):
+    assert flags({"title": title, "subjects": [], "work_type": "photograph"}) == ("violence",)
+
+
+def test_a_still_life_of_another_type_is_not_violent_but_stays_a_doubt():
+    item = {**record("met", "436535"), "title": "Still Life with a Skull", "work_type": None}
+    assert screen(item, STRICT) == ("type",)
+
+
+@pytest.mark.parametrize("title", [
+    "The Dead Sea Looking Towards Moab", "Day of the Dead", "Book of the Dead of Hori", "Death Valley",
+    "Low Waterfall in a Wooded Landscape with a Dead Beech Tree", "A Dead Oak Tree", "Landscape with Dead Trees",
+    "Floral Still Life (Bleeding Hearts)", "The Western Ramparts at Aigues-Mortes", "Hell's Half Acre",
+    "Skull Rock", "A Dutch Man-of-War", "Shipping Scene with Men of War", "Le joueur de viole",
+    "Henri de Bourbon, first Prince of the Blood", "A Dragon's Blood Tree",
+])
+def test_names_that_only_sound_violent(title):
+    assert flags({"title": title, "subjects": [], "work_type": "painting"}) == ()
+
+
+@pytest.mark.parametrize("title", [
+    "Dead Man under a Tree", "The Dead Sea after the Battle", "Dead Soldiers by a Dead Tree",
+])
+def test_a_name_hides_no_other_violent_word(title):
+    assert flags({"title": title, "subjects": [], "work_type": "painting"}) == ("violence",)
+
+
+def test_triggers_are_the_words_that_flagged_a_work():
+    item = {"title": "The Battle: the Dead", "subjects": ["Nudes", "battle"], "work_type": "painting"}
+    assert triggers(item) == {"nudity": ("nudes",), "violence": ("battle", "dead")}
+    assert triggers({"title": "Venus au crâne", "subjects": [], "work_type": "painting"}) == {
+        "nudity": ("venus",), "violence": ("crâne",)}
+    assert triggers({"title": "Wheat Field", "subjects": [], "work_type": "painting"}) == {}
 
 
 def test_defaults_differ_for_paintings_and_photographs():
@@ -239,6 +306,9 @@ def test_find_art_masks_flagged_works_until_asked(site):
     text = page(client, "/discover?source=met&q=x&reveal=1")
     assert shown(text) == [NUDE, BATTLE, FIELD, WAR_PHOTO]
     assert 'class="badge' in text
+    assert re.search(r'<span class="badge secondary" title="Trigger word: [^"]*war[^"]*">Violence and macabre<', text)
+    french = page(client, "/discover?source=met&q=x&reveal=1", **FRENCH)
+    assert 'title="Mot déclencheur : ' in french
 
 
 def test_find_art_filters_are_chosen_by_category_and_stay_in_the_address(site):
