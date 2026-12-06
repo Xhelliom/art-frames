@@ -10,8 +10,10 @@ licence); a Creative Commons licence with conditions, an unknown status or none 
 Only plates whose record states a pixel size of 3840 px or more on the long side are shown; a record without a size
 is a doubt too. The subjects are the scientific names found on the page and the title of the book, and a plate
 without any is left out by the content filter. The images are BHL's own (``/pageimage/``, ``/pagethumb/``), which redirect to BHL's open-data bucket (IMAGES):
-both hosts are approved, and the second is in the CSP. BHL's standard page image is about 2000×3300 px, so few
-plates reach 3840 px: a size is only ever taken from the record, never guessed.
+both hosts are approved, and the second is in the CSP. Measured on 20 real plates (BHL Flickr uploads, PR text):
+/pageimage/ is 1335×2232 to 3425×2220, none reaches 3840 px, and the Internet Archive's original scan (IIIF) has the
+same size: BHL scans are rarely 4K at the source, so this adapter will find few plates, and none from most books.
+A size is only ever taken from the record, never guessed.
 
 The shapes read here (``PublicationSearch`` with ``searchtype=F`` giving pages with a ``PageID``; ``GetPageMetadata``
 giving ``PageUrl``, ``FullSizeImageUrl``, ``ThumbnailUrl``, ``PageTypes``, ``Names``, ``Year``, ``Title``,
