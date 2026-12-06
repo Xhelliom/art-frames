@@ -2885,6 +2885,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             more_collections=any(key not in enabled for key in providers.PROVIDERS),
             has_more=found.cursor is not None and page < MAX_SEARCH_PAGE,
             hidden=found.hidden,
+            searched=found.terms,
+            exact_values=dict(values, exact="1"),
             reveal=reveal,
             holds=artwork_holds(),
             proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},

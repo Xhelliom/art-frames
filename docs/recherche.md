@@ -301,3 +301,47 @@ Le banc le justifie : deux tiers des œuvres 4K trouvées ne sont pas affichées
 | nymphéas | water lilies | water lilies | waterlelies |
 
 Les scripts du banc, les réponses brutes (`raw.jsonl`) et les notes sont joints à la carte (`recherche-banc.zip`), hors du dépôt. Les vignettes notées ne sont pas jointes ; les sorties des sondes sont celles du tableau ci-dessus.
+
+## Mise en œuvre (recommandation 2, a + d)
+
+Le dictionnaire est `art_frames/query_terms.json` (clé en minuscules sans accents → termes anglais, le principal d'abord, trois au plus) ; `art_frames/query_terms.py` le lit. `Searcher.find()` demande chaque terme à chaque musée, Commons recevant aussi le texte tapé ; « chercher exactement » (`exact=1` dans l'adresse) envoie le texte tel quel. Un nom d'artiste ou un mot inconnu part inchangé. Pour enrichir : ajouter une ligne au fichier ; `tests/test_query_terms.py` vérifie sa forme.
+
+### Banc rejoué : mesuré avant / après
+
+Le banc de `recherche-banc.zip` (carte d'audit d2689d77) a été rejoué le 6 décembre 2026 avec le code de cette branche, en réel, sur les 13 requêtes françaises. Conditions de la simulation A2 de l'audit : 8 musées, 4K seul (aucun filtre de contenu ni d'orientation), première page, les 10 premiers résultats, chaque œuvre notée 0-2 avec les notes à l'œil de l'audit (`ratings.py`, `sheets.json`). Toutes les œuvres revenues, avant comme après, y avaient déjà une note : aucune n'a été notée de nouveau. Note d'une requête = somme des notes des 10 premiers ÷ 10, comme `analyse.py` (moins de 10 résultats pénalise la note).
+
+- **Avant** : `exact=1`, le texte tapé part tel quel (le comportement de la base).
+- **Après** : `Searcher.find()` traduit par le dictionnaire, Commons reçoit aussi le texte français.
+
+| | avant | après | simulation A2 de l'audit |
+|---|---|---|---|
+| note moyenne des 13 requêtes françaises | **0,38** | **1,52** | 0,34 → 1,35 |
+| requêtes sans résultat | **3 / 13** (fleurs, portrait de femme, Venise) | **0 / 13** | 4 → 0 |
+
+Avant, la mesure en direct trouve 3 requêtes sans résultat, non 4 : les réponses des musées ont changé depuis la collecte du banc d'origine (paysage d'automne, sans résultat alors, en a 5 aujourd'hui). L'après est à 0, comme prévu.
+
+Détail (note, œuvres vues sur 10) :
+
+| requête | avant | après |
+|---|---|---|
+| fleurs | 0,0 (0) | 1,5 (10) |
+| Noël | 0,0 (6) | 1,8 (10) |
+| mer | 0,2 (3) | 1,7 (10) |
+| chat | 0,1 (4) | 1,3 (10) |
+| montagne | 1,0 (7) | 1,9 (10) |
+| neige | 0,6 (3) | 1,9 (10) |
+| nuit | 0,4 (2) | 1,8 (10) |
+| portrait de femme | 0,0 (0) | 1,2 (8) |
+| estampe japonaise | 0,1 (1) | 0,1 (2) |
+| nature morte | 1,2 (6) | 2,0 (10) |
+| paysage d'automne | 0,7 (5) | 1,7 (10) |
+| Venise | 0,0 (0) | 1,9 (10) |
+| nymphéas | 0,6 (3) | 1,0 (5) |
+
+Ce que la mesure dit :
+- Le dictionnaire atteint la simulation, et un peu au-dessus (1,52 contre 1,35) : même ordre de grandeur, la différence tient aux résultats du jour et aux œuvres déjà notées.
+- Deux requêtes restent faibles : **estampe japonaise** (« japanese print » et « ukiyo-e » ne ramènent que 2 œuvres en 4K) et **nymphéas** (5 œuvres, une seule traduction, « water lilies »). Pistes hors de cette carte : « woodblock print » pour l'estampe.
+- Pour 3 requêtes (portrait de femme, estampe japonaise, nature morte), NASA n'a pas répondu après plusieurs essais (erreur réseau) ; elle ne ramène aucune œuvre sur ces sujets, la note n'en dépend pas.
+- Le premier rejeu en parallèle a été refusé par le Met, Commons et NASA (limites de débit) ; les chiffres viennent d'un second rejeu à la suite, avec reprise des requêtes incomplètes. Le banc a besoin du bundle de certificats du système (`SSL_CERT_FILE`) hors de l'environnement du dépôt.
+
+Coût : chaque musée reçoit un appel par terme (2 à 3 pour un mot du dictionnaire, Commons un de plus pour le texte tapé). Les appels de Commons et du Met n'ont pas été chronométrés.
