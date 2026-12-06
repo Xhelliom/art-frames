@@ -664,9 +664,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Taper sur une image la coche ; une barre d’action propose l’ajout en masse
   - [x] Le bouton d’ajout d’une œuvre se voit comme un bouton
 
-### Lot — Filtre violence : natures mortes (planned, one at a time)
+### Lot — Filtre violence : natures mortes (launched, one at a time)
 
-- **Affiner le filtre « Violence et macabre » : ne plus masquer les natures mortes** — ready
+- **Affiner le filtre « Violence et macabre » : ne plus masquer les natures mortes** — done
 
   Retour de l'opérateur (05/12) : des natures mortes sont masquées par le filtre « Violence et macabre ».
   Cause probable (art_frames/providers/content.py:28-47) : seul « nature morte » en français est neutralisé (STILL_LIFE) ; en anglais « Still Life with Dead Game / Dead Birds / Dead Hare », « Hunting still life », les vanités (« vanitas », crâne) déclenchent dead/death/skull/vanitas.

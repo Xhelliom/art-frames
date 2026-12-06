@@ -24,7 +24,7 @@ from itertools import zip_longest
 
 from .filters import SearchFilters
 from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k
-from .providers.content import screen
+from .providers.content import screen, triggers
 
 TIMEOUT = 6  # seconds, per provider
 TTL = 3600  # seconds an answer is reused
@@ -150,7 +150,7 @@ class Searcher:
         each source is then asked once for each.
 
         ``reveal``, for a search by hand only, keeps the works the content filter leaves out: each item
-        then has ``flagged``, the reasons.
+        then has ``flagged``, the reasons, and ``triggers``, the words behind them.
         """
         sources = list(dict.fromkeys(sources))
         if any(source not in self.adapters for source in sources):
@@ -204,7 +204,7 @@ class Searcher:
         items = _turns(found[source] for source in sources if source in found)
         more = {"next": following, "ids": sorted(ids), "works": works} if following else None
         # After the duplicates: a copy must not replace a museum record that is left out.
-        screened = [{**item, "flagged": screen(item, content)} for item in items]
+        screened = [{**item, "flagged": screen(item, content), "triggers": triggers(item)} for item in items]
         kept = [item for item in screened if reveal or not item["flagged"]]
         return Results(kept, status, more, len(screened) - len(kept), errors)
 
