@@ -27,6 +27,7 @@ from flask import (
     flash,
     g,
     get_flashed_messages,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -4044,7 +4045,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if edit["values"] is not None:  # a card without fields, such as follow_shared, keeps the saved values
                 cards[edit["card"]] = edit["values"]
             errors[edit["card"]] = edit["error"]
-        provider_keys = {key: {"saved": providers.keys.has(key), "url": adapter.KEY_URL}
+        provider_keys = {key: {"saved": providers.keys.has(key), "url": adapter.KEY_URL, "help": _(adapter.KEY_HELP),
+                               "refused": key in cards["museum-sources"].get("refused", [])}
                          for key, adapter in providers.ADAPTERS.items() if providers.needs_key(key)}
         return render_template("household.html", cards=cards, errors=errors, provider_keys=provider_keys, own_site=own, shared=shared,
                                searches=library.searches(), playlists=library.playlists(),
@@ -4128,24 +4130,66 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 raise CardError(_("Choose one of the three framings.")) from None
         return save_household("framing", values, change, message=lambda: _("Saved. Each artwork follows when it is next shown."))
 
+    @app.post("/household/museums/<source>/test")
+    def test_museum(source):
+        """Try one provider, with its saved key if it needs one, and say how it went in the page's language."""
+        if source not in providers.ADAPTERS:
+            abort(404)
+        result = providers.test(source)
+        name = providers.PROVIDERS[source]
+        seconds = format_decimal(round(result["ms"] / 1000, 1), format="0.0", locale=current_locale())
+        texts = {
+            "ok": _("%(name)s: OK, %(seconds)s s", name=name, seconds=seconds),
+            "slow": _("%(name)s: slow, %(seconds)s s", name=name, seconds=seconds),
+            "key_needed": _("%(name)s: a key is needed", name=name),
+            "refused": _("%(name)s: key refused", name=name),
+            "blocked": _("%(name)s: blocked by an anti-robot protection", name=name),
+            "unreachable": _("%(name)s: unreachable", name=name),
+            "no_4k": _("%(name)s: no 4K image found", name=name),
+        }
+        return jsonify(state=result["state"], ms=result["ms"], text=texts[result["state"]])
+
     @app.post("/household/museums")
     def save_museums():
         """Which museums and image banks Find art searches, and the API keys of those that ask for one. A key is
         never sent back to the page: an empty field keeps the saved key."""
-        values = {"sources": request.form.getlist("sources")}
-        given = {key: request.form.get(f"key_{key}", "").strip() for key in providers.ADAPTERS if providers.needs_key(key)}
+        values = {"sources": request.form.getlist("sources"), "refused": []}
+        wanted = [key for key in providers.ADAPTERS if providers.needs_key(key)]
+        given = {key: request.form.get(f"key_{key}", "").strip() for key in wanted}
+        removed = [key for key in wanted if "remove_" + key in request.form and not given[key]]
+        # A key pasted here is asked about once, outside the settings lock. Only a refusal by the provider
+        # counts: with no answer the key is kept and said to be unverified.
+        verdicts = {key: providers.check_key(key, value) for key, value in given.items()
+                    if value and providers.keys.valid(value)}
+        values["refused"] = [key for key, verdict in verdicts.items() if verdict == "refused"]
+        unverified = [key for key, verdict in verdicts.items() if verdict == "unverified"]
 
         def change(raw):
             for key, value in given.items():
                 if value and not providers.keys.valid(value):
                     raise CardError(_("That API key is not valid. Copy it again from the %(name)s page.",
                                       name=providers.PROVIDERS[key]))
+            if values["refused"]:
+                raise CardError(" ".join(
+                    _("Key refused by %(name)s: check that it is %(kind)s.", name=providers.PROVIDERS[key],
+                      kind=_(providers.ADAPTERS[key].KEY_KIND)) for key in values["refused"]))
+            chosen = [key for key in values["sources"] if key not in removed]
             for key, value in given.items():
                 if value:
                     providers.keys.set(key, value)
-            raw["art"].update(sources=values["sources"])
+                    if key not in chosen:
+                        chosen.append(key)  # a key pasted turns its provider on, with no second pass
+            for key in removed:
+                providers.keys.delete(key)
+            raw["art"].update(sources=chosen)
 
-        return save_household("museum-sources", values, change)
+        def message():
+            notes = [(_("%(name)s: key not verified", name=providers.PROVIDERS[key]) if key in unverified
+                      else _("%(name)s: key valid ✓", name=providers.PROVIDERS[key]))
+                     for key, value in given.items() if value]
+            return " · ".join([_("Saved."), *notes])
+
+        return save_household("museum-sources", values, change, message=message)
 
     @app.post("/household/website")
     def save_website():
