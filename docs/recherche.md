@@ -408,4 +408,20 @@ Même méthode que les sections précédentes : 13 requêtes françaises, 8 mus�
 - cinq requêtes montent (Noël, paysage d'automne, Venise, fleurs, chat), trois baissent (mer, neige, nuit) : la page reçue de chaque source ne change pas, et le classement ne fait que la réordonner ;
 - l'audit simulait sur les réponses du jour de la collecte ; ici les réponses sont celles d'aujourd'hui.
 
-Limites de la mesure : le **Met** a refusé de nombreux appels (`FetchError`, limites de débit : 17 fois avant, 30 fois après, avec reprises) et **NASA** a échoué à plusieurs reprises (`OSError`), **Getty** a dépassé le délai (12 fois, avant) ; les reprises sont limitées à 3 essais et ne comptent ni NASA ni Getty. Les 10 premiers ne sont donc pas strictement comparables d'un rejeu à l'autre. Trois œuvres de « après » (fleurs, mer, neige) ne figurent pas dans les notes du banc : elles comptent 0, ce qui sous-estime légèrement l'« après ». **Non mesuré :** le banc de 30 requêtes et les filtres d'origine (les notes ne couvrent que les 13 requêtes françaises du banc, qu'on avait déjà rejouées).
+Limites de la mesure : le **Met** a refusé de nombreux appels (`FetchError`, limites de débit : 17 fois avant, 30 fois après, avec reprises) et **NASA** a échoué à plusieurs reprises (`OSError`), **Getty** a dépassé le délai (12 fois, avant) ; les reprises sont limitées à 3 essais et ne comptent ni NASA ni Getty. Les 10 premiers ne sont donc pas strictement comparables d'un rejeu à l'autre. Trois œuvres de « après » (fleurs, mer, neige) ne figurent pas dans les notes du banc : elles comptent 0, ce qui sous-estime légèrement l'« après ». **Les termes classés.** Après relecture, `_rank` reçoit tous les termes réellement demandés (anglais, puis néerlandais pour le Rijksmuseum, puis le mot tapé pour Commons ; le terme principal reste en tête), non plus les seuls termes anglais. Les 13 requêtes ci-dessus et les 30 ci-dessous ont été rejouées avec ce code.
+
+### Banc complet de 30 requêtes (6 décembre 2026)
+
+Archive retrouvée : `recherche-banc.zip`, carte d'audit d2689d77. Les 30 requêtes de `run.py` (13 françaises, 15 anglaises ou mixtes, 2 noms d'artistes, ces derniers non classés) rejouées en réel avec `Searcher.find()`, 8 musées, 4K seul, première page, 10 premiers, notes 0-2 de `ratings.py`. « Avant » : `_rank` neutralisé ; « après » : classement actif, l'un après l'autre. Une œuvre revenue sans note compte 0.
+
+| | avant | après |
+|---|---|---|
+| 30 requêtes : note moyenne | **1,38** | **1,37** |
+| 30 requêtes : bons (note 2) sur 10 | 6,3 | 6,3 |
+| 13 françaises : note | 1,55 | 1,57 |
+| 15 anglaises ou mixtes : note | 1,29 | 1,25 |
+| 2 noms d'artistes : note | 0,90 | 0,90 |
+| requêtes sans résultat | 1 / 30 (Hokusai) | 1 / 30 (Hokusai) |
+| œuvres sans note | 1 / 238 | 8 / 239 |
+
+**Le gain de l'audit (1,58 → 1,79, 4K seul) n'est pas retrouvé sur le banc complet.** Le classement est neutre en moyenne (1,38 → 1,37) : il monte sur paysage d'automne (1,7 → 2,0), Noël (1,8 → 2,0), Venise (1,9 → 2,0), chat, Paris, fleurs ; il baisse sur mer et sea (1,7 → 1,5), neige et snow (1,9 → 1,7), Venice (1,9 → 1,5, dont 2 œuvres non notées comptées 0), nuit. Les requêtes anglaises (-0,04) n'y gagnent rien. Mêmes raisons probables que ci-dessus, non vérifiées une à une. Limites : réponses du jour, non celles de la collecte ; le Met et NASA ont refusé des appels (reprises limitées) ; les 8 œuvres non notées de « après » sous-estiment un peu cette colonne (au plus 0,1 sur la moyenne d'une requête).

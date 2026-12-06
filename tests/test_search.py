@@ -276,3 +276,19 @@ def test_an_artist_search_is_not_ranked():
     items = [work("a", 1, title="Haystacks"), work("a", 2, title="Monet")]
     results = Searcher({"a": Fake(items)}).search(Criteria("monet", artist=True), ["a"])
     assert ids(results) == ["a:1", "a:2"]
+
+
+def test_a_dutch_title_from_the_rijksmuseum_comes_before_an_english_work_with_the_word_only_in_its_subjects():
+    english = work("a", 1, artist="Alfred Sisley", title="A quiet field", subjects=["flowers"])
+    dutch_title = work("rijks", 1, artist="Jan van Huysum", title="Bloemen in een vaas", subjects=[])
+    results = Searcher({"a": Fake([english]), "rijks": Fake([dutch_title])}).search(
+        Criteria("fleurs"), ["a", "rijks"], translate=True, reveal=True)
+    assert ids(results) == ["rijks:1", "a:1"]
+
+
+def test_a_french_title_from_commons_comes_before_an_english_work_with_the_word_only_in_its_subjects():
+    english = work("a", 1, artist="Alfred Sisley", title="A quiet field", subjects=["flowers"])
+    french = work("commons", 1, artist="Claude Monet", title="Fleurs au jardin", subjects=[])
+    results = Searcher({"a": Fake([english]), "commons": Fake([french])}).search(
+        Criteria("fleurs"), ["a", "commons"], translate=True, reveal=True)
+    assert ids(results) == ["commons:1", "a:1"]
