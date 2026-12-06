@@ -1,6 +1,6 @@
 """The built-in Artwork: the day's artwork for one TV, full frame, composed in this process.
 
-prepare() gets the next one ready when it comes from a saved search.
+prepare() gets the next one ready when it comes from a saved search, checked itself or feeding a playlist.
 
 It needs no website app and no renderer. The picture is the one the Artwork page previews and an
 artwork layout gets as `art.image`: the library's 3840×2160 framing of the piece (fit, zoom, focal point,
@@ -15,22 +15,23 @@ import hashlib
 import io
 import json
 import logging
+import secrets
 from datetime import datetime, timedelta
 from http.client import HTTPException
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 
-from . import providers
+from . import playlists, providers
 from .i18n import household_text
 from .ipc import JPEG_QUALITY
 from .library import SIZE
 from .network import FetchError
+from .playlists import SELECTION, WORKS
 from .search import saved_filters
 from .site import art_period, next_art_start
 
 log = logging.getLogger(__name__)
-SELECTION = "selection"  # My selection among cfg.art.daily_sources; the others are saved searches
 LEAD = timedelta(hours=3)  # how long before a change its new work is made ready
 RETRY = timedelta(minutes=30)  # before a preparation that failed is tried again
 # Change it when the picture for the same settings changes, so each TV gets the new one.
@@ -52,13 +53,16 @@ def todays(cfg, library, now):
     """The current period's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off."""
     if not cfg.art.enabled:
         return None
-    return library.choose(art_period(cfg, now), cfg.art.order)
+    day = art_period(cfg, now)
+    playlist, season = playlists.of_day(cfg, library, day)
+    return library.choose(day, cfg.art.order, playlist=playlist, season=season)
 
 
 def prepare(cfg, library, searcher, now):
-    """From LEAD before the next change, give that change its source, the checked ones taking turns, and for a
-    saved search make one new work ready: imported and framed as a discovery. A change gets at most one.
-    Until it is ready, and when it cannot be, the change takes a work of My selection (Library.choose).
+    """From LEAD before the next change, give that change its source, the sources taking turns
+    (playlists.sources), and for a saved search make one new work ready: imported and framed as a discovery.
+    A playlist's own works and its saved searches take turns too. A change gets at most one new work.
+    Until it is ready, and when it cannot be, Library.choose takes a work already there.
     """
     if not (cfg.art.enabled and cfg.tv.ip):
         return
@@ -66,32 +70,50 @@ def prepare(cfg, library, searcher, now):
     if start - now.replace(tzinfo=None) > LEAD:
         return
     day = art_period(cfg, start)
-    saved = {item["id"] for item in library.searches()}
-    checked = [source for source in cfg.art.daily_sources if source == SELECTION or source in saved]
+    checked, season = playlists.sources(cfg, library, day)
     turn = library.art_turn(day)
-    if turn and (turn["done"] or turn["source"] in checked
-                 and now - datetime.fromisoformat(turn["tried_at"]) < RETRY):
+    current = turn if turn and turn["source"] in checked else None
+    if current and (current["done"] or current["tried_at"]
+                    and now - datetime.fromisoformat(current["tried_at"]) < RETRY):
         return
-    if not saved.intersection(checked) or library.is_chosen(day):
+    # A season takes over a day already chosen; any other source waits for a day without a work.
+    if not set(checked) - {SELECTION} or not season and library.is_chosen(day):
         return
-    if turn and turn["source"] in checked:
-        source = turn["source"]
-    else:
-        previous = library.previous_art_source(day)
-        source = checked[(checked.index(previous) + 1) % len(checked) if previous in checked else 0]
+    source = current["source"] if current else playlists.following(checked, library.previous_art_source(day))
     if source == SELECTION:
         library.set_art_turn(day, source, done=True)
         return
+    playlist = next((item for item in library.playlists() if item["id"] == source), None)
+    via, search_id = None, source
+    if playlist:
+        own = any(art["kind"] == "selection" and art["selected"]
+                  for art in map(library.get, playlist["works"]))
+        turns = [WORKS] * own + playlist["searches"]
+        if not turns:
+            library.set_art_turn(day, source, done=True)
+            return
+        via = current["via"] if current and current["via"] in turns else None
+        via = via or playlists.following(turns, library.previous_via(source, day))
+        if via == WORKS:
+            library.set_art_turn(day, source, via=via, done=True)
+            return
+        search_id = via
     # A work made ready for a day that never showed it serves first: no other is imported meanwhile.
-    art_id = library.unshown_discovery(source, art_period(cfg, now)) or _discover(cfg, library, searcher, source)
-    library.set_art_turn(day, source, artwork_id=art_id, done=art_id is not None, tried_at=now.isoformat())
+    art_id = (library.unshown_discovery(search_id, art_period(cfg, now))
+              or _discover(cfg, library, searcher, search_id, playlist=bool(playlist)))
+    if playlist and art_id:
+        library.add_to_playlist(source, [art_id])
+    library.set_art_turn(day, source, via=via, artwork_id=art_id, done=art_id is not None,
+                         tried_at=now.isoformat())
 
 
-def _discover(cfg, library, searcher, search_id):
-    """Import the saved search's next work as a discovery. Returns its ID, or None for now."""
+def _discover(cfg, library, searcher, search_id, *, playlist=False):
+    """Import the saved search's next work as a discovery. Returns its ID, or None for now.
+    For a playlist, it is a 4K work picked at random among the new results."""
     item = None
     try:
-        item = searcher.next_candidate(library, search_id, cfg.art.sources)
+        options = {"uhd": True, "pick": secrets.choice} if playlist else {}
+        item = searcher.next_candidate(library, search_id, cfg.art.sources, **options)
         if item is None:
             return None
         content = saved_filters(library.get_search(search_id)).content
