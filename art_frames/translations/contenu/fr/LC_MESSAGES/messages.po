@@ -27,6 +27,10 @@ msgid "Photographs"
 msgstr "Photographies"
 
 #: art_frames/templates/_content.html art_frames/templates/_filters.html
+msgid "Illustrations"
+msgstr "Illustrations"
+
+#: art_frames/templates/_content.html art_frames/templates/_filters.html
 msgid "Nudes"
 msgstr "Nus"
 
@@ -54,6 +58,16 @@ msgstr "Licence incertaine"
 #, python-format
 msgid "Trigger word: %(word)s"
 msgstr "Mot déclencheur : %(word)s"
+
+#: art_frames/templates/_filters.html
+msgctxt "type of work"
+msgid "Illustration"
+msgstr "Illustration"
+
+#: art_frames/templates/_filters.html
+msgctxt "filter summary"
+msgid "illustration"
+msgstr "illustration"
 
 #: art_frames/templates/_filters.html art_frames/templates/household.html
 msgid "Content filters"

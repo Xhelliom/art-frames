@@ -1,0 +1,47 @@
+{
+  "_note": "Made by hand from BHL's API v3 documentation (never recorded from the live API, for want of a key).",
+  "search": {
+    "Status": "ok",
+    "ErrorMessage": "",
+    "Result": [
+      {"BHLType": "Item", "ItemID": 100, "Pages": [{"PageID": 5001}, {"PageID": 5002}]},
+      {"BHLType": "Page", "PageID": 5003}
+    ]
+  },
+  "pages": {
+    "5001": {
+      "PageID": 5001, "ItemID": 100, "Year": "1835",
+      "Title": "The Birds of America",
+      "Authors": [{"Name": "Audubon, John James"}],
+      "PageUrl": "https://www.biodiversitylibrary.org/page/5001",
+      "FullSizeImageUrl": "https://www.biodiversitylibrary.org/pageimage/5001",
+      "ThumbnailUrl": "https://www.biodiversitylibrary.org/pagethumb/5001",
+      "PageTypes": [{"PageTypeName": "Illustration"}],
+      "Names": [{"NameFound": "Ardea herodias", "NameConfirmed": "Ardea herodias"}],
+      "OcrText": "Great Blue Heron. Plate 211.",
+      "CopyrightStatus": "Not in copyright",
+      "LicenseUrl": "",
+      "Width": 5400, "Height": 3600
+    },
+    "5002": {
+      "PageID": 5002, "Year": "1835", "Title": "The Birds of America",
+      "PageUrl": "https://www.biodiversitylibrary.org/page/5002",
+      "FullSizeImageUrl": "https://www.biodiversitylibrary.org/pageimage/5002",
+      "ThumbnailUrl": "https://www.biodiversitylibrary.org/pagethumb/5002",
+      "PageTypes": [{"PageTypeName": "Text"}],
+      "Names": [{"NameFound": "Ardea herodias"}],
+      "CopyrightStatus": "Not in copyright",
+      "Width": 5400, "Height": 3600
+    },
+    "5003": {
+      "PageID": 5003, "Year": "1900", "Title": "Flora of the South",
+      "PageUrl": "https://www.biodiversitylibrary.org/page/5003",
+      "FullSizeImageUrl": "https://www.biodiversitylibrary.org/pageimage/5003",
+      "ThumbnailUrl": "https://www.biodiversitylibrary.org/pagethumb/5003",
+      "PageTypes": [{"PageTypeName": "Illustration"}],
+      "Names": [{"NameFound": "Rosa canina"}],
+      "CopyrightStatus": "Not in copyright",
+      "Width": 3000, "Height": 2000
+    }
+  }
+}

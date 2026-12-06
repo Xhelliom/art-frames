@@ -1296,7 +1296,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
                 "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
-                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com https://iip.smk.dk https://iip-thumb.smk.dk; "
+                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com https://iip.smk.dk https://iip-thumb.smk.dk https://www.biodiversitylibrary.org https://bhl-open-data.s3.us-east-2.amazonaws.com; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
         )
@@ -4064,7 +4064,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                         "change_every": shared.art.change_every, "supply": "art" in shared.site.providers,
                         "daily": checked_sources(shared.art.daily_sources),
                         "exclude_painting": list(shared.art.exclude_painting),
-                        "exclude_photograph": list(shared.art.exclude_photograph)},
+                        "exclude_photograph": list(shared.art.exclude_photograph),
+                        "exclude_illustration": list(shared.art.exclude_illustration)},
             "museum-sources": {"sources": list(shared.art.sources)},
             "website": {"path": shared.site.path, "entry": shared.site.entry,
                         "ready_selector": shared.site.ready_selector, "data": json.dumps(shared.site.data, indent=2)},
@@ -4125,7 +4126,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         saved = displays.configs.load().art
         # A page drawn before these settings existed posts no period and no filters: keep the saved ones.
         values["change_every"] = form.get("change_every", saved.change_every)
-        for key in ("exclude_painting", "exclude_photograph"):
+        for key in ("exclude_painting", "exclude_photograph", "exclude_illustration"):
             values[key] = form.getlist(key) if "content_shown" in form else list(getattr(saved, key))
         if "daily_shown" in form:
             values["daily"] = [source for source in daily_choices() if source in form.getlist("daily")]
@@ -4135,7 +4136,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(raw):
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
                               change_every=values["change_every"], exclude_painting=values["exclude_painting"],
-                              exclude_photograph=values["exclude_photograph"], daily_sources=values["daily"])
+                              exclude_photograph=values["exclude_photograph"],
+                              exclude_illustration=values["exclude_illustration"], daily_sources=values["daily"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():
