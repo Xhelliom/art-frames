@@ -16,7 +16,7 @@
 2. Chaque musée renvoie une page de 12 candidats au plus. Un musée qui met plus de 6 s est noté « lent » et ses œuvres arrivent à la page suivante.
 3. L'application retire ce que l'API n'a pas filtré (4K, orientation, type), puis les doublons.
 4. Le filtre de contenu masque les œuvres signalées **et les doutes** : sans sujets, ou d'un type autre que peinture ou photographie, ou de taille ou licence inconnue (`providers/content.py`).
-5. Les résultats sont **juxtaposés à tour de rôle** (un de chaque musée, dans l'ordre des réglages). Aucun classement par pertinence entre musées.
+5. Les résultats sont pris **à tour de rôle** (un de chaque musée, dans l'ordre des réglages), puis **classés** : mot principal dans le titre, puis un autre terme dans le titre, puis dans les sujets ; à égalité, NASA après les musées, peintures et photos avant le reste, 4K d'abord, sinon l'ordre des tours. Le classement ne porte que sur les réponses arrivées, sans attendre les sources lentes, et pas sur une recherche par artiste (voir « Mise en œuvre, recommandation 4 b »).
 
 Filtres d'origine : paysage, 4K, nus masqués dans les peintures, nus et violence dans les photos (`filters.py`, `config.py`). Musées d'origine : `["cleveland", "met", "artic"]` (`config.py:491`). Je n'ai pas lu la configuration de l'installation de l'opérateur : ses musées activés peuvent différer.
 
