@@ -55,16 +55,28 @@ def test_fill_crops_to_the_screen_without_bands(library):
 
 
 def test_fill_never_stretches(library):
-    """A square cut to a 16:9 screen keeps its colour all over, and a 2:1 picture is cut, not squeezed."""
+    """A 2:1 picture with a blue stripe near its right side is cut (full height kept, uniform scale), never squeezed."""
     library.set_default_fit("fill")
-    left_half = Image.new("RGB", (800, 400), (0, 0, 255))
-    left_half.paste(Image.new("RGB", (400, 400), RED), (0, 0))
+    picture = Image.new("RGB", (800, 400), RED)
+    picture.paste(Image.new("RGB", (20, 400), (0, 0, 255)), (700, 0))  # stripe over source x 700..720
     stream = io.BytesIO()
-    left_half.save(stream, "PNG")
-    other = library.add(stream.getvalue(), title="Halves")
-    image = shown(library, other)
-    # 2:1 on 16:9 keeps the full height and cuts the sides: the red/blue edge stays in the middle.
-    assert image.getpixel((SIZE[0] // 2 - 40, 100))[0] > 150 and image.getpixel((SIZE[0] // 2 + 40, 100))[2] > 150
+    picture.save(stream, "PNG")
+    image = shown(library, library.add(stream.getvalue(), title="Stripe"))
+    assert image.size == SIZE
+    # Uniform scale to the full height: the screen shows source x from (800 - 400*W/H)/2 over 400*W/H pixels.
+    visible = 400 * SIZE[0] / SIZE[1]
+    left = (800 - visible) / 2
+
+    def column(source_x):
+        return round((source_x - left) / visible * SIZE[0])
+
+    y = SIZE[1] // 2
+    assert image.getpixel((column(710), y))[2] > 150 > image.getpixel((column(710), y))[0]  # stripe where cropping puts it
+    # Stretching 800 px over the whole width would put it at 710/800 of the width instead.
+    stretched = round(710 / 800 * SIZE[0])
+    assert abs(stretched - column(710)) > 30
+    assert image.getpixel((stretched, y))[0] > 150  # red there, not blue
+    assert image.getpixel((column(690), y))[0] > 150 and image.getpixel((column(730), y))[0] > 150
 
 
 @pytest.mark.parametrize(("size", "filled"), [
