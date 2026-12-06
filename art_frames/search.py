@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from itertools import zip_longest
 
 from .filters import SearchFilters
-from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k
+from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k, keys
 from .providers.content import screen, triggers
 
 TIMEOUT = 6  # seconds, per provider
@@ -155,6 +155,9 @@ class Searcher:
         sources = list(dict.fromkeys(sources))
         if any(source not in self.adapters for source in sources):
             raise ValueError("Unknown museum")
+        # A provider that needs a key the household has not given is never asked.
+        sources = [source for source in sources
+                   if not getattr(self.adapters[source], "NEEDS_KEY", False) or keys.has(source)]
         asks = [criteria] if isinstance(criteria, Criteria) else list(criteria)
         content = asks[0].content
         # A size we do not know is a doubt. The filter is ours: it does not split the cache.

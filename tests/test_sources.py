@@ -191,7 +191,7 @@ def test_4k_allows_five_percent_enlargement(size, covered):
 
 
 def test_only_open_licences_and_cleveland_stays_out_of_4k(monkeypatch):
-    assert providers.LICENSES == {"CC0", "PD"}
+    assert providers.LICENSES == {"CC0", "PD", "UNSPLASH"}
     assert met.OFFERS_4K and not artic.OFFERS_4K and not cleveland.OFFERS_4K
     monkeypatch.setattr(cleveland, "get_json", lambda *args, **kwargs: pytest.fail("Queried for 4K"))
     assert cleveland.search(Criteria("Monet", uhd=True)) == ([], None)
@@ -405,7 +405,7 @@ def test_artic_artist_and_period_use_the_form_the_api_obeys(monkeypatch):
 def test_the_facade_names_the_museums_and_refuses_an_unknown_one():
     with pytest.raises(ValueError):
         providers.import_artwork(None, "nowhere", 1)
-    assert list(providers.PROVIDERS) == ["cleveland", "met", "artic", "nga", "rijks", "commons", "nasa", "getty"]
+    assert list(providers.PROVIDERS) == ["cleveland", "met", "artic", "nga", "rijks", "commons", "nasa", "getty", "unsplash"]
     assert providers.COLLECTIONS["artic"] == "https://www.artic.edu/collection"
 
 
