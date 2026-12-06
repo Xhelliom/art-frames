@@ -1,0 +1,11 @@
+*
+!src/
+!src/**
+!public/
+!public/**
+!server.mjs
+!package.json
+!package-lock.json
+!astro.config.mjs
+!tsconfig.json
+!layout.json

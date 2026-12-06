@@ -1,0 +1,95 @@
+"""The Metropolitan Museum of Art. Its records have no image size: it is read from the JPEG itself."""
+
+from __future__ import annotations
+
+import http.client
+import io
+from urllib.parse import urlencode
+
+from PIL import Image
+
+from ..network import fetch, get_json
+from .base import LIMIT, Criteria, photo_era, pixels, positive_id, resolve
+
+NAME = "The Metropolitan Museum of Art"
+COLLECTION_URL = "https://www.metmuseum.org/art/collection"
+API = "https://collectionapi.metmuseum.org/public/collection"
+HOSTS = {"collectionapi.metmuseum.org", "images.metmuseum.org"}
+FILTERS = frozenset({"artist", "period", "work_type"})
+OFFERS = ("painting", "photograph")
+OFFERS_4K = True
+UNAVAILABLE = None
+HEADER_BYTES = 256 * 1024
+MEDIUM = {"painting": "Paintings", "photograph": "Photographs"}  # the search's `medium` values
+
+
+def _work_type(data):
+    # Some departments leave the classification empty and only name the object.
+    for work_type, medium in MEDIUM.items():
+        if data.get("classification") == medium or data.get("objectName") == medium[:-1]:
+            return work_type
+    return None
+
+
+def artwork(object_id):
+    object_id = positive_id(object_id)
+    data = get_json(f"{API}/v1/objects/{object_id}", hosts=HOSTS)
+    if not data.get("isPublicDomain") or not data.get("primaryImage"):
+        raise ValueError("This artwork has no public-domain image available")
+    work_type = _work_type(data)
+    return {
+        "source": "met",
+        "source_id": str(object_id),
+        "title": data["title"],
+        "artist": data.get("artistDisplayName", ""),
+        "year": data.get("objectDate", ""),
+        "work_type": work_type,
+        "era": photo_era(work_type, data.get("objectBeginDate"), data.get("objectEndDate")),
+        "subjects": [tag["term"] for tag in data.get("tags") or [] if tag.get("term")],
+        "image": data["primaryImage"],
+        "thumb": data.get("primaryImageSmall") or data["primaryImage"],
+        "source_url": f"https://www.metmuseum.org/art/collection/search/{object_id}",
+        "license": "CC0",
+        "rights": "Public domain · The Met Open Access (CC0)",
+        **pixels(None, None),
+    }
+
+
+def _size(url):
+    """Pixel size from the start of the JPEG. An unreadable image only leaves the size unknown."""
+    try:
+        head = fetch(url, hosts=HOSTS, first=HEADER_BYTES)
+        with Image.open(io.BytesIO(head)) as image:
+            return pixels(*image.size)
+    except (OSError, ValueError, SyntaxError, http.client.HTTPException, Image.DecompressionBombError):
+        return pixels(None, None)
+
+
+def search(criteria: Criteria, cursor: int | None = None):
+    if not criteria.query.strip():
+        return [], None
+    page = cursor or 1
+    params = {
+        "q": criteria.query,
+        "hasImages": "true",
+        "artistOrCulture": "true" if criteria.artist else "false",
+        "limit": LIMIT,
+        "offset": (page - 1) * LIMIT,
+    }
+    begin, end = criteria.period()
+    if begin is not None or end is not None:
+        # The API applies a period only when it gets both bounds.
+        params["dateBegin"] = -100000 if begin is None else begin
+        params["dateEnd"] = 3000 if end is None else end
+    if criteria.work_type:
+        params["medium"] = MEDIUM[criteria.work_type]
+    # v1 search retired in October 2026; v1.1 supplies bounded pagination.
+    raw = get_json(f"{API}/v1.1/search?{urlencode(params)}", hosts=HOSTS)
+
+    def candidate(object_id):
+        # The search ignores isPublicDomain, so artwork() rejects the other works here.
+        item = artwork(object_id)
+        return {**item, **_size(item["image"])} if criteria.sizes or criteria.uhd else item
+
+    items = resolve((raw.get("objectIDs") or [])[:LIMIT], candidate)
+    return items, page + 1 if page * LIMIT < int(raw.get("total", 0)) else None

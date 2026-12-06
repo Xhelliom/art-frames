@@ -10,14 +10,22 @@ import sqlite3
 import threading
 import uuid
 from contextlib import contextmanager
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from flask_babel import gettext as _
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
 from .config import private_write
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
+MAX_SIDE = 7680  # a stored original is reduced to this on its long side
+TILE_SIZE = (480, 270)  # the small picture of the JSON API (api_web.py)
+VARIANTS = ("original", "display", "thumb", "plain", "tile")  # every image file of one artwork
+KEEP_DISCOVERY = timedelta(days=30)  # a discovery not kept is removed this long after it was shown
+SHOWN_FORMAT = "%Y-%m-%d %H:%M:%S"  # UTC, as SQLite writes CURRENT_TIMESTAMP
+SEARCH_NAME_MAX = 80
 
 
 def _art_geometry(size, fit, zoom, border):
@@ -70,6 +78,8 @@ class Library:
                     mat_width REAL NOT NULL DEFAULT 0.0,
                     mat_color TEXT NOT NULL DEFAULT '#e9e2d7',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    kind TEXT NOT NULL DEFAULT 'selection' CHECK(kind IN ('selection', 'discovery')),
+                    search_id TEXT, shown_at TEXT,
                     UNIQUE(source, source_id)
                 );
                 CREATE TABLE IF NOT EXISTS art_days (
@@ -80,6 +90,35 @@ class Library:
                     artwork_id TEXT NOT NULL REFERENCES artwork(id),
                     PRIMARY KEY(display_id, day)
                 );
+                CREATE TABLE IF NOT EXISTS art_turns(
+                    display_id TEXT NOT NULL, day TEXT NOT NULL, source TEXT NOT NULL,
+                    artwork_id TEXT, done INTEGER NOT NULL DEFAULT 0, tried_at TEXT,
+                    PRIMARY KEY(display_id, day)
+                );
+                CREATE TABLE IF NOT EXISTS blacklist(
+                    source TEXT NOT NULL, source_id TEXT NOT NULL, PRIMARY KEY(source, source_id)
+                );
+                CREATE TABLE IF NOT EXISTS seen(
+                    source TEXT NOT NULL, source_id TEXT NOT NULL, PRIMARY KEY(source, source_id)
+                );
+                CREATE TABLE IF NOT EXISTS searches(
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, providers TEXT NOT NULL, criteria TEXT NOT NULL,
+                    cursor TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS playlists(
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, starts TEXT, ends TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS playlist_artworks(
+                    playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                    artwork_id TEXT NOT NULL REFERENCES artwork(id) ON DELETE CASCADE,
+                    PRIMARY KEY(playlist_id, artwork_id)
+                );
+                CREATE TABLE IF NOT EXISTS playlist_searches(
+                    playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                    search_id TEXT NOT NULL REFERENCES searches(id) ON DELETE CASCADE,
+                    PRIMARY KEY(playlist_id, search_id)
+                );
                 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
             version = db.execute("SELECT version FROM schema_version").fetchone()[0]
@@ -87,12 +126,24 @@ class Library:
                 raise RuntimeError("This catalog needs a compatible Art Frames version")
             db.execute("BEGIN IMMEDIATE")
             columns = {row["name"] for row in db.execute("PRAGMA table_info(artwork)")}
+            if "credit_url" not in columns:  # the link of a credit that has one (Unsplash's photographer)
+                db.execute("ALTER TABLE artwork ADD COLUMN credit_url TEXT NOT NULL DEFAULT ''")
             if "zoom" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN zoom REAL NOT NULL DEFAULT 1.0")
             if "mat_width" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN mat_width REAL NOT NULL DEFAULT 0.0")
             if "mat_color" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN mat_color TEXT NOT NULL DEFAULT '#e9e2d7'")
+            if "kind" not in columns:  # every artwork saved before discoveries is the owner's selection
+                db.execute("ALTER TABLE artwork ADD COLUMN kind TEXT NOT NULL DEFAULT 'selection' "
+                           "CHECK(kind IN ('selection', 'discovery'))")
+            if "search_id" not in columns:
+                db.execute("ALTER TABLE artwork ADD COLUMN search_id TEXT")
+            if "shown_at" not in columns:
+                db.execute("ALTER TABLE artwork ADD COLUMN shown_at TEXT")
+            if "via" not in {row["name"] for row in db.execute("PRAGMA table_info(art_turns)")}:
+                # A playlist's turn: see playlists.WORKS.
+                db.execute("ALTER TABLE art_turns ADD COLUMN via TEXT")
         self.path.chmod(0o600)
 
     @contextmanager
@@ -110,13 +161,13 @@ class Library:
         with self.connection() as db:
             row = db.execute("SELECT * FROM artwork WHERE id=?", (art_id,)).fetchone()
             if row is None:
-                raise ValueError("Artwork was not found")
+                raise ValueError(_("Artwork was not found"))
             return dict(row)
 
     def path_for(self, art_id: str, variant="display") -> Path:
         # Never interpolate arbitrary browser paths into filesystem operations.
         normalized = str(uuid.UUID(art_id))
-        if normalized != art_id or variant not in {"original", "display", "thumb", "plain"}:
+        if normalized != art_id or variant not in VARIANTS:
             raise ValueError("Invalid artwork path")
         return self.images / f"{art_id}-{variant}.jpg"
 
@@ -131,23 +182,28 @@ class Library:
         source_id: str | None = None,
         source_url="",
         rights="User supplied",
+        kind="selection",
+        search_id: str | None = None,
+        credit_url="",
     ) -> str:
         if not title.strip() or len(title) > 300 or len(artist) > 300:
-            raise ValueError("Give the artwork a title up to 300 characters")
+            raise ValueError(_("Give the artwork a title up to 300 characters"))
         source_id = source_id or str(uuid.uuid4())
         with self.connection() as db:
             existing = db.execute(
                 "SELECT id FROM artwork WHERE source=? AND source_id=?", (source, source_id)
             ).fetchone()
             if existing:
+                if kind == "selection":  # chosen by hand: a discovery of the same work is now kept
+                    db.execute("UPDATE artwork SET kind='selection' WHERE id=? AND kind!='selection'", (existing[0],))
                 return existing[0]
         with Image.open(io.BytesIO(data)) as raw:
             if raw.format not in {"JPEG", "PNG", "WEBP"}:
-                raise ValueError("Upload a JPEG, PNG, or WebP image")
+                raise ValueError(_("Upload a JPEG, PNG, or WebP image"))
             if raw.width * raw.height > Image.MAX_IMAGE_PIXELS:
-                raise ValueError("Image exceeds the 40 megapixel limit")
+                raise ValueError(_("Image exceeds the 40 megapixel limit"))
             image = ImageOps.exif_transpose(raw).convert("RGB")
-            image.thumbnail((7680, 7680), Image.Resampling.LANCZOS)
+            image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
         art_id = str(uuid.uuid4())
         output = io.BytesIO()
         image.save(output, "JPEG", quality=95)  # drops EXIF and other embedded metadata
@@ -156,9 +212,10 @@ class Library:
         try:
             with self.connection() as db:
                 db.execute(
-                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights)
-                              VALUES (?,?,?,?,?,?,?,?)""",
-                    (art_id, title.strip(), artist, year, source, source_id, source_url, rights),
+                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights,kind,search_id,credit_url)
+                              VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    (art_id, title.strip(), artist, year, source, source_id, source_url, rights, kind, search_id,
+                     credit_url),
                 )
         except Exception:
             for variant in ("original", "display", "thumb", "plain"):
@@ -168,6 +225,7 @@ class Library:
 
     def _render(self, art_id, image, fit, x, y, zoom=1.0, mat_width=0.0, mat_color="#e9e2d7"):
         display = self._compose(image, fit, x, y, zoom, mat_width, mat_color)
+        self.path_for(art_id, "tile").unlink(missing_ok=True)  # stale framing; tile() makes it again
         for variant, size in (("display", SIZE), ("thumb", (800, 450))):
             output = io.BytesIO()
             display.resize(size, Image.Resampling.LANCZOS).save(output, "JPEG", quality=90)
@@ -206,6 +264,242 @@ class Library:
             private_write(path, output.getvalue())
         return path.read_bytes()
 
+    def keep(self, art_id):
+        """Move a discovery to the owner's selection. An unknown artwork raises ValueError."""
+        with self.connection() as db:
+            if not db.execute("UPDATE artwork SET kind='selection' WHERE id=?", (art_id,)).rowcount:
+                raise ValueError(_("Artwork was not found"))
+
+    def mark_shown(self, art_id, now=None):
+        """Record when a TV last showed this artwork. purge() counts from there."""
+        with self.connection() as db:
+            self._mark_shown(db, art_id, now)
+
+    @staticmethod
+    def _mark_shown(db, art_id, now=None):
+        shown = (now or datetime.now(UTC)).astimezone(UTC).strftime(SHOWN_FORMAT)
+        db.execute("UPDATE artwork SET shown_at=? WHERE id=?", (shown, art_id))
+
+    def delete(self, art_id):
+        """Remove an artwork: its row, its image files and the days it was chosen for."""
+        if not self._delete(art_id):
+            raise ValueError(_("Artwork was not found"))
+
+    def reject(self, art_id):
+        """Never show again: delete a discovery and blacklist its source. A kept artwork raises ValueError."""
+        if not self._delete(art_id, "kind='discovery'", blacklist=True):
+            raise ValueError(_("Artwork was not found"))
+
+    def purge(self, now=None):
+        """Delete the discoveries last shown more than KEEP_DISCOVERY ago. Returns their IDs."""
+        cutoff = ((now or datetime.now(UTC)) - KEEP_DISCOVERY).astimezone(UTC).strftime(SHOWN_FORMAT)
+        expired = "kind='discovery' AND shown_at<?"
+        with self.connection() as db:
+            found = [row[0] for row in db.execute(f"SELECT id FROM artwork WHERE {expired} ORDER BY shown_at,id", (cutoff,))]
+        # _delete checks again: the owner can keep a discovery meanwhile.
+        return [art_id for art_id in found if self._delete(art_id, expired, (cutoff,))]
+
+    def _delete(self, art_id, condition="1", args=(), *, blacklist=False):
+        with self.presentation_lock, self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            art = db.execute(f"SELECT * FROM artwork WHERE id=? AND {condition}", (art_id, *args)).fetchone()
+            if art is None:
+                return False
+            self._mark_seen(db, art["source"], art["source_id"])  # a removed work is not found again
+            if blacklist:
+                db.execute("INSERT OR IGNORE INTO blacklist(source,source_id) VALUES (?,?)", (art["source"], art["source_id"]))
+            for table in ("art_days", "display_art_days"):
+                db.execute(f"DELETE FROM {table} WHERE artwork_id=?", (art_id,))
+            # The turn stays done: its change gets no second new work.
+            db.execute("UPDATE art_turns SET artwork_id=NULL WHERE artwork_id=?", (art_id,))
+            db.execute("DELETE FROM state WHERE key=?", ("art_revision:" + art_id,))
+            cycle = db.execute("SELECT value FROM state WHERE key='art_cycle'").fetchone()
+            if cycle:
+                left = [item for item in json.loads(cycle[0]) if item != art_id]
+                db.execute("UPDATE state SET value=? WHERE key='art_cycle'", (json.dumps(left),))
+            db.execute("DELETE FROM artwork WHERE id=?", (art_id,))
+            # Before the commit: a file that cannot be removed keeps the row, so a later call tries again.
+            for variant in VARIANTS:
+                self.path_for(art_id, variant).unlink(missing_ok=True)
+            return True
+
+    def is_blacklisted(self, source, source_id):
+        """True after "Never show again". Every automatic search must skip such a work."""
+        with self.connection() as db:
+            query = "SELECT 1 FROM blacklist WHERE source=? AND source_id=?"
+            return db.execute(query, (source, str(source_id))).fetchone() is not None
+
+    def mark_seen(self, source, source_id):
+        """Keep a work out of the saved searches, such as one that cannot be imported."""
+        with self.connection() as db:
+            self._mark_seen(db, source, source_id)
+
+    @staticmethod
+    def _mark_seen(db, source, source_id):
+        db.execute("INSERT OR IGNORE INTO seen(source,source_id) VALUES (?,?)", (source, str(source_id)))
+
+    def is_new(self, source, source_id):
+        """True for a work that is not here, was never removed from here and is not blacklisted."""
+        query = " UNION ALL ".join(f"SELECT 1 FROM {table} WHERE source=? AND source_id=?"
+                                   for table in ("artwork", "seen", "blacklist"))
+        with self.connection() as db:
+            return db.execute(query, (source, str(source_id)) * 3).fetchone() is None
+
+    # Saved searches. The criteria and the cursor are JSON that search.py writes and reads.
+
+    @staticmethod
+    def _search_name(name):
+        name = name.strip()
+        if not name or len(name) > SEARCH_NAME_MAX:
+            raise ValueError(_("Give the search a name up to 80 characters"))
+        return name
+
+    @staticmethod
+    def _search(row):
+        return {**dict(row), "providers": json.loads(row["providers"]), "criteria": json.loads(row["criteria"]),
+                "cursor": json.loads(row["cursor"]) if row["cursor"] else None}
+
+    def add_search(self, name, providers, criteria):
+        """Save a search: the museums it chose (none: every enabled one) and its other criteria. Returns its ID."""
+        search_id = str(uuid.uuid4())
+        row = (search_id, self._search_name(name), json.dumps(list(providers)), json.dumps(criteria))
+        with self.connection() as db:
+            db.execute("INSERT INTO searches(id,name,providers,criteria) VALUES (?,?,?,?)", row)
+        return search_id
+
+    def searches(self):
+        with self.connection() as db:
+            return [self._search(row) for row in db.execute("SELECT * FROM searches ORDER BY created_at, rowid")]
+
+    def get_search(self, search_id):
+        with self.connection() as db:
+            row = db.execute("SELECT * FROM searches WHERE id=?", (search_id,)).fetchone()
+        if row is None:
+            raise ValueError(_("Saved search was not found"))
+        return self._search(row)
+
+    def rename_search(self, search_id, name):
+        self._change_search("UPDATE searches SET name=? WHERE id=?", (self._search_name(name), search_id))
+
+    def delete_search(self, search_id):
+        """Forget a saved search. The works it found stay."""
+        self._change_search("DELETE FROM searches WHERE id=?", (search_id,))
+
+    def _change_search(self, query, args):
+        with self.connection() as db:
+            if not db.execute(query, args).rowcount:
+                raise ValueError(_("Saved search was not found"))
+
+    def set_search_cursor(self, search_id, cursor):
+        encoded = None if cursor is None else json.dumps(cursor)
+        with self.connection() as db:  # a search deleted meanwhile is left alone
+            db.execute("UPDATE searches SET cursor=? WHERE id=?", (encoded, search_id))
+
+    # Themed playlists (playlists.py). A period is None or ((month, day), (month, day)), repeated each year.
+
+    @staticmethod
+    def _playlist_fields(name, period):
+        name = name.strip()
+        if not name or len(name) > SEARCH_NAME_MAX:
+            raise ValueError(_("Give the playlist a name up to 80 characters"))
+        if period is None:
+            return name, None, None
+        try:
+            # 2000 is a leap year: 29 February is a date of the year.
+            starts, ends = (date(2000, *day).strftime("%m-%d") for day in period)
+        except (TypeError, ValueError):
+            raise ValueError(_("Give the period two dates that exist, or none")) from None
+        return name, starts, ends
+
+    def add_playlist(self, name, period=None):
+        playlist_id = str(uuid.uuid4())
+        with self.connection() as db:
+            db.execute("INSERT INTO playlists(id,name,starts,ends) VALUES (?,?,?,?)",
+                       (playlist_id, *self._playlist_fields(name, period)))
+        return playlist_id
+
+    def playlists(self):
+        """Every playlist, oldest first, with the IDs of its works and of its saved searches, oldest first."""
+        def day(value):
+            return tuple(int(part) for part in value.split("-")) if value else None
+
+        with self.connection() as db:
+            found = [dict(row) for row in db.execute("SELECT * FROM playlists ORDER BY created_at, rowid")]
+            for item in found:
+                item.update(starts=day(item["starts"]), ends=day(item["ends"]))
+                for key, table, column in (("works", "playlist_artworks", "artwork_id"),
+                                           ("searches", "playlist_searches", "search_id")):
+                    query = f"SELECT {column} FROM {table} WHERE playlist_id=? ORDER BY rowid"
+                    item[key] = [row[0] for row in db.execute(query, (item["id"],))]
+        return found
+
+    def get_playlist(self, playlist_id):
+        for item in self.playlists():
+            if item["id"] == playlist_id:
+                return item
+        raise ValueError(_("Playlist was not found"))
+
+    def update_playlist(self, playlist_id, name, period, searches):
+        """Set a playlist's name, period and the saved searches that feed it."""
+        fields = self._playlist_fields(name, period)
+        with self.connection() as db:
+            if not db.execute("UPDATE playlists SET name=?, starts=?, ends=? WHERE id=?",
+                              (*fields, playlist_id)).rowcount:
+                raise ValueError(_("Playlist was not found"))
+            db.execute("DELETE FROM playlist_searches WHERE playlist_id=?", (playlist_id,))
+            # A search deleted meanwhile is left out.
+            db.executemany("INSERT OR IGNORE INTO playlist_searches SELECT ?, id FROM searches WHERE id=?",
+                           [(playlist_id, search_id) for search_id in searches])
+
+    def delete_playlist(self, playlist_id):
+        """Forget a playlist. Its works and its saved searches stay."""
+        with self.connection() as db:
+            if not db.execute("DELETE FROM playlists WHERE id=?", (playlist_id,)).rowcount:
+                raise ValueError(_("Playlist was not found"))
+
+    def add_to_playlist(self, playlist_id, art_ids):
+        """Put artworks in a playlist. An artwork or a playlist removed meanwhile is left out."""
+        with self.connection() as db:
+            db.executemany("INSERT OR IGNORE INTO playlist_artworks "
+                           "SELECT p.id, a.id FROM playlists p, artwork a WHERE p.id=? AND a.id=?",
+                           [(playlist_id, art_id) for art_id in art_ids])
+
+    def remove_from_playlist(self, playlist_id, art_id):
+        with self.connection() as db:
+            query = "DELETE FROM playlist_artworks WHERE playlist_id=? AND artwork_id=?"
+            db.execute(query, (playlist_id, art_id))
+
+    def revision(self, art_id):
+        """How many times the framing was saved. It changes whenever the artwork's pictures can change."""
+        return self.state("art_revision:" + art_id, 0)
+
+    def tile(self, art_id):
+        """The framed painting at TILE_SIZE, and its revision. Made on first use and cached until the framing changes.
+
+        Raises ValueError for an unknown artwork, and OSError without any picture to make it from.
+        """
+        with self.presentation_lock:
+            art = self.get(art_id)
+            path = self.path_for(art_id, "tile")
+            if not path.exists():
+                data = self._display(art)  # may rebuild the display, which removes the tile
+                with Image.open(io.BytesIO(data)) as display:
+                    output = io.BytesIO()
+                    display.resize(TILE_SIZE, Image.Resampling.LANCZOS).save(output, "JPEG", quality=90)
+                private_write(path, output.getvalue())
+            return path.read_bytes(), self.revision(art_id)
+
+    def selection(self, after=None, limit=24):
+        """The selected artworks, newest first, as the Artwork page lists them. `after` is the last ID of the page
+        before; it still counts when that artwork has left the selection. An unknown ID raises ValueError."""
+        where, args = "selected=1", ()
+        if after is not None:
+            mark = self.get(after)["created_at"]
+            where, args = where + " AND (created_at<? OR created_at=? AND id>?)", (mark, mark, after)
+        with self.connection() as db:
+            query = f"SELECT * FROM artwork WHERE {where} ORDER BY created_at DESC, id LIMIT ?"
+            return [dict(row) for row in db.execute(query, (*args, limit))]
+
     def update(self, art_id, *, selected: bool, fit: str, x: float, y: float, zoom: float | None = None,
                mat_width: float | None = None, mat_color: str | None = None):
         with self.presentation_lock:
@@ -217,9 +511,9 @@ class Library:
         mat_width = current["mat_width"] if mat_width is None else mat_width
         mat_color = current["mat_color"] if mat_color is None else mat_color
         if fit not in {"contain", "crop"} or not 0 <= x <= 1 or not 0 <= y <= 1 or not 1 <= zoom <= 1.5:
-            raise ValueError("Invalid fitting options")
+            raise ValueError(_("Invalid fitting options"))
         if not 0 <= mat_width <= 0.1 or not isinstance(mat_color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", mat_color):
-            raise ValueError("Choose a mat from 0–10% and a six-digit hex color")
+            raise ValueError(_("Choose a mat from 0–10% and a six-digit hex color"))
         mat_color = mat_color.lower()
         with Image.open(self.path_for(art_id, "original")) as image:
             self._render(art_id, image, fit, x, y, zoom, mat_width, mat_color)
@@ -248,7 +542,7 @@ class Library:
                 return art, self._plain(art), None
             if border:
                 with Image.open(self.path_for(art_id, "original")) as original:
-                    _, (width, height) = _art_geometry(original.size, art["fit"], art["zoom"], border)
+                    _scale, (width, height) = _art_geometry(original.size, art["fit"], art["zoom"], border)
                 viewport = {"x": (SIZE[0]-width)//2, "y": (SIZE[1]-height)//2, "width": width, "height": height}
             return art, self._display(art), viewport
 
@@ -270,26 +564,103 @@ class Library:
                          art["mat_width"], art["mat_color"])
         return path.read_bytes()
 
-    def choose(self, day: str, order="shuffle", *, display_id="main"):
-        primary = display_id == "main"
-        table = "art_days" if primary else "display_art_days"
-        scope = "" if primary else " AND d.display_id=?"
-        args = (day,) if primary else (day, display_id)
-        query = f"SELECT a.* FROM {table} d JOIN artwork a ON a.id=d.artwork_id WHERE d.day=? AND a.selected=1{scope}"
+    # The turns of the daily artwork: which source each day has, and the discovery made ready for it.
+
+    def art_turn(self, day, *, display_id="main"):
         with self.connection() as db:
+            row = db.execute("SELECT * FROM art_turns WHERE display_id=? AND day=?", (display_id, day)).fetchone()
+            return dict(row) if row else None
+
+    def previous_art_source(self, day, *, display_id="main"):
+        """The source of the last turn before this day, or None."""
+        query = "SELECT source FROM art_turns WHERE display_id=? AND day<? ORDER BY day DESC LIMIT 1"
+        with self.connection() as db:
+            row = db.execute(query, (display_id, day)).fetchone()
+            return row[0] if row else None
+
+    def previous_via(self, playlist_id, day, *, display_id="main"):
+        """What this playlist's last prepared turn before this day showed (playlists.WORKS or a search),
+        or None."""
+        query = ("SELECT via FROM art_turns WHERE display_id=? AND source=? AND day<? AND via IS NOT NULL "
+                 "ORDER BY day DESC LIMIT 1")
+        with self.connection() as db:
+            row = db.execute(query, (display_id, playlist_id, day)).fetchone()
+            return row[0] if row else None
+
+    def unshown_discovery(self, search_id, day, *, display_id="main"):
+        """A discovery of this search made ready for an earlier day of this TV and never shown, or None."""
+        query = ("SELECT a.id FROM art_turns t JOIN artwork a ON a.id=t.artwork_id WHERE t.display_id=? AND t.day<? "
+                 "AND a.search_id=? AND a.kind='discovery' AND a.selected=1 AND a.shown_at IS NULL ORDER BY t.day LIMIT 1")
+        with self.connection() as db:
+            row = db.execute(query, (display_id, day, search_id)).fetchone()
+            return row[0] if row else None
+
+    def is_chosen(self, day, *, display_id="main"):
+        """True once this day has its artwork on this TV."""
+        table, scope, args = self._days(day, display_id)
+        with self.connection() as db:
+            return db.execute(f"SELECT 1 FROM {table} d WHERE d.day=?{scope}", args).fetchone() is not None
+
+    def set_art_turn(self, day, source, *, via=None, artwork_id=None, done=False, tried_at=None,
+                     display_id="main"):
+        with self.connection() as db:
+            db.execute(
+                "INSERT INTO art_turns(display_id,day,source,via,artwork_id,done,tried_at) "
+                "VALUES (?,?,?,?,?,?,?) "
+                "ON CONFLICT(display_id,day) DO UPDATE SET source=excluded.source, via=excluded.via, "
+                "artwork_id=excluded.artwork_id, done=excluded.done, tried_at=excluded.tried_at",
+                (display_id, day, source, via, artwork_id, done, tried_at),
+            )
+
+    @staticmethod
+    def _days(day, display_id):
+        """The table of daily choices of this TV, with the condition and the values that pick one day."""
+        if display_id == "main":
+            return "art_days", "", (day,)
+        return "display_art_days", " AND d.display_id=?", (day, display_id)
+
+    def choose(self, day: str, order="shuffle", *, display_id="main", playlist=None, season=False):
+        """The day's artwork for a TV: the discovery made ready for it, else a work of My selection.
+        A discovery shows only on the day it was made ready for.
+
+        With ``playlist``, the day's work is one of that playlist's: the one made ready, else one of its own
+        works, else one of its discoveries already shown; My selection only while it has none. In its
+        ``season``, a work chosen earlier for the day gives way to the playlist's.
+        """
+        table, scope, args = self._days(day, display_id)
+        query = f"SELECT a.* FROM {table} d JOIN artwork a ON a.id=d.artwork_id WHERE d.day=? AND a.selected=1{scope}"
+        ready = ("SELECT a.* FROM art_turns t JOIN artwork a ON a.id=t.artwork_id WHERE t.display_id=? AND t.day=? "
+                 "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NULL)")
+        pool_query = "SELECT * FROM artwork WHERE selected=1 AND kind='selection'"
+        with self.connection() as db:
+            def stands(current):
+                if not (current and playlist and season):
+                    return bool(current)
+                mine = {row["id"] for row in self._playlist_rows(db, playlist)}
+                return current["id"] in mine or not (mine or db.execute(ready, (display_id, day)).fetchone())
+
             # Most calls only read; take the write lock only when a choice must be made.
             current = db.execute(query, args).fetchone()
-            if current:
+            if stands(current):
                 return dict(current)
-            if not db.execute("SELECT 1 FROM artwork WHERE selected=1 LIMIT 1").fetchone():
+            if not (db.execute(ready, (display_id, day)).fetchone() or db.execute(pool_query).fetchone()
+                    or playlist and self._playlist_rows(db, playlist)):
                 return None
             db.execute("BEGIN IMMEDIATE")
             current = db.execute(query, args).fetchone()
-            if current:
+            if stands(current):
                 return dict(current)
-            candidates = db.execute(
-                "SELECT * FROM artwork WHERE selected=1 ORDER BY created_at,id"
-            ).fetchall()
+            prepared = db.execute(ready, (display_id, day)).fetchone()
+            if prepared:
+                self._record_choice(db, table, day, display_id, prepared)
+                return dict(prepared)
+            candidates, cycle_key = [], "art_cycle"
+            if playlist:
+                candidates = self._playlist_rows(db, playlist)
+                candidates = [row for row in candidates if row["kind"] == "selection"] or candidates
+                if candidates:
+                    cycle_key = "art_cycle:" + playlist
+            candidates = candidates or db.execute(pool_query + " ORDER BY created_at,id").fetchall()
             if not candidates:
                 return None
             previous = db.execute(
@@ -300,7 +671,7 @@ class Library:
                 (day, day, display_id),
             )}
             available = [row for row in candidates if row["id"] not in assigned] or candidates
-            stored_cycle = db.execute("SELECT value FROM state WHERE key='art_cycle'").fetchone()
+            stored_cycle = db.execute("SELECT value FROM state WHERE key=?", (cycle_key,)).fetchone()
             cycle = json.loads(stored_cycle[0]) if stored_cycle else []
             selected = {row["id"] for row in candidates}
             cycle = [art_id for art_id in cycle if art_id in selected]
@@ -313,21 +684,35 @@ class Library:
             picked = secrets.choice(pool) if order == "shuffle" else pool[0]
             cycle.append(picked["id"])
             db.execute(
-                "INSERT INTO state(key,value) VALUES ('art_cycle',?) "
+                "INSERT INTO state(key,value) VALUES (?,?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                (json.dumps(cycle),),
+                (cycle_key, json.dumps(cycle)),
             )
-            if primary:
-                db.execute(
-                    "INSERT INTO art_days(day,artwork_id) VALUES (?,?) ON CONFLICT(day) DO UPDATE SET artwork_id=excluded.artwork_id",
-                    (day, picked["id"]),
-                )
-            else:
-                db.execute(
-                    "INSERT INTO display_art_days(display_id,day,artwork_id) VALUES (?,?,?) ON CONFLICT(display_id,day) DO UPDATE SET artwork_id=excluded.artwork_id",
-                    (display_id, day, picked["id"]),
-                )
+            self._record_choice(db, table, day, display_id, picked)
             return dict(picked)
+
+    @staticmethod
+    def _playlist_rows(db, playlist_id):
+        """The playlist's works that can show: its own, and its discoveries a TV already showed."""
+        return db.execute(
+            "SELECT a.* FROM playlist_artworks p JOIN artwork a ON a.id=p.artwork_id WHERE p.playlist_id=? "
+            "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NOT NULL) ORDER BY a.created_at, a.id",
+            (playlist_id,),
+        ).fetchall()
+
+    def _record_choice(self, db, table, day, display_id, art):
+        if art["kind"] == "discovery":
+            self._mark_shown(db, art["id"])
+        if table == "art_days":
+            db.execute(
+                "INSERT INTO art_days(day,artwork_id) VALUES (?,?) ON CONFLICT(day) DO UPDATE SET artwork_id=excluded.artwork_id",
+                (day, art["id"]),
+            )
+        else:
+            db.execute(
+                "INSERT INTO display_art_days(display_id,day,artwork_id) VALUES (?,?,?) ON CONFLICT(display_id,day) DO UPDATE SET artwork_id=excluded.artwork_id",
+                (display_id, day, art["id"]),
+            )
 
     def state(self, key, default=None):
         with self.connection() as db:
