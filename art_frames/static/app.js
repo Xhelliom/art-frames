@@ -1598,6 +1598,8 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     const out = button.parentElement.querySelector("[data-test-result]");
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
+    out.textContent = all ? all.dataset.testing : "";
+    out.dataset.state = "pending";
     try {
       const csrf = button.closest("form").elements.csrf.value;
       const response = await fetch(button.dataset.providerTest, {
