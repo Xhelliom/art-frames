@@ -56,8 +56,8 @@ def _resolves(monkeypatch, *addresses):
 
 
 def test_ipv4_is_preferred_over_an_alphabetically_earlier_ipv6(monkeypatch):
-    _resolves(monkeypatch, "2606:4700::6810:84e5", "104.16.132.229")
-    assert public_address("example.org", 443) == "104.16.132.229"
+    _resolves(monkeypatch, "2606:2800:220:1:248:1893:25c8:1946", "93.184.216.34")
+    assert public_address("example.org", 443) == "93.184.216.34"
 
 
 def test_ipv6_is_used_when_the_host_has_no_ipv4(monkeypatch):
