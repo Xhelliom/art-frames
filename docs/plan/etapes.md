@@ -839,7 +839,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — Cadrage par défaut (launched, one at a time)
 
-- **Choisir le cadrage par défaut : œuvre entière ou remplir l'écran** — working
+- **Choisir le cadrage par défaut : œuvre entière ou remplir l'écran** — review
 
   Demande de l'opérateur (06/12) : pouvoir choisir par défaut que l'image remplisse tout l'écran, plutôt que de voir l'œuvre entière avec des bandes.
   Aujourd'hui chaque œuvre a son cadrage (library.py : fit 'contain' par défaut, ou 'crop' avec point focal et zoom ; _art_geometry), réglé une par une dans Œuvres › Cadrage.
@@ -993,15 +993,15 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
-### Lot — I. Étude : choisir quoi afficher sur la télé (planned, one at a time)
+### Lot — I. Étude : choisir quoi afficher sur la télé (launched, one at a time)
 
-- **Repenser l’écran de la télé : choisir en un geste l’œuvre ou la playlist à afficher** — ready
+- **Repenser l’écran de la télé : choisir en un geste l’œuvre ou la playlist à afficher** — done
 
   Retour de l’opérateur : sur la page d’une télé (route /tv/<tv>, art_frames/templates/screen.html, vue tv_overview dans art_frames/web.py ; menu de navigation), en mode Art on lance facilement un écran Météo ou une disposition, mais on ne voit pas comment dire « maintenant, mets CETTE playlist » ou « CETTE œuvre ». Ce n’est pas clair non plus de ce qu’on peut mettre en mode Art. Étude : (1) décrire ce que l’habitant voit et peut faire aujourd’hui sur cette page et dans le menu (captures via le navigateur si possible, sinon lecture des gabarits) ; (2) lister les parcours voulus : afficher une œuvre précise, afficher une playlist maintenant, revenir à l’automatique, voir ce qui joue et jusqu’à quand ; (3) maquetter 2-3 pistes (par ex. un bloc « Afficher maintenant » en tête de la page télé avec onglets Œuvre / Playlist / Météo ; ou un sélecteur dans le menu) et publier les maquettes en livrable ; (4) recommander une piste, dire ce qui existe déjà à réutiliser (« Afficher sur la TV » de Trouver des œuvres, playlist_now, le mode Art de l’API) ; (5) déposer les cartes d’implémentation, sans les démarrer. Une décision de goût va dans les questions de la conclusion, pas tranchée.
 
-  - [ ] Un document de conclusion dit ce qui est confus aujourd’hui, avec la recommandation et ses raisons
-  - [ ] 2 ou 3 maquettes publiées en livrable sur la carte
-  - [ ] Les cartes d’implémentation de la piste recommandée sont créées, non démarrées
+  - [x] Un document de conclusion dit ce qui est confus aujourd’hui, avec la recommandation et ses raisons
+  - [x] 2 ou 3 maquettes publiées en livrable sur la carte
+  - [x] Les cartes d’implémentation de la piste recommandée sont créées, non démarrées
 
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
@@ -1099,6 +1099,110 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Not in a lot
 
+- **Ranger le reste de la page de la télé sous le bloc, et aligner le menu de l’accueil** — backlog
+  - after: Page Playlists : bouton « Jouer sur la télé » sur chaque playlist
+
+  Une fois le bandeau d’état et le bloc « Afficher maintenant » en place, finir le rangement.
+  
+  À faire :
+  - art_frames/templates/screen.html : Pièce (capteur), Santé, Suivant et Heure d’allumage passent sous l’image, en lignes courtes ; rien d’utile au choix n’est plus bas que le bloc sur téléphone.
+  - art_frames/templates/_ui.html, macro `show_now` (encore utilisée par art_frames/templates/home.html) : même ordre que le bloc (quoi d’abord, durée ensuite), playlists ajoutées, nom d’Artwork traduit ; retirer de la macro ce que la page de la télé n’utilise plus.
+  - art_frames/static : retirer les styles devenus inutiles.
+  - docs/using.md : mettre à jour le passage sur « Show now ».
+  - Vérifier sur un téléphone (ou à 360 px) que le menu de l’accueil ne dépasse pas de l’écran (constat 9 de l’étude, non confirmé).
+  
+  Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
+
+  - [ ] Sur téléphone, la page de la télé montre dans l’ordre : état, image, bloc de choix, puis Pièce, Santé, Allumage
+  - [ ] Le menu « Afficher maintenant » des tuiles de l’accueil propose œuvre, playlist et écran dans le même ordre que le bloc
+  - [ ] Le menu de l’accueil ne dépasse pas d’un écran de 360 px de large
+  - [ ] docs/using.md décrit la page telle qu’elle est
+- **Page Playlists : bouton « Jouer sur la télé » sur chaque playlist** — backlog
+  - after: Page de la télé : bloc « Afficher maintenant » à onglets Œuvre / Playlist / Écran
+
+  La page Playlists dit de cocher une playlist dans « Œuvre du jour » pour la jouer. Mettre le geste à côté de la chose, comme « Afficher sur la TV » sous chaque œuvre.
+  
+  À faire :
+  - art_frames/templates/playlists.html : sur chaque playlist qui a au moins une œuvre, un formulaire « Jouer sur la télé » avec `tv_select()` (plusieurs télés) qui poste sur `show_playlist` (carte « Jouer une playlist maintenant »), `back=playlists`.
+  - art_frames/web.py : `back_page` connaît `playlists` ; `playlists_page` fournit `screens`/`screen_id` à `tv_select` et montre le bandeau de la télé qui tient une playlist (comme `artwork_holds` pour les œuvres).
+  - Le texte d’en-tête de la page explique les deux façons : jouer maintenant sur une télé, ou cocher sous « Œuvre du jour » pour le quotidien.
+  - Traductions françaises (art_frames/translations/playlists) ; tests dans tests/test_playlists.py.
+  
+  Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png. Maquette du bouton : docs/images/ecran-tele/piste-c-menu-complete-et-boutons.png.
+
+  - [ ] Chaque playlist non vide a un bouton qui la lance sur une télé ; avec plusieurs télés, on choisit laquelle
+  - [ ] Après le geste, la page dit sur quelle télé la playlist joue et jusqu’à quand, avec le retour à l’automatique
+  - [ ] Une playlist vide n’a pas de bouton
+  - [ ] Le texte de la page ne renvoie plus seulement à la case des réglages du foyer
+- **Page de la télé : bloc « Afficher maintenant » à onglets Œuvre / Playlist / Écran** — backlog
+  - after: Page de la télé : dire en une ligne ce qui joue et jusqu’à quand, avec « Revenir à l’automatique »
+
+  Remplacer, sur la page « En ce moment », le menu déroulant « Afficher maintenant » par un bloc visible à trois onglets, pour choisir en un geste ce que la télé affiche et montrer ce qu’on peut mettre en mode Art.
+  
+  À faire :
+  - art_frames/templates/screen.html et art_frames/templates/_ui.html : le bloc, à côté de l’image (sous elle sur téléphone).
+    - Onglet Œuvre : vignettes (`artwork_image`, variante `thumb`), un filtre par titre ou artiste, un lien « tout voir » vers « Œuvres ». Toucher une vignette poste sur `show_artwork` (existant).
+    - Onglet Playlist : nom, nombre d’œuvres, période, « joue en ce moment ». Toucher poste sur `show_playlist` (carte précédente). Lien « Gérer les playlists ».
+    - Onglet Écran : les vues installées ; une vue à configurer renvoie à son réglage, comme aujourd’hui. Toucher poste sur `show_app` (existant).
+    - Durée : trois choix sous le bloc, « jusqu’au prochain créneau » déjà coché (`api_web.HOLDS`).
+  - Les onglets marchent sans JavaScript (par exemple `?pick=playlist` dans l’adresse) ; le script peut les rendre instantanés.
+  - art_frames/web.py : `show_menu` fournit œuvres, playlists et vues ; il ne renvoie plus None quand aucune vue n’est installée (les onglets Œuvre et Playlist restent). `tv_overview` lit l’onglet demandé.
+  - Le nom de la source Artwork passe par `source_name()` : plus de « Artwork » en anglais (aujourd’hui `_ui.html` l. 152-153 et `screen.html` l. 34 lisent `app.name`).
+  - « Aperçu d’abord… » reste dans le menu « ⋯ ».
+  - art_frames/templates/home.html garde le menu déroulant (carte « Ranger le reste… »).
+  - Traductions françaises ; tests de la page dans tests/test_web.py.
+  - Questions ouvertes à l’opérateur (étude, §6) : mot « Écran » / « Vue », place du bloc, œuvres listées (« Ma sélection » seule ou avec les découvertes). Sauf réponse sur la carte : « Écran », bloc à droite de l’image, « Ma sélection » seule.
+  
+  Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
+
+  - [ ] Sur la page de la télé, toucher une vignette d’œuvre l’affiche sur la télé sans ouvrir de menu
+  - [ ] L’onglet Playlist lance une playlist sur cette télé ; l’onglet Écran lance Météo ou une autre vue installée
+  - [ ] La durée a une valeur par défaut : on peut afficher sans la choisir
+  - [ ] Sans vue installée, les onglets Œuvre et Playlist restent utilisables
+  - [ ] Les onglets fonctionnent sans JavaScript et sur un téléphone de 360 px de large, sans débordement
+  - [ ] Aucun mot anglais dans le bloc en français (« Artwork » compris)
+- **Page de la télé : dire en une ligne ce qui joue et jusqu’à quand, avec « Revenir à l’automatique »** — backlog
+  - after: Jouer une playlist maintenant sur une télé
+
+  Sur la page « En ce moment », ce qui joue et jusqu’à quand se lit en cinq endroits (phrase d’en-tête, légende de l’image, bandeau de pause, lignes « Pourquoi » et « Playlist »), et le retour à l’automatique n’existe que dans le bandeau de pause, sous le nom « Reprendre le planning ».
+  
+  À faire :
+  - art_frames/web.py, `now_summary` : une entrée unique (par exemple `now.playing`) qui dit quoi (titre de l’œuvre, nom de la playlist ou de l’écran), pourquoi (choisi à la main ou automatique : planning, playlist, période) et jusqu’à quand, puis ce qui suit. Réutiliser `hold_view`, `playlist_now`, `now.switch`, `schedule.next` ; ne rien demander à la télé.
+  - art_frames/templates/_ui.html : une macro de bandeau d’état qui remplace `hold_banner` sur cette page. Le bouton de retour n’apparaît que s’il y a une pause ; il poste sur `resume_schedule` (existant).
+  - art_frames/templates/screen.html : le bandeau en tête de page ; retirer les lignes « Pourquoi » et « Playlist » de la colonne et la phrase sous l’image, devenues des doublons.
+  - art_frames/static (feuille de style du site) : le style du bandeau, lisible sur téléphone.
+  - Traductions françaises (art_frames/translations/tv, commun).
+  - Le libellé du bouton (« Revenir à l’automatique » ou « Reprendre le planning ») est une question ouverte à l’opérateur : prendre « Revenir à l’automatique » sauf réponse contraire sur la carte.
+  - Les autres pages qui montrent `hold_banner` (Œuvres, Trouver des œuvres, Planning, Accueil) gardent leur bandeau.
+  
+  Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
+
+  - [ ] En mode automatique, la page dit en une ligne ce qui joue, d’où cela vient (planning, playlist) et quand vient le prochain changement
+  - [ ] Après un choix à la main (œuvre, playlist ou écran), la même ligne dit « choisi à la main », jusqu’à quand, et montre le bouton de retour à l’automatique
+  - [ ] Le bouton de retour n’apparaît pas quand rien n’est en pause
+  - [ ] Aucune information d’état n’est écrite deux fois sur la page
+  - [ ] Les textes sont en français, et les tests de la page passent
+- **Jouer une playlist maintenant sur une télé** — backlog
+
+  Aujourd’hui une playlist ne joue que si elle est cochée dans « Œuvre du jour » (cfg.art.daily_sources, tout le foyer) ou pendant sa période ; rien ne permet de dire « mets CETTE playlist maintenant sur CETTE télé ». Créer cette commande, sans écran nouveau.
+  
+  À faire :
+  - art_frames/rotation.py : `Hold` (et `Record`) gagnent `playlist_id`, à côté de `art_id`. La vue tenue est Artwork, comme pour une œuvre choisie.
+  - art_frames/controller.py : `show_playlist(playlist_id, until, now=None, art_mode=None)` sur le modèle de `show_artwork` ; une œuvre de la playlist s’affiche tout de suite, sans attendre le prochain changement d’œuvre.
+  - art_frames/playlists.py et art_frames/artwork.py : tant que la pause dure, l’œuvre de cette télé vient de cette playlist seulement (comme une période, `season`), les autres télés et `daily_sources` ne changent pas. À la fin de la pause ou à la reprise, le choix automatique reprend comme avant.
+  - Rythme : celui réglé pour l’œuvre du jour (`cfg.art.change_every`). Question ouverte à l’opérateur dans l’étude : ne pas inventer un autre rythme.
+  - art_frames/api_web.py : `queue_playlist` sur le modèle de `queue_artwork` ; `POST /api/v1/show` accepte `"playlist": "<id>"` (un seul de artwork / layout / playlist) ; `GET /api/v1/state` dit la playlist tenue. docs/api.md à jour.
+  - art_frames/web.py : `POST /screen/show-playlist` (formulaire : playlist, tv, hold, back) sur le modèle de `show_artwork`, avec bascule en mode Art comme « Afficher sur la TV » ; `hold_view` nomme la playlist ; `playlist_now` renvoie la playlist tenue et sa fin au lieu de None pendant une pause de playlist.
+  - Playlist vide ou sans œuvre prête : refus clair, rien n’est mis en pause.
+  - Tests : tests/test_playlists.py, tests/test_api_show.py.
+  
+  Ne pas toucher aux gabarits de la page de la télé (cartes suivantes). Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
+
+  - [ ] POST /api/v1/show avec "playlist" affiche tout de suite une œuvre de cette playlist sur la télé nommée et la tient pour la durée demandée
+  - [ ] Pendant la pause, chaque changement d’œuvre de cette télé prend une œuvre de cette playlist ; les autres télés et les cases « Œuvre du jour » ne changent pas
+  - [ ] « Reprendre » (POST /screen/resume ou /api/v1/resume) ou la fin de la durée rend la main au choix automatique
+  - [ ] Une playlist inconnue ou vide est refusée avec un message, sans pause créée
+  - [ ] Les tests existants passent, et de nouveaux tests couvrent la tenue, la fin et le refus
 - **Garder / Ne plus montrer une découverte par l'API** — backlog
   - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
 
