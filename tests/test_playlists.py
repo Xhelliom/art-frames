@@ -342,6 +342,7 @@ def test_typing_a_word_makes_a_playlist_that_fills_itself(app, searcher):
     (saved,) = library.searches()
     assert item["name"] == saved["name"] == "Noël" and item["searches"] == [saved["id"]]
     assert saved["providers"] == [] and saved["criteria"]["query"] == "christmas" and saved["criteria"]["uhd"]
+    assert saved["criteria"]["orientation"] == "landscape"  # an import keeps its criterion, whatever the search default
     assert app.extensions["configs"].load().art.daily_sources == ["selection", item["id"]]
     cfg = settings("selection", item["id"])
     for offset in range(2):  # My selection and the playlist take turns

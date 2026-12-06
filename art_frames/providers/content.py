@@ -91,7 +91,7 @@ def screen(item, content: ContentFilter):
     reasons = [category for category in flags(item) if category in excluded]
     doubts = (
         kind not in WORK_TYPES,
-        not item.get("subjects"),
+        not item.get("subjects"),  # Kept on purpose (operator, 2026-12-06): no subject stays hidden in manual search.
         not (item.get("width") and item.get("height")),
         item.get("license") not in LICENSES,
     )
