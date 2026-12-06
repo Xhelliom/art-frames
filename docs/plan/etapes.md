@@ -13,6 +13,25 @@
 
 La collection se remplit seule d'après les goûts choisis : recherche multi-fournisseurs, import en masse, recherches enregistrées comme sources de l'œuvre du jour.
 
+### Lot — H. Playlists plus riches (launched, one at a time)
+
+- **Plusieurs mots-clés pour alimenter une playlist** — review
+  - after: Corriger l’ajout à une playlist depuis « Trouver des œuvres »
+
+  Aujourd’hui « Créer une playlist » avec « Se remplit seule » ne crée qu’une recherche enregistrée sur le nom entier (create_playlist, art_frames/web.py ~l.2733 ; playlists.english(name)). Permettre plusieurs mots-clés : un champ « Mots-clés » (séparés par des virgules, ex. « sapin, neige, crèche ») dans la création et dans l’édition d’une playlist (art_frames/templates/playlists.html, _playlists.html). Choix retenu : chaque mot-clé = sa propre recherche enregistrée, rattachée à la playlist (table playlist_searches existe déjà ; library.update_playlist, art_frames/library.py) ; la playlist se nourrit de tous (union, pas ET). Traduction FR→EN de chaque mot-clé comme aujourd’hui. Ajouter/retirer un mot-clé sur une playlist existante crée/retire la recherche liée ; les recherches enregistrées déjà rattachées à la main restent. Limite raisonnable (ex. 8 mots-clés). Traductions FR dans art_frames/translations/playlists. Tests dans tests/test_playlists.py. Même fichiers que la carte de correction du bug : à faire après elle.
+
+  - [ ] À la création, « sapin, neige » donne deux recherches enregistrées rattachées à la playlist
+  - [ ] Dans l’édition d’une playlist, on voit, ajoute et retire des mots-clés
+  - [ ] La playlist remplie par ses recherches reprend les œuvres de chaque mot-clé
+  - [ ] Textes en français, tests verts
+- **Corriger l’ajout à une playlist depuis « Trouver des œuvres »** — done
+
+  Bug signalé par l’opérateur : dans Trouver des œuvres (recherche Internet, art_frames/templates/discover.html), cocher des œuvres puis « Créer une playlist » ou « Ajouter à la playlist » affiche une erreur ; depuis Vos œuvres (déjà importées) ça marche. Chemin : route add_to_playlist (art_frames/web.py ~l.2775), checked_works(), back_page(), import_job(into=…) dans art_frames/jobs.py, macro playlist_choice dans art_frames/templates/_playlists.html. Reproduire d’abord (client de test Flask : POST /playlists/works avec back=discover, work=source:id, do=create puis do=add ; cas « only » d’une carte ; cas où le formulaire envoie aussi playlist_name vide ou playlist absent), lire le message exact, trouver la cause, corriger. Ajouter un test dans tests/test_playlists.py qui échouait avant. Vérifier aussi que, la tâche finie, les œuvres sont bien dans la playlist (et que la tâche en file ne perd pas la playlist en cas de doublon de clé).
+
+  - [x] Depuis Trouver des œuvres, cocher 2 œuvres puis Créer une playlist : plus d’erreur, la playlist existe avec les 2 œuvres une fois l’import fini
+  - [x] Idem avec Ajouter à la playlist sur une playlist existante
+  - [x] Un test de non-régression couvre le cas qui échouait
+
 ### Lot — Étudier les fournisseurs (launched, one at a time)
 
 - **Étudier les fournisseurs d'œuvres et la recherche multi-sources** — done
@@ -711,23 +730,23 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — ready
+- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — review
   - after: Classer les résultats fusionnés par pertinence
 
   Constat hors carte de l'audit (docs/recherche.md §6) : network.py:26-30 (public_address) prend la première adresse par ordre alphabétique ; sur un serveur sans IPv6, une adresse IPv6 peut passer devant, d'où les « Network is unreachable » vus avec la NASA. Préférer IPv4 quand IPv6 n'est pas joignable (ou essayer les adresses dans l'ordre de getaddrinfo, avec repli). Test unitaire avec getaddrinfo simulé.
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Classer les résultats fusionnés par pertinence** — ready
+- **Classer les résultats fusionnés par pertinence** — done
   - after: Chercher aussi dans les sujets de la NGA, et en néerlandais au Rijksmuseum
 
   Recommandation 4 (b) de l'audit : au lieu de juxtaposer les fournisseurs, classer les résultats fusionnés (mot principal dans le titre, puis dans les sujets, puis qualité/4K), sans attendre les fournisseurs lents (garder le comportement de search.py). Gain mesuré après la carte de traduction : note 1,35 → 1,42 (4K seul 1,58 → 1,79).
   
-  Référence : docs/recherche.md (audit du 06/12, banc de 30 requêtes ; archive jointe à la carte d'audit d2689d77). Rejouer le banc avant/après et citer les chiffres dans la PR.
+  Référence : docs/recherche.md (audit du 06/12, banc de 30 requêtes ; archive jointe à la carte d'audit d2689d77). Décision de l’opérateur (06/12) : pas de banc rejoué pour cette carte ; un banc global est prévu après le lot G.
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Chercher aussi dans les sujets de la NGA, et en néerlandais au Rijksmuseum** — ready
+- **Chercher aussi dans les sujets de la NGA, et en néerlandais au Rijksmuseum** — done
   - after: Traduire et élargir la requête, et afficher ce qui a été cherché
 
   Recommandations 3 et 5 de l'audit : les sujets de la NGA dans l'index local (« still life » 39 → 108 candidates, « flowers » 12 → 25) ; le néerlandais pour le Rijksmuseum à partir du dictionnaire de la carte précédente (+19 % d'œuvres 4K).
@@ -736,7 +755,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Traduire et élargir la requête, et afficher ce qui a été cherché** — working
+- **Traduire et élargir la requête, et afficher ce qui a été cherché** — done
   - after: Appliquer les choix de l'audit : 6 musées par défaut, plus de filtre paysage par défaut
 
   Recommandation 2 de l'audit (variante A2 + d) : note des requêtes françaises 0,34 → 1,35, requêtes sans résultat 4 → 0 sur 13.
@@ -779,15 +798,75 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   Libellés traduits en français. Tests : sans clé pas d'appel ; clé masquée ; adaptateur (taille, attribution, download_location).
 
 
-### Lot — F. Nouvelles sources et import en masse (planned, one at a time)
+### Lot — Clé API plus simple (launched, one at a time)
 
-- **Étudier les affiches anciennes : qualité et licences** — ready
+- **Rendre simple l'ajout d'une clé API (quelle clé, activation automatique, vérification)** — done
+
+  Retour de l'opérateur (06/12) en collant sa clé Unsplash dans Réglages du foyer :
+  - il ne sait pas quelle clé coller (Unsplash donne une « Access Key » et une « Secret key ») ;
+  - il faut coller la clé, enregistrer, puis revenir cocher le fournisseur : trop de gestes.
+  
+  À faire (générique, pour tout fournisseur à clé : Unsplash, Pexels et ceux à venir) :
+  1. Sous le champ, dire précisément quoi coller, par fournisseur (déclaré dans l'adaptateur) : Unsplash « Collez l'Access Key (pas la Secret key) » ; Pexels « Collez la clé API de votre compte Pexels ». Le lien « Créer une clé » mène à la bonne page.
+  2. Coller une clé et enregistrer active le fournisseur d'office (cochée), sans second passage. Retirer la clé le désactive.
+  3. Vérifier la clé à l'enregistrement par un petit appel à l'API (une requête de recherche d'une seule image) : « Clé valide ✓ » ou « Clé refusée par Unsplash : vérifiez que c'est l'Access Key » ; une clé refusée n'est pas enregistrée et le fournisseur reste décoché. En cas de panne réseau : enregistrer quand même avec « Clé non vérifiée ».
+  4. Sur ordinateur et téléphone, la ligne du fournisseur montre l'état d'un coup d'œil : « Clé nécessaire », « Actif », « Clé refusée ».
+  Libellés traduits. Tests : activation automatique, clé refusée, réseau en panne (appels simulés).
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  ## Ajout de l’opérateur (06/12) : un bouton « Tester la connexion » pour chaque fournisseur
+  - Dans Réglages du foyer, sur la ligne de CHAQUE fournisseur (musées et banques d’images, avec ou sans clé), un bouton « Tester ».
+  - Il fait une petite recherche réelle (une seule œuvre) et affiche le résultat sur la ligne : « OK · 0,8 s », « Clé refusée », « Injoignable » (réseau, DNS, IPv6), « Bloqué par une protection anti-robot » (page Cloudflare/WAF), « Lent (> 6 s) », « Aucune image 4K reçue ».
+  - Un bouton « Tout tester » en tête de la carte lance les tests en parallèle.
+  - Réutiliser la vérification de clé ci-dessus ; jamais la clé dans le message ni dans les logs.
+  Tests : chaque état, avec appels simulés.
+
+
+### Lot — Banc de recherche après G (launched, one at a time)
+
+- **Rejouer le banc de recherche après le lot G (toutes améliorations ensemble)** — review
+
+  Après le lot G (traduction et élargissement, sujets NGA + néerlandais Rijks, classement, défauts de l’audit, correctif IPv6), rejouer UNE fois le banc de l’audit sur homelab, avec toutes les améliorations ensemble.
+  - Reprendre le banc et l’archive de la carte d’audit d2689d77 et le commit 4c15f2b (« Rejouer le banc de recherche »).
+  - 30 requêtes (dont les 13 françaises), réglages par défaut actuels (6 musées, orientation Toutes) : note des 10 premiers (0-2), bons sur 10, œuvres en page 1, requêtes à zéro.
+  - Comparer avec les chiffres de l’audit (avant) dans un tableau ajouté à docs/recherche.md, section « Après le lot G ».
+  - Lister les 5 pires requêtes restantes, avec la cause probable : c’est la base des prochaines améliorations (et de la décision sur une recherche par agent).
+  Aucun code de produit. Les API réelles sont appelées hors CI.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+
+### Lot — Cadrage par défaut (launched, one at a time)
+
+- **Choisir le cadrage par défaut : œuvre entière ou remplir l'écran** — review
+
+  Demande de l'opérateur (06/12) : pouvoir choisir par défaut que l'image remplisse tout l'écran, plutôt que de voir l'œuvre entière avec des bandes.
+  Aujourd'hui chaque œuvre a son cadrage (library.py : fit 'contain' par défaut, ou 'crop' avec point focal et zoom ; _art_geometry), réglé une par une dans Œuvres › Cadrage.
+  
+  À faire :
+  - Réglages du foyer (ou Réglages d'affichage), « Cadrage par défaut » :
+    · « Œuvre entière » (actuel, contain) ;
+    · « Remplir l'écran » (crop, centré sur le point focal) — on rogne, on n'étire jamais (pas de déformation) ;
+    · « Remplir si peu de rognage » : remplir quand on rogne au plus 15 % de l'image, sinon œuvre entière (évite de couper un portrait en deux).
+  - Le défaut s'applique aux œuvres dont le cadrage n'a jamais été réglé à la main (y compris celles déjà présentes) et aux nouveaux imports ; un cadrage réglé à la main n'est jamais écrasé. Stocker qu'un cadrage est « manuel ».
+  - Aperçu clair dans l'aide : deux vignettes, œuvre entière / remplie.
+  - Le passe-partout (mats) reste comme aujourd'hui pour « Œuvre entière ».
+  - Les images déjà envoyées à la TV sont recalculées au prochain affichage, pas toutes d'un coup.
+  Libellés traduits. Tests : choix du cadrage, seuil de 15 %, cadrage manuel préservé.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+
+### Lot — F. Nouvelles sources et import en masse (launched, one at a time)
+
+- **Étudier les affiches anciennes : qualité et licences** — done
   - after: Mettre en avant les estampes japonaises (ukiyo-e)
 
   Carte d'étude, aucun code. L'opérateur aime l'idée des affiches anciennes (affiches de voyage, affiches WPA des années 1930, affiches Belle Époque) mais doute de la qualité. Vérifier sur 20 exemples par source : Library of Congress (WPA Posters, domaine public, API sans clé), Gallica/BnF (affiches, usage non commercial), Commons, Paris Musées (Carnavalet a beaucoup d'affiches).
   Livrable docs/affiches-anciennes.md : taille réelle des images, part ≥ 4K, licence, qualité (taches, pliures, cadrage), format (beaucoup sont en portrait : rendu sur la Frame paysage ?). Recommandation : quelles sources brancher, ou ne rien faire.
 
-- **Mettre en avant les estampes japonaises (ukiyo-e)** — ready
+- **Mettre en avant les estampes japonaises (ukiyo-e)** — done
   - after: Ajouter des planches botaniques et naturalistes (Redouté, Audubon, Haeckel)
 
   L'opérateur adore les estampes japonaises (Hokusai, Hiroshige, Hasui…). Elles existent déjà au Met, à l'Art Institute of Chicago, au Cleveland et sur Commons, mais beaucoup de scans sont petits.
@@ -800,8 +879,8 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Ajouter des planches botaniques et naturalistes (Redouté, Audubon, Haeckel)** — ready
-  - after: Ajouter Paris Musées (clé API)
+- **Ajouter des planches botaniques et naturalistes (Redouté, Audubon, Haeckel)** — done
+  - after: Ajouter le SMK (Statens Museum for Kunst, Danemark)
 
   Sources à brancher : Biodiversity Heritage Library (API, clé gratuite, champ générique ; planches en haute définition, souvent sur Flickr en domaine public) et les oiseaux d'Audubon (National Audubon Society, téléchargement haute définition libre). Type « planche naturaliste » (ou « illustration ») ajouté au contrat et aux filtres. Écarter les pages de texte, les scans avec règle ou mire, et les planches sous 4K. Commencer par vérifier les tailles réelles sur 20 exemples et citer le résultat dans la PR.
   
@@ -809,8 +888,8 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Ajouter Paris Musées (clé API)** — ready
-  - after: Ajouter Yale (Center for British Art et Art Gallery)
+- **Ajouter Paris Musées (clé API)** — backlog
+  - after: Ajouter le SMK (Statens Museum for Kunst, Danemark)
 
   Collections des musées de la Ville de Paris (apicollections.parismusees.paris.fr, GraphQL, clé API gratuite), images CC0 en haute définition. Utilise le champ « Clé API » générique des réglages du foyer ajouté par la carte Unsplash : sans clé, grisé et jamais interrogé. Requêtes possibles en français.
   
@@ -818,7 +897,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Ajouter Yale (Center for British Art et Art Gallery)** — ready
+- **Ajouter Yale (Center for British Art et Art Gallery)** — backlog
   - after: Ajouter le SMK (Statens Museum for Kunst, Danemark)
 
   Yale Center for British Art et Yale University Art Gallery : œuvres du domaine public, IIIF (collections.britishart.yale.edu, artgallery.yale.edu ; API LUX lux.collections.yale.edu si plus simple). Un seul adaptateur ou deux selon l'API.
@@ -827,7 +906,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Ajouter le SMK (Statens Museum for Kunst, Danemark)** — ready
+- **Ajouter le SMK (Statens Museum for Kunst, Danemark)** — done
   - after: Importer plusieurs images ou un dossier entier dans Vos œuvres
 
   API ouverte du SMK (api.smk.dk, sans clé), œuvres du domaine public avec images haute définition (IIIF). Filtrer has_image et public_domain.
@@ -836,7 +915,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Importer plusieurs images ou un dossier entier dans Vos œuvres** — ready
+- **Importer plusieurs images ou un dossier entier dans Vos œuvres** — done
 
   Aujourd'hui /upload (web.py:2503) prend une image à la fois. L'opérateur veut importer en masse, par exemple des lots « Frame TV art » 4K achetés sur Etsy.
   - Dans Vos œuvres, bouton « Importer des images » : sélection multiple et choix d'un dossier (input multiple + webkitdirectory), glisser-déposer sur ordinateur.
@@ -848,6 +927,14 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 
 ### Not in a lot
+
+- **Yale en import hors ligne (données ouvertes Linked Art), sur le modèle de la NGA** — backlog
+
+  En réserve (décision de l’opérateur du 06/12) : Yale (Center for British Art et University Art Gallery) n’a pas d’API publique utilisable — LUX est derrière un défi AWS WAF, qu’on ne contourne pas.
+  Piste retenue pour plus tard : import hors ligne de leurs données ouvertes (dumps Linked Art / open data YCBA et YUAG), sur le modèle de l’index local de la NGA (art_frames/providers/nga.py) : téléchargement périodique, index local, images IIIF du domaine public ≥ 3840 px, filtre de contenu, dans le doute on écarte.
+  Commencer par vérifier que les dumps existent, leur licence, leur taille et que les images IIIF sont joignables sans protection.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
 - **Proposer des playlists prêtes à l’emploi (Noël, saisons, thèmes)** — backlog
   - after: Créer des playlists par thème, avec période de saison qui remplace les autres sources
@@ -905,6 +992,16 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 ## Phase 4 — Pilotage depuis la TV
 
 Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
+
+### Lot — I. Étude : choisir quoi afficher sur la télé (planned, one at a time)
+
+- **Repenser l’écran de la télé : choisir en un geste l’œuvre ou la playlist à afficher** — ready
+
+  Retour de l’opérateur : sur la page d’une télé (route /tv/<tv>, art_frames/templates/screen.html, vue tv_overview dans art_frames/web.py ; menu de navigation), en mode Art on lance facilement un écran Météo ou une disposition, mais on ne voit pas comment dire « maintenant, mets CETTE playlist » ou « CETTE œuvre ». Ce n’est pas clair non plus de ce qu’on peut mettre en mode Art. Étude : (1) décrire ce que l’habitant voit et peut faire aujourd’hui sur cette page et dans le menu (captures via le navigateur si possible, sinon lecture des gabarits) ; (2) lister les parcours voulus : afficher une œuvre précise, afficher une playlist maintenant, revenir à l’automatique, voir ce qui joue et jusqu’à quand ; (3) maquetter 2-3 pistes (par ex. un bloc « Afficher maintenant » en tête de la page télé avec onglets Œuvre / Playlist / Météo ; ou un sélecteur dans le menu) et publier les maquettes en livrable ; (4) recommander une piste, dire ce qui existe déjà à réutiliser (« Afficher sur la TV » de Trouver des œuvres, playlist_now, le mode Art de l’API) ; (5) déposer les cartes d’implémentation, sans les démarrer. Une décision de goût va dans les questions de la conclusion, pas tranchée.
+
+  - [ ] Un document de conclusion dit ce qui est confus aujourd’hui, avec la recommandation et ses raisons
+  - [ ] 2 ou 3 maquettes publiées en livrable sur la carte
+  - [ ] Les cartes d’implémentation de la piste recommandée sont créées, non démarrées
 
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
