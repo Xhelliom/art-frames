@@ -301,3 +301,74 @@ Le banc le justifie : deux tiers des œuvres 4K trouvées ne sont pas affichées
 | nymphéas | water lilies | water lilies | waterlelies |
 
 Les scripts du banc, les réponses brutes (`raw.jsonl`) et les notes sont joints à la carte (`recherche-banc.zip`), hors du dépôt. Les vignettes notées ne sont pas jointes ; les sorties des sondes sont celles du tableau ci-dessus.
+
+## Mise en œuvre (recommandation 2, a + d)
+
+Le dictionnaire est `art_frames/query_terms.json` (clé en minuscules sans accents → termes anglais, le principal d'abord, trois au plus) ; `art_frames/query_terms.py` le lit. `Searcher.find()` demande chaque terme à chaque musée, Commons recevant aussi le texte tapé ; « chercher exactement » (`exact=1` dans l'adresse) envoie le texte tel quel. Un nom d'artiste ou un mot inconnu part inchangé. Pour enrichir : ajouter une ligne au fichier ; `tests/test_query_terms.py` vérifie sa forme.
+
+### Banc rejoué : mesuré avant / après
+
+Le banc de `recherche-banc.zip` (carte d'audit d2689d77) a été rejoué le 6 décembre 2026 avec le code de cette branche, en réel, sur les 13 requêtes françaises. Conditions de la simulation A2 de l'audit : 8 musées, 4K seul (aucun filtre de contenu ni d'orientation), première page, les 10 premiers résultats, chaque œuvre notée 0-2 avec les notes à l'œil de l'audit (`ratings.py`, `sheets.json`). Toutes les œuvres revenues, avant comme après, y avaient déjà une note : aucune n'a été notée de nouveau. Note d'une requête = somme des notes des 10 premiers ÷ 10, comme `analyse.py` (moins de 10 résultats pénalise la note).
+
+- **Avant** : `exact=1`, le texte tapé part tel quel (le comportement de la base).
+- **Après** : `Searcher.find()` traduit par le dictionnaire, Commons reçoit aussi le texte français.
+
+| | avant | après | simulation A2 de l'audit |
+|---|---|---|---|
+| note moyenne des 13 requêtes françaises | **0,38** | **1,52** | 0,34 → 1,35 |
+| requêtes sans résultat | **3 / 13** (fleurs, portrait de femme, Venise) | **0 / 13** | 4 → 0 |
+
+Avant, la mesure en direct trouve 3 requêtes sans résultat, non 4 : les réponses des musées ont changé depuis la collecte du banc d'origine (paysage d'automne, sans résultat alors, en a 5 aujourd'hui). L'après est à 0, comme prévu.
+
+Détail (note, œuvres vues sur 10) :
+
+| requête | avant | après |
+|---|---|---|
+| fleurs | 0,0 (0) | 1,5 (10) |
+| Noël | 0,0 (6) | 1,8 (10) |
+| mer | 0,2 (3) | 1,7 (10) |
+| chat | 0,1 (4) | 1,3 (10) |
+| montagne | 1,0 (7) | 1,9 (10) |
+| neige | 0,6 (3) | 1,9 (10) |
+| nuit | 0,4 (2) | 1,8 (10) |
+| portrait de femme | 0,0 (0) | 1,2 (8) |
+| estampe japonaise | 0,1 (1) | 0,1 (2) |
+| nature morte | 1,2 (6) | 2,0 (10) |
+| paysage d'automne | 0,7 (5) | 1,7 (10) |
+| Venise | 0,0 (0) | 1,9 (10) |
+| nymphéas | 0,6 (3) | 1,0 (5) |
+
+Ce que la mesure dit :
+- Le dictionnaire atteint la simulation, et un peu au-dessus (1,52 contre 1,35) : même ordre de grandeur, la différence tient aux résultats du jour et aux œuvres déjà notées.
+- Deux requêtes restent faibles : **estampe japonaise** (« japanese print » et « ukiyo-e » ne ramènent que 2 œuvres en 4K) et **nymphéas** (5 œuvres, une seule traduction, « water lilies »). Pistes hors de cette carte : « woodblock print » pour l'estampe.
+- Pour 3 requêtes (portrait de femme, estampe japonaise, nature morte), NASA n'a pas répondu après plusieurs essais (erreur réseau) ; elle ne ramène aucune œuvre sur ces sujets, la note n'en dépend pas.
+- Le premier rejeu en parallèle a été refusé par le Met, Commons et NASA (limites de débit) ; les chiffres viennent d'un second rejeu à la suite, avec reprise des requêtes incomplètes. Le banc a besoin du bundle de certificats du système (`SSL_CERT_FILE`) hors de l'environnement du dépôt.
+
+Coût : chaque musée reçoit un appel par terme (2 à 3 pour un mot du dictionnaire, Commons un de plus pour le texte tapé). Les appels de Commons et du Met n'ont pas été chronométrés.
+
+## Mise en œuvre (recommandations 3 et 5 : sujets de la NGA, néerlandais pour le Rijksmuseum)
+
+**Sujets de la NGA.** L'index garde une colonne `subject_text` (les sujets et thèmes, sans accents ni majuscules). La recherche par mots demande que chaque mot soit un mot entier du titre, de l'artiste **ou** des sujets ; la recherche « Artiste » reste sur l'artiste seul. Un index ancien, sans cette colonne, reste cherché par titre et artiste jusqu'à sa reconstruction, qui a lieu aussitôt (comme pour la colonne des sujets).
+
+**Néerlandais.** `art_frames/query_terms_nl.json` donne, pour les mêmes clés que le dictionnaire français, un ou deux termes néerlandais (Annexe B, étendue à tout le dictionnaire). `Searcher.search()` les demande **au Rijksmuseum seul**, après les termes anglais ; pas pour une recherche exacte, un nom d'artiste ou un mot inconnu du dictionnaire. La note « Recherché : … » ne les cite pas.
+
+### Mesuré avant / après (6 décembre 2026, réseau réel)
+
+**NGA**, index du jour reconstruit (21 062 œuvres, 15 576 avec sujets) ; peintures et photos en paysage ayant des sujets, avant filtre de contenu :
+
+| Requête | avant | après |
+|---|---|---|
+| still life | 39 | **108** |
+| flowers | 12 | **25** |
+| flower | 1 | 12 |
+| mountain | 13 | 35 |
+| snow | 9 | 15 |
+| night | 5 | 10 |
+
+Tous les chiffres de l'audit sont retrouvés à l'identique. `nga.search()` renvoie, toutes œuvres confondues, 148 résultats pour « still life » (45 avant) et 45 pour « flowers » (19 avant).
+
+**Rijksmuseum**, 12 sujets français du banc, 4K seul, première page de `Searcher.find()` sur ce musée, œuvres distinctes : **109 → 128 (+17 %)**, contre +19 % à l'audit (117 → 139) ; le jour et le mode de comptage diffèrent. Gains surtout pour montagne (4 → 11), mer (16 → 21), portrait de femme (6 → 8) ; nature morte, Noël, Venise, paysage d'automne, nymphéas : inchangés.
+
+**Banc de 13 requêtes françaises**, 8 musées, 4K seul, 10 premiers, mêmes notes 0-2 : note moyenne **1,52 → 1,53**, requêtes sans résultat 0 → 0. Autrement dit, **ces deux ajouts élargissent les candidats mais ne changent pas la première page du banc** (la note ne bouge que pour portrait de femme, 1,2 → 1,5, du fait du néerlandais, et un peu en baisse pour paysage d'automne, 1,7 → 1,5, œuvres du jour). Leur intérêt est dans la profondeur : plus d'œuvres au fil des pages et pour les recherches enregistrées. Une œuvre revenue, non notée, a compté pour 0.
+
+Coût : un appel de plus par terme néerlandais, pour le Rijksmuseum seulement.
