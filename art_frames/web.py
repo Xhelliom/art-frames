@@ -2809,9 +2809,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(_("Playlist created.") if created else _("Added to the playlist."), "success")
             return redirect(url_for("playlists_page", _anchor="playlist-" + playlist_id))
         screen = g.screen
+        shelf = screen.library  # not `library`: that one needs the request, and the job runs after it
 
         def import_into(source, object_id):
-            library.add_to_playlist(playlist_id, [import_work(screen, source, object_id)])
+            shelf.add_to_playlist(playlist_id, [import_work(screen, source, object_id)])
 
         job = import_job(screen.id, screen.configs.load().tv_name, works, import_into, into=playlist_id)
         try:
