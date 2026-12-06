@@ -10,8 +10,6 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>{{ _('New playlist') }}<input name="name" required maxlength="80" placeholder="{{ _('Christmas, winter, seascapes…') }}"></label>
   <label class="check"><input type="checkbox" name="fill" checked>{{ _('Fill it by itself with new works found for this name') }}</label>
-  <label>{{ _('Keywords (optional)') }}<input name="keywords" placeholder="{{ _('fir, snow, nativity scene') }}"></label>
-  <p class="small">{{ _('Separate keywords with commas, up to %(num)s. Each one searches by itself and the playlist takes the works of all of them. Without keywords, the name is searched.', num=max_keywords) }}</p>
   <details><summary>{{ _('Period, every year (optional)') }}</summary>{{ period_fields(months) }}
     <label class="check"><input type="checkbox" name="all_year">{{ _('Also play it outside its period') }}</label></details>
   <p class="small">{{ _('Without a period, a playlist that fills itself is checked under Daily artwork.') }}</p>
@@ -34,9 +32,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>{{ _('Name') }}<input name="name" value="{{ item.name }}" required maxlength="80"></label>
       <p class="small">{{ _('Period, every year (optional)') }}</p>{{ period_fields(months, item.starts, item.ends) }}
-      <label>{{ _('Keywords') }}<input name="keywords" value="{{ item.keywords | join(', ') }}" placeholder="{{ _('fir, snow, nativity scene') }}"></label>
-      <p class="small">{{ _('Separate keywords with commas, up to %(num)s. Removing a keyword removes its search.', num=max_keywords) }}</p>
-      {% if searches %}<fieldset><legend>{{ _('Saved searches that feed it') }}</legend>{% for search in searches if search.id not in item.keyword_ids %}<label class="check"><input type="checkbox" name="search" value="{{ search.id }}"{% if search.id in item.searches %} checked{% endif %}>{{ search.name }}</label>{% endfor %}</fieldset>{% endif %}
+      {% if searches %}<fieldset><legend>{{ _('Saved searches that feed it') }}</legend>{% for search in searches %}<label class="check"><input type="checkbox" name="search" value="{{ search.id }}"{% if search.id in item.searches %} checked{% endif %}>{{ search.name }}</label>{% endfor %}</fieldset>{% endif %}
       <div><button class="button sm" type="submit">{{ _('Save') }}</button></div>
     </form>
   </details>
