@@ -489,7 +489,7 @@ class Art(Model):
     # How often the artwork changes. The shorter periods are counted from change_at.
     change_every: Literal["1h", "3h", "6h", "day"] = "day"
     sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels"]] = Field(
-        default_factory=lambda: ["cleveland", "met", "artic"]
+        default_factory=lambda: ["met", "cleveland", "artic", "nga", "commons", "rijks"]
     )
     # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches
     # and playlists.
@@ -507,6 +507,17 @@ class Art(Model):
             raise ValueError("Check each source of the daily artwork once")
         return value
 
+    @model_validator(mode="before")
+    @classmethod
+    def old_default_museums(cls, data):
+        # Until now every save wrote the whole model, so nearly every household has the former default
+        # stored. That exact list, in that order, is a default never touched, not a choice: ignore it so the new
+        # default applies. Compromise: a household that really picked exactly these three, in this order, moves too.
+        # Any other content (another order, a subset, an addition) is left alone.
+        if isinstance(data, dict) and data.get("sources") == ["cleveland", "met", "artic"]:
+            data = {key: value for key, value in data.items() if key != "sources"}
+        return data
+
     @model_serializer(mode="wrap")
     def without_new_defaults(self, handler):
         # Saved only when someone picks something else, so an older Art Frames can still read the settings.
@@ -515,6 +526,8 @@ class Art(Model):
             del data["change_every"]
         if data.get("daily_sources") == ["selection"]:
             del data["daily_sources"]
+        if data.get("sources") == ["met", "cleveland", "artic", "nga", "commons", "rijks"]:
+            del data["sources"]  # a household that never chose follows the default as it changes
         return data
 
 

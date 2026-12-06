@@ -117,18 +117,19 @@ def test_one_search_shows_every_enabled_provider_and_says_how_each_answered(clie
     def down(criteria, cursor=None):
         raise OSError("down")
 
-    text = page(client, "/discover?q=a")
+    text = page(client, "/discover?q=a&orientation=landscape")
     assert titles(text) == ["Harbour", "Meadow", "River"]
     for source in ENABLED:
         assert re.search(rf'class="badge outline state-ok" id="provider-{source}"', text), source
     monkeypatch.setattr(ADAPTERS["rijks"], "search", down)
-    text = page(client, "/discover?q=b")
+    text = page(client, "/discover?q=b&orientation=landscape")
     assert titles(text) == ["Meadow", "River"]
     assert re.search(r'class="badge outline state-unavailable" id="provider-rijks"', text)
 
 
 def test_4k_and_landscape_filter_the_results(client, museums):
-    assert titles(page(client, "/discover?q=a")) == ["Harbour", "Meadow", "River"]
+    assert "Upright" in titles(page(client, "/discover?q=a"))  # no orientation filter by default
+    assert titles(page(client, "/discover?q=a&orientation=landscape")) == ["Harbour", "Meadow", "River"]
     assert "Small" in titles(page(client, "/discover?q=a&uhd=0"))
     assert "Upright" in titles(page(client, "/discover?q=a&orientation=any"))
 
@@ -138,7 +139,7 @@ def test_4k_and_landscape_filter_the_results(client, museums):
 
 @pytest.mark.parametrize("view", ["grid", "mosaic", "list"])
 def test_the_results_show_in_several_views(client, museums, view):
-    text = page(client, f"/discover?q=a&view={view}")
+    text = page(client, f"/discover?q=a&orientation=landscape&view={view}")
     assert re.search(rf'data-discovery-results data-view="{view}"', text)
     assert re.search(rf'<a [^>]*id="view-{view}"[^>]*aria-current="true"', text)
     assert titles(text) == ["Harbour", "Meadow", "River"]

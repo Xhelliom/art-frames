@@ -41,7 +41,7 @@ class SearchFilters:
     era: str | None = None  # of the photographs, one of ERAS
     date_begin: int | None = None
     date_end: int | None = None
-    orientation: str | None = "landscape"
+    orientation: str | None = None  # None: any; a saved search keeps the one it was saved with
     uhd: bool = True
     content: ContentFilter = STRICT
 
@@ -117,7 +117,7 @@ class SearchFilters:
     @classmethod
     def from_args(cls, args, household: ContentFilter):
         """The filters of a page address (a MultiDict). Without "filtered", the content filter is the household's."""
-        orientation = args.get("orientation") or "landscape"
+        orientation = args.get("orientation") or "any"
         content = household
         if "filtered" in args:
             content = ContentFilter(**{
@@ -156,8 +156,8 @@ class SearchFilters:
             values["from"] = str(self.date_begin)
         if self.date_end is not None:
             values["to"] = str(self.date_end)
-        if self.orientation != "landscape":
-            values["orientation"] = self.orientation or "any"
+        if self.orientation:
+            values["orientation"] = self.orientation
         if not self.uhd:
             values["uhd"] = "0"
         if self.content != household:
