@@ -488,16 +488,17 @@ class Art(Model):
     change_at: str = "00:00"
     # How often the artwork changes. The shorter periods are counted from change_at.
     change_every: Literal["1h", "3h", "6h", "day"] = "day"
-    sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels"]] = Field(
+    sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels", "smk", "bhl"]] = Field(
         default_factory=lambda: ["cleveland", "met", "artic"]
     )
     # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches
     # and playlists.
     daily_sources: list[Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]] = (
         Field(default_factory=lambda: ["selection"], min_length=1, max_length=50))
-    # Categories of sensitive content left out of searches, for paintings and for photographs.
+    # Categories of sensitive content left out of searches, for paintings, photographs and illustrations.
     exclude_painting: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
     exclude_photograph: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity", "violence"])
+    exclude_illustration: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
     _time = field_validator("change_at")(clock)
 
     @field_validator("daily_sources")

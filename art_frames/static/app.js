@@ -1588,3 +1588,70 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     open(icon.closest("article"));
   });
 });
+
+// Bulk import in Your artwork: one request per file (a request is limited in size), then one summary.
+(() => {
+  const form = document.querySelector('[data-bulk-import]');
+  if (!form) return;
+  const input = form.querySelector('[data-bulk-files]');
+  const folder = form.querySelector('[data-bulk-folder]');
+  const bar = form.querySelector('[data-bulk-progress]');
+  const status = form.querySelector('[data-bulk-status]');
+  const accepted = /\.(jpe?g|png|webp)$/i;
+  let chosen = [];
+  const choose = (files) => {
+    chosen = [...files].filter(file => accepted.test(file.name));
+    status.textContent = chosen.length ? t('{count} images ready.', {count: chosen.length}) : '';
+  };
+  input.addEventListener('change', () => choose(input.files));
+  folder.addEventListener('change', () => choose(folder.files));
+  const drop = form.querySelector('[data-bulk-drop]');
+  const hover = (on) => drop.classList.toggle('dragging', on);
+  ['dragenter', 'dragover'].forEach(name => drop.addEventListener(name, (event) => { event.preventDefault(); hover(true); }));
+  ['dragleave', 'drop'].forEach(name => drop.addEventListener(name, () => hover(false)));
+  drop.addEventListener('drop', (event) => {
+    event.preventDefault();
+    choose(event.dataTransfer.files);
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!chosen.length) return;
+    const counts = {imported: 0, small: 0, duplicate: 0, failed: 0};
+    const button = form.querySelector('button[type=submit]');
+    button.disabled = true;
+    bar.hidden = false;
+    bar.max = chosen.length;
+    bar.value = 0;
+    for (const [index, file] of chosen.entries()) {
+      status.textContent = t('Importing {done} of {total}…', {done: index + 1, total: chosen.length});
+      const body = new FormData();
+      body.append('csrf', form.elements.csrf.value);
+      if (form.elements.force.checked) body.append('force', '1');
+      body.append('images', file, file.name);
+      let result = 'failed';
+      try {
+        const response = await fetch(form.action, {method: 'POST', headers: {Accept: 'application/json'}, body});
+        if (response.ok) result = (await response.json()).results[0]?.status || 'failed';
+      } catch { /* counted as not read */ }
+      counts[result in counts ? result : 'failed'] += 1;
+      bar.value = index + 1;
+    }
+    const query = new URLSearchParams(counts);
+    try {
+      const response = await fetch(`${form.dataset.summaryUrl}?${query}`);
+      status.textContent = (await response.json()).text;
+    } catch {
+      status.textContent = t('Import finished. Reload the page to see the new artwork.');
+    }
+    bar.hidden = true;
+    button.disabled = false;
+    if (counts.imported) {
+      const reload = document.createElement('a');
+      reload.href = location.href;
+      reload.className = 'button outline';
+      reload.textContent = t('Show the new artwork');
+      status.append(' ', reload);
+    }
+    chosen = [];
+  });
+})();

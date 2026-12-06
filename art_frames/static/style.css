@@ -1488,3 +1488,5 @@ main a.app-chip { color: var(--foreground); }
 .hours-grid .hours-lead { grid-column: 1 / -1; margin: 0 0 calc(-1 * var(--space-4)); color: var(--foreground); }
 /* The live line joins the curve and the last change into one sentence. */
 .live-line [data-sensor-field='curve']:not(:empty)::after { content: '.'; }
+.bulk-drop.dragging { outline: 2px dashed currentColor; outline-offset: 4px; }
+.bulk-import progress { width: 100%; }

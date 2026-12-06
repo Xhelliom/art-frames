@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from itertools import zip_longest
 
 from .filters import SearchFilters
-from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k, keys
+from .providers import ADAPTERS, WORK_TYPES, ContentFilter, Criteria, covers_4k, keys
 from .providers.content import screen, triggers
 
 TIMEOUT = 6  # seconds, per provider
@@ -113,6 +113,11 @@ class Searcher:
         self._cache = {}  # (source, criteria, position) -> (future, expiry; None while running)
         self._lock = threading.Lock()
 
+    def _offers(self, source, criteria):
+        """Whether the source has works of the type asked (any type, when none is asked). A source never gets
+        a type it does not offer: its API has no word for it."""
+        return criteria.work_type is None or criteria.work_type in getattr(self.adapters[source], "OFFERS", WORK_TYPES)
+
     def _ask(self, source, criteria, position) -> Future:
         """The cached or running request for this page, else a new one in its own thread."""
         key = (source, criteria, position)
@@ -164,7 +169,7 @@ class Searcher:
         asks = [replace(ask, sizes=True, content=ContentFilter()) for ask in asks]
         # What the cursor follows: a source, or a source and a type when it is asked for several.
         legs = {source if len(asks) == 1 else f"{source}/{ask.work_type}": (source, ask)
-                for source in sources for ask in asks}
+                for source in sources for ask in asks if self._offers(source, ask)}
         if cursor is None:
             cursor = {"next": dict.fromkeys(legs), "ids": [], "works": {}}
         positions = {leg: cursor["next"][leg] for leg in legs if leg in cursor["next"]}
