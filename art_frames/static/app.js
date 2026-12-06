@@ -1588,3 +1588,37 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     open(icon.closest("article"));
   });
 });
+
+// Household settings: the Test buttons of the museums and image banks. The server words each result.
+(() => {
+  const buttons = [...document.querySelectorAll("[data-provider-test]")];
+  const all = document.querySelector("[data-provider-test-all]");
+  if (!buttons.length) return;
+  const run = async (button) => {
+    const out = button.parentElement.querySelector("[data-test-result]");
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    try {
+      const csrf = button.closest("form").elements.csrf.value;
+      const response = await fetch(button.dataset.providerTest, {
+        method: "POST", headers: {Accept: "application/json"}, body: new URLSearchParams({csrf}),
+        signal: AbortSignal.timeout(60000),
+      });
+      const data = await response.json();
+      out.textContent = data.text;
+      out.dataset.state = data.state;
+    } catch (error) {
+      out.textContent = "";
+      out.dataset.state = "error";
+    } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  };
+  buttons.forEach((button) => button.addEventListener("click", () => run(button)));
+  if (all) all.addEventListener("click", async () => {
+    all.disabled = true;
+    await Promise.all(buttons.map(run));
+    all.disabled = false;
+  });
+})();
