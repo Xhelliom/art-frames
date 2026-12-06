@@ -24,6 +24,8 @@
 {%- elif name == 'household' %}<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>
 {%- elif name == 'pause' %}<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>
 {%- elif name == 'play' %}<path d="m6 3 14 9-14 9z"/>
+{%- elif name == 'eye' %}<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>
+{%- elif name == 'eye-off' %}<path d="M10.73 5.08a10.74 10.74 0 0 1 11.21 6.57 1 1 0 0 1 0 .7 10.8 10.8 0 0 1-1.45 2.49M14.08 14.16a3 3 0 0 1-4.24-4.24M17.48 17.5a10.75 10.75 0 0 1-15.42-5.15 1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14M2 2l20 20"/>
 {%- elif name == 'down' %}<path d="m6 9 6 6 6-6"/>
 {%- elif name == 'health' %}<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
 {%- elif name == 'info' %}<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
@@ -56,7 +58,7 @@
 {# TimezoneField: a time zone input that finds a zone by alias (EST, pst), city, IANA name or UTC offset.
    Without JS it is an input with a datalist. app.js [data-timezone-field] swaps the datalist for a filtered list.
    On save the server turns a typed alias into its IANA name (timezones.normalize). #}
-{% macro timezone_field(name, value, label='Timezone', required=true, placeholder='Search: EST, Tokyo, UTC+1') %}
+{% macro timezone_field(name, value, label=_('Timezone'), required=true, placeholder=_('Search: EST, Tokyo, UTC+1')) %}
 <label class="timezone-field" data-timezone-field>{{ label }}
   <input name="{{ name }}" value="{{ value }}" list="{{ name }}-zones" autocomplete="off" spellcheck="false" placeholder="{{ placeholder }}"{% if required %} required{% endif %}>
   <datalist id="{{ name }}-zones">
@@ -75,7 +77,7 @@
 {% endmacro %}
 
 {# The "Unsaved" tag of a card: app.js [data-card-form] shows it once a field of the card's form changes. #}
-{% macro unsaved_tag() %}<span class="badge outline unsaved-tag" data-unsaved hidden>Unsaved</span>{% endmacro %}
+{% macro unsaved_tag() %}<span class="badge outline unsaved-tag" data-unsaved hidden>{{ _('Unsaved') }}</span>{% endmacro %}
 
 {# CardForm: the form of one card. It posts to the card's #anchor, so the browser returns to the card, and
    to its error. label names the card in the unsaved-changes prompt; attrs adds attributes to the form. #}
@@ -87,7 +89,7 @@
 
 {# SettingsCard: one card with a CardForm and its Save. Call it with a part: caller('fields'), then
    caller('footer') for anything after Save. #}
-{% macro settings_card(id, title, description, action, error='', button='Save', label=none, button_name=none) %}
+{% macro settings_card(id, title, description, action, error='', button=_('Save'), label=none, button_name=none) %}
 {% set part = caller %}
 <section class="card settings-panel" id="{{ id }}" aria-labelledby="{{ id }}-title">
   <div class="card-header"><div class="card-title-row"><h2 class="card-title" id="{{ id }}-title">{{ title }}</h2>{{ unsaved_tag() }}</div>{% if description %}<p class="card-description">{{ description }}</p>{% endif %}</div>
@@ -103,7 +105,7 @@
    With custom=true, call it with a part: caller('summary') draws the summary, caller('body') the body.
    open=true opens it for this request: a result, an error or a missing value inside it. app.js opens it
    for an #anchor inside it. With remember=true, app.js keeps each viewer's open or closed choice. #}
-{% macro fold_card(id, title='', subtitle='', open=false, extra_class='', action_label='Edit', custom=false, remember=false) %}
+{% macro fold_card(id, title='', subtitle='', open=false, extra_class='', action_label=_('Edit'), custom=false, remember=false) %}
 <details class="card settings-panel fold-card {{ extra_class }}" id="{{ id }}" {% if open %}open{% endif %}{% if remember %} data-fold-remember{% endif %}>
   <summary class="fold-summary">{% if custom %}{{ caller('summary') }}{% else %}<span class="fold-title"><strong>{{ title }}</strong>{% if subtitle %}<span class="small">{{ subtitle }}</span>{% endif %}</span><span class="fold-actions">{{ unsaved_tag() }}<span class="button outline sm fold-edit">{{ action_label }}</span></span>{% endif %}</summary>
   {{ caller('body') if custom else caller() }}
@@ -113,9 +115,9 @@
 {# AdvancedSection: the page-level Advanced part, at the end of a page and above any destructive card.
    A separator and a muted heading, then the caller's fold cards: fold_card(..., action_label='Show',
    remember=true), each with its own id and a summary line that names what is inside. #}
-{% macro advanced_section(lead='Tools for unusual setups. Most homes never need them.') %}
+{% macro advanced_section(lead=_('Tools for unusual setups. Most homes never need them.')) %}
 <div class="advanced-section" role="group" aria-labelledby="advanced-heading">
-  <div class="advanced-heading"><h2 id="advanced-heading">Advanced</h2><p class="small">{{ lead }}</p></div>
+  <div class="advanced-heading"><h2 id="advanced-heading">{{ _('Advanced') }}</h2><p class="small">{{ lead }}</p></div>
   {{ caller() }}
 </div>
 {% endmacro %}
@@ -127,39 +129,47 @@
 {% endmacro %}
 
 {# DayToggle: seven toggle buttons backed by checkboxes named `name`. The days in `disabled` can't be picked. #}
-{% macro day_toggle(name, selected, legend='On', disabled=()) %}
+{% macro day_toggle(name, selected, legend=pgettext('days', 'On'), disabled=()) %}
 <fieldset class="day-toggle"><legend>{{ legend }}</legend><div class="days-row">{% for day in DAYS %}<label class="day"><input type="checkbox" name="{{ name }}" value="{{ loop.index0 }}" {% if loop.index0 in selected and loop.index0 not in disabled %}checked{% endif %}{% if loop.index0 in disabled %} disabled{% endif %}><span>{{ day }}</span></label>{% endfor %}</div></fieldset>
 {% endmacro %}
 
 {# ShowNow: a DropdownMenu that sends one layout to a TV now and holds it. Pick how long first, then the layout:
    the layout buttons submit. menu = web.show_menu(); back = "home" or "schedule" or "" (the TV's Overview). #}
-{% macro show_now(menu, back='', label='Show now', variant='', preview='') %}
+{% macro show_now(menu, back='', label=_('Show now'), variant='', preview='') %}
 {% if menu %}
 <details class="dropdown show-now" data-menu>
   <summary class="button {{ variant }}">{{ icon('play') }}{{ label }}{{ icon('down') }}</summary>
   <form class="dropdown-content show-now-menu" method="post" action="{{ url_for('show_app', tv=menu.tv) }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-    <fieldset class="show-now-hold"><legend class="dropdown-label">For how long?</legend>
+    <fieldset class="show-now-hold"><legend class="dropdown-label">{{ _('For how long?') }}</legend>
+      <p class="show-now-help">{{ _('Show a layout right away, then the schedule takes over again.') }}</p>
       <label class="check"><input type="radio" name="hold" value="next-change" checked>{{ menu.next }}</label>
-      <label class="check"><input type="radio" name="hold" value="hour">For 1 hour</label>
-      <label class="check"><input type="radio" name="hold" value="resumed">Until I resume</label>
+      <label class="check"><input type="radio" name="hold" value="hour">{{ _('For 1 hour') }}</label>
+      <label class="check"><input type="radio" name="hold" value="resumed">{{ _('Until I resume') }}</label>
     </fieldset>
     <hr class="dropdown-separator">
-    <p class="dropdown-label">Pick a layout</p>
-    {% for app in menu.apps %}{% if app.id in menu.setup %}<a class="dropdown-item" href="{{ url_for('app_page', app_id=app.id, tv=menu.tv, _anchor='field-' ~ menu.setup[app.id]) }}">{{ icon('app') }}<span>{{ app.name }}</span><span class="dropdown-item-note">Set up first</span></a>
+    <p class="dropdown-label">{{ _('Pick a layout') }}</p>
+    {% for app in menu.apps %}{% if app.id in menu.setup %}<a class="dropdown-item" href="{{ url_for('app_page', app_id=app.id, tv=menu.tv, _anchor='field-' ~ menu.setup[app.id]) }}">{{ icon('app') }}<span>{{ app.name }}</span><span class="dropdown-item-note">{{ _('Set up first') }}</span></a>
     {% else %}<button class="dropdown-item" type="submit" name="app" value="{{ app.id }}">{{ icon('app') }}<span>{{ app.name }}</span></button>{% endif %}{% endfor %}
-    {% if preview %}<hr class="dropdown-separator"><a class="dropdown-item" href="{{ preview }}" data-open-dialog="preview-dialog">{{ icon('display') }}<span>Preview first…</span></a>{% endif %}
+    {% if menu.artworks %}<hr class="dropdown-separator">
+    <label class="show-now-artwork"><span class="dropdown-label">{{ _('Pick an artwork') }}</span><select name="artwork">{% for art in menu.artworks %}<option value="{{ art.id }}">{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}</option>{% endfor %}</select></label>
+    <button class="dropdown-item" type="submit" formaction="{{ url_for('show_artwork', tv=menu.tv) }}">{{ icon('collection') }}<span>{{ _('Show this artwork') }}</span></button>{% endif %}
+    {% if preview %}<hr class="dropdown-separator"><a class="dropdown-item" href="{{ preview }}" data-open-dialog="preview-dialog">{{ icon('display') }}<span>{{ _('Preview first…') }}</span></a>{% endif %}
   </form>
 </details>
 {% endif %}
 {% endmacro %}
 
-{# HoldBanner: the schedule waits after Show now. One action: Resume schedule. #}
-{% macro hold_banner(hold, tv, back='', compact=false) %}
+{# TvSelect: which TV "Show on TV" sends to, the page's TV by default. Nothing with one TV. #}
+{% macro tv_select() %}{% if screens | length > 1 %}<label><span class="sr-only">{{ _('TV') }}</span><select name="tv">{% for item in screens %}<option value="{{ item.id }}"{% if item.id == screen_id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>{% endif %}{% endmacro %}
+
+{# HoldBanner: the schedule waits after Show now. One action: resume it. hold = web.hold_view().
+   current keeps an Artwork page on its TV when the banner is another TV's. #}
+{% macro hold_banner(hold, tv, back='', compact=false, current=none) %}
 {% if hold %}
 <div class="alert banner hold-banner{{ ' compact' if compact else '' }}" role="status">
-  {{ icon('pause') }}<span class="banner-text">Holding {{ hold.app }} {{ hold.until }}.{% if not compact %} The schedule waits.{% endif %}</span>
-  <form method="post" action="{{ url_for('resume_schedule', tv=tv) }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button outline sm" type="submit">Resume schedule</button></form>
+  {{ icon('pause') }}<span class="banner-text">{% if hold.text %}{{ hold.text }}{% else %}{{ _('Holding %(app)s %(until)s.', app=hold.app, until=hold.until) }}{% if not compact %} {{ _('The schedule waits.') }}{% endif %}{% endif %}</span>
+  <form method="post" action="{{ url_for('resume_schedule', tv=tv, current=current) }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button outline sm" type="submit">{{ hold.button or _('Resume schedule') }}</button></form>
 </div>
 {% endif %}
 {% endmacro %}
@@ -167,8 +177,8 @@
 {# HealthLine: the first Health problem as one link, or "All good". tv names the TV on pages for many TVs. #}
 {% macro health_line(headline, problems, tv=none) -%}
 {%- set link = url_for('tv_health', tv=tv) if tv else url_for('tv_health') -%}
-{%- if headline -%}<p class="health-line tone-problem">{{ icon('alert') }}<a href="{{ link }}#check-{{ headline.id }}">{{ headline.title }}</a>{% if problems > 1 %}<span class="small">+{{ problems - 1 }} more</span>{% endif %}</p>
-{%- else -%}<p class="health-line tone-ok">{{ icon('check') }}<a href="{{ link }}">All good</a></p>{%- endif -%}
+{%- if headline -%}<p class="health-line tone-problem">{{ icon('alert') }}<a href="{{ link }}#check-{{ headline.id }}">{{ headline.title }}</a>{% if problems > 1 %}<span class="small">{{ _('+%(count)s more', count=problems - 1) }}</span>{% endif %}</p>
+{%- else -%}<p class="health-line tone-ok">{{ icon('check') }}<a href="{{ link }}">{{ _('All good') }}</a></p>{%- endif -%}
 {%- endmacro %}
 
 {# HealthRow: one check of web.health_checks(): icon, words, time, and its fix buttons. back is where a
@@ -185,19 +195,19 @@
   {% if check.when %}<span class="small health-when">{{ check.when }}</span>{% endif %}
   {% if check.fixes %}<div class="health-fixes">
     {% for fix in check.fixes %}
-      {% if fix == 'pair' %}<a class="button sm" href="{{ url_for('tv_settings', _anchor='pairing') }}">Pair TV</a>
-      {% elif fix == 'connection' %}<a class="button outline sm" href="{{ url_for('tv_settings', _anchor='connection') }}">Open TV settings</a>
-      {% elif fix == 'add-artwork' %}<a class="button outline sm" href="{{ url_for('gallery') }}">Add artwork</a>
-      {% elif fix == 'artwork-on' %}<a class="button outline sm" href="{{ url_for('household', _anchor='artwork') }}">Turn it on</a>
-      {% elif fix == 'sensor' %}<a class="button outline sm" href="{{ url_for('sensors.sensor_page') }}">Open sensor settings</a>
-      {% elif fix == 'sensor-key' %}<a class="button sm" href="{{ url_for('sensors.sensor_page', _anchor='connection') }}">{{ 'Remove the key' if check.error == 'key-not-used' else 'Enter the key' }}</a>
-      {% elif fix == 'app' %}<a class="button {{ 'sm' if loop.first else 'outline sm' }}" href="{{ url_for('app_page', app_id=check.app) }}">Open {{ (installed_apps | selectattr('id', 'equalto', check.app) | first).name }} settings</a>
-      {% elif fix == 'setup' %}<a class="button sm" href="{{ url_for('app_page', app_id=check.app, _anchor='field-' ~ check.field) }}">Set up {{ (installed_apps | selectattr('id', 'equalto', check.app) | first).name }}</a>
-      {% elif fix == 'test' %}<form method="post" action="{{ url_for('preview_site') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="app" value="{{ check.app }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">Test {{ (installed_apps | selectattr('id', 'equalto', check.app) | first).name }}</button></form>
-      {% elif fix == 'check' %}<form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button outline sm" type="submit">Check TV</button></form>
-      {% elif fix == 'wake' %}<form method="post" action="{{ url_for('wake_now') }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">Turn on now</button></form>
-      {% elif fix == 'docs' %}<a class="button outline sm" href="{{ check.docs }}" target="_blank" rel="noopener noreferrer">Hosting docs ↗</a>
-      {% elif fix == 'retry' %}<form method="post" action="{{ url_for('refresh') }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">Try again</button></form>
+      {% if fix == 'pair' %}<a class="button sm" href="{{ url_for('tv_settings', _anchor='pairing') }}">{{ _('Pair TV') }}</a>
+      {% elif fix == 'connection' %}<a class="button outline sm" href="{{ url_for('tv_settings', _anchor='connection') }}">{{ _('Open TV settings') }}</a>
+      {% elif fix == 'add-artwork' %}<a class="button outline sm" href="{{ url_for('gallery') }}">{{ _('Add artwork') }}</a>
+      {% elif fix == 'artwork-on' %}<a class="button outline sm" href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>
+      {% elif fix == 'sensor' %}<a class="button outline sm" href="{{ url_for('sensors.sensor_page') }}">{{ _('Open sensor settings') }}</a>
+      {% elif fix == 'sensor-key' %}<a class="button sm" href="{{ url_for('sensors.sensor_page', _anchor='connection') }}">{{ _('Remove the key') if check.error == 'key-not-used' else _('Enter the key') }}</a>
+      {% elif fix == 'app' %}<a class="button {{ 'sm' if loop.first else 'outline sm' }}" href="{{ url_for('app_page', app_id=check.app) }}">{{ _('Open %(name)s settings', name=(installed_apps | selectattr('id', 'equalto', check.app) | first).name) }}</a>
+      {% elif fix == 'setup' %}<a class="button sm" href="{{ url_for('app_page', app_id=check.app, _anchor='field-' ~ check.field) }}">{{ _('Set up %(name)s', name=(installed_apps | selectattr('id', 'equalto', check.app) | first).name) }}</a>
+      {% elif fix == 'test' %}<form method="post" action="{{ url_for('preview_site') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="app" value="{{ check.app }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">{{ _('Test %(name)s', name=(installed_apps | selectattr('id', 'equalto', check.app) | first).name) }}</button></form>
+      {% elif fix == 'check' %}<form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button outline sm" type="submit">{{ _('Check TV') }}</button></form>
+      {% elif fix == 'wake' %}<form method="post" action="{{ url_for('wake_now') }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">{{ _('Turn on now') }}</button></form>
+      {% elif fix == 'docs' %}<a class="button outline sm" href="{{ check.docs }}" target="_blank" rel="noopener noreferrer">{{ _('Hosting docs ↗') }}</a>
+      {% elif fix == 'retry' %}<form method="post" action="{{ url_for('refresh') }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">{{ _('Try again') }}</button></form>
       {% endif %}
     {% endfor %}
     </div>{% endif %}
@@ -207,9 +217,9 @@
 {# AdvancedRow: a row inside a card that holds the fields people rarely change. changed counts the fields that
    differ from their default. It opens on an error (open=true), when the address points inside it, or when
    the viewer left it open: app.js [data-advanced-row] keeps that choice in this browser. #}
-{% macro advanced_row(id, changed=0, open=false, label='Advanced') %}
+{% macro advanced_row(id, changed=0, open=false, label=_('Advanced')) %}
 <details class="advanced-row" id="{{ id }}" data-advanced-row {% if open %}open{% endif %}>
-  <summary><span class="advanced-label">{{ label }}</span>{% if changed %}<span class="badge outline">{{ changed }} changed</span>{% endif %}</summary>
+  <summary><span class="advanced-label">{{ label }}</span>{% if changed %}<span class="badge outline">{{ ngettext('%(num)s changed', '%(num)s changed', changed) }}</span>{% endif %}</summary>
   <div class="stack advanced-body">{{ caller() }}</div>
 </details>
 {% endmacro %}
@@ -217,11 +227,14 @@
 {# PresetGroup: one choice that sets several values, with Custom last. options are (value, label, line, values).
    The caller draws the Custom fields; they show only while Custom is chosen (CSS :has). style is cards or select.
    app.js writes an option's values into those fields when the choice changes, so Custom starts from it. #}
-{% macro preset_group(name, legend, options, current, description='', style='cards', custom_line='Choose each value yourself.') %}
+{% macro preset_group(name, legend, options, current, description='', style='cards', custom_line=_('Choose each value yourself.')) %}
 <fieldset class="preset-group preset-style-{{ style }}" data-preset>
   <legend class="field-label">{{ legend }}</legend>{% if description %}<p class="small field-help">{{ description }}</p>{% endif %}
-  {% if style == 'select' %}<select name="{{ name }}" aria-label="{{ legend }}">{% for value, label, line, values in options %}<option data-values='{{ values | tojson }}' value="{{ value }}" {% if value == current %}selected{% endif %}>{{ label }}</option>{% endfor %}<option value="custom" {% if current == 'custom' %}selected{% endif %}>Custom…</option></select>
-  {% else %}<div class="preset-cards">{% for value, label, line, values in options %}<label class="preset-card"><input type="radio" data-values='{{ values | tojson }}' name="{{ name }}" value="{{ value }}" {% if value == current %}checked{% endif %}><span><strong>{{ label }}</strong>{% if line %}<span class="small">{{ line }}</span>{% endif %}</span></label>{% endfor %}<label class="preset-card"><input type="radio" name="{{ name }}" value="custom" {% if current == 'custom' %}checked{% endif %}><span><strong>Custom…</strong><span class="small">{{ custom_line }}</span></span></label></div>{% endif %}
+  {% if style == 'select' %}<select name="{{ name }}" aria-label="{{ legend }}">{% for value, label, line, values in options %}<option data-values='{{ values | tojson }}' value="{{ value }}" {% if value == current %}selected{% endif %}>{{ label }}</option>{% endfor %}<option value="custom" {% if current == 'custom' %}selected{% endif %}>{{ _('Custom…') }}</option></select>
+  {% else %}<div class="preset-cards">{% for value, label, line, values in options %}<label class="preset-card"><input type="radio" data-values='{{ values | tojson }}' name="{{ name }}" value="{{ value }}" {% if value == current %}checked{% endif %}><span><strong>{{ label }}</strong>{% if line %}<span class="small">{{ line }}</span>{% endif %}</span></label>{% endfor %}<label class="preset-card"><input type="radio" name="{{ name }}" value="custom" {% if current == 'custom' %}checked{% endif %}><span><strong>{{ _('Custom…') }}</strong><span class="small">{{ custom_line }}</span></span></label></div>{% endif %}
   <div class="preset-custom stack">{{ caller() }}</div>
 </fieldset>
 {% endmacro %}
+
+{# An empty library, or none of its works included: where to get some. #}
+{% macro find_art_note() %}{{ _('Add artwork from %(link)sFind art%(end)s.', link=('<a href="%s">' | safe) | format(url_for('discover')), end='</a>' | safe) }}{% endmacro %}

@@ -13,6 +13,9 @@ from pathlib import Path
 from time import monotonic, sleep
 from zoneinfo import ZoneInfo
 
+from flask_babel import gettext
+from flask_babel.speaklater import LazyString
+
 from . import analytics, apps, artwork, site
 from .config import APP_ID, private_write, wake_time
 from .rotation import KEYS as ROTATION_KEYS
@@ -61,13 +64,58 @@ TIMING = (("answered", "TV answered"), ("art_mode", "Art Mode confirmed"), ("upl
           ("upload", "upload done"), ("selected", "selected"), ("confirmed", "confirmed"))
 # A queued job sets these for its own thread: how long to wait for the TV, and what to call once it has it.
 CALLER = threading.local()
+
+
+def N_(text):
+    """Mark a text that is stored in English and translated only when a page draws it."""
+    return text
+
+
 # Fixed, safe text per stage; the cause goes only to the log.
 ERRORS = {
-    "status": "A display update failed; Art Frames will retry",
-    "wake": "The scheduled wake did not complete; Art Frames will retry",
-    "render": "The website could not be rendered; Art Frames will retry",
-    "publish": "The TV did not accept the update; Art Frames will retry",
+    "status": N_("A display update failed; Art Frames will retry"),
+    "wake": N_("The scheduled wake did not complete; Art Frames will retry"),
+    "render": N_("The picture could not be made; Art Frames will retry"),
+    "publish": N_("The TV did not accept the update; Art Frames will retry"),
 }
+# The wake results that Controller._wake_result stores, in English: analytics.py finds them by their
+# first words. %(at)s and %(reached)s stand for an "HH:MM" time.
+WAKE_RESULTS = (
+    N_("Wake skipped because the room is dark"),
+    N_("Wake skipped because a TV programme was in progress"),
+    N_("Wake skipped because the TV has not been paired"),
+    N_("Wake confirmed at %(at)s after a switch from TV mode"),
+    N_("Wake confirmed at %(at)s"),
+    N_("Wake ended in TV mode at %(at)s: the TV came on in TV mode and did not switch to Art Mode"),
+    N_("Wake not confirmed at %(at)s; the TV reached Art Mode at %(reached)s"),
+    N_("Wake was attempted; the TV did not confirm Art Mode"),
+    N_("Wake was attempted"),
+)
+_WAKE_PATTERNS = tuple(
+    (re.compile(re.sub(r"%\\\((\w+)\\\)s", r"(?P<\1>\\d\\d:\\d\\d)", re.escape(text))), text)
+    for text in WAKE_RESULTS)
+
+
+# Sentences older versions stored, and the ERRORS sentence a page draws for each.
+OLD_ERRORS = {"The website could not be rendered; Art Frames will retry": ERRORS["render"]}
+
+
+def shown_error(stored):
+    """A stored ERRORS sentence, translated when a page draws it. Any other text stays as it is."""
+    stored = OLD_ERRORS.get(stored, stored)
+    return LazyString(lambda: gettext(stored) if stored in ERRORS.values() else stored)
+
+
+def shown_wake(stored):
+    """A stored wake result, translated when a page draws it. Any other text stays as it is."""
+    def draw():
+        for pattern, text in _WAKE_PATTERNS:
+            if found := pattern.fullmatch(stored):
+                return gettext(text, **found.groupdict())
+        return stored
+    return LazyString(draw)
+
+
 # One plain sentence per delivery result. The result code stays in brackets for searching.
 DELIVERY = {
     "published": "the TV shows the new image",
@@ -79,6 +127,8 @@ DELIVERY = {
     "asleep": "the TV is off; waiting for it to turn on",
     "unknown": "the TV does not answer; waiting",
     "watching": "a TV programme is playing; waiting",
+    "tv-mode": "the TV stayed in TV mode after a request to show a choice",
+    "no-reply": "the TV stopped replying before the Art Mode request; nothing is sent again",
     "unpaired": "the TV is not paired",
     "blanked": "the screen is blanked for a test; Undo blank shows artwork again",
     # Sensor control's blank: no test, so no Undo blank hint. Someone coming in shows the artwork again.
@@ -209,7 +259,7 @@ class Controller:
         which must not move the layout's own state forward). `options` go to site.capture().
         """
         if app is not None and app.builtin:
-            return artwork.compose(cfg, self.library, now)
+            return artwork.compose(cfg, self.library, now, app.art_id)
         if not RENDER_LOCK.acquire(timeout=max(wait, getattr(CALLER, "wait", 0))):
             CALLER.timed_out = True
             raise Busy("Another website render is running")
@@ -218,6 +268,13 @@ class Controller:
                                 display=getattr(self.configs, "id", "main"), **options)
         finally:
             RENDER_LOCK.release()
+
+    def prepare_artwork(self, searcher, now=None):
+        """Hours before the next change, make this TV's artwork from a saved search ready (artwork.prepare).
+        It never talks to the TV, so it takes no TV lock."""
+        cfg = self.configs.load()
+        if not self.demo:
+            artwork.prepare(cfg, self.library, searcher, now or datetime.now(ZoneInfo(cfg.timezone)))
 
     def preview_site(self, *, app_id=None, test=False):
         """Render a preview of the layout this TV shows now, or of the installed layout `app_id`.
@@ -277,15 +334,25 @@ class Controller:
             return None
         return saved.get("app") if isinstance(saved.get("app"), str) else None
 
-    def show_app(self, app_id, until, now=None):
+    def show_app(self, app_id, until, now=None, art_mode=None):
         """Render `app_id` for this TV now, publish it, then hold it on screen.
 
         `until` is a datetime, or None to hold until resume(). The hold starts only after the
-        TV takes the image. Like any update, it never wakes the TV or leaves a programme.
+        TV takes the image. Like any update, it never wakes the TV. It never leaves a programme either,
+        unless `art_mode` is a dict: then a TV in confirmed TV mode is switched to Art Mode (see
+        Television.switch_to_art), and art_mode["art_mode"] says "switched", "already", "tv-mode" or
+        "unconfirmed". The entry stays untouched when the TV was neither in TV mode nor in Art Mode.
         """
+        return self._show_now(Hold(app_id, until), now, art_mode)
+
+    def show_artwork(self, art_id, until, now=None, art_mode=None):
+        """Like show_app, for one chosen artwork: the built-in Artwork shows it instead of the day's piece."""
+        return self._show_now(Hold(apps.ARTWORK_ID, until, art_id), now, art_mode)
+
+    def _show_now(self, hold, now, art_mode):
         def run():
             cfg = self._load()
-            return self._tick(now, force=True, scheduled_wake=False, cfg=cfg, show=Hold(app_id, until))
+            return self._tick(now, force=True, scheduled_wake=False, cfg=cfg, show=hold, art_mode=art_mode)
         return self._exclusive(run)
 
     def resume(self):
@@ -909,7 +976,8 @@ class Controller:
                          "phases": dict(getattr(tv, "phases", None) or {})}
         return status
 
-    def _tick(self, now, *, force, preview_revision=None, scheduled_wake=True, cfg=None, show=None):
+    def _tick(self, now, *, force, preview_revision=None, scheduled_wake=True, cfg=None, show=None,
+              art_mode=None):
         self._stage = "status"
         self._pass_started = monotonic()  # the render before a pre-wake upload can take a while (see _prewake)
         cfg = self._load(cfg)
@@ -934,7 +1002,7 @@ class Controller:
             return "unpaired"
         try:
             return self._deliver(tv, cfg, now, device, status, force=force, scheduled=scheduled,
-                                 preview_revision=preview_revision, woke=handoff, show=show)
+                                 preview_revision=preview_revision, woke=handoff, show=show, art_mode=art_mode)
         except Busy:
             return "busy"
         except (WebsitePending, AppsFailed):
@@ -1208,8 +1276,10 @@ class Controller:
         log.info("TV %s: did not upload the %s image before the wake: %s", getattr(self.configs, "id", "main"),
                  clock, reason)
 
-    def _deliver(self, tv, cfg, now, device, status, *, force, scheduled, preview_revision, woke=None, show=None):
-        """One delivery pass. `show` is a rotation.Hold: show that layout now, then hold it."""
+    def _deliver(self, tv, cfg, now, device, status, *, force, scheduled, preview_revision, woke=None, show=None,
+                 art_mode=None):
+        """One delivery pass. `show` is a rotation.Hold: show that layout now, then hold it. With `art_mode`
+        (see show_app), a TV in TV mode takes it too."""
         self._stage = "render"
         in_window, prepare_at, prepare_due = self._wake_window(cfg, now)
         wait = INTERACTIVE_WAIT if force else SCHEDULED_WAIT
@@ -1220,9 +1290,10 @@ class Controller:
             self._prepared = None
         if not status.get("known", False):
             return "unknown"
-        if status["playing"]:
+        switching = art_mode is not None and status["playing"]
+        if status["playing"] and not switching:
             return "watching"
-        if not status["awake"]:
+        if not status["awake"] and not switching:
             # A TV in standby gets no artwork here. The one exception is the pre-wake upload above (_prewake).
             return "asleep"
         held = self.blank_record(device)
@@ -1243,15 +1314,17 @@ class Controller:
             # The owner's test blank holds the screen until Undo blank ("blanked"). Sensor control's blank
             # holds it until someone comes in ("room-empty").
             return "room-empty" if held.get("owner") == "sensor" else "blanked"
+        if art_mode is not None and not switching:
+            art_mode["art_mode"] = "already"
         rotation = Rotation(self.library, device)
         available = apps.sources(cfg)
         rotation.end_hold(now, available)  # a hold ended at its time, or its layout was removed
         schedule = self.plan(cfg, now, available)
         plan = rotation.apply_hold(schedule, now, available)
         if show is not None:
-            shown = apps.find(show.app, available)
-            if shown is None or not schedule.apps:
-                raise ValueError("That layout is not installed")
+            shown = rotation.held_app(show, available)
+            if shown is None or show.art_id is None and not schedule.apps:
+                raise ValueError("That artwork was not found" if show.art_id else "That layout is not installed")
             plan = held_plan(schedule, shown)
         # Forget the images of layouts this TV no longer shows. A hold keeps the schedule's images for later.
         rotation.images({app.id for app in [*schedule.apps, *plan.apps]})
@@ -1319,8 +1392,12 @@ class Controller:
         # so skip the check for an image the TV already shows: it costs one more connection.
         result = "failed"
         try:
-            result = self._publish(tv, now, device, key, image, "preview" if preview_revision else "website",
-                                   reuse=woke is None, app=app, keep=rotation.keep(app_id=app.id if app else None))
+            keep = rotation.keep(app_id=app.id if app else None)
+            if switching:
+                result = self._switch_and_show(tv, cfg, now, device, key, image, art_mode, app=app, keep=keep)
+            else:
+                result = self._publish(tv, now, device, key, image, "preview" if preview_revision else "website",
+                                       reuse=woke is None, app=app, keep=keep)
         finally:
             if woke is not None:  # also when the upload fails, to show which step stopped
                 self._log_timing({**woke["phases"], **(getattr(tv, "phases", None) or {})}, result)
@@ -1331,6 +1408,8 @@ class Controller:
             self._prewake_used(device)
         if show is not None and result in {"published", "unconfirmed", "same-image"}:
             rotation.set_hold(show)
+            if show.art_id:
+                self.library.mark_shown(show.art_id)
         elif preview_revision is not None and app is not None and result in {"published", "same-image"}:
             if not schedule.rotate and schedule.app is not None and app.id == schedule.app.id:
                 rotation.resume()  # the schedule's own layout is on screen again: a hold of another layout ends
@@ -1564,6 +1643,55 @@ class Controller:
             self._swap_failed = True
         return "failed"
 
+    def _switch_and_show(self, tv, cfg, now, device, key, image, art_mode, *, app, keep):
+        """Show a chosen image on a TV in TV mode, which takes it to Art Mode (Television.switch_to_art)."""
+        self._stage = "publish"
+        digest = hashlib.sha256(image).hexdigest()
+        done = tv.switch_to_art(image, self._upload_record(device, now, image, digest, app))
+        if done.state not in {"asleep", "unknown"}:
+            art_mode["art_mode"] = "unconfirmed" if done.state == "silent" else done.state
+        if done.state == "already" and done.content_id is None:
+            # It reached Art Mode before the upload: send the image as usual.
+            return self._publish(tv, now, device, key, image, "website", reuse=False, app=app, keep=keep)
+        if done.state in {"switched", "already"}:
+            self._record_status({"awake": True, "playing": False, "paired": True, "known": True,
+                                 "answered": True}, cfg)
+            try:
+                result = "published" if tv.select(done.content_id) else "unconfirmed"
+            except DisplayError:
+                result = "unconfirmed"
+        else:
+            result = "no-reply" if done.state == "silent" else done.state
+        if result not in {"published", "unconfirmed"}:
+            if done.content_id:
+                # The TV may report the unshown image as its current one while the screen keeps another, so
+                # the next pass in Art Mode sends the schedule's image again.
+                self.library.delete_state("display_key:" + device)
+                self.library.delete_state("last_upload")
+            return result
+        if app is not None:
+            Rotation(self.library, device).store(app, done.content_id, digest, key, now)
+            keep_app_copy(self.configs.root, app.id, image)
+        if result == "unconfirmed":
+            self.library.delete_state("render_backoff")
+            self.library.set_state("display_key:" + device, key)
+            return result
+        self._remove_old(tv, device, done.content_id)
+        self._delivered(device, key, done.content_id, image, now, "website")
+        return result
+
+    def _upload_record(self, device, now, image, digest, app):
+        """The record_upload callback of an upload: ownership first, so cleanup can remove it later."""
+        def record(content_id):
+            ownership_key = "owned_images:" + device
+            self.library.set_state(ownership_key, [*self.library.state(ownership_key, []), content_id])
+            private_write(self.configs.root / "tv-upload.jpg", image)
+            self.library.set_state("last_upload", {
+                "device": device, "content_id": content_id, "at": now.isoformat(),
+                "image_sha256": digest, "app": app.id if app is not None else None,
+            })
+        return record
+
     def _publish(self, tv, now, device, key, image, kind, *, reuse=True, app=None, keep=(), single=True):
         """Upload and select an image. `single` is False for a rotation's upload: display_key
         belongs to single-layout delivery, so a rotation never writes it."""
@@ -1591,15 +1719,7 @@ class Controller:
             log.info("TV %s: image unchanged; skipped the upload", getattr(self.configs, "id", "main"))
             return "same-image"
 
-        def record(content_id):
-            owned.append(content_id)
-            self.library.set_state(ownership_key, owned)
-            private_write(self.configs.root / "tv-upload.jpg", image)
-            self.library.set_state("last_upload", {
-                "device": device, "content_id": content_id, "at": now.isoformat(),
-                "image_sha256": digest, "app": app.id if app is not None else None,
-            })
-
+        record = self._upload_record(device, now, image, digest, app)
         result = tv.publish(image, list(owned), record, keep=list(keep))
         if not result:
             return "changed"

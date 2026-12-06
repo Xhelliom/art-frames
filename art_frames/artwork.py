@@ -1,5 +1,7 @@
 """The built-in Artwork: the day's artwork for one TV, full frame, composed in this process.
 
+prepare() gets the next one ready when it comes from a saved search, checked itself or feeding a playlist.
+
 It needs no website app and no renderer. The picture is the one the Artwork page previews and an
 artwork layout gets as `art.image`: the library's 3840×2160 framing of the piece (fit, zoom, focal point,
 mat width and color), or the same framing without the mat on a TV set to never show mats. The library
@@ -12,48 +14,152 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
+import secrets
+from datetime import datetime, timedelta
+from http.client import HTTPException
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 
+from . import playlists, providers
+from .i18n import household_text
 from .ipc import JPEG_QUALITY
 from .library import SIZE
-from .site import art_day
+from .network import FetchError
+from .playlists import SELECTION, WORKS
+from .search import saved_filters
+from .site import art_period, next_art_start
 
+log = logging.getLogger(__name__)
+LEAD = timedelta(hours=3)  # how long before a change its new work is made ready
+RETRY = timedelta(minutes=30)  # before a preparation that failed is tried again
 # Change it when the picture for the same settings changes, so each TV gets the new one.
 VERSION = 1
 FONT = Path(__file__).parent / "fonts" / "Inter-Regular.ttf"
 PLACEHOLDER_BACKGROUND, PLACEHOLDER_TEXT = "#ece8e0", "#6f6a60"
-EMPTY = "Add artwork in Art Frames to show it here."
-OFF = "Turn on daily artwork in Art Frames to show it here."
+
+
+def N_(text):
+    """Mark a line that is translated when the frame is drawn, in the household's language."""
+    return text
+
+
+EMPTY = N_("Add artwork in Art Frames to show it here.")
+OFF = N_("Turn on daily artwork in Art Frames to show it here.")
 
 
 def todays(cfg, library, now):
-    """The day's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off."""
+    """The current period's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off."""
     if not cfg.art.enabled:
         return None
-    return library.choose(art_day(cfg, now), cfg.art.order)
+    day = art_period(cfg, now)
+    playlist, season = playlists.of_day(cfg, library, day)
+    return library.choose(day, cfg.art.order, playlist=playlist, season=season)
 
 
-def revision(cfg, library, now):
-    """The picture's revision: it changes only with the day's piece, its framing, the TV's mats or the art switch."""
-    art = todays(cfg, library, now)
+def prepare(cfg, library, searcher, now):
+    """From LEAD before the next change, give that change its source, the sources taking turns
+    (playlists.sources), and for a saved search make one new work ready: imported and framed as a discovery.
+    A playlist's own works and its saved searches take turns too. A change gets at most one new work.
+    Until it is ready, and when it cannot be, Library.choose takes a work already there.
+    """
+    if not (cfg.art.enabled and cfg.tv.ip):
+        return
+    start = next_art_start(cfg, now)
+    if start - now.replace(tzinfo=None) > LEAD:
+        return
+    day = art_period(cfg, start)
+    checked, season = playlists.sources(cfg, library, day)
+    turn = library.art_turn(day)
+    current = turn if turn and turn["source"] in checked else None
+    if current and (current["done"] or current["tried_at"]
+                    and now - datetime.fromisoformat(current["tried_at"]) < RETRY):
+        return
+    # A season takes over a day already chosen; any other source waits for a day without a work.
+    if not set(checked) - {SELECTION} or not season and library.is_chosen(day):
+        return
+    source = current["source"] if current else playlists.following(checked, library.previous_art_source(day))
+    if source == SELECTION:
+        library.set_art_turn(day, source, done=True)
+        return
+    playlist = next((item for item in library.playlists() if item["id"] == source), None)
+    via, search_id = None, source
+    if playlist:
+        own = any(art["kind"] == "selection" and art["selected"]
+                  for art in map(library.get, playlist["works"]))
+        turns = [WORKS] * own + playlist["searches"]
+        if not turns:
+            library.set_art_turn(day, source, done=True)
+            return
+        via = current["via"] if current and current["via"] in turns else None
+        via = via or playlists.following(turns, library.previous_via(source, day))
+        if via == WORKS:
+            library.set_art_turn(day, source, via=via, done=True)
+            return
+        search_id = via
+    # A work made ready for a day that never showed it serves first: no other is imported meanwhile.
+    art_id = (library.unshown_discovery(search_id, art_period(cfg, now))
+              or _discover(cfg, library, searcher, search_id, playlist=bool(playlist)))
+    if playlist and art_id:
+        library.add_to_playlist(source, [art_id])
+    library.set_art_turn(day, source, via=via, artwork_id=art_id, done=art_id is not None,
+                         tried_at=now.isoformat())
+
+
+def _discover(cfg, library, searcher, search_id, *, playlist=False):
+    """Import the saved search's next work as a discovery. Returns its ID, or None for now.
+    For a playlist, it is a 4K work picked at random among the new results."""
+    item = None
+    try:
+        options = {"uhd": True, "pick": secrets.choice} if playlist else {}
+        item = searcher.next_candidate(library, search_id, cfg.art.sources, **options)
+        if item is None:
+            return None
+        content = saved_filters(library.get_search(search_id)).content
+        return providers.import_discovery(library, item["source"], item["source_id"], content, search_id=search_id)
+    except Exception as error:  # whatever a museum or a picture does, My selection still shows
+        log.warning("A new work could not be prepared: %s", type(error).__name__)
+        if item and not _passing(error):
+            library.mark_seen(item["source"], item["source_id"])  # it would fail again: go on to the next
+        return None
+
+
+def _passing(error):
+    """Whether the same work may well be imported later: the network, the disk or the museum's server."""
+    if isinstance(error, FetchError):
+        return error.status is not None and (error.status in (403, 429) or error.status >= 500)
+    return isinstance(error, (OSError, HTTPException)) and not isinstance(error, UnidentifiedImageError)
+
+
+def piece(cfg, library, now, art_id=None):
+    """The artwork row to show: the chosen piece `art_id`, even with daily artwork off, else the day's."""
+    return library.get(art_id) if art_id else todays(cfg, library, now)
+
+
+def revision(cfg, library, now, art_id=None):
+    """The picture's revision: it changes only with the piece, its framing, the TV's mats or the art switch."""
+    art = piece(cfg, library, now, art_id)
     data = {"kind": "artwork", "version": VERSION, "enabled": cfg.art.enabled, "mats": cfg.mats,
             "art": art["id"] if art else None,
             "framing": library.state("art_revision:" + art["id"], 0) if art else None}
+    if art is None and household_text(EMPTY, cfg.language) != EMPTY:
+        data["language"] = cfg.language  # the plain frame's line; English revisions stay as they were
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def compose(cfg, library, now):
-    """The JPEG bytes the TV shows: 3840×2160."""
-    art = todays(cfg, library, now)
+def compose(cfg, library, now, art_id=None):
+    """The JPEG bytes the TV shows: 3840×2160. A chosen piece (`art_id`) that cannot be read raises."""
+    art = piece(cfg, library, now, art_id)
     if art is None:
-        return placeholder(OFF if not cfg.art.enabled else EMPTY)
+        return placeholder(household_text(OFF if not cfg.art.enabled else EMPTY, cfg.language))
     try:
         _, image, _ = library.presentation(art["id"], mat=cfg.mats != "never")
     except OSError:
+        if art_id:
+            raise  # a plain frame is not the piece that was asked for
         # The stored original is gone too: show the calm frame, not an error on every pass.
-        return placeholder(EMPTY)
+        return placeholder(household_text(EMPTY, cfg.language))
     return image
 
 

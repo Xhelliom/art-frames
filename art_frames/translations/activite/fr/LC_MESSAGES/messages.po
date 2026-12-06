@@ -1,0 +1,886 @@
+# French translations for Art Frames: the Activity, Health and Server pages (docs/translating.md).
+msgid ""
+msgstr ""
+"Project-Id-Version: art-frames VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-05 10:48+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: fr\n"
+"Language-Team: fr <LL@li.org>\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: art_frames/activity.py
+msgctxt "activity status"
+msgid "Waiting"
+msgstr "En attente"
+
+#: art_frames/activity.py
+msgctxt "activity status"
+msgid "Running"
+msgstr "En cours"
+
+#: art_frames/activity.py
+msgctxt "activity status"
+msgid "Done"
+msgstr "Terminé"
+
+#: art_frames/activity.py
+msgctxt "activity status"
+msgid "Not done"
+msgstr "Non effectué"
+
+#: art_frames/activity.py
+msgctxt "activity status"
+msgid "Failed"
+msgstr "Échec"
+
+#: art_frames/activity.py
+msgctxt "activity status"
+msgid "Cancelled"
+msgstr "Annulé"
+
+#: art_frames/activity.py
+#, python-format
+msgid "yesterday %(time)s"
+msgstr "hier à %(time)s"
+
+#: art_frames/activity.py
+#, python-format
+msgid "%(count)s× since %(time)s"
+msgstr "%(count)s× depuis %(time)s"
+
+#: art_frames/activity.py
+msgid "No problems for this TV."
+msgstr "Aucun problème pour ce téléviseur."
+
+#: art_frames/activity.py
+msgid "No problems."
+msgstr "Aucun problème."
+
+#: art_frames/activity.py
+msgid "No commands for this TV."
+msgstr "Aucune commande pour ce téléviseur."
+
+#: art_frames/activity.py
+msgctxt "activity badge"
+msgid "Scheduled"
+msgstr "Planifiée"
+
+#: art_frames/auth.py
+msgid "Art Frames cannot read devices.json in the data folder. Repair or delete that file."
+msgstr "Art Frames ne peut pas lire devices.json dans le dossier de données. Réparez ou supprimez ce fichier."
+
+#: art_frames/auth.py
+msgid "Give the device a name."
+msgstr "Donnez un nom à l’appareil."
+
+#: art_frames/auth.py
+#, python-format
+msgid "You have %(count)s devices. Revoke one first."
+msgstr "Vous avez %(count)s appareils. Révoquez-en un d’abord."
+
+#: art_frames/backup.py
+msgid "This file is not an Art Frames backup. Choose the .zip file that Export made."
+msgstr "Ce fichier n’est pas une sauvegarde d’Art Frames. Choisissez le fichier .zip créé par l’export."
+
+#: art_frames/backup.py
+msgid "This backup has too many files."
+msgstr "Cette sauvegarde contient trop de fichiers."
+
+#: art_frames/backup.py
+#, python-format
+msgid "This backup has a file Art Frames does not know: %(name)s"
+msgstr "Cette sauvegarde contient un fichier qu’Art Frames ne connaît pas : %(name)s"
+
+#: art_frames/backup.py
+msgid "A file in this backup is too large."
+msgstr "Un fichier de cette sauvegarde est trop gros."
+
+#: art_frames/backup.py
+msgid "This backup is damaged. Export a new one."
+msgstr "Cette sauvegarde est endommagée. Exportez-en une nouvelle."
+
+#: art_frames/backup.py
+msgid "A newer Art Frames made this backup. Update Art Frames, then import it."
+msgstr "Cette sauvegarde vient d’une version plus récente d’Art Frames. Mettez Art Frames à jour, puis importez-la."
+
+#: art_frames/backup.py
+msgid "This backup has no settings."
+msgstr "Cette sauvegarde ne contient aucun réglage."
+
+#: art_frames/backup.py
+msgid "The settings in this backup are not valid for this version of Art Frames."
+msgstr "Les réglages de cette sauvegarde ne sont pas valables pour cette version d’Art Frames."
+
+#: art_frames/backup.py
+msgid "A layout's settings in this backup are damaged."
+msgstr "Les réglages d’une vue sont endommagés dans cette sauvegarde."
+
+#: art_frames/backup.py
+msgid ""
+"A schedule in this backup wakes a TV, but the backup has no MAC address for it. Export again with private "
+"values, or add the MAC address first."
+msgstr ""
+"Un planning de cette sauvegarde allume un téléviseur, mais la sauvegarde ne contient pas son adresse MAC. "
+"Exportez à nouveau avec les valeurs privées, ou ajoutez d’abord l’adresse MAC."
+
+#: art_frames/backup.py
+msgid "Art Frames could not write to its data folder. Nothing changed."
+msgstr "Art Frames n’a pas pu écrire dans son dossier de données. Rien n’a changé."
+
+#: art_frames/backup.py
+#, python-format
+msgid "Art Frames could not finish the import. Your settings before the import are in %(name)s in the data folder."
+msgstr ""
+"Art Frames n’a pas pu terminer l’import. Vos réglages d’avant l’import sont dans %(name)s, dans le dossier "
+"de données."
+
+#: art_frames/backup.py
+msgid ""
+"Art Frames could not finish the import. Some layout settings or TV pairings may have changed. The TV "
+"settings did not change."
+msgstr ""
+"Art Frames n’a pas pu terminer l’import. Des réglages de vues ou des associations de téléviseurs ont pu "
+"changer. Les réglages des téléviseurs n’ont pas changé."
+
+#: art_frames/jobs.py
+msgid "Reading the TV status"
+msgstr "Lecture de l’état du téléviseur"
+
+#: art_frames/jobs.py
+msgid "Waking the TV"
+msgstr "Allumage du téléviseur"
+
+#: art_frames/jobs.py
+msgid "Sending the image to the TV"
+msgstr "Envoi de l’image au téléviseur"
+
+#: art_frames/jobs.py
+msgid "Waiting for another TV update to finish"
+msgstr "En attente de la fin d’une autre mise à jour du téléviseur"
+
+#: art_frames/jobs.py
+msgid "Another TV update ran for too long. Try again."
+msgstr "Une autre mise à jour du téléviseur a duré trop longtemps. Réessayez."
+
+#: art_frames/jobs.py
+msgid "Talking to the TV"
+msgstr "Communication avec le téléviseur"
+
+#: art_frames/jobs.py
+#, python-format
+msgid "This TV already has %(count)s commands waiting. Wait for one to finish, then try again."
+msgstr "Ce téléviseur a déjà %(count)s commandes en attente. Attendez la fin de l’une d’elles, puis réessayez."
+
+#: art_frames/jobs.py
+msgid "Cancelled before it started."
+msgstr "Annulée avant son démarrage."
+
+#: art_frames/jobs.py
+msgid "That command could not be completed. Try again."
+msgstr "Cette commande n’a pas pu aboutir. Réessayez."
+
+#: art_frames/server_web.py
+msgid "Art Frames address"
+msgstr "Adresse d’Art Frames"
+
+#: art_frames/server_web.py
+msgid "Password changed. Other devices must sign in again."
+msgstr "Mot de passe modifié. Les autres appareils doivent se reconnecter."
+
+#: art_frames/server_web.py
+msgid "Device revoked. Its token no longer works."
+msgstr "Appareil révoqué. Son jeton ne fonctionne plus."
+
+#: art_frames/server_web.py
+msgid "Turn on the update check first."
+msgstr "Activez d’abord la recherche de mises à jour."
+
+#: art_frames/server_web.py
+msgid "There is no Art Frames release yet. You have the newest version."
+msgstr "Il n’existe pas encore de version publiée d’Art Frames. Vous avez la plus récente."
+
+#: art_frames/server_web.py art_frames/templates/server.html
+#, python-format
+msgid "Art Frames %(version)s is out."
+msgstr "Art Frames %(version)s est disponible."
+
+#: art_frames/server_web.py
+msgid "You have the newest version."
+msgstr "Vous avez la version la plus récente."
+
+#: art_frames/server_web.py
+msgid "Art Frames could not reach GitHub. It tries again tomorrow."
+msgstr "Art Frames n’a pas pu joindre GitHub. Nouvel essai demain."
+
+#: art_frames/server_web.py
+msgid "Choose a backup file first."
+msgstr "Choisissez d’abord un fichier de sauvegarde."
+
+#: art_frames/server_web.py
+msgid "Settings restored."
+msgstr "Réglages restaurés."
+
+#: art_frames/server_web.py
+#, python-format
+msgid "%(num)s TV pairing restored."
+msgid_plural "%(num)s TV pairings restored."
+msgstr[0] "%(num)s association de téléviseur restaurée."
+msgstr[1] "%(num)s associations de téléviseurs restaurées."
+msgstr[2] "%(num)s associations de téléviseurs restaurées."
+
+#: art_frames/server_web.py
+msgid "Your old settings are kept in the data folder."
+msgstr "Vos anciens réglages sont conservés dans le dossier de données."
+
+#: art_frames/updates.py
+msgid "ART_FRAMES_UPDATE_CHECK sets this switch. Change it there."
+msgstr "ART_FRAMES_UPDATE_CHECK règle cet interrupteur. Modifiez-la."
+
+#: art_frames/web.py
+msgid "No artwork is included yet"
+msgstr "Aucune œuvre n’est encore incluse"
+
+#: art_frames/web.py
+msgid "Artwork shows when no layout is scheduled. Until you add artwork, the TV shows a plain frame."
+msgstr ""
+"Les œuvres s’affichent quand aucune vue n’est prévue. Tant que vous n’en ajoutez pas, le téléviseur affiche"
+" un cadre uni."
+
+#: art_frames/web.py
+msgid "Daily artwork is off"
+msgstr "L’œuvre du jour est désactivée"
+
+#: art_frames/web.py
+msgid "Artwork shows when no layout is scheduled, so the TV shows a plain frame."
+msgstr "Les œuvres s’affichent quand aucune vue n’est prévue : le téléviseur affiche donc un cadre uni."
+
+#: art_frames/web.py
+#, python-format
+msgid "Turns on at %(times)s. It has not run yet."
+msgstr "Allumage à %(times)s. Il n’a pas encore eu lieu."
+
+#: art_frames/web.py
+#, python-format
+msgid "Last turn-on reached Art Mode at %(time)s"
+msgstr "Le dernier allumage a atteint le mode Art à %(time)s"
+
+#: art_frames/web.py
+msgid "Last turn-on reached Art Mode"
+msgstr "Le dernier allumage a atteint le mode Art"
+
+#: art_frames/web.py
+msgid "Last turn-on was late"
+msgstr "Le dernier allumage a été tardif"
+
+#: art_frames/web.py
+#, python-format
+msgid "The TV reached Art Mode at %(time)s, after the turn-on time."
+msgstr "Le téléviseur a atteint le mode Art à %(time)s, après l’heure d’allumage."
+
+#: art_frames/web.py
+msgid "Last turn-on did not reach Art Mode"
+msgstr "Le dernier allumage n’a pas atteint le mode Art"
+
+#: art_frames/web.py
+msgid "Check the TV's MAC address, and turn on Power On with Mobile on the TV."
+msgstr "Vérifiez l’adresse MAC du téléviseur et activez Power On with Mobile sur le téléviseur."
+
+#: art_frames/web.py
+#, python-format
+msgid "Last turn-on at %(time)s ended in TV mode, not Art Mode"
+msgstr "Le dernier allumage à %(time)s a fini en mode TV, pas en mode Art"
+
+#: art_frames/web.py
+msgid "Last turn-on ended in TV mode, not Art Mode"
+msgstr "Le dernier allumage a fini en mode TV, pas en mode Art"
+
+#: art_frames/web.py
+msgid ""
+"Art Frames turned the TV on, but it came on in TV mode and stayed there after one request to switch. To "
+"show art, press the power button on the TV's remote once: it switches the TV to Art Mode."
+msgstr ""
+"Art Frames a allumé le téléviseur, mais il a démarré en mode TV et y est resté après une demande de "
+"bascule. Pour afficher les œuvres, appuyez une fois sur le bouton d’alimentation de la télécommande : le "
+"téléviseur passe en mode Art."
+
+#: art_frames/web.py
+msgid "Last turn-on was skipped because someone was watching TV"
+msgstr "Dernier allumage annulé : quelqu’un regardait la télévision"
+
+#: art_frames/web.py
+msgid "Last turn-on was skipped because the room was dark"
+msgstr "Dernier allumage annulé : la pièce était sombre"
+
+#: art_frames/web.py
+msgid "Last turn-on was skipped because the TV was not paired"
+msgstr "Dernier allumage annulé : le téléviseur n’était pas associé"
+
+#: art_frames/web.py
+msgid "Make sure the TV is plugged in."
+msgstr "Vérifiez que le téléviseur est branché."
+
+#: art_frames/web.py
+msgid "On the TV, turn on Settings › General › Network › Expert Settings › Power On with Mobile."
+msgstr "Sur le téléviseur, activez Settings › General › Network › Expert Settings › Power On with Mobile."
+
+#: art_frames/web.py
+msgid "Select Turn on now to test."
+msgstr "Choisissez Allumer maintenant pour tester."
+
+#: art_frames/web.py
+msgid "Add the TV's MAC address in TV settings."
+msgstr "Ajoutez l’adresse MAC du téléviseur dans ses réglages."
+
+#: art_frames/web.py
+msgid "Art Frames needs host networking to send the turn-on signal. See the hosting docs."
+msgstr ""
+"Art Frames a besoin du réseau de l’hôte pour envoyer le signal d’allumage. Voir la documentation "
+"d’hébergement."
+
+#: art_frames/web.py
+msgid "Pair the TV in TV settings."
+msgstr "Associez le téléviseur dans ses réglages."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s did not turn on for someone"
+msgstr "%(name)s ne s’est pas allumé pour quelqu’un"
+
+#: art_frames/web.py
+#, python-format
+msgid "Test failed at %(time)s: %(error)s."
+msgstr "Test échoué à %(time)s : %(error)s."
+
+#: art_frames/web.py
+#, python-format
+msgid "Test passed at %(time)s. The next refresh on the TV clears this problem."
+msgstr "Test réussi à %(time)s. La prochaine actualisation sur le téléviseur efface ce problème."
+
+#: art_frames/web.py
+msgid "Art Frames is running"
+msgstr "Art Frames fonctionne"
+
+#: art_frames/web.py
+msgid "The Art Frames scheduler stopped"
+msgstr "Le planificateur d’Art Frames s’est arrêté"
+
+#: art_frames/web.py
+msgid "Scheduled updates and wake times do not run. Restart Art Frames."
+msgstr "Les mises à jour planifiées et les allumages ne s’exécutent plus. Redémarrez Art Frames."
+
+#: art_frames/web.py
+msgctxt "health check"
+msgid "Paired"
+msgstr "Associé"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s is not paired"
+msgstr "%(name)s n’est pas associé"
+
+#: art_frames/web.py
+#, python-format
+msgid "Art Frames has not checked %(name)s yet"
+msgstr "Art Frames n’a pas encore interrogé %(name)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s answered · %(state)s"
+msgstr "%(name)s a répondu · %(state)s"
+
+#: art_frames/web.py
+msgid "TV did not answer at the last check"
+msgstr "Le téléviseur n’a pas répondu à la dernière vérification"
+
+#: art_frames/web.py
+msgid "It may be off or in deep standby. Art Frames never wakes it to check."
+msgstr "Il est peut-être éteint ou en veille profonde. Art Frames ne l’allume jamais pour vérifier."
+
+#: art_frames/web.py
+msgid "The last scheduled update failed"
+msgstr "La dernière mise à jour planifiée a échoué"
+
+#: art_frames/web.py
+msgid "Last update reached the TV"
+msgstr "La dernière mise à jour est arrivée sur le téléviseur"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s needs setup"
+msgstr "%(name)s doit être configuré"
+
+#: art_frames/web.py
+#, python-format
+msgid "Add the %(setting)s so %(name)s can show pictures."
+msgstr "Renseignez « %(setting)s » pour que %(name)s puisse afficher des images."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s could not refresh"
+msgstr "%(name)s n’a pas pu s’actualiser"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(names)s refresh OK"
+msgstr "Actualisation réussie : %(names)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(names)s has not refreshed on this TV yet"
+msgid_plural "%(names)s have not refreshed on this TV yet"
+msgstr[0] "%(names)s n’a pas encore été actualisé sur ce téléviseur"
+msgstr[1] "%(names)s n’ont pas encore été actualisés sur ce téléviseur"
+msgstr[2] "%(names)s n’ont pas encore été actualisés sur ce téléviseur"
+
+#: art_frames/web.py
+msgid "Testing the layout"
+msgstr "Test de la vue"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(seconds)s s"
+msgstr "%(seconds)s s"
+
+#: art_frames/web.py
+msgid "That command already started, so it cannot be cancelled."
+msgstr "Cette commande a déjà démarré : elle ne peut plus être annulée."
+
+#: art_frames/web.py
+msgid "Cancelled."
+msgstr "Annulée."
+
+#: art_frames/templates/activity.html
+#, python-format
+msgid "since %(time)s"
+msgstr "depuis %(time)s"
+
+#: art_frames/templates/activity.html
+#, python-format
+msgid "took %(duration)s"
+msgstr "durée : %(duration)s"
+
+#: art_frames/templates/activity.html
+msgid "From the schedule"
+msgstr "Issue du planning"
+
+#: art_frames/templates/activity.html
+msgid "Times"
+msgstr "Heures"
+
+#: art_frames/templates/activity.html
+#, python-format
+msgid "Cancel %(label)s on %(tv)s"
+msgstr "Annuler « %(label)s » sur %(tv)s"
+
+#: art_frames/templates/activity.html
+#, python-format
+msgid "(%(count)s hidden)"
+msgstr "(masquées : %(count)s)"
+
+#: art_frames/templates/health.html
+#, python-format
+msgid "Is %(name)s OK, and what to fix."
+msgstr "%(name)s va-t-il bien, et que corriger."
+
+#: art_frames/templates/health.html
+#, python-format
+msgid "%(num)s problem"
+msgid_plural "%(num)s problems"
+msgstr[0] "%(num)s problème"
+msgstr[1] "%(num)s problèmes"
+msgstr[2] "%(num)s problèmes"
+
+#: art_frames/templates/health.html
+#, python-format
+msgid "%(num)s check OK"
+msgid_plural "%(num)s checks OK"
+msgstr[0] "%(num)s vérification réussie"
+msgstr[1] "%(num)s vérifications réussies"
+msgstr[2] "%(num)s vérifications réussies"
+
+#: art_frames/templates/health.html
+#, python-format
+msgid "All %(num)s check OK"
+msgid_plural "All %(num)s checks OK"
+msgstr[0] "La seule vérification (%(num)s) est réussie"
+msgstr[1] "Les %(num)s vérifications sont réussies"
+msgstr[2] "Les %(num)s vérifications sont réussies"
+
+#: art_frames/templates/health.html
+msgid "Recent problems"
+msgstr "Problèmes récents"
+
+#: art_frames/templates/health.html
+#, python-format
+msgid "From the last %(count)s days."
+msgstr "Sur les %(count)s derniers jours."
+
+#: art_frames/templates/health.html
+#, python-format
+msgid "How %(name)s spends its day"
+msgstr "Comment %(name)s passe ses journées"
+
+#: art_frames/templates/health.html
+#, python-format
+msgid "All times are in %(timezone)s."
+msgstr "Toutes les heures sont celles du fuseau %(timezone)s."
+
+#: art_frames/templates/health.html
+msgid "Time range"
+msgstr "Période"
+
+#: art_frames/templates/health.html
+#, python-format
+msgid "%(count)s days"
+msgstr "%(count)s jours"
+
+#: art_frames/templates/server.html
+msgid "How you reach Art Frames, your password, updates and backups."
+msgstr "Comment joindre Art Frames, votre mot de passe, les mises à jour et les sauvegardes."
+
+#: art_frames/templates/server.html
+msgid "Open on another device"
+msgstr "Ouvrir sur un autre appareil"
+
+#: art_frames/templates/server.html
+msgid "Use this address on a phone, tablet or computer on your home network."
+msgstr "Utilisez cette adresse sur un téléphone, une tablette ou un ordinateur de votre réseau domestique."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "QR code for %(address)s"
+msgstr "Code QR pour %(address)s"
+
+#: art_frames/templates/server.html
+msgid "Scan the code with a phone's camera."
+msgstr "Scannez le code avec l’appareil photo d’un téléphone."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "If %(name)s does not open, use the number address: some networks block .local names."
+msgstr "Si %(name)s ne s’ouvre pas, utilisez l’adresse en chiffres : certains réseaux bloquent les noms en .local."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Art Frames accepts connections only from the server itself. You use %(address)s now."
+msgstr "Art Frames n’accepte que les connexions venant du serveur lui-même. Vous utilisez actuellement %(address)s."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "To open it from other devices, start Art Frames with %(setting)s, as the install compose file does."
+msgstr ""
+"Pour l’ouvrir depuis d’autres appareils, démarrez Art Frames avec %(setting)s, comme le fait le fichier "
+"compose d’installation."
+
+#: art_frames/templates/server.html
+msgid "Hosting guide ↗"
+msgstr "Guide d’hébergement ↗"
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "You use %(address)s now."
+msgstr "Vous utilisez actuellement %(address)s."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Other devices use the same address with the server's network address in place of %(host)s."
+msgstr "Les autres appareils utilisent la même adresse, avec l’adresse réseau du serveur à la place de %(host)s."
+
+#: art_frames/templates/server.html
+msgid "Other devices on your network can use it too."
+msgstr "Les autres appareils de votre réseau peuvent l’utiliser aussi."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid ""
+"Art Frames runs in a Docker bridge network, so it cannot see the server's address or announce %(name)s. "
+"Host networking fixes both."
+msgstr ""
+"Art Frames tourne dans un réseau Docker en mode pont : il ne peut ni voir l’adresse du serveur ni annoncer "
+"%(name)s. Le réseau de l’hôte règle les deux."
+
+#: art_frames/templates/server.html
+msgid "A sign-in lasts 30 days after the last visit on each device."
+msgstr "Une connexion dure 30 jours après la dernière visite sur chaque appareil."
+
+#: art_frames/templates/server.html
+msgid "Current password"
+msgstr "Mot de passe actuel"
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "At least %(count)s characters."
+msgstr "Au moins %(count)s caractères."
+
+#: art_frames/templates/server.html
+msgid "A new password signs out every other device."
+msgstr "Un nouveau mot de passe déconnecte tous les autres appareils."
+
+#: art_frames/templates/server.html
+msgid "Change password"
+msgstr "Changer le mot de passe"
+
+#: art_frames/templates/server.html
+msgid "Your password comes from a file on the server. To change it, change the file, then restart Art Frames."
+msgstr ""
+"Votre mot de passe vient d’un fichier sur le serveur. Pour le changer, modifiez le fichier, puis redémarrez"
+" Art Frames."
+
+#: art_frames/templates/server.html
+msgid "The demo has no password."
+msgstr "La démo n’a pas de mot de passe."
+
+#: art_frames/templates/server.html
+msgid "Sign out"
+msgstr "Se déconnecter"
+
+#: art_frames/templates/server.html
+msgid "Sign out everywhere ends the sign-in on every phone, tablet and computer, this one too."
+msgstr ""
+"« Se déconnecter partout » met fin à la connexion sur tous les téléphones, tablettes et ordinateurs, celui-"
+"ci compris."
+
+#: art_frames/templates/server.html
+msgid "Sign out everywhere"
+msgstr "Se déconnecter partout"
+
+#: art_frames/templates/server.html
+msgid "A token lets a TV app or a script use the Art Frames API. It opens no page and no setting."
+msgstr ""
+"Un jeton permet à une app TV ou à un script d’utiliser l’API d’Art Frames. Il n’ouvre aucune page ni aucun "
+"réglage."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Token for %(name)s"
+msgstr "Jeton pour %(name)s"
+
+#: art_frames/templates/server.html
+msgid "Copy it now. Art Frames shows it only this once."
+msgstr "Copiez-le maintenant. Art Frames ne l’affiche que cette fois."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Created %(date)s."
+msgstr "Créé le %(date)s."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Last used %(ago)s."
+msgstr "Dernière utilisation : %(ago)s."
+
+#: art_frames/templates/server.html
+msgid "Never used."
+msgstr "Jamais utilisé."
+
+#: art_frames/templates/server.html
+msgid "Revoke"
+msgstr "Révoquer"
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "Revoke the token of %(name)s? The device stops working with Art Frames."
+msgstr "Révoquer le jeton de %(name)s ? L’appareil ne pourra plus utiliser Art Frames."
+
+#: art_frames/templates/server.html
+msgid "Device name"
+msgstr "Nom de l’appareil"
+
+#: art_frames/templates/server.html
+msgid "Create a token"
+msgstr "Créer un jeton"
+
+#: art_frames/templates/server.html
+msgid "Updates"
+msgstr "Mises à jour"
+
+#: art_frames/templates/server.html
+msgid "Art Frames can tell you when a new version is out. It never updates itself."
+msgstr "Art Frames peut vous prévenir quand une nouvelle version sort. Il ne se met jamais à jour tout seul."
+
+#: art_frames/templates/server.html
+msgid "Check for updates once a day"
+msgstr "Chercher les mises à jour une fois par jour"
+
+#: art_frames/templates/server.html
+msgid "The check asks GitHub for the newest version number. It sends nothing about you, your TVs or your settings."
+msgstr ""
+"La recherche demande à GitHub le numéro de la dernière version. Elle n’envoie rien sur vous, vos "
+"téléviseurs ou vos réglages."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "%(name)s sets this switch."
+msgstr "%(name)s règle cet interrupteur."
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "You have %(version)s."
+msgstr "Vous avez la version %(version)s."
+
+#: art_frames/templates/server.html
+msgid "What's new ↗"
+msgstr "Nouveautés ↗"
+
+#: art_frames/templates/server.html
+#, python-format
+msgid "You have the newest version, %(version)s."
+msgstr "Vous avez la version la plus récente, %(version)s."
+
+#: art_frames/templates/server.html
+msgid "The last check could not reach GitHub. Art Frames tries again tomorrow."
+msgstr "La dernière recherche n’a pas pu joindre GitHub. Art Frames réessaie demain."
+
+#: art_frames/templates/server.html
+msgid "Art Frames checks within an hour."
+msgstr "Art Frames fait la recherche dans l’heure."
+
+#: art_frames/templates/server.html
+msgid "Check now"
+msgstr "Chercher maintenant"
+
+#: art_frames/templates/server.html
+msgid "Export settings"
+msgstr "Exporter les réglages"
+
+#: art_frames/templates/server.html
+msgid "Save your settings to a file. Keep it somewhere other than the server."
+msgstr "Enregistrez vos réglages dans un fichier. Conservez-le ailleurs que sur le serveur."
+
+#: art_frames/templates/server.html
+msgid ""
+"The file holds every TV, schedule and layout setting, and the TV IP addresses. It never holds your password"
+" or your artwork."
+msgstr ""
+"Le fichier contient tous les réglages des téléviseurs, des plannings et des vues, ainsi que les adresses IP"
+" des téléviseurs. Il ne contient jamais votre mot de passe ni vos œuvres."
+
+#: art_frames/templates/server.html
+msgid "Include private values: TV pairings, sensor keys and layout keys"
+msgstr "Inclure les valeurs privées : associations des téléviseurs, clés de capteurs et clés de vues"
+
+#: art_frames/templates/server.html
+msgid "With them, TVs don't ask to pair again. Keep that file as safe as a password."
+msgstr "Avec elles, les téléviseurs ne redemandent pas l’association. Protégez ce fichier comme un mot de passe."
+
+#: art_frames/templates/server.html
+msgid "Download backup"
+msgstr "Télécharger la sauvegarde"
+
+#: art_frames/templates/server.html
+msgid "Import settings"
+msgstr "Importer les réglages"
+
+#: art_frames/templates/server.html
+msgid "Bring your settings back from a backup file."
+msgstr "Retrouvez vos réglages à partir d’un fichier de sauvegarde."
+
+#: art_frames/templates/server.html
+msgid "Backup file"
+msgstr "Fichier de sauvegarde"
+
+#: art_frames/templates/server.html
+msgid "Import replaces the settings of every TV. Art Frames keeps a copy of the current settings first."
+msgstr ""
+"L’import remplace les réglages de tous les téléviseurs. Art Frames garde d’abord une copie des réglages "
+"actuels."
+
+#: art_frames/templates/server.html
+msgid "Import backup"
+msgstr "Importer la sauvegarde"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Cancelled: {label}."
+msgstr "Annulée : {label}."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "The command could not be cancelled. Try again."
+msgstr "La commande n’a pas pu être annulée. Réessayez."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "since {time}"
+msgstr "depuis {time}"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "took {duration}"
+msgstr "durée : {duration}"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "From the schedule"
+msgstr "Issue du planning"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Times"
+msgstr "Heures"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Cancel {label} on {tv}"
+msgstr "Annuler « {label} » sur {tv}"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "All TVs"
+msgstr "Tous les téléviseurs"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "({count} hidden)"
+msgstr "(masquées : {count})"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid ": {count} running or queued"
+msgstr " : {count} en cours ou en attente"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Activity could not be updated. Art Frames tries again."
+msgstr "L’activité n’a pas pu être mise à jour. Art Frames réessaie."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Activity could not be loaded. Art Frames tries again."
+msgstr "L’activité n’a pas pu être chargée. Art Frames réessaie."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Copied"
+msgstr "Copié"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Select and copy it"
+msgstr "Sélectionnez-le et copiez-le"
+
+#: art_frames/jobs.py
+msgid "Making the picture"
+msgstr "Préparation de l’image"
+
+#: art_frames/templates/server.html
+msgid "API access tokens"
+msgstr "Jetons d’accès (API)"
+

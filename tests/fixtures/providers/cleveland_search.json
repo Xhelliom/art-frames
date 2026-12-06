@@ -1,0 +1,57 @@
+{
+ "info": {
+  "total": 5
+ },
+ "data": [
+  {
+   "id": 135382,
+   "accession_number": "1958.39",
+   "title": "The Red Kerchief",
+   "creators": [
+    {
+     "description": "Claude Monet (French, 1840–1926)"
+    }
+   ],
+   "creation_date": "c. 1868–73",
+   "share_license_status": "CC0",
+   "images": {
+    "web": {
+     "url": "https://openaccess-cdn.clevelandart.org/1958.39/1958.39_web.jpg",
+     "width": "723",
+     "height": "900"
+    },
+    "print": {
+     "url": "https://openaccess-cdn.clevelandart.org/1958.39/1958.39_print.jpg",
+     "width": "2732",
+     "height": "3400"
+    }
+   },
+   "type": "Painting"
+  },
+  {
+   "id": 136510,
+   "accession_number": "1960.81",
+   "title": "Water Lilies (Agapanthus)",
+   "creators": [
+    {
+     "description": "Claude Monet (French, 1840–1926)"
+    }
+   ],
+   "creation_date": "c. 1915–26",
+   "share_license_status": "CC0",
+   "images": {
+    "web": {
+     "url": "https://openaccess-cdn.clevelandart.org/1960.81/1960.81_web.jpg",
+     "width": "900",
+     "height": "419"
+    },
+    "print": {
+     "url": "https://openaccess-cdn.clevelandart.org/1960.81/1960.81_print.jpg",
+     "width": "3400",
+     "height": "1581"
+    }
+   },
+   "type": "Painting"
+  }
+ ]
+}
