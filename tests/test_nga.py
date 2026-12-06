@@ -379,7 +379,7 @@ def test_find_art_offers_the_gallery_once_enabled(tmp_path):
     app = create_app(tmp_path, demo=True, testing=True)
     configs = app.extensions["configs"]
     config = configs.load()
-    assert "nga" not in config.art.sources  # a weekly 175 MB download is not turned on by itself
+    assert "nga" in config.art.sources  # on by default since 2026-12-06 (it downloads about 175 MB a week)
     config.art.sources = ["nga"]
     configs.save(config)
     client = app.test_client()

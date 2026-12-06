@@ -267,7 +267,7 @@ def test_contract_and_registration(monkeypatch):
     assert providers.ADAPTERS["commons"] is commons
     assert providers.PROVIDERS["commons"] == "Wikimedia Commons"
     assert Art(sources=["commons"]).sources == ["commons"]
-    assert "commons" not in Art().sources  # opt-in
+    assert "commons" in Art().sources  # on by default since 2026-12-06
     answer(monkeypatch)
     assert commons.search(Criteria("Monet"))[0]
 

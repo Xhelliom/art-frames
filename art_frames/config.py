@@ -489,7 +489,7 @@ class Art(Model):
     # How often the artwork changes. The shorter periods are counted from change_at.
     change_every: Literal["1h", "3h", "6h", "day"] = "day"
     sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty"]] = Field(
-        default_factory=lambda: ["cleveland", "met", "artic"]
+        default_factory=lambda: ["met", "cleveland", "artic", "nga", "commons", "rijks"]
     )
     # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches
     # and playlists.
@@ -515,6 +515,8 @@ class Art(Model):
             del data["change_every"]
         if data.get("daily_sources") == ["selection"]:
             del data["daily_sources"]
+        if data.get("sources") == ["met", "cleveland", "artic", "nga", "commons", "rijks"]:
+            del data["sources"]  # a household that never chose follows the default as it changes
         return data
 
 
