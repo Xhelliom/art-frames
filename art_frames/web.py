@@ -2554,6 +2554,47 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         return operation(run)
 
+    IMPORT_STATUSES = ("imported", "small", "duplicate", "failed")
+
+    def import_summary(counts):
+        """The result of a bulk import in one line, leaving out what is zero."""
+        imported, small, duplicate, failed = (int(counts.get(name, 0)) for name in IMPORT_STATUSES)
+        parts = []
+        if imported:
+            parts.append(ngettext("%(num)s imported", "%(num)s imported", imported))
+        if small:
+            parts.append(ngettext("%(num)s skipped (too small)", "%(num)s skipped (too small)", small))
+        if duplicate:
+            parts.append(ngettext("%(num)s already in your artwork", "%(num)s already in your artwork", duplicate))
+        if failed:
+            parts.append(ngettext("%(num)s could not be read", "%(num)s could not be read", failed))
+        return ", ".join(parts) or _("Nothing to import")
+
+    @app.post("/import")
+    def import_images():
+        """Add many images at once. The page sends them one by one; without JavaScript, all in one request."""
+        force = "force" in request.form
+        results = []
+        for file in request.files.getlist("images"):
+            if not file.filename:  # an empty picker sends an empty part
+                continue
+            try:
+                status = library.import_image(file.read(), file.filename or "", force=force)
+            except Exception as error:
+                app.logger.warning("An imported image failed: %s", failure(error))
+                status = "failed"
+            results.append({"name": file.filename or "", "status": status})
+        if request.accept_mimetypes.best == "application/json":
+            return {"results": results}
+        counts = Counter(item["status"] for item in results)
+        flash(import_summary(counts), "success" if counts["imported"] else "info")
+        return redirect(url_for("gallery"))
+
+    @app.get("/import/summary")
+    def import_summary_text():
+        counts = {name: min(max(request.args.get(name, 0, type=int), 0), 100_000) for name in IMPORT_STATUSES}
+        return {"text": import_summary(counts)}
+
     @app.get("/artwork/<art_id>/<variant>.jpg")
     def artwork_image(art_id, variant):
         try:

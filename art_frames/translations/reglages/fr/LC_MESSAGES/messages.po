@@ -1,4 +1,5 @@
-# French translations for Art Frames: Household settings, layout pages and Artwork (docs/translating.md).
+# French translations for Art Frames: Household settings, layout pages and Artwork
+# (docs/translating.md).
 msgid ""
 msgstr ""
 "Project-Id-Version: art-frames VERSION\n"
@@ -312,6 +313,42 @@ msgid "Choose an image"
 msgstr "Choisissez une image"
 
 #: art_frames/web.py
+#, python-format
+msgid "%(num)s imported"
+msgid_plural "%(num)s imported"
+msgstr[0] "%(num)s importée"
+msgstr[1] "%(num)s importées"
+msgstr[2] "%(num)s importées"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s skipped (too small)"
+msgid_plural "%(num)s skipped (too small)"
+msgstr[0] "%(num)s écartée (trop petite)"
+msgstr[1] "%(num)s écartées (trop petites)"
+msgstr[2] "%(num)s écartées (trop petites)"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s already in your artwork"
+msgid_plural "%(num)s already in your artwork"
+msgstr[0] "%(num)s déjà présente"
+msgstr[1] "%(num)s déjà présentes"
+msgstr[2] "%(num)s déjà présentes"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s could not be read"
+msgid_plural "%(num)s could not be read"
+msgstr[0] "%(num)s illisible"
+msgstr[1] "%(num)s illisibles"
+msgstr[2] "%(num)s illisibles"
+
+#: art_frames/web.py
+msgid "Nothing to import"
+msgstr "Rien à importer"
+
+#: art_frames/web.py
 msgid "Your changes could not be saved. Try again."
 msgstr "Vos changements n’ont pas pu être enregistrés. Réessayez."
 
@@ -559,6 +596,36 @@ msgid "Upload"
 msgstr "Envoyer"
 
 #: art_frames/templates/gallery.html
+msgid "Import images"
+msgstr "Importer des images"
+
+#: art_frames/templates/gallery.html
+msgid "Several images"
+msgstr "Plusieurs images"
+
+#: art_frames/templates/gallery.html
+msgid "Choose several images, or drop them here. The title comes from the file name."
+msgstr "Choisissez plusieurs images, ou déposez-les ici. Le titre vient du nom du fichier."
+
+#: art_frames/templates/gallery.html
+msgid "Or a whole folder"
+msgstr "Ou un dossier entier"
+
+#: art_frames/templates/gallery.html
+msgid "Import even the images under 3840 px"
+msgstr "Importer aussi les images de moins de 3840 px"
+
+#: art_frames/templates/gallery.html
+msgid "Smaller images are skipped by default: they look soft on a 4K TV. These are your files, so you decide."
+msgstr ""
+"Les images plus petites sont écartées par défaut : elles paraissent floues sur un téléviseur 4K. Ce sont "
+"vos fichiers, c’est vous qui décidez."
+
+#: art_frames/templates/gallery.html
+msgid "Without JavaScript, the images are sent together: keep the batch under 25 MB."
+msgstr "Sans JavaScript, les images partent ensemble : gardez le lot sous 25 Mo."
+
+#: art_frames/templates/gallery.html
 msgid "Keep"
 msgstr "Garder"
 
@@ -650,6 +717,10 @@ msgstr "Provenance"
 #: art_frames/templates/gallery.html
 msgid "User supplied"
 msgstr "Fournie par vous"
+
+#: art_frames/templates/gallery.html
+msgid "Personal import"
+msgstr "Import personnel"
 
 #: art_frames/templates/gallery.html
 msgid "View original"
@@ -799,7 +870,9 @@ msgstr "Musées et banques d’images affichés dans Trouver des œuvres"
 msgid ""
 "Only the checked ones appear in the Find art search list. A source that needs an API key stays off until "
 "you save one."
-msgstr "Seules les sources cochées apparaissent dans la recherche. Une source qui demande une clé API reste désactivée tant que vous n’en avez pas enregistré une."
+msgstr ""
+"Seules les sources cochées apparaissent dans la recherche. Une source qui demande une clé API reste "
+"désactivée tant que vous n’en avez pas enregistré une."
 
 #: art_frames/templates/household.html
 msgid "API key required"
@@ -1078,6 +1151,28 @@ msgstr "Liste vide : {item}."
 msgctxt "js"
 msgid "No matching timezone. Try a city, an abbreviation such as EST, or an IANA name."
 msgstr "Aucun fuseau ne correspond. Essayez une ville, une abréviation comme EST ou un nom IANA."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "{count} images ready."
+msgstr "{count} images prêtes."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Importing {done} of {total}…"
+msgstr "Import de {done} sur {total}…"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Import finished. Reload the page to see the new artwork."
+msgstr "Import terminé. Rechargez la page pour voir les nouvelles œuvres."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Show the new artwork"
+msgstr "Voir les nouvelles œuvres"
 
 #: art-frames-layouts/layouts/morning/layout.json
 msgctxt "layout:morning"
