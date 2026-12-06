@@ -94,8 +94,9 @@ from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
 from .jobs import Job, Jobs, QueueFull, import_job
 from .layouts import REFRESH_CHOICES, apply_presets, choice_words, display_values, layout_text, preset_choice
-from .library import Library
+from .library import SEARCH_NAME_MAX, Library
 from .network import FetchError
+from .providers import STRICT
 from .reach import Reach, host_allowed
 from .search import PARTIAL, UNAVAILABLE, Results, Searcher, saved_filters
 from .sensor_control import SensorHub
@@ -2741,19 +2742,28 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 found.setdefault(word.casefold(), word)
         if len(found) > MAX_KEYWORDS:
             raise ValueError(_("Give at most %(num)s keywords", num=MAX_KEYWORDS))
+        if any(len(word) > SEARCH_NAME_MAX for word in found.values()):
+            raise ValueError(_("Give the search a name up to 80 characters"))
         return list(found.values())
 
+    def keyword_criteria(word, content):
+        criteria = SearchFilters(query=playlists.english(word), content=content).to_dict()
+        criteria.pop("museums")
+        return criteria
+
     def keyword_searches(item, searches):
-        """The saved searches of a playlist that its keywords made: named by the keyword, asking for it
-        in every museum. A search attached by hand is not one, unless it looks like one."""
+        """The saved searches of a playlist that its keywords made: named by the keyword, in every museum,
+        and with exactly the criteria keyword_search() gives (the content filter apart, which follows the
+        household). A search attached by hand, with any other filter, is not one."""
+        def made(found):
+            wanted = keyword_criteria(found["name"], STRICT)
+            return {**found["criteria"], "content": None} == {**wanted, "content": None}
+
         return [found for found in searches if found["id"] in item["searches"] and not found["providers"]
-                and found["criteria"].get("query") == playlists.english(found["name"])]
+                and made(found)]
 
     def keyword_search(cfg, word):
-        filters = SearchFilters(query=playlists.english(word), content=household_content(cfg))
-        criteria = filters.to_dict()
-        criteria.pop("museums")
-        return library.add_search(word, [], criteria)
+        return library.add_search(word, [], keyword_criteria(word, household_content(cfg)))
 
     @app.post("/playlists")
     def create_playlist():

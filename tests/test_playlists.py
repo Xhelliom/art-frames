@@ -510,6 +510,25 @@ def test_keywords_are_seen_added_and_removed_when_editing(app):
     assert keywords_of(library, item["id"]) == ["À la main"]  # a search attached by hand stays
 
 
+def test_a_search_attached_by_hand_with_a_filter_is_not_a_keyword(app):
+    client, library = app.test_client(), app.extensions["library"]
+    criteria = SearchFilters(query="sunflowers", artist=True).to_dict()
+    by_hand = library.add_search("sunflowers", criteria.pop("museums"), criteria)
+    post(client, "/playlists", {"name": "Fleurs"})
+    (item,) = library.playlists()
+    post(client, f"/playlists/{item['id']}", {"name": "Fleurs", "keywords": "", "search": [by_hand]})
+    assert 'value="sunflowers"' not in read(client, "/playlists")
+    post(client, f"/playlists/{item['id']}", {"name": "Fleurs", "keywords": "", "search": [by_hand]})
+    assert library.get_playlist(item["id"])["searches"] == [by_hand]
+    assert [found["id"] for found in library.searches()] == [by_hand]
+
+
+def test_a_too_long_keyword_creates_nothing(app):
+    client, library = app.test_client(), app.extensions["library"]
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, " + "x" * 90})
+    assert library.playlists() == [] and library.searches() == []
+
+
 def fill_from_keywords(app, museum, searcher, keep=None):
     """A playlist fed by "sapin, neige": the tree gives works 1-3, the snow works 7-9. Returns the idents
     it ends up with. With `keep`, only the saved search at that index is left."""
