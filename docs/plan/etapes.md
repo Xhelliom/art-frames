@@ -53,7 +53,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
   - [x] Le fichier d’instructions lu par les agents contient la consigne, en ≤ 15 lignes
   - [x] La règle « suite complète = CI » et le lancement sous unshare y sont
-- **Accélérer la suite de tests (6 min en CI, 30-40 min en local)** — working
+- **Accélérer la suite de tests (6 min en CI, 30-40 min en local)** — review
 
   Constat : 3 563 tests en 6 min sur GitHub (étape « DAYFRAME_TEST_RENDER=1 uv run pytest » de .github/workflows/checks.yml, un seul processus) ; 30 à 40 min en local sur une machine 6 cœurs chargée, où la suite tourne sous `unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c` parce que des tests envoient des signaux (tests/test_app_install.py, test_ops.py, test_remote.py, test_layout_install.py…). SÉCURITÉ : ne jamais importer un module de tests dans un autre fichier ; `--collect-only` avant toute exécution à risque ; tout lancement de tests sous l’unshare ci-dessus. À faire : (1) mesurer : `pytest --durations=40` (sous l’unshare), publier le relevé en livrable ; (2) corriger les plus lents sans changer ce qu’ils prouvent : sleep et vraies attentes → horloge simulée ou temps injecté (tests/test_fast_wake.py, test_art_deadline.py, test_sensor_safety.py, test_screen_power.py…), fixtures coûteuses en scope module/session ; (3) essayer pytest-xdist (`-n auto`) : dépendance de dev dans pyproject.toml, marquer `serial` ce qui ne supporte pas le parallèle (signaux, ports fixes, fichiers partagés) ; (4) mettre la CI sur -n auto si c’est stable sur 3 passages. Toucher le moins possible au code de l’app et aux fichiers venus de l’upstream (lien avec brianmuse/art-frames). Cible : < 2 min en CI, et un relevé avant/après dans la PR.
 
@@ -760,7 +760,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — review
+- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — working
   - after: Classer les résultats fusionnés par pertinence
 
   Constat hors carte de l'audit (docs/recherche.md §6) : network.py:26-30 (public_address) prend la première adresse par ordre alphabétique ; sur un serveur sans IPv6, une adresse IPv6 peut passer devant, d'où les « Network is unreachable » vus avec la NASA. Préférer IPv4 quand IPv6 n'est pas joignable (ou essayer les adresses dans l'ordre de getaddrinfo, avec repli). Test unitaire avec getaddrinfo simulé.
@@ -1142,7 +1142,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Lot — K. Étude : planning, œuvre du jour et playlists (launched, one at a time)
 
-- **Clarifier qui décide quoi et quand : planning, œuvre du jour et playlists** — review
+- **Clarifier qui décide quoi et quand : planning, œuvre du jour et playlists** — done
 
   Retour de l’opérateur : le planning, la définition d’une playlist et « qui contrôle quoi et quand » restent confus. Étude d’ergonomie ET de modèle. État des lieux relu dans le code (à vérifier) : (1) forcer à la main (Afficher sur la TV, mode Art API, Jouer une playlist maintenant) jusqu’au prochain créneau ; (2) planning de la télé (art_frames/web.py tv_schedule, app_schedule) : quel écran à quelle heure ; (3) œuvre du jour : une œuvre par période tirée des sources cochées cfg.art.daily_sources (Ma sélection, découvertes, playlists cochées), art_frames/library.py choose(), art_frames/artwork.py todays ; (4) une playlist avec période (art_frames/playlists.py of_day, in_season) passe devant tout pendant ses dates ; (5) capteur de présence. Confusions repérées : une playlist se pilote à trois endroits (page Playlists, Œuvre du jour, planning) sans règle visible ; « toute l’année » vaut pour tout le foyer, pas pour une télé ; une playlist sans période non cochée ne joue jamais ; une playlist qui se remplit seule ne joue qu’après que ses découvertes ont été montrées ; le mot « Écran » est pris dans deux sens. À faire : (a) décrire le modèle actuel en un schéma simple avec l’ordre de priorité ; (b) proposer un modèle plus simple (par exemple : une seule page « Quand joue quoi » par télé, où une playlist se place sur un créneau ou une période ; ou « Œuvre du jour » réduite à un choix de source) en réutilisant le bandeau « ce qui joue et pourquoi » du lot J ; (c) maquetter 2-3 pistes publiées en livrable ; (d) recommander, dire ce qu’on migre sans casser les réglages existants ; (e) déposer les cartes d’implémentation sans les démarrer. Les décisions de goût vont dans les questions de la conclusion. Ne pas toucher aux cartes du lot J en cours : s’y adosser. Réponds en français.
   
@@ -1150,10 +1150,10 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   ANGLE À TRANCHER AUSSI (l’opérateur ne sait pas) : le vrai nœud est peut-être le pilotage du mode Art, global au foyer ou par télé ? Aujourd’hui « Œuvre du jour » et les playlists cochées valent pour tout le foyer, alors que le planning et « Afficher maintenant » sont par télé. Étudie : (a) tout global (une télé = les mêmes œuvres), (b) global par défaut avec une surcharge par télé (« cette télé joue plutôt la playlist X »), (c) tout par télé. Pour chaque option, dis ce que ça change pour quelqu’un qui a une seule télé (le cas le plus courant) et pour deux télés. Recommande, avec la migration.
 
-  - [ ] Un document de conclusion décrit le modèle actuel et son ordre de priorité, avec un schéma
-  - [ ] 2 ou 3 maquettes publiées en livrable
-  - [ ] Une recommandation avec la migration des réglages existants
-  - [ ] Les cartes d’implémentation sont créées, non démarrées
+  - [x] Un document de conclusion décrit le modèle actuel et son ordre de priorité, avec un schéma
+  - [x] 2 ou 3 maquettes publiées en livrable
+  - [x] Une recommandation avec la migration des réglages existants
+  - [x] Les cartes d’implémentation sont créées, non démarrées
 
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
