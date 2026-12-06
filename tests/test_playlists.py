@@ -397,6 +397,30 @@ def test_checked_results_make_a_playlist(app, monkeypatch):
     assert len(library.playlists()) == 1  # nothing was checked
 
 
+def test_checked_results_reach_the_playlist_when_the_import_runs_in_the_background(tmp_path, museum, monkeypatch):
+    """A real server imports on a worker thread, outside any request: the playlist still gets the works."""
+    from art_frames import web
+    from art_frames.jobs import Jobs
+    monkeypatch.setattr(web, "Jobs", lambda mode: Jobs(mode="thread"))
+    app = create_app(tmp_path, password=PASSWORD, testing=True)
+    configs = app.extensions["configs"]
+    config = configs.load()
+    config.art.sources = ["met"]
+    configs.save(config)
+    client, library, jobs = app.test_client(), app.extensions["library"], app.extensions["jobs"]
+    monkeypatch.setattr(providers, "import_artwork",
+                        lambda target, source, ident: target.add(picture(), title=ident, source=source, source_id=ident))
+    made = post(client, "/playlists/works?q=a", {"back": "discover", "do": "create", "playlist_name": "Noël",
+                                                 "work": ["met:1", "met:2"]})
+    assert jobs.wait(made.headers["Location"].split("job=")[1].split("&")[0], 20)
+    (item,) = library.playlists()
+    assert {library.get(i)["source_id"] for i in item["works"]} == {"1", "2"}
+    added = post(client, "/playlists/works?q=a", {"back": "discover", "do": "add", "playlist": item["id"],
+                                                  "work": ["met:3"]})
+    assert jobs.wait(added.headers["Location"].split("job=")[1].split("&")[0], 20)
+    assert len(library.get_playlist(item["id"])["works"]) == 3
+
+
 def test_works_of_my_selection_are_added_in_bulk_and_removed(app):
     client, library = app.test_client(), app.extensions["library"]
     first, second = (library.add(picture(), title=f"Mine {n}") for n in range(2))
