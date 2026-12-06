@@ -41,6 +41,7 @@ class Museum:
     def __init__(self, count=9):
         self.works = {str(n): self.work(str(n)) for n in range(1, count + 1)}
         self.asked = []
+        self.by_query = {}  # query -> idents: when given, a search answers only the works of its query
 
     @staticmethod
     def work(ident, **changes):
@@ -53,7 +54,8 @@ class Museum:
 
     def search(self, criteria, cursor=None):
         self.asked.append(criteria)
-        return [dict(item) for item in self.works.values()], None
+        idents = self.by_query.get(criteria.query, self.works)
+        return [dict(self.works[ident]) for ident in idents], None
 
     def artwork(self, object_id):
         return dict(self.works[object_id])
@@ -508,11 +510,37 @@ def test_keywords_are_seen_added_and_removed_when_editing(app):
     assert keywords_of(library, item["id"]) == ["À la main"]  # a search attached by hand stays
 
 
-def test_a_playlist_takes_the_works_of_each_keyword(app, searcher):
+def fill_from_keywords(app, museum, searcher, keep=None):
+    """A playlist fed by "sapin, neige": the tree gives works 1-3, the snow works 7-9. Returns the idents
+    it ends up with. With `keep`, only the saved search at that index is left."""
     client, library = app.test_client(), app.extensions["library"]
+    museum.by_query = {"christmas tree": ["1", "2", "3"], "snow": ["7", "8", "9"]}
     post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, neige", **DATES})
     (item,) = library.playlists()
+    if keep is not None:
+        wanted = item["searches"][keep]
+        post(client, f"/playlists/{item['id']}", {"name": "Noël", **DATES, "search": [wanted]})
     cfg = settings(item["id"])
-    for offset in range(2):
+    for offset in range(6):
         artwork.prepare(cfg, library, searcher, evening(DEC + timedelta(days=offset)))
-    assert len(library.get_playlist(item["id"])["works"]) == 2
+    return {library.get(art_id)["source_id"] for art_id in library.get_playlist(item["id"])["works"]}
+
+
+def test_a_playlist_takes_the_works_of_each_keyword(app, museum, searcher):
+    found = fill_from_keywords(app, museum, searcher)
+    assert found & {"1", "2", "3"} and found & {"7", "8", "9"}
+
+
+def test_a_playlist_with_one_search_less_loses_its_works(app, museum, searcher):
+    assert not fill_from_keywords(app, museum, searcher, keep=0) & {"7", "8", "9"}
+
+
+def test_an_invalid_edit_leaves_no_orphan_search(app):
+    client, library = app.test_client(), app.extensions["library"]
+    post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin"})
+    (item,) = library.playlists()
+    before = library.searches()
+    post(client, f"/playlists/{item['id']}", {"name": "Noël", "keywords": "sapin, neige", "start_month": "12"})
+    assert library.searches() == before
+    post(client, f"/playlists/{item['id']}", {"name": "", "keywords": "sapin, neige"})
+    assert library.searches() == before

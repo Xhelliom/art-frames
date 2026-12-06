@@ -2790,9 +2790,21 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             known = keyword_searches(item, library.searches())
             kept = {found["name"].casefold(): found["id"] for found in known if found["name"].casefold()
                     in {word.casefold() for word in words}}
-            ids = [kept.get(word.casefold()) or keyword_search(cfg, word) for word in words]
-            library.update_playlist(playlist_id, request.form.get("name", ""), posted_period(),
-                                    [*request.form.getlist("search"), *ids])
+            period = posted_period()
+            ids, made = [], []
+            try:
+                for word in words:
+                    key = kept.get(word.casefold())
+                    if not key:
+                        key = keyword_search(cfg, word)
+                        made.append(key)
+                    ids.append(key)
+                library.update_playlist(playlist_id, request.form.get("name", ""), period,
+                                        [*request.form.getlist("search"), *ids])
+            except Exception:
+                for key in made:  # refused: leave no search behind
+                    library.delete_search(key)
+                raise
             for found in known:
                 if found["id"] not in ids and not any(found["id"] in other["searches"]
                                                       for other in library.playlists()):
