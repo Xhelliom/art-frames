@@ -11,13 +11,14 @@ import re
 import secrets
 import socket
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
-from babel.dates import format_date
+from babel.dates import format_date, get_month_names
 from babel.numbers import format_decimal
 from flask import (
     Flask,
@@ -54,6 +55,7 @@ from . import (
     auth,
     names,
     picture_looks,
+    playlists,
     providers,
     rotation,
     sensor_control,
@@ -87,13 +89,15 @@ from .config import (
 from .controller import ERRORS, Busy, Controller, app_copy, shown_error, shown_wake
 from .displays import Displays
 from .env import env
+from .filters import SearchFilters
 from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
-from .jobs import Job, Jobs, QueueFull
+from .jobs import Job, Jobs, QueueFull, import_job
 from .layouts import REFRESH_CHOICES, apply_presets, choice_words, display_values, layout_text, preset_choice
 from .library import Library
 from .network import FetchError
 from .reach import Reach, host_allowed
+from .search import PARTIAL, UNAVAILABLE, Results, Searcher, saved_filters
 from .sensor_control import SensorHub
 from .sensor_control import health_check as sensor_health
 from .site_service import WebsitePending
@@ -131,6 +135,7 @@ BROKEN_PASSWORD = lazy_gettext(
     "setup code from the log. Your TVs and settings stay as they are.")
 # The files signin.html loads before the browser signs in: the only static files served without a password.
 SIGNIN_FILES = frozenset({"style.css", "favicon.svg", "Inter-Regular.ttf", "Inter-SemiBold.ttf"})
+MAX_SEARCH_PAGE = 20  # Find art: a page is reached by asking for the ones before it
 SESSION_DAYS = 30  # a sign-in lasts this long after the last visit
 # The main TV and Config.displays (at most 7).
 MAX_TVS = 8
@@ -149,7 +154,9 @@ NOTE_PLACES = {**PANELS, "recovery": "address-recovery"}
 # The pages of one TV. Their URLs carry the TV in the path: /tv/<tv>, /tv/<tv>/schedule, ...
 TV_PAGES = ("tv_overview", "tv_schedule", "tv_picture", "tv_health", "tv_settings", "sensors.sensor_page", "tv_setup")
 # Pages outside one TV that still keep the chosen TV in ?tv=, so switching TVs stays on them.
-TV_AWARE_PAGES = ("gallery", "discover", "app_page", "apps_index", "activity", "household")
+TV_AWARE_PAGES = ("gallery", "discover", "playlists_page", "app_page", "apps_index", "activity", "household")
+RESULT_VIEWS = ("grid", "mosaic", "list")  # how Find art shows its results; the first is the default
+MAX_IMPORT = 250  # works checked at once: more than one page of results can hold
 # Why an Art Mode action did nothing, after "Not done: ". The TV or Art Frames refused it,
 # so the job shows "Not done", not "Failed".
 REFUSALS = {
@@ -471,6 +478,7 @@ def day_and_time(moment, day=True):
 
 # Plain sentences for TV and household settings errors, by the field that failed.
 FIELD_ERRORS = {
+    "daily_sources": lazy_gettext("Check My selection or at least one saved search."),
     "ip": lazy_gettext("Use the TV's local IP address, such as 192.168.1.50."),
     "mac": lazy_gettext("Use a MAC address such as AA:BB:CC:DD:EE:FF."),
     "broadcast": lazy_gettext("Use a private broadcast address, such as 192.168.1.255."),
@@ -1029,6 +1037,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     from .sensor_web import now_status, room_view
     from .sensor_web import pages as sensor_pages
 
+    app.extensions["searcher"] = Searcher()  # Find art's searches share its cache
+    displays.searcher = app.extensions["searcher"]
     app.extensions["sensors"] = SensorHub(displays, demo=demo)
     app.register_blueprint(sensor_pages)
     from .server_web import pages as server_pages
@@ -1304,7 +1314,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         cfg = configs.load()
         job = jobs.get(request.args.get("job", "")) if "job" in request.args else None
         # Home shows every TV, and the Artwork pages send to any TV, so they watch a job of any TV.
-        every_tv = request.endpoint in ("dashboard", "gallery", "discover")
+        every_tv = request.endpoint in ("dashboard", "gallery", "discover", "playlists_page")
         job = job if job and (job.tv == g.screen.id or every_tv) and job.source == "you" else None
         finished = bool(job) and job.finished  # read once, so the page shows the note or the watcher
         tvs = [{**item, "state": tv_state(displays.get(item["id"]).library.state("tv_status", {}), demo)}
@@ -1552,8 +1562,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return redirect(url_for(endpoint, **values), code)
 
     def included_artworks():
-        """How many works of Your artwork take part in the daily artwork. Every TV draws from them."""
-        return sum(bool(item["selected"]) for item in library.all())
+        """How many works of My selection take part in the daily artwork. Every TV draws from them."""
+        return sum(bool(item["selected"]) and item["kind"] == "selection" for item in library.all())
 
     def has_artwork():
         return included_artworks() > 0
@@ -1790,6 +1800,23 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """Whether the sensor blanked the screen because no one is in the room (sensor_control.AWAY_ACTIONS)."""
         return bool(library is not None and (library.state(sensor_control.CONTROL) or {}).get("blanked"))
 
+    def playlist_now(cfg, library, now):
+        """The playlist the daily artwork shows on this TV now, and until when, or None."""
+        day = site.art_period(cfg, now)
+        playlist_id, season = playlists.of_day(cfg, library, day)
+        if playlist_id is None:
+            return None
+        item = library.get_playlist(playlist_id)
+        if season:
+            end = playlists.season_end(item, date.fromisoformat(day[:10]))
+            last = month_day((end.month, end.day))
+            until = _("Until %(date)s", date=last)
+        else:
+            until = _("Until the next change at %(time)s", time=clock(site.next_art_change(cfg, now)))
+        piece = artwork.todays(cfg, library, now)
+        waiting = piece is None or piece["id"] not in item["works"]
+        return {"name": item["name"], "until": until, "waiting": waiting}
+
     def now_summary(screen, available=None):
         """What one TV shows, why, until when, what comes next, and whether it is healthy.
 
@@ -1836,6 +1863,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "headline": headline, "problems": problems,
             "wake": wake_words(cfg.app_schedule.week, " · "),
             "artwork": note, "artwork_hint": str(ARTWORK_HINTS.get(note, "")),
+            # A chosen piece held on the TV is not the playlist's turn.
+            "playlist": (playlist_now(cfg, screen.library, now)
+                         if cfg.art.enabled and (apps.ARTWORK in plan.apps or "art" in cfg.site.providers)
+                         and not (status.hold and status.hold.art_id) else None),
         }
 
     @app.get("/tv/<tv>")
@@ -2506,6 +2537,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         view = "discovery" if request.args.get("view") == "discoveries" else "selection"
         everything = library.all()
         return render_template("gallery.html", view=view, holds=artwork_holds(),
+                               playlists=library.playlists(),
                                artworks=[art for art in everything if art["kind"] == view],
                                counts=Counter(art["kind"] for art in everything))
 
@@ -2582,99 +2614,343 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         g.cache_control = "private, max-age=86400"
         return send_file(io.BytesIO(image), mimetype="image/jpeg")
 
+    def museum_choices(enabled):
+        """The enabled museums as the filters show them (templates/_filters.html)."""
+        return [{"key": key, "name": providers.PROVIDERS[key], "initial": providers.PROVIDERS[key].removeprefix("The ")[:1],
+                 "types": providers.ADAPTERS[key].OFFERS, "uhd": providers.ADAPTERS[key].OFFERS_4K} for key in enabled]
+
+    def unavailable_reason(error):
+        if isinstance(error, providers.nga.IndexNotReady):
+            return "The list of works is still downloading. Try again in a few minutes."
+        if isinstance(error, FetchError) and error.status == 403:
+            return _("This museum is blocking automated access right now.")
+        return _("This museum could not be reached right now.")
+
+    def household_content(cfg):
+        return providers.ContentFilter(**{kind: frozenset(getattr(cfg.art, f"exclude_{kind}"))
+                                          for kind in providers.WORK_TYPES})
+
+    def saved_searches(enabled, household, shape):
+        """The saved searches as Find art lists them. "href" opens one; without it, "note" says why not."""
+        listed = []
+        for saved in library.searches():
+            item = {"id": saved["id"], "name": saved["name"], "href": None, "note": ""}
+            try:
+                filters = saved_filters(saved)
+            except ValueError:  # written by another version: it can still be renamed or deleted
+                item["note"] = _("This search can no longer be read.")
+            else:
+                museums = tuple(key for key in filters.museums if key in enabled)
+                if filters.museums and not museums:
+                    item["note"] = _("Its museums are turned off.")
+                else:
+                    filters = replace(filters, museums=museums).narrowed(enabled)
+                    item["href"] = url_for("discover", **shape, **filters.to_args(household))
+            listed.append(item)
+        return listed
+
+    def change_searches(change, done):
+        """Run a change to the saved searches, say how it went and return to Find art as it was."""
+        try:
+            change()
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            flash(done, "success")
+        endpoint, values = back_page()
+        return redirect(url_for(endpoint, **values))
+
+    @app.post("/searches")
+    def save_search():
+        """Save the filters in the address, as Find art shows them, under the name the form gives."""
+        cfg = configs.load()
+        try:
+            filters = SearchFilters.from_args(request.args, household_content(cfg))
+        except ValueError:
+            abort(400)
+        if not filters.query or any(key not in cfg.art.sources for key in filters.museums):
+            abort(400)
+        criteria = filters.narrowed(cfg.art.sources).to_dict()
+        museums = criteria.pop("museums")
+        return change_searches(lambda: library.add_search(request.form.get("name", ""), museums, criteria),
+                               _("Search saved."))
+
+    @app.post("/searches/<search_id>/rename")
+    def rename_search(search_id):
+        return change_searches(lambda: library.rename_search(search_id, request.form.get("name", "")),
+                               _("Search renamed."))
+
+    @app.post("/searches/<search_id>/delete")
+    def delete_search(search_id):
+        return change_searches(lambda: library.delete_search(search_id), _("Search deleted."))
+
+    # Themed playlists (playlists.py): shared by every TV.
+
+    def month_day(value):
+        """A (month, day) of a playlist's period, such as "January 6"."""
+        return format_date(date(2000, *value), pgettext("date format", "MMMM d"), locale=current_locale())
+
+    def posted_period():
+        """The period a form gives as ((month, day), (month, day)), or None when its four fields are empty.
+        An incomplete one is left to the library to refuse."""
+        names = ("start_month", "start_day", "end_month", "end_day")
+        values = [request.form.get(name, "") for name in names]
+        if not any(values):
+            return None
+        try:
+            numbers = [int(value) for value in values]
+        except ValueError:
+            return (None, None)
+        return tuple(numbers[:2]), tuple(numbers[2:])
+
+    def change_playlists(change, done, anchor=None):
+        """Run a change to the playlists, say how it went and return to their page."""
+        try:
+            change()
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            flash(done, "success")
+        return redirect(url_for("playlists_page", _anchor=anchor))
+
+    @app.get("/playlists")
+    def playlists_page():
+        works = {art["id"]: art for art in library.all()}
+        searches = {item["id"]: item for item in library.searches()}
+        listed = []
+        for item in library.playlists():
+            period = (_("From %(start)s to %(end)s, every year", start=month_day(item["starts"]),
+                        end=month_day(item["ends"])) if item["starts"] else _("No period"))
+            listed.append({**item, "period": period,
+                           "artworks": [works[art_id] for art_id in item["works"] if art_id in works],
+                           "feeds": [searches[key] for key in item["searches"] if key in searches]})
+        months = get_month_names("wide", context="stand-alone", locale=current_locale())
+        return render_template("playlists.html", playlists=listed, searches=list(searches.values()),
+                               months=[(number, months[number]) for number in range(1, 13)])
+
+    @app.post("/playlists")
+    def create_playlist():
+        """A new playlist. "fill" gives it a saved search on its name, in every enabled museum. It is checked
+        among the sources of the daily artwork when it fills itself and has no period, which would else never
+        play, or when "all_year" asks for it."""
+        cfg = configs.load()
+        name = request.form.get("name", "").strip()
+
+        def create():
+            period = posted_period()
+            playlist_id = library.add_playlist(name, period)
+            if "fill" in request.form:
+                filters = SearchFilters(query=playlists.english(name), content=household_content(cfg))
+                criteria = filters.to_dict()
+                criteria.pop("museums")
+                library.update_playlist(playlist_id, name, period, [library.add_search(name, [], criteria)])
+            if "all_year" in request.form or "fill" in request.form and period is None:
+                def check(raw):
+                    daily = checked_sources(raw["art"].get("daily_sources", ["selection"]))
+                    raw["art"]["daily_sources"] = [*daily, playlist_id]
+
+                displays.configs.mutate(check)
+
+        return change_playlists(create, _("Playlist created."))
+
+    @app.post("/playlists/<playlist_id>")
+    def save_playlist(playlist_id):
+        return change_playlists(
+            lambda: library.update_playlist(playlist_id, request.form.get("name", ""), posted_period(),
+                                            request.form.getlist("search")),
+            _("Playlist saved."), "playlist-" + playlist_id)
+
+    @app.post("/playlists/<playlist_id>/delete")
+    def delete_playlist(playlist_id):
+        return change_playlists(lambda: library.delete_playlist(playlist_id), _("Playlist deleted."))
+
+    @app.post("/playlists/<playlist_id>/remove")
+    def remove_from_playlist(playlist_id):
+        return change_playlists(
+            lambda: library.remove_from_playlist(playlist_id, request.form.get("artwork", "")),
+            _("Removed from the playlist."), "playlist-" + playlist_id)
+
+    @app.post("/playlists/works")
+    def add_to_playlist():
+        """Put the works checked in My selection ("artwork") or in Find art ("work") in a new playlist
+        ("do" = "create", "playlist_name") or in one that exists ("playlist"). Search results are imported
+        first."""
+        found = request.form.get("back") == "discover"
+        works = checked_works() if found else request.form.getlist("artwork")
+        endpoint, values = back_page() if found else ("gallery", {})
+
+        def back(**more):
+            return redirect(url_for(endpoint, **values, **more))
+
+        if not works:
+            flash(_("Check at least one work."), "error")
+            return back()
+        created = request.form.get("do") == "create"
+        try:
+            playlist_id = (library.add_playlist(request.form.get("playlist_name", "")) if created
+                           else library.get_playlist(request.form.get("playlist", ""))["id"])
+        except ValueError as error:
+            flash(str(error), "error")
+            return back()
+        if not found:
+            library.add_to_playlist(playlist_id, works)
+            flash(_("Playlist created.") if created else _("Added to the playlist."), "success")
+            return redirect(url_for("playlists_page", _anchor="playlist-" + playlist_id))
+        screen = g.screen
+
+        def import_into(source, object_id):
+            library.add_to_playlist(playlist_id, [import_work(screen, source, object_id)])
+
+        job = import_job(screen.id, screen.configs.load().tv_name, works, import_into, into=playlist_id)
+        try:
+            job, added = jobs.submit(job)
+        except QueueFull as error:
+            if created:
+                library.delete_playlist(playlist_id)
+            flash(str(error), "error")
+            return back()
+        if not job.finished:
+            said = (_("Queued: %(label)s", label=job.label) if added
+                    else _("Already queued: %(label)s", label=job.label))
+            flash(said, "info queued")
+        return back(job=job.id)
+
     @app.get("/discover")
     def discover():
         cfg = configs.load()
-        source = request.args.get("source", next(iter(cfg.art.sources), "met"))
-        query = request.args.get("q", "").strip()[:120]
-        artist = request.args.get("artist") == "1"
-        era = request.args.get("era", "")
-        if era not in ("", *providers.ERAS):
-            abort(400)
-        # The household's filters, unless this search chose its own: then they stay in the address.
-        chosen = "filtered" in request.args
-        excluded = {
-            kind: [c for c in providers.CATEGORIES
-                   if c in (request.args.getlist(f"hide_{kind}") if chosen else getattr(cfg.art, f"exclude_{kind}"))]
-            for kind in providers.WORK_TYPES
-        }
-        reveal = request.args.get("reveal") == "1"
-        filters = {"filtered": "1", **{f"hide_{kind}": values for kind, values in excluded.items()}} if chosen else {}
-        if reveal:
-            filters["reveal"] = "1"
-        if era:
-            filters["era"] = era
+        enabled = list(cfg.art.sources)
+        # The household's content filter, unless this search chose its own: then it stays in the address.
+        household = household_content(cfg)
         try:
-            page = max(1, min(100, int(request.args.get("page", "1"))))
+            filters = SearchFilters.from_args(request.args, household)
+            toggle = request.args.get("toggle")
+            changed = filters.toggled(toggle) if toggle else None
+            page = max(1, min(MAX_SEARCH_PAGE, int(request.args.get("page", "1"))))
         except ValueError:
             abort(400)
-        results = []
-        has_more = False
-        hidden = 0
-        unavailable = ""
-        if source not in cfg.art.sources:
+        if any(key not in enabled for key in filters.museums):
             abort(400, _("That museum is not enabled"))
-        if query:
-            try:
-                content = providers.ContentFilter(**{kind: frozenset(values) for kind, values in excluded.items()})
-                found = providers.search(source, query, page, artist=artist, era=era or None, content=content, reveal=reveal)
-                results, has_more, hidden = found.items, found.has_more, found.hidden
-            except providers.nga.IndexNotReady:
-                unavailable = "The list of works is still downloading. Try again in a few minutes."
-            except FetchError as error:
-                unavailable = (
-                    _("This museum is blocking automated access right now.")
-                    if error.status == 403
-                    else _("This museum could not be reached right now.")
-                )
-            except Exception as error:
-                app.logger.warning("Museum search failed: %s", failure(error))
-                unavailable = _("This museum could not be reached right now.")
+        view = request.args.get("view")
+        view = view if view in RESULT_VIEWS else RESULT_VIEWS[0]
+        shape = {"view": view} if view != RESULT_VIEWS[0] else {}  # how the results show: kept in every link
+        if changed:
+            # A filter's button: open the address that says the new filters, from the first page.
+            tv = {"tv": request.args["tv"]} if "tv" in request.args else {}
+            return redirect(url_for("discover", focus=toggle, **tv, **shape,
+                                    **changed.narrowed(enabled).to_args(household)))
+        filters = filters.narrowed(enabled)
+        reveal = request.args.get("reveal") == "1"
+        found, unavailable = Results([], {}, None), ""
+        if filters.query:
+            found = app.extensions["searcher"].page(filters, enabled, page, reveal=reveal)
+        failed = {key: unavailable_reason(found.errors[key]) for key, state in found.status.items()
+                  if state == UNAVAILABLE}
+        if failed and len(failed) == len(found.status):
+            unavailable = next(iter(failed.values()))
+        asked = filters.sources(enabled)
+        values = filters.to_args(household)
+        removable = ("museums", "types", "period", "artist", "orientation", "uhd")
+        if filters.content != household:
+            removable += ("content",)
+        remove = {name: url_for("discover", **shape, **filters.without(name, household).to_args(household))
+                  for name in removable}
+        values = {**values, **shape, **({"reveal": "1"} if reveal else {})}
+        owned = {(art["source"], art["source_id"]) for art in library.all() if art["kind"] == "selection"}
+        job = jobs.get(request.args.get("job", "")) if "job" in request.args else None
         return render_template(
             "discover.html",
-            results=results,
-            source=source,
-            query=query,
-            page=page,
-            artist=artist,
-            era=era,
-            unavailable=unavailable,
-            collection_url=providers.COLLECTIONS[source],
-            more_collections=any(key not in cfg.art.sources for key in providers.PROVIDERS),
-            has_more=has_more,
-            hidden=hidden,
-            excluded=excluded,
-            reveal=reveal,
+            saved=saved_searches(enabled, household, shape),
+            results=found.items,
             filters=filters,
+            museums=museum_choices(enabled),
+            values=values,
+            remove=remove,
+            clear=url_for("discover", q=filters.query or None, **shape),
+            view=view,
+            views=[(key, label, url_for("discover", **{**values, "view": key if key != RESULT_VIEWS[0] else None},
+                                        page=page if page > 1 else None))
+                   for key, label in zip(RESULT_VIEWS, (_("Grid"), _("Mosaic"), _("List")), strict=True)],
+            owned=owned,
+            playlists=library.playlists(),
+            importing=job.public() if job and job.progress and not job.finished else None,
+            answers=[(key, providers.PROVIDERS[key], state, sum(art["source"] == key for art in found.items))
+                     for key, state in found.status.items()],
+            focus=request.args.get("focus", ""),
+            page=page,
+            unavailable=unavailable,
+            failed={} if unavailable else failed,
+            slow=[providers.PROVIDERS[key] for key, state in found.status.items() if state == PARTIAL],
+            collection_url=providers.COLLECTIONS[asked[0]] if len(asked) == 1 else None,
+            more_collections=any(key not in enabled for key in providers.PROVIDERS),
+            has_more=found.cursor is not None and page < MAX_SEARCH_PAGE,
+            hidden=found.hidden,
+            reveal=reveal,
             holds=artwork_holds(),
             proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
         )
 
-    def import_found():
-        """Add the search result the form names ("source", "source_id") to Your artwork. Returns its ID."""
-        source = request.form.get("source")
-        if source not in configs.load().art.sources:
+    def checked_works():
+        """The works a form of Find art names, as (source, source_id): the one of a card's button ("only"),
+        else every checked one ("work", each "source:id"). 400 for a name that is not one."""
+        names = request.form.getlist("only") or request.form.getlist("work")
+        works = list(dict.fromkeys(tuple(name.partition(":")[::2]) for name in names))
+        if len(works) > MAX_IMPORT or not all(source and ident and len(ident) <= 300 for source, ident in works):
+            abort(400)
+        return works
+
+    def import_work(screen, source, object_id):
+        """Add one search result to Your artwork, checked again here. Returns its ID. It needs no request:
+        a bulk import runs it in the background."""
+        if source not in screen.configs.load().art.sources:
             raise ValueError("Museum is not enabled")
-        return providers.import_artwork(library, source, request.form.get("source_id", ""))
+        return providers.import_artwork(screen.library, source, object_id)
+
+    def import_found(work=None):
+        """Add the search result ``work``, by default the one the form names ("source", "source_id"),
+        to Your artwork. Returns its ID."""
+        source, object_id = work or (request.form.get("source"), request.form.get("source_id", ""))
+        return import_work(g.screen, source, object_id)
 
     @app.post("/import")
     def import_image():
-        return operation(import_found)
+        """Add one search result at once ("source", "source_id"), or queue the works checked in Find art."""
+        if "source" in request.form:
+            return operation(import_found)
+        works = checked_works()
+        endpoint, values = back_page()
+        if not works:
+            flash(_("Check at least one work."), "error")
+            return redirect(url_for(endpoint, **values))
+        screen = g.screen
+        job = import_job(screen.id, screen.configs.load().tv_name, works, partial(import_work, screen))
+        try:
+            job, added = jobs.submit(job)
+        except QueueFull as error:
+            flash(str(error), "error")
+            return redirect(url_for(endpoint, **values))
+        if not job.finished:
+            said = _("Queued: %(label)s", label=job.label) if added else _("Already queued: %(label)s", label=job.label)
+            flash(said, "info queued")
+        return redirect(url_for(endpoint, job=job.id, **values))
 
     @app.post("/screen/show-artwork")
     def show_artwork():
         """"Show on TV": one artwork on one TV now, as POST /api/v1/show does with artMode.
 
-        The form names the artwork ("artwork"), or a search result to add first ("source", "source_id"),
-        the TV ("tv", by default the one in the address) and how long to hold it ("hold", as show_app).
+        The form names the artwork ("artwork"), or a search result to add first ("source", "source_id", or
+        the one work checked in Find art), the TV ("tv", by default the one in the address) and how long to hold it ("hold", as show_app).
         """
         screen = api_web.find_screen(request.form.get("tv", g.screen.id))
         if screen is None:
             abort(404, UNKNOWN_TV)
         endpoint, values = back_page()
         found = {"id": request.form.get("artwork", "")}
-        if "source" in request.form:
-            text, category = saved(lambda: found.update(id=import_found()), request.endpoint)
+        works = checked_works()
+        if len(works) > 1 or not works and request.form.get("back") == "discover" and "source" not in request.form:
+            flash(_("Check one work to show it on a TV."), "error")
+            return redirect(url_for(endpoint, **values))
+        if works or "source" in request.form:
+            text, category = saved(lambda: found.update(id=import_found(*works)), request.endpoint)
             if category != "success":
                 flash(str(text), category)
                 return redirect(url_for(endpoint, **values))
@@ -3082,9 +3358,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         default, the TV's Now page."""
         back = request.form.get("back", "")
         if back in ("gallery", "discover"):
-            # Find art keeps its search, period and content filters (hide_* are lists).
-            kept = (("q", "source", "page", "artist", "era", "filtered", "reveal",
-                     *(f"hide_{kind}" for kind in providers.WORK_TYPES)) if back == "discover" else ())
+            # Find art keeps its search and filters (museum, type and hide_* are lists).
+            kept = (("q", "museum", "source", "page", "artist", "type", "era", "from", "to", "orientation", "uhd",
+                     "filtered", "reveal", "view", *(f"hide_{kind}" for kind in providers.WORK_TYPES))
+                    if back == "discover" else ())
             values = {key: request.args.getlist(key) for key in kept if key in request.args}
             # Resume on another TV's banner names the page's TV in "current", so the page stays on it.
             if "current" in request.args:
@@ -3723,6 +4000,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     # Household settings: shared by every TV. They write the shared settings, not one TV's.
 
+    def checked_sources(daily):
+        """The Daily artwork sources that still exist. With none left, My selection shows, so it is checked."""
+        known = daily_choices()
+        return [source for source in daily if source in known] or ["selection"]
+
+    def daily_choices():
+        """Everything the Daily artwork card can check, in its order."""
+        return ["selection", *(item["id"] for item in (*library.searches(), *library.playlists()))]
+
     def household_page(edit=None, code=200):
         shared = displays.configs.load()
         own = [{"id": item.id, "name": item.name, "refresh": item.site.refresh_minutes}
@@ -3734,6 +4020,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "refresh": {"refresh": shared.site.refresh_minutes},
             "artwork": {"enabled": shared.art.enabled, "order": shared.art.order, "change_at": shared.art.change_at,
                         "change_every": shared.art.change_every, "supply": "art" in shared.site.providers,
+                        "daily": checked_sources(shared.art.daily_sources),
                         "exclude_painting": list(shared.art.exclude_painting),
                         "exclude_photograph": list(shared.art.exclude_photograph)},
             "museum-sources": {"sources": list(shared.art.sources)},
@@ -3746,6 +4033,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 cards[edit["card"]] = edit["values"]
             errors[edit["card"]] = edit["error"]
         return render_template("household.html", cards=cards, errors=errors, own_site=own, shared=shared,
+                               searches=library.searches(), playlists=library.playlists(),
                                household_apps=installed, included=included_artworks(),
                                timezone_ok=bool(displays.get("main").library.state(TIMEZONE_OK))), code
 
@@ -3795,11 +4083,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         values["change_every"] = form.get("change_every", saved.change_every)
         for key in ("exclude_painting", "exclude_photograph"):
             values[key] = form.getlist(key) if "content_shown" in form else list(getattr(saved, key))
+        if "daily_shown" in form:
+            values["daily"] = [source for source in daily_choices() if source in form.getlist("daily")]
+        else:
+            values["daily"] = list(saved.daily_sources)
 
         def change(raw):
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
                               change_every=values["change_every"], exclude_painting=values["exclude_painting"],
-                              exclude_photograph=values["exclude_photograph"])
+                              exclude_photograph=values["exclude_photograph"], daily_sources=values["daily"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():

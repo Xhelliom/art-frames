@@ -73,6 +73,10 @@
         {% if now.artwork_hint and not now.hold %}<p class="small">{{ now.artwork_hint }}. {% if now.artwork == 'empty' %}<a href="{{ url_for('gallery') }}">{{ _('Add artwork') }}</a>{% else %}<a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>{% endif %}</p>{% endif %}
         {% if schedule.fallback %}<p class="small">{{ _("The schedule's layouts are not installed, so %(name)s shows %(what)s.", name=cfg.tv_name, what=schedule.text) }}</p>{% endif %}
       </div>{% endif %}
+      {% if now.playlist %}<div class="now-item" id="now-playlist">
+        <p class="now-label">{{ _('Playlist') }}</p>
+        <p class="now-value"><a href="{{ url_for('playlists_page') }}">{{ now.playlist.name }}</a></p>
+        <p class="small">{{ now.playlist.until }}{% if now.playlist.waiting %} · {{ _('Nothing is ready in it yet, so My selection shows.') }}{% endif %}</p></div>{% endif %}
       {% if schedule.next %}<div class="now-item">
         <p class="now-label">{{ pgettext('upcoming', 'Next') }}</p>
         <p class="now-value"><a href="{{ url_for('tv_schedule') }}">{{ schedule.next }}</a></p>

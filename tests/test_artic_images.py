@@ -6,10 +6,10 @@ import pytest
 from test_sources import Response, recorded
 from test_web import PASSWORD, auth
 
-from art_frames import network, providers
+from art_frames import network
 from art_frames.config import Config
 from art_frames.network import FetchError
-from art_frames.providers import Criteria, SearchPage, artic
+from art_frames.providers import Criteria, artic
 from art_frames.search import Searcher
 from art_frames.web import create_app
 
@@ -87,7 +87,6 @@ def test_a_result_without_a_thumbnail_is_left_out(monkeypatch):
     good = artic.artwork(16568)
     bare = {**good, "source_id": "2", "title": "Bare", "thumb": ""}
     monkeypatch.setattr(artic, "search", lambda criteria, cursor: ([bare, good], None))
-    assert [item["source_id"] for item in providers.search("artic", "water").items] == ["16568"]
     results = Searcher({"artic": artic}).search(Criteria("water"), ["artic"])
     assert [item["source_id"] for item in results.items] == ["16568"]
 
@@ -101,9 +100,9 @@ def app(tmp_path):
 
 def test_the_page_takes_art_institute_thumbnails_from_this_server(app, monkeypatch):
     answer(monkeypatch)
-    item = {**artic.artwork(16568), "flagged": ()}
-    monkeypatch.setattr("art_frames.web.providers.search", lambda *args, **kwargs: SearchPage([item]))
-    page = app.test_client().get("/discover?source=artic&q=water", headers=auth())
+    item = artic.artwork(16568)
+    monkeypatch.setattr(artic, "search", lambda criteria, cursor: ([item], None))
+    page = app.test_client().get("/discover?source=artic&q=water&uhd=0&orientation=any&reveal=1", headers=auth())
     assert b'src="/discover/thumbnail/artic/16568' in page.data
     assert b'src="https://www.artic.edu' not in page.data
     assert "https://www.artic.edu" not in page.headers["Content-Security-Policy"]

@@ -38,6 +38,7 @@ SEARCH = "https://data.rijksmuseum.nl/search/collection"
 OBJECTS = "https://id.rijksmuseum.nl/"
 HOSTS = {"data.rijksmuseum.nl", "id.rijksmuseum.nl", "iiif.micr.io"}
 FILTERS = frozenset({"artist", "period", "work_type"})
+OFFERS = ("painting", "photograph")
 OFFERS_4K = True
 UNAVAILABLE = None
 WORKERS = 6

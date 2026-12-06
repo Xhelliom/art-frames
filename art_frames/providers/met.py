@@ -16,6 +16,7 @@ COLLECTION_URL = "https://www.metmuseum.org/art/collection"
 API = "https://collectionapi.metmuseum.org/public/collection"
 HOSTS = {"collectionapi.metmuseum.org", "images.metmuseum.org"}
 FILTERS = frozenset({"artist", "period", "work_type"})
+OFFERS = ("painting", "photograph")
 OFFERS_4K = True
 UNAVAILABLE = None
 HEADER_BYTES = 256 * 1024

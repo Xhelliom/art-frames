@@ -21,6 +21,7 @@ enabled = true
 order = "shuffle" # shuffle or sequential
 change_at = "00:00" # Daily selection boundary; never requests a screen wake.
 change_every = "day" # How often the artwork changes: "1h", "3h", "6h" (counted from change_at) or "day".
+daily_sources = ["selection"] # What the artwork takes turns from: "selection" (My selection) and the IDs of saved searches and playlists.
 sources = ["cleveland", "met", "artic"] # Add "nga" for the National Gallery of Art: a weekly download of about 175 MB. Also available: "rijks" (Rijksmuseum), "commons" (Wikimedia Commons), "nasa" (NASA photographs) and "getty" (J. Paul Getty Museum paintings).
 
 [tv]

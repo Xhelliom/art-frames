@@ -235,7 +235,7 @@ def test_find_art_masks_flagged_works_until_asked(site):
     _, client = site
     text = page(client, "/discover?source=met&q=x")
     assert shown(text) == [BATTLE, FIELD]
-    assert "2 works hidden by the content filters" in text and "reveal=1" in text
+    assert "2 works hidden" in text and "reveal=1" in text
     text = page(client, "/discover?source=met&q=x&reveal=1")
     assert shown(text) == [NUDE, BATTLE, FIELD, WAR_PHOTO]
     assert 'class="badge' in text
@@ -266,6 +266,6 @@ def test_household_settings_choose_the_filters(site):
 def test_the_filters_are_in_french(site):
     _, client = site
     text = page(client, "/discover?source=met&q=x&reveal=1", **FRENCH)
-    for words in ("Nus", "Violence et macabre", "Filtres de contenu", "Afficher les œuvres filtrées"):
+    for words in ("Nus", "Violence et macabre", "Filtres de contenu", "Les œuvres filtrées sont affichées"):
         assert words in text
     assert "Violence et macabre" in page(client, "/household", **FRENCH)

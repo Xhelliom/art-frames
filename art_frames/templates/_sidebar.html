@@ -51,7 +51,7 @@
         {% if not cfg.site.path %}{{ item('apps_index', _('Layouts'), 'app', none, here == 'apps_index' or here == 'app_page' and installed_apps | length < 2) }}{% endif %}
         {% if installed_apps %}
         {% if installed_apps | length > 1 %}{% for app in installed_apps %}{{ item('app_page', app.name, 'chevron', url_for('app_page', app_id=app.id), here == 'app_page' and current_app == app.id, child=true) }}{% endfor %}{% endif %}{% endif %}
-        {% if uses_artwork %}{{ item('gallery', _('Artwork'), 'collection', none, here in ('gallery', 'discover')) }}{% endif %}
+        {% if uses_artwork %}{{ item('gallery', _('Artwork'), 'collection', none, here in ('gallery', 'discover', 'playlists_page')) }}{% endif %}
         {{ item('household', _('Household settings'), 'household') }}
         {{ item('server.server_page', _('Server'), 'server', note=pgettext('sidebar', 'Update') if update.available else '') }}
       </ul>

@@ -537,9 +537,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
   - [x] tests/test_library.py couvre migration, delete et purge
 
-### Lot — D. Import automatique (planned, one at a time)
+### Lot — D. Import automatique (launched, one at a time)
 
-- **Créer un composant de filtres de recherche commun (musées, type, époque, 4K, contenu)** — ready
+- **Créer un composant de filtres de recherche commun (musées, type, époque, 4K, contenu)** — done
 
   Créer **un composant de filtres de recherche commun**, réutilisé partout où l’on cherche des œuvres : « Trouver des œuvres » (galerie et import en masse), les recherches enregistrées, et les playlists (création à la main ou automatique « juste Noël »). Mêmes filtres, même apparence, même sens partout.
   
@@ -574,12 +574,12 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Captures avant/après (mobile et ordinateur) jointes à la carte.
   - **Puce « Musées ▾ » = menu déroulant sur mesure à choix multiple** (demande opérateur) : en haut un champ de recherche qui filtre la liste au fil de la frappe ; dessous la liste des musées, chacun avec une coche (ici cocher = inclus, c'est clair), son logo ou initiale et son type (peinture, photo) ; en tête « Tout sélectionner / Aucun ». La puce résume : « 3 musées », ou le nom s'il n'y en a qu'un. Même composant réutilisable pour Artiste et Époque si utile. Clavier : flèches, Espace pour cocher, Échap pour fermer.
 
-  - [ ] On coche plusieurs musées, un type, une époque, et les résultats respectent tout
-  - [ ] Le même composant sert à Trouver des œuvres, aux recherches enregistrées et aux playlists
-  - [ ] Les critères s’enregistrent tels quels
-  - [ ] 4K et filtres de contenu actifs par défaut
-  - [ ] Lisible sur téléphone, en français
-- **Créer des playlists par thème, avec période de saison qui remplace les autres sources** — ready
+  - [x] On coche plusieurs musées, un type, une époque, et les résultats respectent tout
+  - [x] Le même composant sert à Trouver des œuvres, aux recherches enregistrées et aux playlists
+  - [x] Les critères s’enregistrent tels quels
+  - [x] 4K et filtres de contenu actifs par défaut
+  - [x] Lisible sur téléphone, en français
+- **Créer des playlists par thème, avec période de saison qui remplace les autres sources** — done
   - after: Faire choisir « Daily artwork » entre Ma sélection et les recherches
 
   Ajouter des **playlists par thème** à la bibliothèque (exemple : « Noël », « Hiver », « Marines »).
@@ -599,13 +599,13 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   2. **En automatique avec un simple mot** : « Nouvelle playlist » → on tape juste « Noël » → la playlist se crée avec une recherche enregistrée sur ce mot dans tous les musées cochés (mots-clés traduits en anglais au besoin), et se remplit toute seule au fil des changements, au hasard parmi les résultats, avec les règles de qualité et de contenu (dans le doute, on ne prend pas). On peut ensuite Garder / Ne plus montrer.
   Les deux se combinent dans la même playlist.
 
-  - [ ] On crée une playlist « Noël » avec des œuvres choisies et une recherche enregistrée
-  - [ ] Du 1er décembre au 6 janvier, la TV ne montre que la playlist
-  - [ ] Hors période, la playlist ne joue que si elle est cochée
-  - [ ] La page Now affiche la playlist en cours
-  - [ ] Cocher des résultats puis « Créer une playlist » crée la playlist avec ces œuvres
-  - [ ] Taper seulement « Noël » crée une playlist qui se remplit toute seule
-- **Faire choisir « Daily artwork » entre Ma sélection et les recherches** — ready
+  - [x] On crée une playlist « Noël » avec des œuvres choisies et une recherche enregistrée
+  - [x] Du 1er décembre au 6 janvier, la TV ne montre que la playlist
+  - [x] Hors période, la playlist ne joue que si elle est cochée
+  - [x] La page Now affiche la playlist en cours
+  - [x] Cocher des résultats puis « Créer une playlist » crée la playlist avec ces œuvres
+  - [x] Taper seulement « Noël » crée une playlist qui se remplit toute seule
+- **Faire choisir « Daily artwork » entre Ma sélection et les recherches** — done
   - after: Enregistrer des recherches
 
   art_frames/config.py (Art : sources cochées « selection » et/ou ids de recherches, sous un nouveau nom distinct de art.sources), templates/household.html, art_frames/web.py, art_frames/controller.py, art_frames/library.py (choose), art_frames/artwork.py, art_frames/site.py, art_frames/displays.py. Quelques heures avant change_at, une tâche choisit la source du jour à tour de rôle ; si c'est une recherche, elle importe et cadre AU PLUS UNE nouvelle œuvre (découverte) marquée prête pour le jour J, par écran. Au changement, choose() prend l'œuvre prête ; en cas d'échec, une œuvre de Ma sélection. Une découverte n'est montrée qu'une fois ; shown_at est renseigné pour la purge à 30 jours. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -618,11 +618,11 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
   - Pas de fournisseur à clé pour l'instant.
 
-  - [ ] La carte Daily artwork permet de cocher Ma sélection et une ou plusieurs recherches
-  - [ ] Au plus une nouvelle œuvre importée par changement et par écran
-  - [ ] Préparation en échec : une œuvre de Ma sélection s affiche
-  - [ ] Tests avec fournisseur simulé
-- **Enregistrer des recherches** — ready
+  - [x] La carte Daily artwork permet de cocher Ma sélection et une ou plusieurs recherches
+  - [x] Au plus une nouvelle œuvre importée par changement et par écran
+  - [x] Préparation en échec : une œuvre de Ma sélection s affiche
+  - [x] Tests avec fournisseur simulé
+- **Enregistrer des recherches** — done
   - after: Afficher les résultats multi-sources en galerie avec import en masse
 
   art_frames/library.py (table searches : nom, fournisseurs, critères JSON, curseurs), art_frames/web.py, templates/discover.html : « Enregistrer cette recherche », liste des recherches (renommer, supprimer). Une recherche enregistrée sait donner le prochain candidat non vu, hors liste noire, conforme à ses critères. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -635,10 +635,10 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
   - Pas de fournisseur à clé pour l'instant.
 
-  - [ ] Enregistrer, renommer et supprimer une recherche
-  - [ ] Le prochain candidat d une recherche n est jamais déjà vu ni en liste noire
-  - [ ] Tests du curseur et de la liste noire
-- **Afficher les résultats multi-sources en galerie avec import en masse** — ready
+  - [x] Enregistrer, renommer et supprimer une recherche
+  - [x] Le prochain candidat d une recherche n est jamais déjà vu ni en liste noire
+  - [x] Tests du curseur et de la liste noire
+- **Afficher les résultats multi-sources en galerie avec import en masse** — done
   - after: Créer un composant de filtres de recherche commun (musées, type, époque, 4K, contenu)
 
   art_frames/web.py (/discover, /import), templates/discover.html, static/app.js, art_frames/jobs.py. Une seule recherche sur tous les fournisseurs (search.py), critères artiste, époque, thème, orientation paysage, 4K minimum ; plusieurs modes d'affichage (grille, mosaïque, liste) ; puces d'état par fournisseur ; cases à cocher et « Importer (N) » exécuté en tâche de fond avec progression, un échec n'arrêtant pas les autres ; revalidation côté serveur conservée. Les imports vont dans « Ma sélection ». Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -657,12 +657,47 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - une barre d’action collante en bas apparaît dès qu’une œuvre est cochée : « Ajouter N œuvres à vos œuvres », « Ajouter à une playlist », « Afficher sur la TV » (pour une seule) ;
   - sur chaque carte, un vrai bouton visible (icône + « Ajouter ») pour l’ajout d’une seule œuvre, et l’état « Déjà dans vos œuvres » quand c’est le cas.
 
-  - [ ] Une recherche renvoie les résultats de tous les fournisseurs actifs
-  - [ ] Les critères 4K et paysage filtrent les résultats
-  - [ ] Cocher plusieurs résultats et les importer en une fois, avec progression
-  - [ ] Au moins deux modes d affichage
-  - [ ] Taper sur une image la coche ; une barre d’action propose l’ajout en masse
-  - [ ] Le bouton d’ajout d’une œuvre se voit comme un bouton
+  - [x] Une recherche renvoie les résultats de tous les fournisseurs actifs
+  - [x] Les critères 4K et paysage filtrent les résultats
+  - [x] Cocher plusieurs résultats et les importer en une fois, avec progression
+  - [x] Au moins deux modes d affichage
+  - [x] Taper sur une image la coche ; une barre d’action propose l’ajout en masse
+  - [x] Le bouton d’ajout d’une œuvre se voit comme un bouton
+
+### Lot — Filtre violence : natures mortes (planned, one at a time)
+
+- **Affiner le filtre « Violence et macabre » : ne plus masquer les natures mortes** — ready
+
+  Retour de l'opérateur (05/12) : des natures mortes sont masquées par le filtre « Violence et macabre ».
+  Cause probable (art_frames/providers/content.py:28-47) : seul « nature morte » en français est neutralisé (STILL_LIFE) ; en anglais « Still Life with Dead Game / Dead Birds / Dead Hare », « Hunting still life », les vanités (« vanitas », crâne) déclenchent dead/death/skull/vanitas.
+  
+  À faire :
+  1. Mesurer avant : 300 résultats réels (Met, Rijks, NGA, Cleveland ; requêtes « still life », « flowers », « landscape », « portrait ») passés au filtre ; lister les œuvres masquées pour violence et le mot déclencheur. Tableau avant/après dans la PR.
+  2. Natures mortes : quand le titre ou le type dit nature morte / still life / stilleven / Stillleben, ignorer dead, death, game, hunt, gibier, et skull/crâne/vanitas (une vanité n'est pas violente). Garder les mots vraiment violents (blood, massacre…).
+  3. Autres faux positifs fréquents trouvés à l'étape 1 (ex. « Dead Sea », « Day of the Dead », noms propres) : corriger s'ils sont nets.
+  4. Ne pas affaiblir la photo : la règle reste stricte pour les photographies.
+  5. Dans les résultats filtrés, le badge dit le motif ; ajouter le mot déclencheur en info-bulle (aide à repérer les erreurs).
+  Tests : cas nature morte (anglais, néerlandais, français), vanité, bataille toujours masquée, photo de guerre toujours masquée.
+
+
+### Lot — Audit de la recherche (planned, one at a time)
+
+- **Auditer la recherche : ce qu'elle cherche, en quelle langue, et comment la rendre plus juste** — ready
+
+  Carte d'étude, aucun code de produit. L'opérateur trouve qu'on a du mal à trouver ce qu'on veut : il ne sait pas s'il doit taper « fleurs » ou « flower », ni ce que la recherche regarde (titre, artiste, sujets, description ?).
+  
+  Constat de départ (05/12) : chaque fournisseur reçoit le texte tel quel et le traite à sa façon. Met/ARTIC/Cleveland : recherche plein texte de leur API, en anglais ; Rijks : néerlandais et anglais ; NGA : index local, chaque mot doit être un mot entier du titre/artiste (« flowers » ≠ « flower ») ; Getty : SPARQL par mots ; Commons : recherche Wikimedia ; Cleveland ne répond rien quand le filtre 4K est demandé (cleveland.py:61). Lire la branche du lot D (composant de filtres, recherche multi-sources, recherches enregistrées) : c'est la base à jour.
+  
+  À produire, docs/recherche.md :
+  1. Tableau par fournisseur : champs cherchés, langue, mots entiers ou partiels, pluriels, opérateurs, filtres appliqués côté API ou chez nous.
+  2. Banc d'essai de 30 requêtes réelles de l'opérateur, en français et en anglais : fleurs/flowers, Noël/Christmas, mer/sea, chat/cat, montagne, neige, nuit, portrait de femme, Hokusai, estampe japonaise, nature morte, paysage d'automne, Paris, Venise… Pour chacune : nombre de résultats 4K par fournisseur et pertinence des 10 premiers (note 0-2). Lancer les vraies API (pas en CI).
+  3. Recommandations chiffrées, du plus simple au plus ambitieux :
+     a. Traduire et élargir la requête avant l'envoi (français → anglais, + néerlandais pour le Rijks, + français pour Paris Musées), pluriels et synonymes (« fleurs » → flower, flowers, bouquet, floral) : dictionnaire local ou petit modèle ;
+     b. Classer les résultats fusionnés (pertinence, puis qualité) au lieu de les juxtaposer ;
+     c. Une recherche « en langage naturel » par un agent (LLM avec clé API dans les réglages, même principe que Unsplash) : « des fleurs printanières, lumineuses, pas de nature morte » → requêtes par fournisseur + filtres ; coût, latence, repli sans clé.
+     d. Afficher en clair ce qui a été cherché (« Recherché : flowers, bouquet · 6 musées ») pour que l'utilisateur comprenne.
+  Recommandation finale : quoi faire en premier, avec les gains mesurés au banc d'essai. Modèle conseillé pour cette étude : Fable.
+
 
 ### Lot — E. Banques de photos (Unsplash, Pexels) (planned, one at a time)
 

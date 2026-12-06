@@ -237,6 +237,10 @@ msgid "%(times)s on %(day)s"
 msgstr "%(times)s le %(day)s"
 
 #: art_frames/web.py
+msgid "Check My selection or at least one saved search."
+msgstr "Cochez Ma sélection ou au moins une recherche enregistrée."
+
+#: art_frames/web.py
 msgid "Often"
 msgstr "Souvent"
 
@@ -480,10 +484,18 @@ msgid "Shared by all TVs"
 msgstr "Communes à tous les téléviseurs"
 
 #: art_frames/templates/gallery.html
+msgid "Each artwork you add has “Include in daily artwork” checked by default."
+msgstr "Chaque œuvre ajoutée a « Inclure dans l’œuvre du jour » coché par défaut."
+
+#: art_frames/templates/gallery.html
+msgid "Changes save automatically."
+msgstr "Les changements s’enregistrent automatiquement."
+
+#: art_frames/templates/gallery.html
 msgid "Selection or discoveries"
 msgstr "Sélection ou découvertes"
 
-#: art_frames/templates/gallery.html
+#: art_frames/templates/gallery.html art_frames/templates/household.html
 msgid "My selection"
 msgstr "Ma sélection"
 
@@ -494,14 +506,6 @@ msgstr "Découvertes"
 #: art_frames/templates/gallery.html
 msgid "Art Frames removes a discovery 30 days after a TV showed it, unless you keep it."
 msgstr "Art Frames efface une découverte 30 jours après son affichage sur un téléviseur, sauf si vous la gardez."
-
-#: art_frames/templates/gallery.html
-msgid "Each artwork you add has “Include in daily artwork” checked by default."
-msgstr "Chaque œuvre ajoutée a « Inclure dans l’œuvre du jour » coché par défaut."
-
-#: art_frames/templates/gallery.html
-msgid "Changes save automatically."
-msgstr "Les changements s’enregistrent automatiquement."
 
 #: art_frames/templates/gallery.html
 msgid "Upload artwork"
@@ -747,6 +751,25 @@ msgstr "Choisir une nouvelle œuvre chaque jour"
 #: art_frames/templates/household.html
 msgid "Artwork changes at"
 msgstr "L’œuvre change à"
+
+#: art_frames/templates/household.html
+msgid "The artwork comes from"
+msgstr "L’œuvre vient de"
+
+#: art_frames/templates/household.html
+#, python-format
+msgid "Saved search: %(name)s"
+msgstr "Recherche enregistrée : %(name)s"
+
+#: art_frames/templates/household.html
+msgid ""
+"Checked sources take turns. A saved search brings one new work, prepared a few hours before the change. If "
+"that fails, a work of My selection shows."
+msgstr "Les sources cochées passent chacune leur tour. Une recherche enregistrée apporte une seule œuvre nouvelle, préparée quelques heures avant le changement. En cas d’échec, une œuvre de Ma sélection s’affiche."
+
+#: art_frames/templates/household.html
+msgid "Save a search in Find art to get new works here."
+msgstr "Enregistrez une recherche dans Trouver des œuvres pour en recevoir de nouvelles ici."
 
 #: art_frames/templates/household.html
 msgid "Museums shown in Find art"

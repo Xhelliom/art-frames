@@ -189,7 +189,7 @@ def test_find_art_in_french_and_english(tmp_path):
     _, client = make(tmp_path)
     french = main(read(client, "/discover"))
     has(french, "Cherchez dans les collections de musées du domaine public.", "Vos œuvres", "Trouver des œuvres",
-        'placeholder="Monet, des nymphéas, un lieu aimé…"', ">Rechercher</button>", "Chercher seulement les noms",
+        'placeholder="Monet, des nymphéas, un lieu aimé…"', ">Rechercher</button>", "Nom d’artiste",
         "Chercher par artiste ou par titre", ">paysage</a>", "q=landscape")
     has(main(read(client, "/discover", ENGLISH)), "Search public-domain museum collections.",
         ">landscape</a>", "Search by artist or title")

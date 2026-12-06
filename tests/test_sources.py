@@ -275,14 +275,13 @@ def test_filtered_records_are_distinct_from_unavailable_metadata(monkeypatch):
 
     monkeypatch.setattr(met, "get_json", get)
     with pytest.raises(FetchError, match="403"):
-        providers.search("met", "Monet")
+        met.search(Criteria("Monet"))
     monkeypatch.setattr(
         met,
         "get_json",
         lambda url, **kwargs: {"objectIDs": [1], "total": 14} if "search" in url else {"isPublicDomain": False},
     )
-    page = providers.search("met", "Monet")
-    assert page.items == [] and page.has_more
+    assert met.search(Criteria("Monet")) == ([], 2)
 
 
 # Cleveland
@@ -403,14 +402,7 @@ def test_artic_artist_and_period_use_the_form_the_api_obeys(monkeypatch):
 # Facade used by web.py
 
 
-def test_facade_keeps_page_numbers_and_limits(monkeypatch):
-    seen = []
-    monkeypatch.setattr(cleveland, "search", lambda criteria, cursor: seen.append((criteria, cursor)) or ([], 3))
-    page = providers.search("cleveland", "  " + "x" * 200, 500, artist=True)
-    assert page.has_more and seen[0][1] == 100
-    assert seen[0][0] == Criteria("x" * 120, artist=True, sizes=True)  # an unknown size is a doubt
-    with pytest.raises(ValueError):
-        providers.search("nowhere", "Monet")
+def test_the_facade_names_the_museums_and_refuses_an_unknown_one():
     with pytest.raises(ValueError):
         providers.import_artwork(None, "nowhere", 1)
     assert list(providers.PROVIDERS) == ["cleveland", "met", "artic", "nga", "rijks", "commons", "nasa", "getty"]

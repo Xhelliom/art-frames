@@ -28,6 +28,7 @@ SPARQL = "https://data.getty.edu/museum/collection/sparql"
 OBJECTS = "https://data.getty.edu/museum/collection/object/"
 HOSTS = {"data.getty.edu", "media.getty.edu"}
 FILTERS = frozenset({"artist", "period", "work_type", "uhd"})
+OFFERS = ("painting",)
 OFFERS_4K = True
 UNAVAILABLE = None
 WORKERS = 6

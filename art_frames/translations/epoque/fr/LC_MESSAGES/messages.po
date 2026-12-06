@@ -22,19 +22,3 @@ msgstr ""
 msgid "Photograph period"
 msgstr "Époque des photos"
 
-#: art_frames/templates/discover.html
-msgid "Any work"
-msgstr "Toutes les œuvres"
-
-#: art_frames/templates/discover.html
-msgid "Old photographs (before 1950)"
-msgstr "Photos anciennes (avant 1950)"
-
-#: art_frames/templates/discover.html
-msgid "Modern photographs (1950 and later)"
-msgstr "Photos modernes (depuis 1950)"
-
-#: art_frames/templates/discover.html
-msgid "A period shows photographs only. Photographs with an uncertain date are left out."
-msgstr "Une époque n’affiche que des photos. Les photos dont la date est incertaine sont écartées."
-
