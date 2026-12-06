@@ -992,6 +992,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         apps.log.warning("Could not restore TV options from an earlier install: %s", type(error).__name__)
     library = Library(root)
     providers.nga.use(root)
+    providers.keys.use(root)
     controller = Controller(configs, library, demo=demo)
     displays = Displays(configs, library, controller, demo=demo)
     # Tests run each queued command as it is added; a test can set mode "manual" and drain().
@@ -1295,7 +1296,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
                 "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
-                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu; "
+                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
         )
@@ -2818,7 +2819,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     @app.get("/discover")
     def discover():
         cfg = configs.load()
-        enabled = list(cfg.art.sources)
+        enabled = [key for key in cfg.art.sources if providers.usable(key)]  # no key, no search
         # The household's content filter, unless this search chose its own: then it stays in the address.
         household = household_content(cfg)
         try:
@@ -2901,7 +2902,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def import_work(screen, source, object_id):
         """Add one search result to Your artwork, checked again here. Returns its ID. It needs no request:
         a bulk import runs it in the background."""
-        if source not in screen.configs.load().art.sources:
+        if source not in screen.configs.load().art.sources or not providers.usable(source):
             raise ValueError("Museum is not enabled")
         return providers.import_artwork(screen.library, source, object_id)
 
@@ -4032,7 +4033,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if edit["values"] is not None:  # a card without fields, such as follow_shared, keeps the saved values
                 cards[edit["card"]] = edit["values"]
             errors[edit["card"]] = edit["error"]
-        return render_template("household.html", cards=cards, errors=errors, own_site=own, shared=shared,
+        provider_keys = {key: {"saved": providers.keys.has(key), "url": adapter.KEY_URL}
+                         for key, adapter in providers.ADAPTERS.items() if providers.needs_key(key)}
+        return render_template("household.html", cards=cards, errors=errors, provider_keys=provider_keys, own_site=own, shared=shared,
                                searches=library.searches(), playlists=library.playlists(),
                                household_apps=installed, included=included_artworks(),
                                timezone_ok=bool(displays.get("main").library.state(TIMEZONE_OK))), code
@@ -4104,9 +4107,22 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.post("/household/museums")
     def save_museums():
-        """Which museums Find art searches."""
+        """Which museums and image banks Find art searches, and the API keys of those that ask for one. A key is
+        never sent back to the page: an empty field keeps the saved key."""
         values = {"sources": request.form.getlist("sources")}
-        return save_household("museum-sources", values, lambda raw: raw["art"].update(sources=values["sources"]))
+        given = {key: request.form.get(f"key_{key}", "").strip() for key in providers.ADAPTERS if providers.needs_key(key)}
+
+        def change(raw):
+            for key, value in given.items():
+                if value and not providers.keys.valid(value):
+                    raise CardError(_("That API key is not valid. Copy it again from the %(name)s page.",
+                                      name=providers.PROVIDERS[key]))
+            for key, value in given.items():
+                if value:
+                    providers.keys.set(key, value)
+            raw["art"].update(sources=values["sources"])
+
+        return save_household("museum-sources", values, change)
 
     @app.post("/household/website")
     def save_website():

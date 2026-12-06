@@ -126,6 +126,8 @@ class Library:
                 raise RuntimeError("This catalog needs a compatible Art Frames version")
             db.execute("BEGIN IMMEDIATE")
             columns = {row["name"] for row in db.execute("PRAGMA table_info(artwork)")}
+            if "credit_url" not in columns:  # the link of a credit that has one (Unsplash's photographer)
+                db.execute("ALTER TABLE artwork ADD COLUMN credit_url TEXT NOT NULL DEFAULT ''")
             if "zoom" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN zoom REAL NOT NULL DEFAULT 1.0")
             if "mat_width" not in columns:
@@ -182,6 +184,7 @@ class Library:
         rights="User supplied",
         kind="selection",
         search_id: str | None = None,
+        credit_url="",
     ) -> str:
         if not title.strip() or len(title) > 300 or len(artist) > 300:
             raise ValueError(_("Give the artwork a title up to 300 characters"))
@@ -209,9 +212,10 @@ class Library:
         try:
             with self.connection() as db:
                 db.execute(
-                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights,kind,search_id)
-                              VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                    (art_id, title.strip(), artist, year, source, source_id, source_url, rights, kind, search_id),
+                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights,kind,search_id,credit_url)
+                              VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    (art_id, title.strip(), artist, year, source, source_id, source_url, rights, kind, search_id,
+                     credit_url),
                 )
         except Exception:
             for variant in ("original", "display", "thumb", "plain"):

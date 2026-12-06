@@ -7,13 +7,13 @@ import io
 from PIL import Image
 
 from ..network import fetch
-from . import artic, cleveland, commons, getty, met, nasa, nga, rijks
+from . import artic, cleveland, commons, getty, keys, met, nasa, nga, pexels, rijks, unsplash
 from .base import CATEGORIES, ERAS, LICENSES, STRICT, WORK_TYPES, ContentFilter, Criteria, covers_4k, pixels
 from .content import screen
 
 ADAPTERS = {
     "cleveland": cleveland, "met": met, "artic": artic, "nga": nga, "rijks": rijks, "commons": commons,
-    "nasa": nasa, "getty": getty,
+    "nasa": nasa, "getty": getty, "unsplash": unsplash, "pexels": pexels,
 }
 PROVIDERS = {key: adapter.NAME for key, adapter in ADAPTERS.items()}
 COLLECTIONS = {key: adapter.COLLECTION_URL for key, adapter in ADAPTERS.items()}
@@ -21,6 +21,15 @@ COLLECTIONS = {key: adapter.COLLECTION_URL for key, adapter in ADAPTERS.items()}
 
 class Filtered(ValueError):
     """An automatic import the content filter refused."""
+
+
+def needs_key(source: str) -> bool:
+    return bool(getattr(ADAPTERS.get(source), "NEEDS_KEY", False))
+
+
+def usable(source: str) -> bool:
+    """Whether the provider may be asked: it needs no key, or the household saved one."""
+    return not needs_key(source) or keys.has(source)
 
 
 def _adapter(source: str):
@@ -31,14 +40,24 @@ def _adapter(source: str):
 
 def _add(library, item, image, **profile):
     fields = ("source", "source_id", "title", "artist", "year", "source_url", "rights")
-    return library.add(image, **{field: item[field] for field in fields}, **profile)
+    return library.add(image, **{field: item[field] for field in fields}, credit_url=item.get("credit_url", ""),
+                       **profile)
+
+
+def _imported(adapter, item):
+    """Whatever the provider asks to be told once a work was downloaded (Unsplash: its download_location)."""
+    tell = getattr(adapter, "imported", None)
+    if tell:
+        tell(item)
 
 
 def import_artwork(library, source: str, object_id):
     """Import a work somebody chose by hand."""
     adapter = _adapter(source)
     item = adapter.artwork(object_id)  # revalidate source metadata and rights server-side
-    return _add(library, item, fetch(item["image"], hosts=adapter.HOSTS))
+    image = fetch(item["image"], hosts=adapter.HOSTS)
+    _imported(adapter, item)
+    return _add(library, item, image)
 
 
 def import_discovery(library, source: str, object_id, content=STRICT, *, search_id=None):
@@ -60,10 +79,11 @@ def import_discovery(library, source: str, object_id, content=STRICT, *, search_
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             pass
     check(screen(item, content))
+    _imported(adapter, item)
     return _add(library, item, image, kind="discovery", search_id=search_id)
 
 
 __all__ = [
-    "ADAPTERS", "CATEGORIES", "COLLECTIONS", "ERAS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
+    "ADAPTERS", "keys", "needs_key", "usable", "CATEGORIES", "COLLECTIONS", "ERAS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
     "Filtered", "covers_4k", "import_artwork", "import_discovery",
 ]

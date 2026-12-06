@@ -390,6 +390,11 @@ msgid "Saved. Schedules use %(zone)s now."
 msgstr "Enregistré. Les plannings suivent désormais le fuseau %(zone)s."
 
 #: art_frames/web.py
+#, python-format
+msgid "That API key is not valid. Copy it again from the %(name)s page."
+msgstr "Cette clé API n’est pas valide. Copiez-la de nouveau depuis la page de %(name)s."
+
+#: art_frames/web.py
 #, python-brace-format
 msgid "Page data must be a JSON object, such as {\"city\": \"Lisbon\"}."
 msgstr "Les données de la page doivent être un objet JSON, tel que {\"city\": \"Lisbon\"}."
@@ -397,6 +402,19 @@ msgstr "Les données de la page doivent être un objet JSON, tel que {\"city\": 
 #: art_frames/web.py
 msgid "This TV no longer exists."
 msgstr "Ce téléviseur n’existe plus."
+
+#: art_frames/templates/_credit.html
+#, python-format
+msgid "Photo by %(name)s on %(site)s"
+msgstr "Photo de %(name)s sur %(site)s"
+
+#: art_frames/templates/_credit.html
+msgid "Unsplash License"
+msgstr "Licence Unsplash"
+
+#: art_frames/templates/_credit.html
+msgid "Pexels License"
+msgstr "Licence Pexels"
 
 #: art_frames/templates/apps.html art_frames/templates/site-settings.html
 msgctxt "layouts page"
@@ -765,19 +783,51 @@ msgstr "Recherche enregistrée : %(name)s"
 msgid ""
 "Checked sources take turns. A saved search brings one new work, prepared a few hours before the change. If "
 "that fails, a work of My selection shows."
-msgstr "Les sources cochées passent chacune leur tour. Une recherche enregistrée apporte une seule œuvre nouvelle, préparée quelques heures avant le changement. En cas d’échec, une œuvre de Ma sélection s’affiche."
+msgstr ""
+"Les sources cochées passent chacune leur tour. Une recherche enregistrée apporte une seule œuvre nouvelle, "
+"préparée quelques heures avant le changement. En cas d’échec, une œuvre de Ma sélection s’affiche."
 
 #: art_frames/templates/household.html
 msgid "Save a search in Find art to get new works here."
 msgstr "Enregistrez une recherche dans Trouver des œuvres pour en recevoir de nouvelles ici."
 
 #: art_frames/templates/household.html
-msgid "Museums shown in Find art"
-msgstr "Musées proposés dans Trouver des œuvres"
+msgid "Museums and image banks shown in Find art"
+msgstr "Musées et banques d’images affichés dans Trouver des œuvres"
 
 #: art_frames/templates/household.html
-msgid "Only the checked museums appear in the Find art search list."
-msgstr "Seuls les musées cochés apparaissent dans la liste de recherche."
+msgid ""
+"Only the checked ones appear in the Find art search list. A source that needs an API key stays off until "
+"you save one."
+msgstr "Seules les sources cochées apparaissent dans la recherche. Une source qui demande une clé API reste désactivée tant que vous n’en avez pas enregistré une."
+
+#: art_frames/templates/household.html
+msgid "API key required"
+msgstr "Clé API nécessaire"
+
+#: art_frames/templates/household.html
+msgid "Replace the API key"
+msgstr "Remplacer la clé API"
+
+#: art_frames/templates/household.html
+msgid "API key"
+msgstr "Clé API"
+
+#: art_frames/templates/household.html
+msgid "Paste the key here"
+msgstr "Collez la clé ici"
+
+#: art_frames/templates/household.html
+msgid "Key saved"
+msgstr "Clé enregistrée"
+
+#: art_frames/templates/household.html
+msgid "Create a key"
+msgstr "Créer une clé"
+
+#: art_frames/templates/household.html
+msgid "The key stays on this server. Leave the field empty to keep the saved key."
+msgstr "La clé reste sur ce serveur. Laissez le champ vide pour garder la clé enregistrée."
 
 #: art_frames/templates/household.html
 msgid "Ready selector and page data. For custom websites."

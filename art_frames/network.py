@@ -94,9 +94,11 @@ def _length(response, limit):
     return int(length) if length else None
 
 
-def fetch(url: str, *, hosts: set[str] | None = None, limit: int = 25_000_000, first: int | None = None) -> bytes:
-    """The whole resource, or only its `first` bytes (a Range request; extra bytes are never read)."""
-    extra = {} if first is None else {"Range": f"bytes=0-{first - 1}"}
+def fetch(url: str, *, hosts: set[str] | None = None, limit: int = 25_000_000, first: int | None = None,
+          headers: dict | None = None) -> bytes:
+    """The whole resource, or only its `first` bytes (a Range request; extra bytes are never read).
+    `headers` go to every approved host the request reaches, so pass a credential only with `hosts` set."""
+    extra = {**(headers or {}), **({} if first is None else {"Range": f"bytes=0-{first - 1}"})}
     with _get(url, hosts, extra) as response:
         if first is not None:
             return response.read(first)  # a server that ignores Range sends 200 and the whole file
@@ -121,5 +123,5 @@ def download(url: str, path: Path, *, hosts: set[str], limit: int):
             raise FetchError("Source sent an incomplete file")
 
 
-def get_json(url: str, *, hosts: set[str]) -> dict:
-    return json.loads(fetch(url, hosts=hosts, limit=4_000_000))
+def get_json(url: str, *, hosts: set[str], headers: dict | None = None) -> dict:
+    return json.loads(fetch(url, hosts=hosts, limit=4_000_000, headers=headers))

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from '_credit.html' import rights as credit_rights with context %}
 {% from '_ui.html' import icon, page_header, hold_banner, tv_select with context %}
 {% from '_content.html' import flag_badges %}
 {% from '_playlists.html' import playlist_choice with context %}
@@ -49,7 +50,7 @@
         </div>
         <div class="art-info">{{ flag_badges(art.flagged, art.triggers) }}<p class="eyebrow">{{ providers[art.source] }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p>{{ art.artist }}</p>
           <div class="work-action">{% if mine %}<span class="badge secondary work-owned">{{ icon('check') }}{{ _('Already in your artwork') }}</span>{% else %}<button class="button sm" type="submit" name="only" value="{{ key }}" aria-label="{{ _('Add to your artwork: %(title)s', title=art.title) }}">{{ icon('plus') }}{{ pgettext('one work', 'Add') }}</button>{% endif %}</div>
-          <p class="rights"><span data-work-facts>{% if art.width and art.height %}{{ art.width }} × {{ art.height }} · {% endif %}{{ art.rights }}</span> · <a href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-record>{{ _('Museum record ↗') }}</a></p>
+          <p class="rights"><span data-work-facts>{% if art.width and art.height %}{{ art.width }} × {{ art.height }} · {% endif %}{{ credit_rights(art) }}</span> · <a href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-record>{{ _('Museum record ↗') }}</a></p>
         </div>
       </article>
     {% endfor %}
