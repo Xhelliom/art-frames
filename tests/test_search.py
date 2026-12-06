@@ -238,3 +238,43 @@ def test_the_search_filters_photographs_by_their_date(era, expected):
 
 def test_a_wrong_era_is_not_counted_as_hidden_by_the_content_filters():
     assert Searcher({"a": photos()}).search(Criteria("x", era="old"), ["a"]).hidden == 0
+
+
+def test_merged_results_are_ranked_main_word_in_title_then_subjects_then_kind_then_4k():
+    mine = [
+        work("a", 1, title="A quiet field", subjects=["landscapes"], work_type="print"),
+        work("a", 2, title="A quiet field", subjects=["flowers"], width=1000, height=600),
+        work("a", 3, title="A quiet field", subjects=["flowers"]),
+        work("a", 4, title="Flowers in a vase", subjects=[], work_type="drawing"),
+        work("a", 5, title="Bouquet", subjects=[]),
+    ]
+    searcher = Searcher({"a": Fake(mine), "b": Fake([work("b", 1, title="Field", subjects=["flowers"])])})
+    results = searcher.search(Criteria("flowers"), ["a", "b"])
+    # title first, even for a drawing; then subjects (4K before small, ties in the current order);
+    # then the rest, paintings before prints
+    assert ids(results) == ["a:4", "b:1", "a:3", "a:2", "a:5", "a:1"]
+
+
+def test_ranking_keeps_the_page_order_when_nothing_tells_works_apart():
+    searcher = Searcher({"a": Fake([work("a", n) for n in (1, 2, 3)]), "b": Fake([work("b", 1)])})
+    assert ids(searcher.search(Criteria("water"), ["a", "b"])) == ["a:1", "b:1", "a:2", "a:3"]
+
+
+def test_the_main_term_comes_before_its_variants_and_nasa_after_the_museums():
+    items = [
+        work("a", 1, title="A flower"),
+        work("a", 2, title="Flowers"),
+        work("nasa", 1, title="Flowers"),
+    ]
+    searcher = Searcher({"a": Fake(items), "nasa": Fake()})
+    results = searcher.search(Criteria("fleurs"), ["a"], translate=True)
+    assert ids(results)[0] == "a:2"  # "flowers", the main term, before the variant "flower"
+    results = Searcher({"a": Fake([work("a", 1, title="Flowers")]), "nasa": Fake([work("nasa", 1, title="Flowers")])}
+                       ).search(Criteria("flowers"), ["nasa", "a"])
+    assert ids(results) == ["a:1", "nasa:1"]
+
+
+def test_an_artist_search_is_not_ranked():
+    items = [work("a", 1, title="Haystacks"), work("a", 2, title="Monet")]
+    results = Searcher({"a": Fake(items)}).search(Criteria("monet", artist=True), ["a"])
+    assert ids(results) == ["a:1", "a:2"]
