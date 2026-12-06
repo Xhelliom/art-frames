@@ -7,13 +7,13 @@ import io
 from PIL import Image
 
 from ..network import fetch
-from . import artic, cleveland, commons, getty, keys, met, nasa, nga, rijks, unsplash
+from . import artic, cleveland, commons, getty, keys, met, nasa, nga, pexels, rijks, unsplash
 from .base import CATEGORIES, ERAS, LICENSES, STRICT, WORK_TYPES, ContentFilter, Criteria, covers_4k, pixels
 from .content import screen
 
 ADAPTERS = {
     "cleveland": cleveland, "met": met, "artic": artic, "nga": nga, "rijks": rijks, "commons": commons,
-    "nasa": nasa, "getty": getty, "unsplash": unsplash,
+    "nasa": nasa, "getty": getty, "unsplash": unsplash, "pexels": pexels,
 }
 PROVIDERS = {key: adapter.NAME for key, adapter in ADAPTERS.items()}
 COLLECTIONS = {key: adapter.COLLECTION_URL for key, adapter in ADAPTERS.items()}

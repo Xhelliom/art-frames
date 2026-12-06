@@ -8,7 +8,7 @@ and ``artwork(object_id)``. An adapter whose images a browser cannot load sets P
 ``thumbnail(object_id) -> JPEG bytes``: the pages then take the thumbnails from this server.
 
 Museum adapters offer only public-domain and CC0 works. An image bank adds its own licence to LICENSES (Unsplash:
-"UNSPLASH"), and its works say so in ``rights``, never "public domain".
+"UNSPLASH", Pexels: "PEXELS"), and its works say so in ``rights``, never "public domain".
 An adapter that needs an API key sets NEEDS_KEY and KEY_URL (where to create one). The household saves the key
 (keys.py); an adapter reads it there, and without it asks nothing: its search is empty, its ``artwork`` refuses,
 and the searcher never asks it. An adapter may also have ``imported(item)``, called once its image is downloaded.
@@ -36,7 +36,7 @@ from ..library import MAX_SIDE, Image
 from ..network import FetchError
 
 LIMIT = 12
-LICENSES = frozenset({"CC0", "PD", "UNSPLASH"})
+LICENSES = frozenset({"CC0", "PD", "UNSPLASH", "PEXELS"})
 WORK_TYPES = ("painting", "photograph")
 ERAS = ("old", "modern")  # of a photograph
 MODERN_FROM = 1950  # the first year of a modern photograph
