@@ -1,6 +1,6 @@
-{# The content filter's categories, for paintings, photographs and illustrations apart. `excluded` maps a work type to its categories. #}
+{# The content filter's categories, for paintings, photographs and illustrations and prints apart. `excluded` maps a work type to its categories. #}
 {% macro content_choices(name, excluded) -%}
-<div class="form-grid">{% for kind, title in [('painting', _('Paintings')), ('photograph', _('Photographs')), ('illustration', _('Illustrations'))] %}<fieldset><legend>{{ title }}</legend>{% for category, label in [('nudity', _('Nudes')), ('violence', _('Violence and macabre'))] %}<label class="check"><input type="checkbox" name="{{ name }}_{{ kind }}" value="{{ category }}" {% if category in excluded[kind] %}checked{% endif %}> {{ label }}</label>{% endfor %}</fieldset>{% endfor %}</div>
+<div class="form-grid">{% for kind, title in [('painting', _('Paintings')), ('photograph', _('Photographs')), ('illustration', _('Illustrations')), ('print', _('Prints'))] %}<fieldset><legend>{{ title }}</legend>{% for category, label in [('nudity', _('Nudes')), ('violence', _('Violence and macabre'))] %}<label class="check"><input type="checkbox" name="{{ name }}_{{ kind }}" value="{{ category }}" {% if category in excluded[kind] %}checked{% endif %}> {{ label }}</label>{% endfor %}</fieldset>{% endfor %}</div>
 {%- endmacro %}
 
 {# Why the filter would leave a work out. A category's badge names the words that flagged it (`words`). #}

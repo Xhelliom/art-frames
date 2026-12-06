@@ -11,14 +11,14 @@ import json
 from urllib.parse import urlencode, urlsplit
 
 from ..network import FetchError, fetch, get_json
-from .base import LIMIT, Criteria, photo_era, pixels, positive_id, resolve
+from .base import JAPANESE_PRINT, LIMIT, Criteria, photo_era, pixels, positive_id, resolve
 
 NAME = "Art Institute of Chicago"
 COLLECTION_URL = "https://www.artic.edu/collection"
 API = "https://api.artic.edu/api/v1"
 HOSTS = {"api.artic.edu", "www.artic.edu"}
 FILTERS = frozenset({"artist", "period", "work_type"})
-OFFERS = ("painting", "photograph")
+OFFERS = ("painting", "photograph", "print")
 OFFERS_4K = False  # no allowed width reaches 4K
 UNAVAILABLE = None
 PROXY_THUMBS = True  # the pages show thumbnail(), not the "thumb" address
@@ -26,7 +26,7 @@ WIDTHS = (112, 200, 400, 600, 800, 843, 1200, 1686)  # those allowed for public-
 THUMB_WIDTH = 843  # the width the museum recommends, and the one it most likely has cached
 KEPT_THUMBS = 500
 _thumbs: dict[str, str] = {}  # thumbnail addresses of the records read lately, to spare the API a call
-TYPE_IDS = {"painting": 1, "photograph": 2}  # artwork_type_id
+TYPE_IDS = {"painting": 1, "photograph": 2, "print": 18}  # artwork_type_id
 
 
 def _iiif_url(raw):
@@ -70,6 +70,10 @@ def artwork(object_id):
         raise ValueError("This artwork has no public-domain image available")
     thumbnail = data.get("thumbnail") or {}  # its width and height are those of the original image
     subjects = [*(data.get("subject_titles") or []), *(data.get("term_titles") or [])]
+    work_type = next((k for k, v in TYPE_IDS.items() if v == data.get("artwork_type_id")), None)
+    classes = [text.casefold() for text in data.get("classification_titles") or []]
+    if work_type == "print" and data.get("place_of_origin") == "Japan" and "woodblock print" in classes:
+        subjects.insert(0, JAPANESE_PRINT)
     original, height = thumbnail.get("width"), thumbnail.get("height")
     image, thumb = _width(original, WIDTHS[-1]), _width(original, THUMB_WIDTH)
     base = f"{_iiif_url(raw)}/{data['image_id']}/full/"
@@ -79,7 +83,6 @@ def artwork(object_id):
     size = pixels(original, height)
     if size["width"]:
         size = pixels(image, round(image * size["height"] / size["width"]))
-    work_type = next((k for k, v in TYPE_IDS.items() if v == data.get("artwork_type_id")), None)
     return {
         "source": "artic",
         "source_id": str(object_id),

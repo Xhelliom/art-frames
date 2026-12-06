@@ -10,6 +10,8 @@ date before DIGITAL, or when a modern date contradicts a name or category that m
 of a scan.
 
 A photograph's subjects are its categories and, from its structured data, the sensitive things it depicts.
+A print is a Japanese woodblock print (ukiyo-e) of Commons' own "Ukiyo-e" categories, in a 4K file; its subjects are
+"Japan / ukiyo-e" and its categories.
 A TIFF is never downloaded: Wikimedia's JPEG rendering of it is.
 
 Wikimedia limits the pace of requests: API calls are spaced, and a search's answers are kept for an hour.
@@ -26,7 +28,7 @@ from time import monotonic, sleep
 from urllib.parse import unquote, urlencode, urlsplit, urlunsplit
 
 from ..network import FetchError, get_json
-from .base import LIMIT, MAX_UPSCALE, UHD, Criteria, covers_4k, photo_era, pixels, positive_id
+from .base import JAPANESE_PRINT, LIMIT, MAX_UPSCALE, UHD, Criteria, covers_4k, photo_era, pixels, positive_id
 
 NAME = "Wikimedia Commons"
 COLLECTION_URL = "https://commons.wikimedia.org/wiki/Category:Paintings"
@@ -34,7 +36,7 @@ API = "https://commons.wikimedia.org/w/api.php"
 IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 HOSTS = {"commons.wikimedia.org", *IMAGE_HOSTS}
 FILTERS = frozenset({"work_type", "uhd"})  # every search is limited to 4K files of one type
-OFFERS = ("painting", "photograph")
+OFFERS = ("painting", "photograph", "print")
 OFFERS_4K = True
 UNAVAILABLE = None
 # extmetadata "License" values: our code, then the "LicenseShortName" and "Copyrighted" that must agree.
@@ -44,6 +46,13 @@ REPRODUCTION = "Artworks digital representation of 2D work"
 SEARCH = (
     f'filetype:bitmap filew:>{UHD[0] - 1} fileh:>{UHD[1] - 1} incategory:"{REPRODUCTION}"'
     ' incategory:"CC-PD-Mark|CC-Zero"'  # leaves out most CC BY files; the licence is still checked on each one
+)
+# Categories of Japanese woodblock prints: "Ukiyo-e" itself and the prints of an artist ("Ukiyo-e prints by ...").
+UKIYO_ROOTS = ("Ukiyo-e", "Ukiyo-e prints")
+UKIYO = re.compile(r"^Ukiyo-e\b|\bukiyo-e\b", re.IGNORECASE)
+PRINT_SEARCH = (
+    f'filetype:bitmap filew:>{UHD[0] - 1} fileh:>{UHD[1] - 1} incategory:"CC-PD-Mark|CC-Zero"'
+    f' incategory:"{"|".join(UKIYO_ROOTS)}"'
 )
 PHOTO_POOLS = ("Featured pictures on Wikimedia Commons", "Quality images", "Photographs by Carol M. Highsmith")
 PHOTO_SEARCH = (
@@ -80,6 +89,9 @@ UNWANTED = re.compile(
     r"|(low|poor|bad)[ -](quality|resolution))\b",
     re.IGNORECASE,
 )
+# For a print: the same, but "prints", "woodcuts" and "drawings" are what is wanted.
+UNWANTED_PRINT = re.compile(UNWANTED.pattern.replace("|drawings|prints|engravings|etchings|lithographs|woodcuts|posters", "|posters"),
+                            re.IGNORECASE)
 # Searched in categories only: in a title, words such as "torn" or "lost" name the subject.
 FLAWED = re.compile(
     r"\b(borders?|uncropped|cropping|to be cropped|passe[ -]?partout"
@@ -260,6 +272,35 @@ def _candidate(page):
     thumb = rendering.replace(f"/{RENDERING}px-", f"/{THUMBNAIL}px-")
     return _item(
         page, meta, licence, label, "painting", _subjects(categories), _image(info, rendering), thumb,
+        (info["width"], info["height"]),
+    )
+
+
+def _print(page):
+    """A Japanese woodblock print: a file in the ukiyo-e categories, from a known source, in 4K."""
+    info = page["imageinfo"][0]
+    meta = _metadata(page)
+    categories = meta.get("Categories", "").split("|")
+    licence, label = _licence(meta, categories)
+    name = page["title"].removeprefix("File:").rsplit(".", 1)[0]
+    credit = meta.get("Credit", "")
+    source = _plain(credit)
+    if (
+        not any(UKIYO.search(text) for text in categories)
+        or any(UNWANTED_PRINT.search(text) for text in [*categories, name])
+        or any(FLAWED.search(text) for text in categories)
+        or not source
+        or OWN_WORK.search(source)
+    ):
+        raise ValueError("This image is not a clean reproduction of a Japanese print")
+    if any(MUSEUM_COPY.search(text) for text in [*categories, credit]):
+        raise ValueError("This work is offered by its own museum")
+    if info["mime"] not in MIMES or info["width"] < UHD[0] or info["height"] < UHD[1]:
+        raise ValueError("This artwork has no 4K image available")
+    rendering = _url(info["thumburl"], IMAGE_HOSTS)
+    subjects = [JAPANESE_PRINT, *(text for text in categories if text and not LICENCE_MARK.match(text))]
+    return _item(
+        page, meta, licence, label, "print", subjects, _image(info, rendering), _small(rendering),
         (info["width"], info["height"]),
     )
 
@@ -449,7 +490,10 @@ def artwork(object_id):
     pages = _query(categories=True, pageids=object_id).get("query", {}).get("pages", [])
     try:
         page = pages[0]
-        if REPRODUCTION in _metadata(page).get("Categories", "").split("|"):
+        categories = _metadata(page).get("Categories", "").split("|")
+        if any(UKIYO.search(text) for text in categories):
+            return _print(page)
+        if REPRODUCTION in categories:
             return _candidate(page)
         item = _photograph(page)  # refused before asking more
         return _photograph(page, _depicted([item["source_id"]]).get(item["source_id"], []))
@@ -461,6 +505,7 @@ def search(criteria: Criteria, cursor: int | None = None):
     """Paintings, or photographs when the criteria ask for them; those are all landscapes."""
     words = criteria.query.replace('"', " ").strip()  # a quote could swallow the filters
     photographs = criteria.work_type == "photograph"
+    prints = criteria.work_type == "print"
     if not words or (photographs and criteria.orientation == "portrait"):
         return [], None
     page = cursor or 1
@@ -469,11 +514,11 @@ def search(criteria: Criteria, cursor: int | None = None):
         categories=photographs,
         generator="search",
         gsrnamespace=6,  # files
-        gsrsearch=f"{PHOTO_SEARCH if photographs else SEARCH} {words}",
+        gsrsearch=f"{PHOTO_SEARCH if photographs else PRINT_SEARCH if prints else SEARCH} {words}",
         gsrlimit=LIMIT,
         gsroffset=(page - 1) * LIMIT,
     )
-    read = _photograph if photographs else _candidate
+    read = _photograph if photographs else _print if prints else _candidate
     found = []
     # The API lists pages by ID; `index` is their rank in the search.
     for row in sorted(raw.get("query", {}).get("pages", []), key=lambda row: row.get("index", 0)):

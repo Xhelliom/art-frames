@@ -55,7 +55,7 @@ def test_4k_landscape_and_the_content_filter_are_on_by_default():
     assert filters.museums == () and filters.sources(ENABLED) == ENABLED  # every museum the household enabled
     assert filters.types == () and filters.era is None and not filters.artist
     assert (filters.date_begin, filters.date_end) == (None, None)
-    assert filters.masked == 4  # nudes in paintings and illustrations; nudes and violence in photographs
+    assert filters.masked == 5  # nudes in paintings, illustrations and prints; nudes and violence in photographs
 
 
 def test_an_address_without_filters_takes_the_households_content_filter():
@@ -123,7 +123,7 @@ def test_one_button_changes_one_filter():
     assert old.era == "old" and old.toggled("era:old").era is None
     assert old.toggled("type:photograph") == filters
     shown = filters.toggled("hide:painting:nudity")
-    assert shown.content.painting == frozenset() and shown.masked == 2
+    assert shown.content.painting == frozenset() and shown.masked == 4
     assert shown.toggled("hide:painting:nudity") == filters
     with pytest.raises(ValueError):
         filters.toggled("hide:painting:gore")

@@ -20,6 +20,7 @@ else), era, license (one of LICENSES), rights, source_url, image, thumb, width, 
 source's keywords and subject terms, as a list of strings, for the content filter: empty when the source gives none.
 Width and height are the pixel size of ``image``'s original (of the size asked, when the adapter asks the server for
 a smaller one), or None when unknown.
+A print (an estampe) has work_type "print"; a Japanese woodblock print also has the subject JAPANESE_PRINT.
 Era tells an old photograph from a modern one (one of ERAS), from the date of the work, as photo_era() judges it:
 None for other works, and when the date is unknown, unclear or on both sides of MODERN_FROM. A search for an era
 leaves those out. Every adapter that offers photographs fills it.
@@ -37,7 +38,8 @@ from ..network import FetchError
 
 LIMIT = 12
 LICENSES = frozenset({"CC0", "PD", "UNSPLASH", "PEXELS"})
-WORK_TYPES = ("painting", "photograph", "illustration")  # illustration: a plate, a print or a drawing, as a subject
+WORK_TYPES = ("painting", "photograph", "illustration", "print")  # illustration: a plate or a drawing; print: an estampe
+JAPANESE_PRINT = "Japan / ukiyo-e"  # the subject of a Japanese woodblock print, whatever its source
 ERAS = ("old", "modern")  # of a photograph
 MODERN_FROM = 1950  # the first year of a modern photograph
 FIRST_PHOTOGRAPH = 1826  # an earlier date for a photograph is a mistake
@@ -48,11 +50,12 @@ CATEGORIES = ("nudity", "violence")  # of sensitive content
 
 @dataclass(frozen=True)
 class ContentFilter:
-    """The categories left out, chosen separately for paintings, photographs and illustrations."""
+    """The categories left out, chosen separately for paintings, photographs, illustrations and prints."""
 
     painting: frozenset = frozenset({"nudity"})
     photograph: frozenset = frozenset(CATEGORIES)
     illustration: frozenset = frozenset({"nudity"})  # as for paintings
+    print: frozenset = frozenset({"nudity"})  # as for paintings (some ukiyo-e are erotic: shunga)
 
     def excluded(self, work_type):
         """Those of a work of this type; of any other or unknown type, those of both."""

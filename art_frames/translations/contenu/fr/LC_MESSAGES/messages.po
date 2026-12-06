@@ -81,3 +81,21 @@ msgstr ""
 "Les catégories cochées sont écartées des recherches. Les œuvres dont le contenu, le type, la taille ou la "
 "licence est incertain le sont toujours."
 
+
+#: art_frames/templates/_content.html art_frames/templates/_filters.html
+msgid "Prints"
+msgstr "Estampes"
+
+#: art_frames/templates/_filters.html
+msgctxt "type of work"
+msgid "Print"
+msgstr "Estampe"
+
+#: art_frames/templates/_filters.html
+msgctxt "filter summary"
+msgid "print"
+msgstr "estampe"
+
+#: art_frames/templates/discover.html
+msgid "Japanese prints"
+msgstr "Estampes japonaises"

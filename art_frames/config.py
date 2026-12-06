@@ -495,10 +495,11 @@ class Art(Model):
     # and playlists.
     daily_sources: list[Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]] = (
         Field(default_factory=lambda: ["selection"], min_length=1, max_length=50))
-    # Categories of sensitive content left out of searches, for paintings, photographs and illustrations.
+    # Categories of sensitive content left out of searches, for paintings, photographs, illustrations and prints.
     exclude_painting: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
     exclude_photograph: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity", "violence"])
     exclude_illustration: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
+    exclude_print: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
     _time = field_validator("change_at")(clock)
 
     @field_validator("daily_sources")

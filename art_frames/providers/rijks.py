@@ -30,7 +30,7 @@ from time import monotonic
 from urllib.parse import unquote, urlencode
 
 from ..network import get_json
-from .base import LIMIT, WORK_TYPES, Criteria, import_size, photo_era, pixels, positive_id, resolve
+from .base import LIMIT, Criteria, import_size, photo_era, pixels, positive_id, resolve
 
 NAME = "Rijksmuseum"
 COLLECTION_URL = "https://www.rijksmuseum.nl/en/collection"
@@ -132,7 +132,7 @@ def _artist(production):
 def _work_type(data):
     labels = {label for entry in data.get("classified_as", []) for label in _notations(entry)}
     # Any other label leaves a doubt: a "carte-de-visite" or an album "page" is also labelled "photograph".
-    return next((kind for kind in WORK_TYPES if labels == {kind}), None)
+    return next((kind for kind in OFFERS if labels == {kind}), None)
 
 
 def _subjects(visual):

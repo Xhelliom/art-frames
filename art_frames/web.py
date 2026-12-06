@@ -4065,7 +4065,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                         "daily": checked_sources(shared.art.daily_sources),
                         "exclude_painting": list(shared.art.exclude_painting),
                         "exclude_photograph": list(shared.art.exclude_photograph),
-                        "exclude_illustration": list(shared.art.exclude_illustration)},
+                        "exclude_illustration": list(shared.art.exclude_illustration),
+                        "exclude_print": list(shared.art.exclude_print)},
             "museum-sources": {"sources": list(shared.art.sources)},
             "website": {"path": shared.site.path, "entry": shared.site.entry,
                         "ready_selector": shared.site.ready_selector, "data": json.dumps(shared.site.data, indent=2)},
@@ -4126,7 +4127,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         saved = displays.configs.load().art
         # A page drawn before these settings existed posts no period and no filters: keep the saved ones.
         values["change_every"] = form.get("change_every", saved.change_every)
-        for key in ("exclude_painting", "exclude_photograph", "exclude_illustration"):
+        for key in ("exclude_painting", "exclude_photograph", "exclude_illustration", "exclude_print"):
             values[key] = form.getlist(key) if "content_shown" in form else list(getattr(saved, key))
         if "daily_shown" in form:
             values["daily"] = [source for source in daily_choices() if source in form.getlist("daily")]
@@ -4137,7 +4138,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
                               change_every=values["change_every"], exclude_painting=values["exclude_painting"],
                               exclude_photograph=values["exclude_photograph"],
-                              exclude_illustration=values["exclude_illustration"], daily_sources=values["daily"])
+                              exclude_illustration=values["exclude_illustration"],
+                              exclude_print=values["exclude_print"], daily_sources=values["daily"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():
