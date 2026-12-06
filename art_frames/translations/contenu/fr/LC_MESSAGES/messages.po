@@ -54,24 +54,6 @@ msgstr "Licence incertaine"
 msgid "Content filters"
 msgstr "Filtres de contenu"
 
-#: art_frames/templates/discover.html
-msgid "Checked categories are hidden. Works whose content, type, size or licence is uncertain are hidden too."
-msgstr ""
-"Les catégories cochées sont masquées. Les œuvres dont le contenu, le type, la taille ou la licence est "
-"incertain le sont aussi."
-
-#: art_frames/templates/discover.html
-msgid "Show filtered works"
-msgstr "Afficher les œuvres filtrées"
-
-#: art_frames/templates/discover.html
-#, python-format
-msgid "%(num)s work hidden by the content filters on this page."
-msgid_plural "%(num)s works hidden by the content filters on this page."
-msgstr[0] "%(num)s œuvre masquée par les filtres de contenu sur cette page."
-msgstr[1] "%(num)s œuvres masquées par les filtres de contenu sur cette page."
-msgstr[2] "%(num)s œuvres masquées par les filtres de contenu sur cette page."
-
 #: art_frames/templates/household.html
 msgid ""
 "Checked categories are left out of searches. Works whose content, type, size or licence is uncertain are "

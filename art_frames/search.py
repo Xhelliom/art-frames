@@ -5,6 +5,9 @@ Each answer has a status per provider: OK, PARTIAL (no answer in time: its resul
 The cursor is JSON-serialisable: the position of every provider still active, and the works already
 returned, so that a later page never repeats one. It is None when there is nothing more to ask.
 
+``find()`` and ``page()`` take the filters of filters.py, the ones a saved search stores.
+``next_candidate()`` gives a saved search's next work, and keeps its cursor in the library.
+
 The criteria's content filter applies to every result, so a saved search gets no flagged or doubtful work.
 """
 
@@ -16,14 +19,16 @@ import threading
 import time
 import unicodedata
 from concurrent.futures import Future, wait
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import zip_longest
 
+from .filters import SearchFilters
 from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k
 from .providers.content import screen
 
 TIMEOUT = 6  # seconds, per provider
 TTL = 3600  # seconds an answer is reused
+MAX_PAGES = 10  # of results one call of next_candidate() reads at most
 OK, PARTIAL, UNAVAILABLE = "ok", "partial", "unavailable"
 COPIES = frozenset({"commons"})  # sources that largely republish museum works: the museum's record wins
 UNNAMED = frozenset({"", "unknown", "unknown artist", "anonymous"})
@@ -37,6 +42,7 @@ class Results:
     status: dict[str, str]  # for each provider asked this time
     cursor: dict | None
     hidden: int = 0  # works the content filter left out this time
+    errors: dict[str, Exception] = field(default_factory=dict)  # why each unavailable provider failed
 
 
 def _words(text):
@@ -91,6 +97,16 @@ def _matches(item, criteria: Criteria, filtered):
     return True
 
 
+def _turns(lists):
+    """The items of several lists, each list giving one in turn."""
+    return [item for turn in zip_longest(*lists) for item in turn if item is not None]
+
+
+def saved_filters(saved):
+    """The filters of a saved search (Library.searches()). Raises ValueError for one that cannot be read."""
+    return SearchFilters.from_dict({**saved["criteria"], "museums": saved["providers"]})
+
+
 class Searcher:
     def __init__(self, adapters=ADAPTERS, *, timeout=TIMEOUT, clock=time.monotonic):
         self.adapters, self.timeout, self.clock = adapters, timeout, clock
@@ -127,8 +143,11 @@ class Searcher:
         threading.Thread(target=run, name=f"search-{source}", daemon=True).start()
         return future
 
-    def search(self, criteria: Criteria, sources, cursor: dict | None = None, *, reveal=False) -> Results:
+    def search(self, criteria, sources, cursor: dict | None = None, *, reveal=False) -> Results:
         """The next results of the checked ``sources``, taking turns in the order given.
+
+        ``criteria`` is one Criteria, or several that differ by their type of work (and so by their era):
+        each source is then asked once for each.
 
         ``reveal``, for a search by hand only, keeps the works the content filter leaves out: each item
         then has ``flagged``, the reasons.
@@ -136,27 +155,36 @@ class Searcher:
         sources = list(dict.fromkeys(sources))
         if any(source not in self.adapters for source in sources):
             raise ValueError("Unknown museum")
-        if cursor is None:
-            cursor = {"next": dict.fromkeys(sources), "ids": [], "works": {}}
-        positions = {s: cursor["next"][s] for s in sources if s in cursor["next"]}
-        content = criteria.content
+        asks = [criteria] if isinstance(criteria, Criteria) else list(criteria)
+        content = asks[0].content
         # A size we do not know is a doubt. The filter is ours: it does not split the cache.
-        criteria = replace(criteria, sizes=True, content=ContentFilter())
-        futures = {source: self._ask(source, criteria, position) for source, position in positions.items()}
+        asks = [replace(ask, sizes=True, content=ContentFilter()) for ask in asks]
+        # What the cursor follows: a source, or a source and a type when it is asked for several.
+        legs = {source if len(asks) == 1 else f"{source}/{ask.work_type}": (source, ask)
+                for source in sources for ask in asks}
+        if cursor is None:
+            cursor = {"next": dict.fromkeys(legs), "ids": [], "works": {}}
+        positions = {leg: cursor["next"][leg] for leg in legs if leg in cursor["next"]}
+        futures = {leg: self._ask(*legs[leg], position) for leg, position in positions.items()}
         wait(futures.values(), timeout=self.timeout)  # all started together: the same limit for each
 
-        status, found, following = {}, {}, {}
-        for source, future in futures.items():
+        status, errors, answers, following = {}, {}, {}, {}
+        for leg, future in futures.items():
+            source, ask = legs[leg]
             if not future.done() or future.exception():
-                status[source] = UNAVAILABLE if future.done() else PARTIAL
-                following[source] = positions[source]
+                following[leg] = positions[leg]
+                if future.done():
+                    status[source], errors[source] = UNAVAILABLE, future.exception()
+                elif status.get(source) != UNAVAILABLE:
+                    status[source] = PARTIAL
                 continue
-            status[source] = OK
+            status.setdefault(source, OK)
             items, position = future.result()
             if position is not None:
-                following[source] = position
+                following[leg] = position
             filtered = self.adapters[source].FILTERS
-            found[source] = [dict(item) for item in items if _matches(item, criteria, filtered)]
+            answers.setdefault(source, []).append([dict(item) for item in items if _matches(item, ask, filtered)])
+        found = {source: _turns(lists) for source, lists in answers.items()}
 
         ids, works = set(cursor["ids"]), dict(cursor["works"])
         for source in sorted(found, key=lambda source: source in COPIES):  # museums claim their works first
@@ -173,13 +201,61 @@ class Searcher:
                 kept.append(item)
             found[source] = kept
 
-        turns = zip_longest(*(found[source] for source in sources if source in found))
-        items = [item for turn in turns for item in turn if item is not None]
+        items = _turns(found[source] for source in sources if source in found)
         more = {"next": following, "ids": sorted(ids), "works": works} if following else None
         # After the duplicates: a copy must not replace a museum record that is left out.
         screened = [{**item, "flagged": screen(item, content)} for item in items]
         kept = [item for item in screened if reveal or not item["flagged"]]
-        return Results(kept, status, more, len(screened) - len(kept))
+        return Results(kept, status, more, len(screened) - len(kept), errors)
+
+    def find(self, filters: SearchFilters, enabled, cursor: dict | None = None, *, reveal=False) -> Results:
+        """The next results of the ``filters``, among the museums ``enabled`` by the household."""
+        return self.search(filters.criteria(), filters.sources(enabled), cursor, reveal=reveal)
+
+    def page(self, filters: SearchFilters, enabled, number: int, *, reveal=False) -> Results:
+        """One numbered page, so that an address can say it. Earlier pages are asked again: the cache has them."""
+        results = self.find(filters, enabled, reveal=reveal)
+        for _ in range(number - 1):
+            if results.cursor is None:
+                return Results([], {}, None)
+            results = self.find(filters, enabled, results.cursor, reveal=reveal)
+        return results
+
+    def next_candidate(self, library, search_id, enabled, *, uhd=False, pick=None):
+        """The next work of a saved search that is new to the library (Library.is_new) and meets its filters,
+        among the museums ``enabled``; None when none is found now.
+
+        It gives the same work until that work is imported or marked seen. The stored cursor asks for the page
+        being read, so it only moves past a page with nothing new. After the last page it starts again, for the
+        works the museums added since.
+
+        ``uhd`` asks for 4K works even of a search saved without that filter. ``pick`` chooses among the new
+        works of the page, instead of the first one.
+        """
+        saved = library.get_search(search_id)
+        filters = saved_filters(saved)
+        if uhd:
+            filters = replace(filters, uhd=True)
+        sources = filters.sources(enabled)
+        stored = saved["cursor"]
+        # A position says nothing about other museums: when they change, start again.
+        cursor = stored["at"] if stored and stored["sources"] == sources else None
+        restarted = cursor is None
+        for _ in range(MAX_PAGES):
+            results = self.find(filters, enabled, cursor)
+            if OK not in results.status.values():
+                if restarted:
+                    break  # nobody answers: the stored place is kept
+                cursor, restarted = None, True  # the museums left do not answer: the others may have new works
+                continue
+            new = [item for item in results.items if library.is_new(item["source"], item["source_id"])]
+            found = (pick(new) if pick else new[0]) if new else None
+            if not found:
+                cursor = results.cursor
+            library.set_search_cursor(search_id, None if cursor is None else {"sources": sources, "at": cursor})
+            if found or cursor is None:
+                return found
+        return None
 
 
 search = Searcher().search  # the application's searches share one cache

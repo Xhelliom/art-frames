@@ -29,6 +29,7 @@ DATASET = "https://raw.githubusercontent.com/NationalGalleryOfArt/opendata/main/
 IIIF = "https://api.nga.gov/iiif/"
 HOSTS = {"api.nga.gov", "raw.githubusercontent.com"}
 FILTERS = frozenset({"artist", "period", "work_type", "orientation", "uhd"})
+OFFERS = ("painting", "photograph")
 OFFERS_4K = True
 UNAVAILABLE = None
 WORK_TYPES = {"painting": "Painting", "photograph": "Photograph"}  # the dataset's classifications

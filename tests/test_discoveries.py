@@ -97,6 +97,7 @@ def test_a_discovery_leaves_the_tv_at_the_next_change_and_never_returns_after_th
 
     found = library.add(picture("#aa3322"), title="Found", source="met", source_id="1",
                         kind="discovery", search_id="search-1")
+    library.set_art_turn(art_day(configs.load(), day_j), "search-1", artwork_id=found, done=True)
     assert controller.tick(day_j) == "published"
     found_bytes = library.presentation(found)[1]
     found_upload = frame.current
@@ -114,7 +115,7 @@ def test_a_discovery_leaves_the_tv_at_the_next_change_and_never_returns_after_th
     assert library.state("owned_images:" + device) == [frame.current]
 
     # The scheduler purges with the real clock, so move the day it was shown past the delay.
-    # Its delivery pass stays on day J+1: a later change before the purge could choose the discovery again.
+    # Its delivery pass stays on day J+1.
     shown = datetime.strptime(library.get(found)["shown_at"], SHOWN_FORMAT).replace(tzinfo=UTC)
     library.mark_shown(found, shown - KEEP_DISCOVERY - timedelta(minutes=1))
     monkeypatch.setattr(controller, "run_once", lambda: controller.tick(day_j + timedelta(days=1)))

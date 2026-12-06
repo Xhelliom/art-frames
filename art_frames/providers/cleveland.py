@@ -12,6 +12,7 @@ COLLECTION_URL = "https://www.clevelandart.org/art/collection"
 API = "https://openaccess-api.clevelandart.org/api/artworks"
 HOSTS = {"openaccess-api.clevelandart.org", "openaccess-cdn.clevelandart.org"}
 FILTERS = frozenset({"artist", "period", "work_type"})
+OFFERS = ("painting", "photograph")
 OFFERS_4K = False
 UNAVAILABLE = None
 TYPES = {"painting": "Painting", "photograph": "Photograph"}

@@ -150,11 +150,12 @@ def shown(text):
 
 def test_find_art_offers_the_period_and_keeps_it_between_pages(client):
     text = page(client, "/discover?source=met&q=harbour")
-    assert 'name="era"' in text and shown(text) == ["Old harbour", "New harbour", "Undated harbour"]
+    assert 'value="era:old"' not in text and shown(text) == ["Old harbour", "New harbour", "Undated harbour"]
+    assert 'value="era:old"' in page(client, "/discover?source=met&q=harbour&type=photograph")
     text = page(client, "/discover?source=met&q=harbour&era=old")
     assert shown(text) == ["Old harbour"]
-    assert '<option value="old" selected>' in text and "era=old" in text.split('class="pagination"')[1]
-    assert '<details class="full" >' in text  # the period does not open the content filters
+    assert 'value="era:old" aria-pressed="true"' in text and "era=old" in text.split('class="pagination"')[1]
+    assert 'data-filter="content" open' not in text  # the period does not open the content filters
     assert shown(page(client, "/discover?source=met&q=harbour&era=modern")) == ["New harbour"]
     assert "era=old" in page(client, "/discover?source=met&era=old")  # the suggestions keep it
 
@@ -165,7 +166,7 @@ def test_find_art_refuses_an_unknown_period(client):
 
 
 def test_the_period_is_in_french(client):
-    text = page(client, "/discover?source=met&q=harbour", **FRENCH)
-    for words in ("Époque des photos", "Toutes les œuvres", "Photos anciennes (avant 1950)",
-                  "Photos modernes (depuis 1950)", "Les photos dont la date est incertaine sont écartées."):
+    text = page(client, "/discover?source=met&q=harbour&type=photograph", **FRENCH)
+    for words in ("Époque des photos", "Anciennes (avant 1950)", "Modernes (depuis 1950)",
+                  "Les photos dont la date est incertaine sont écartées."):
         assert words in text, words

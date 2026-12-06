@@ -1460,16 +1460,8 @@ msgid "Monet, water lilies, a favorite place…"
 msgstr "Monet, des nymphéas, un lieu aimé…"
 
 #: art_frames/templates/discover.html
-msgid "Museum collection"
-msgstr "Collection de musée"
-
-#: art_frames/templates/discover.html
 msgid "Search"
 msgstr "Rechercher"
-
-#: art_frames/templates/discover.html
-msgid "Search artist names only"
-msgstr "Chercher seulement les noms d’artistes"
 
 #: art_frames/templates/discover.html
 msgid "Collection temporarily unavailable."
@@ -1495,10 +1487,6 @@ msgstr "Fiche du musée ↗"
 #: art_frames/templates/discover.html
 msgid "No free images on this page."
 msgstr "Aucune image libre sur cette page."
-
-#: art_frames/templates/discover.html
-msgid "Try the next page, another museum, or another search."
-msgstr "Essayez la page suivante, un autre musée ou une autre recherche."
 
 #: art_frames/templates/discover.html
 msgid "Search by artist or title"

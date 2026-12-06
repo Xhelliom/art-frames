@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-from dataclasses import dataclass
 
 from PIL import Image
 
@@ -20,13 +19,6 @@ PROVIDERS = {key: adapter.NAME for key, adapter in ADAPTERS.items()}
 COLLECTIONS = {key: adapter.COLLECTION_URL for key, adapter in ADAPTERS.items()}
 
 
-@dataclass
-class SearchPage:
-    items: list[dict]
-    has_more: bool = False
-    hidden: int = 0  # works the content filter left out of this page
-
-
 class Filtered(ValueError):
     """An automatic import the content filter refused."""
 
@@ -37,27 +29,9 @@ def _adapter(source: str):
     return ADAPTERS[source]
 
 
-def search(source: str, query: str, page: int = 1, *, artist=False, era=None, content=STRICT, reveal=False):
-    """One numbered page of one museum, for Find art. Each adapter's cursor is its page number.
-
-    ``era``, one of ERAS, keeps only photographs surely of that era.
-
-    Works the content filter leaves out are only counted, unless ``reveal``: each item then has ``flagged``,
-    the reasons it would be left out.
-    """
-    criteria = Criteria(query.strip()[:120], artist=artist, sizes=True, content=content, era=era)
-    items, cursor = _adapter(source).search(criteria, max(1, min(page, 100)))
-    items = [item for item in items if item.get("thumb")]  # no picture, no result
-    if era:
-        items = [item for item in items if item.get("era") == era]
-    screened = [{**item, "flagged": screen(item, content)} for item in items]
-    kept = [item for item in screened if reveal or not item["flagged"]]
-    return SearchPage(kept, cursor is not None, len(screened) - len(kept))
-
-
-def _add(library, item, image):
+def _add(library, item, image, **profile):
     fields = ("source", "source_id", "title", "artist", "year", "source_url", "rights")
-    return library.add(image, **{field: item[field] for field in fields})
+    return library.add(image, **{field: item[field] for field in fields}, **profile)
 
 
 def import_artwork(library, source: str, object_id):
@@ -67,8 +41,9 @@ def import_artwork(library, source: str, object_id):
     return _add(library, item, fetch(item["image"], hosts=adapter.HOSTS))
 
 
-def import_discovery(library, source: str, object_id, content=STRICT):
-    """Import a work nobody looked at, as a saved search does. Raises Filtered for a flag or a doubt."""
+def import_discovery(library, source: str, object_id, content=STRICT, *, search_id=None):
+    """Import a work nobody looked at, as the saved search ``search_id`` does: a discovery. Raises Filtered
+    for a flag or a doubt."""
     adapter = _adapter(source)
     item = adapter.artwork(object_id)
 
@@ -85,10 +60,10 @@ def import_discovery(library, source: str, object_id, content=STRICT):
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             pass
     check(screen(item, content))
-    return _add(library, item, image)
+    return _add(library, item, image, kind="discovery", search_id=search_id)
 
 
 __all__ = [
     "ADAPTERS", "CATEGORIES", "COLLECTIONS", "ERAS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
-    "Filtered", "SearchPage", "covers_4k", "import_artwork", "import_discovery", "search",
+    "Filtered", "covers_4k", "import_artwork", "import_discovery",
 ]

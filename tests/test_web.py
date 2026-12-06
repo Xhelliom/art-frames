@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from art_frames import providers
 from art_frames.config import Config
 from art_frames.web import create_app
 
@@ -304,7 +305,7 @@ def test_blocked_collection_is_not_presented_as_empty_search(app, monkeypatch):
     def blocked(*args, **kwargs):
         raise FetchError("Source returned HTTP 403", status=403)
 
-    monkeypatch.setattr("art_frames.web.providers.search", blocked)
+    monkeypatch.setattr(providers.artic, "search", blocked)
     response = app.test_client().get("/discover?source=artic&q=Monet&artist=1", headers=auth())
     assert b"blocking automated access" in response.data
     assert b"No downloadable images on this page" not in response.data
@@ -312,23 +313,19 @@ def test_blocked_collection_is_not_presented_as_empty_search(app, monkeypatch):
 
 
 def test_museum_artist_search_and_empty_page_keep_pagination(app, monkeypatch):
-    from art_frames.providers import ContentFilter, SearchPage
+    from art_frames.providers import Criteria
 
     calls = []
-    monkeypatch.setattr(
-        "art_frames.web.providers.search",
-        lambda *args, **kwargs: calls.append((args, kwargs)) or SearchPage([], True),
-    )
+    monkeypatch.setattr(providers.met, "search", lambda criteria, cursor: calls.append((criteria, cursor)) or ([], 2))
     page = app.test_client().get("/discover?source=met&q=Monet&artist=1", headers=auth())
-    assert calls == [(("met", "Monet", 1), {"artist": True, "era": None, "content": ContentFilter(), "reveal": False})]
+    assert calls == [(Criteria("Monet", artist=True, sizes=True, uhd=True, orientation="landscape"), None)]
     assert b"Next page" in page.data and b"artist=1" in page.data
 
 
 def test_existing_museum_choices_remain_opt_in(app, monkeypatch):
     app.extensions["configs"].save(Config(art={"sources": ["met", "artic"]}))
-    monkeypatch.setattr(
-        "art_frames.web.providers.search", lambda *args, **kwargs: pytest.fail("Disabled provider queried")
-    )
+    for adapter in providers.ADAPTERS.values():
+        monkeypatch.setattr(adapter, "search", lambda *args: pytest.fail("Disabled provider queried"))
     client = app.test_client()
     assert client.get("/discover?source=cleveland&q=Monet", headers=auth()).status_code == 400
     assert b"More museums are available:" in client.get("/discover", headers=auth()).data

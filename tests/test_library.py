@@ -242,6 +242,10 @@ def test_keep_moves_a_discovery_to_my_selection(library, image_bytes):
         library.keep("00000000-0000-0000-0000-000000000000")
 
 
+def make_ready(library, art_id, day):
+    library.set_art_turn(day, "search-1", artwork_id=art_id, done=True)
+
+
 def test_adding_a_discovery_by_hand_keeps_it_and_a_search_never_demotes(library, image_bytes):
     art_id = add_discovery(library, image_bytes)
     assert library.add(image_bytes, title="By hand", source="met", source_id="1") == art_id
@@ -252,8 +256,10 @@ def test_adding_a_discovery_by_hand_keeps_it_and_a_search_never_demotes(library,
 
 def test_delete_removes_the_row_every_file_and_its_days(library, image_bytes):
     art_id = add_discovery(library, image_bytes)
+    make_ready(library, art_id, "2026-10-25")
     library.choose("2026-10-25")
-    library.choose("2026-10-25", display_id="bedroom")
+    with library.connection() as db:
+        db.execute("INSERT INTO display_art_days VALUES ('bedroom','2026-10-25',?)", (art_id,))
     assert day_rows(library, art_id) == 2
     other = library.add(image_bytes, title="Stays")
     library.delete(art_id)
@@ -290,7 +296,9 @@ def test_never_show_again_leaves_my_selection_alone(library, image_bytes):
 def test_choosing_a_discovery_records_when_it_was_shown(library, image_bytes):
     art_id = add_discovery(library, image_bytes)
     assert library.get(art_id)["shown_at"] is None
-    library.choose("2026-10-25")
+    assert library.choose("2026-10-24") is None  # only the day it was made ready for takes a discovery
+    make_ready(library, art_id, "2026-10-25")
+    assert library.choose("2026-10-25")["id"] == art_id
     assert library.get(art_id)["shown_at"]
 
 

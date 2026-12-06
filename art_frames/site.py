@@ -14,6 +14,7 @@ import secrets
 import socket
 import time
 from datetime import datetime, timedelta
+from datetime import time as time_of_day
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -57,12 +58,19 @@ def art_period(cfg, now):
     return start.isoformat(timespec="minutes")
 
 
+def next_art_start(cfg, now):
+    """The local date and time, without a zone, when the next artwork period starts."""
+    local = now.replace(tzinfo=None, second=0, microsecond=0)
+    if cfg.art.change_every == "day":
+        start = datetime.combine(local.date(), time_of_day.fromisoformat(cfg.art.change_at))
+        return start if start > local else start + timedelta(days=1)
+    start = datetime.fromisoformat(art_period(cfg, now))
+    return start + timedelta(hours=int(cfg.art.change_every.removesuffix("h")))
+
+
 def next_art_change(cfg, now):
     """The local "HH:MM" when the next artwork comes."""
-    if cfg.art.change_every == "day":
-        return cfg.art.change_at
-    start = datetime.fromisoformat(art_period(cfg, now))
-    return (start + timedelta(hours=int(cfg.art.change_every.removesuffix("h")))).strftime("%H:%M")
+    return next_art_start(cfg, now).strftime("%H:%M")
 
 
 def site_root(cfg):
@@ -124,7 +132,9 @@ def revision(cfg, library, now, app=None):
     digest.update(json.dumps(display_settings(cfg, library, app), sort_keys=True).encode())
     digest.update(tree_digest(site_root(cfg)).encode())
     if "art" in cfg.site.providers and cfg.art.enabled:
-        art = library.choose(art_period(cfg, now), cfg.art.order)
+        from . import artwork  # artwork.py imports this module
+
+        art = artwork.todays(cfg, library, now)
         if art:
             digest.update(art["id"].encode())
             digest.update(str(library.state("art_revision:" + art["id"], 0)).encode())
@@ -184,7 +194,9 @@ def snapshot(cfg, library, now, *, demo=False, app=None, purpose="scheduled", di
         result["display_settings"] = values
     extra = {}
     if "art" in cfg.site.providers and cfg.art.enabled:
-        art = library.choose(art_period(cfg, now), cfg.art.order)
+        from . import artwork  # artwork.py imports this module
+
+        art = artwork.todays(cfg, library, now)
         if art:
             art, image, viewport = library.presentation(art["id"], mat=cfg.mats != "never")
             result["art"] = {key: art[key] for key in ("title", "artist", "year", "rights", "source_url")}

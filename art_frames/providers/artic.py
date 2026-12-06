@@ -18,6 +18,7 @@ COLLECTION_URL = "https://www.artic.edu/collection"
 API = "https://api.artic.edu/api/v1"
 HOSTS = {"api.artic.edu", "www.artic.edu"}
 FILTERS = frozenset({"artist", "period", "work_type"})
+OFFERS = ("painting", "photograph")
 OFFERS_4K = False  # no allowed width reaches 4K
 UNAVAILABLE = None
 PROXY_THUMBS = True  # the pages show thumbnail(), not the "thumb" address

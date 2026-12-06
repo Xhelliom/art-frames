@@ -28,6 +28,7 @@ API = "https://images-api.nasa.gov/search"
 ASSETS = "images-assets.nasa.gov"
 HOSTS = {"images-api.nasa.gov", ASSETS}
 FILTERS = frozenset({"work_type", "orientation", "uhd"})  # only 4K landscape photographs come out
+OFFERS = ("photograph",)
 OFFERS_4K = True
 UNAVAILABLE = None
 HEADER_BYTES = 256 * 1024
