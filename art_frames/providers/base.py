@@ -37,7 +37,7 @@ from ..network import FetchError
 
 LIMIT = 12
 LICENSES = frozenset({"CC0", "PD", "UNSPLASH", "PEXELS"})
-WORK_TYPES = ("painting", "photograph")
+WORK_TYPES = ("painting", "photograph", "illustration")  # illustration: a plate, a print or a drawing, as a subject
 ERAS = ("old", "modern")  # of a photograph
 MODERN_FROM = 1950  # the first year of a modern photograph
 FIRST_PHOTOGRAPH = 1826  # an earlier date for a photograph is a mistake
@@ -48,10 +48,11 @@ CATEGORIES = ("nudity", "violence")  # of sensitive content
 
 @dataclass(frozen=True)
 class ContentFilter:
-    """The categories left out, chosen separately for paintings and photographs."""
+    """The categories left out, chosen separately for paintings, photographs and illustrations."""
 
     painting: frozenset = frozenset({"nudity"})
     photograph: frozenset = frozenset(CATEGORIES)
+    illustration: frozenset = frozenset({"nudity"})  # as for paintings
 
     def excluded(self, work_type):
         """Those of a work of this type; of any other or unknown type, those of both."""
@@ -78,7 +79,7 @@ class Criteria:
         if self.work_type is not None and self.work_type not in WORK_TYPES:
             raise ValueError("Unknown type of work")
         if self.era is not None:
-            if self.era not in ERAS or self.work_type == "painting":
+            if self.era not in ERAS or self.work_type not in (None, "photograph"):
                 raise ValueError("Unknown era of photographs")
             object.__setattr__(self, "work_type", "photograph")
 
