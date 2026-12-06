@@ -390,6 +390,14 @@ msgid "Saved. Schedules use %(zone)s now."
 msgstr "Enregistré. Les plannings suivent désormais le fuseau %(zone)s."
 
 #: art_frames/web.py
+msgid "Choose one of the three framings."
+msgstr "Choisissez l’un des trois cadrages."
+
+#: art_frames/web.py
+msgid "Saved. Each artwork follows when it is next shown."
+msgstr "Enregistré. Chaque œuvre suit à son prochain affichage."
+
+#: art_frames/web.py
 #, python-format
 msgid "That API key is not valid. Copy it again from the %(name)s page."
 msgstr "Cette clé API n’est pas valide. Copiez-la de nouveau depuis la page de %(name)s."
@@ -792,6 +800,51 @@ msgid "Save a search in Find art to get new works here."
 msgstr "Enregistrez une recherche dans Trouver des œuvres pour en recevoir de nouvelles ici."
 
 #: art_frames/templates/household.html
+msgid "Default framing"
+msgstr "Cadrage par défaut"
+
+#: art_frames/templates/household.html
+msgid ""
+"How an artwork fills the screen when you have not set its framing yourself. An artwork framed by hand in "
+"Your artwork is never changed, and no picture is ever stretched."
+msgstr "Comment une œuvre remplit l’écran quand vous n’avez pas réglé son cadrage vous-même. Une œuvre cadrée à la main dans Vos œuvres n’est jamais modifiée, et aucune image n’est jamais étirée."
+
+#: art_frames/templates/household.html
+msgid "The two framings, side by side"
+msgstr "Les deux cadrages, côte à côte"
+
+#: art_frames/templates/household.html
+msgid "Whole artwork"
+msgstr "Œuvre entière"
+
+#: art_frames/templates/household.html
+msgid "Filled"
+msgstr "Remplie"
+
+#: art_frames/templates/household.html
+msgid "Shows the whole picture, with bands when its shape is not the screen’s."
+msgstr "Montre l’image entière, avec des bandes quand sa forme n’est pas celle de l’écran."
+
+#: art_frames/templates/household.html
+msgid "Fill the screen"
+msgstr "Remplir l’écran"
+
+#: art_frames/templates/household.html
+msgid "Cuts the edges of the picture, around its focal point, so it fills the screen."
+msgstr "Rogne les bords de l’image, autour de son point focal, pour remplir l’écran."
+
+#: art_frames/templates/household.html
+msgid "Fill when little is cut"
+msgstr "Remplir si peu de rognage"
+
+#: art_frames/templates/household.html
+#, python-format
+msgid ""
+"Fills the screen when at most 15%% of the picture is cut, and shows the whole artwork otherwise. A portrait"
+" is never cut in two."
+msgstr "Remplit l’écran quand on rogne au plus 15 %% de l’image, sinon montre l’œuvre entière. Un portrait n’est jamais coupé en deux."
+
+#: art_frames/templates/household.html
 msgid "Museums and image banks shown in Find art"
 msgstr "Musées et banques d’images affichés dans Trouver des œuvres"
 
@@ -799,7 +852,9 @@ msgstr "Musées et banques d’images affichés dans Trouver des œuvres"
 msgid ""
 "Only the checked ones appear in the Find art search list. A source that needs an API key stays off until "
 "you save one."
-msgstr "Seules les sources cochées apparaissent dans la recherche. Une source qui demande une clé API reste désactivée tant que vous n’en avez pas enregistré une."
+msgstr ""
+"Seules les sources cochées apparaissent dans la recherche. Une source qui demande une clé API reste "
+"désactivée tant que vous n’en avez pas enregistré une."
 
 #: art_frames/templates/household.html
 msgid "API key required"

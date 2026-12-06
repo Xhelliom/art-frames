@@ -181,7 +181,7 @@ PAGE_OF = {
     **dict.fromkeys(("save_turns", "add_block", "save_block", "delete_block", "save_wake",
                      "delete_wake", "customize_day", "reset_day", "apply_plan", "undo_plan"), "tv_schedule"),
     "save_tv_settings": "tv_settings", "save_mats": "tv_picture", "save_tv_setup": "tv_setup", "setup_pair": "tv_setup",
-    **dict.fromkeys(("save_timezone", "save_language", "save_refresh", "save_artwork", "save_website", "follow_shared"), "household"),
+    **dict.fromkeys(("save_timezone", "save_language", "save_refresh", "save_artwork", "save_framing", "save_website", "follow_shared"), "household"),
     **dict.fromkeys(("sensors.find", "sensors.connect", "sensors.save_readings", "sensors.save_control",
                      "sensors.save_point", "sensors.switch", "sensors.save_away", "sensors.resume", "sensors.remove"),
                     "sensors.sensor_page"),
@@ -2533,13 +2533,21 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                     art[key] = "data:" + content_type + ";base64," + base64.b64encode(body).decode("ascii")
         return data
 
+    def shown_framing(art):
+        """The artwork with the framing it is shown with: the form offers that, not the stored default."""
+        try:
+            fit, x, y, zoom = library.framing(art)
+        except OSError:
+            return art
+        return {**art, "fit": fit, "focal_x": x, "focal_y": y, "zoom": zoom}
+
     @app.get("/gallery")
     def gallery():
         view = "discovery" if request.args.get("view") == "discoveries" else "selection"
         everything = library.all()
         return render_template("gallery.html", view=view, holds=artwork_holds(),
                                playlists=library.playlists(),
-                               artworks=[art for art in everything if art["kind"] == view],
+                               artworks=[shown_framing(art) for art in everything if art["kind"] == view],
                                counts=Counter(art["kind"] for art in everything))
 
     @app.post("/upload")
@@ -2558,6 +2566,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def artwork_image(art_id, variant):
         try:
             library.get(art_id)
+            if variant != "original":
+                library.ensure_framing(art_id)  # a changed household default reaches the pictures one by one
             path = library.path_for(art_id, variant)
         except (ValueError, FileNotFoundError):
             abort(404)
@@ -4024,6 +4034,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                         "daily": checked_sources(shared.art.daily_sources),
                         "exclude_painting": list(shared.art.exclude_painting),
                         "exclude_photograph": list(shared.art.exclude_photograph)},
+            "framing": {"default_fit": displays.library.default_fit()},
             "museum-sources": {"sources": list(shared.art.sources)},
             "website": {"path": shared.site.path, "entry": shared.site.entry,
                         "ready_selector": shared.site.ready_selector, "data": json.dumps(shared.site.data, indent=2)},
@@ -4104,6 +4115,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             time = clock(site.next_art_change(cfg, datetime.now(ZoneInfo(cfg.timezone))))
             return _("Saved. The next artwork comes at %(time)s.", time=time)
         return save_household("artwork", values, change, message=message)
+
+    @app.post("/household/framing")
+    def save_framing():
+        """The default framing of artworks whose framing nobody set by hand. Each picture follows when it is shown."""
+        values = {"default_fit": request.form.get("default_fit", "")}
+
+        def change(raw):
+            try:
+                displays.library.set_default_fit(values["default_fit"])
+            except ValueError:
+                raise CardError(_("Choose one of the three framings.")) from None
+        return save_household("framing", values, change, message=lambda: _("Saved. Each artwork follows when it is next shown."))
 
     @app.post("/household/museums")
     def save_museums():
