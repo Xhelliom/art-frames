@@ -1514,6 +1514,21 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 found.append((screen.id, hold_view(cfg, status, now, [])))
         return found
 
+    def playlist_holds():
+        """(TV ID, hold banner) for each TV that holds a playlist, for the Playlists page."""
+        found = []
+        for item in displays.items():
+            screen = displays.get(item["id"])
+            cfg = screen.configs.load()
+            now = datetime.now(ZoneInfo(cfg.timezone))
+            hold = screen.controller.rotation_status(now).hold
+            if hold and hold.playlist_id:
+                name = library.get_playlist(hold.playlist_id)["name"]
+                text = (_("%(name)s plays on %(tv)s until you resume", name=name, tv=cfg.tv_name) if hold.until is None else
+                        _("%(name)s plays on %(tv)s until %(time)s", name=name, tv=cfg.tv_name, time=when(hold.until, now)))
+                found.append((screen.id, {"text": text, "button": _("Back to automatic")}))
+        return found
+
     def setup_keys(available):
         """{app id: the key of its first empty private setting}, for each layout that needs setup."""
         return {chosen.id: missing[0].key for chosen in available if (missing := missing_secrets(chosen, root))}
@@ -2829,7 +2844,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                            "artworks": [works[art_id] for art_id in item["works"] if art_id in works],
                            "feeds": [searches[key] for key in item["searches"] if key in searches]})
         months = get_month_names("wide", context="stand-alone", locale=current_locale())
-        return render_template("playlists.html", playlists=listed, max_keywords=MAX_KEYWORDS, searches=list(searches.values()),
+        return render_template("playlists.html", holds=playlist_holds(), playlists=listed, max_keywords=MAX_KEYWORDS, searches=list(searches.values()),
                                months=[(number, months[number]) for number in range(1, 13)])
 
     def posted_keywords(raw):
@@ -3539,10 +3554,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     def back_page():
         """Where a form of a TV command returns, as (endpoint, URL values): Home, Schedule, Health, Your artwork,
-        Find art (with the search in the address), a layout's page ("app:<id>", an installed layout) or, by
+        Playlists, Find art (with the search in the address), a layout's page ("app:<id>", an installed layout) or, by
         default, the TV's Now page."""
         back = request.form.get("back", "")
-        if back in ("gallery", "discover"):
+        if back in ("gallery", "discover", "playlists"):
             # Find art keeps its search and filters (museum, type and hide_* are lists).
             kept = (("q", "museum", "source", "page", "artist", "type", "era", "from", "to", "orientation", "uhd",
                      "filtered", "reveal", "view", *(f"hide_{kind}" for kind in providers.WORK_TYPES))
@@ -3551,7 +3566,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             # Resume on another TV's banner names the page's TV in "current", so the page stays on it.
             if "current" in request.args:
                 values["tv"] = request.args["current"]
-            return back, values
+            return "playlists_page" if back == "playlists" else back, values
         if back == "home":
             return "dashboard", {"tv": None}
         if back == "schedule":

@@ -600,3 +600,41 @@ def test_a_held_playlist_ignores_a_discovery_made_ready_for_another_source(libra
     assert artwork.todays(cfg, library, DEC, held)["id"] in mine
     assert not library.is_chosen(day) and library.art_turn(day)["artwork_id"] == found
     assert artwork.todays(cfg, library, DEC)["id"] == found  # the automatic choice still gets it
+
+
+FRENCH = {"Accept-Language": "fr"}
+
+
+def playlist_card(page, playlist_id):
+    return re.search(rf'id="playlist-{playlist_id}".*?</section>', page, re.S).group()
+
+
+def test_each_playlist_with_works_has_a_play_on_tv_button(app):
+    client, library = app.test_client(), app.extensions["library"]
+    full, _ = playlist(library, "Marines", None, works=1)
+    empty, _ = playlist(library, "Vide", None)
+    page = read(client, "/playlists")
+    card = playlist_card(page, full)
+    assert "/screen/show-playlist" in card and f'name="playlist" value="{full}"' in card
+    assert 'name="back" value="playlists"' in card and "Play on TV" in card
+    assert 'name="tv"' not in card  # one TV: nothing to choose
+    assert "/screen/show-playlist" not in playlist_card(page, empty)
+    assert "Jouer sur la télé" in playlist_card(read(client, "/playlists", FRENCH), full)
+
+
+def test_with_two_tvs_the_button_asks_which_one(app):
+    client, library = app.test_client(), app.extensions["library"]
+    full, _ = playlist(library, "Marines", None, works=1)
+    other = app.extensions["displays"].add("Kitchen")
+    card = playlist_card(read(client, "/playlists"), full)
+    assert '<select name="tv">' in card and f'value="{other}"' in card
+    card = playlist_card(read(client, f"/playlists?tv={other}"), full)
+    assert f'value="{other}" selected' in card
+
+
+def test_the_page_explains_both_ways_to_play(app):
+    client = app.test_client()
+    page = read(client, "/playlists")
+    assert "Play one on a TV now" in page and "check it under Daily artwork" in page
+    french = read(client, "/playlists", FRENCH)
+    assert "Jouez-en une sur une télé maintenant" in french and "cochez-la dans l’œuvre du jour" in french
