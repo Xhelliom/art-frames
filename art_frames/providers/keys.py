@@ -48,6 +48,16 @@ def has(source: str) -> bool:
     return bool(get(source))
 
 
+def delete(source: str):
+    """Forget the key of this provider."""
+    if _file is None:
+        return
+    with _lock:
+        data = _read()
+        if data.pop(source, None) is not None:
+            private_write(_file, json.dumps(data).encode())
+
+
 def set(source: str, key: str):  # noqa: A001
     key = key.strip()
     if not valid(key):
