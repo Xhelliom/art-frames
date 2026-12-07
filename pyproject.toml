@@ -34,6 +34,8 @@ select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# With -n, tests of one xdist_group run on the same worker.
+addopts = "--dist loadgroup"
 
 [tool.uv]
 # Docker runs on Linux: use a current cryptography there. aioesphomeapi caps it below 49 only on Intel macOS.
