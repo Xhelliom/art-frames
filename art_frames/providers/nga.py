@@ -65,7 +65,7 @@ def _index() -> Path:
 
 
 def updated_at() -> float:
-    """When the index was last built, or 0 without an index that holds subjects."""
+    """When the index was last built, or 0 without an index that can be searched by subject."""
     try:
         index = _index()
         built = index.stat().st_mtime
@@ -73,7 +73,7 @@ def updated_at() -> float:
             columns = {row[1] for row in db.execute("PRAGMA table_info(work)")}
     except (OSError, IndexNotReady, sqlite3.Error):
         return 0
-    return built if "subjects" in columns else 0  # an older index is rebuilt at once
+    return built if {"subjects", "subject_text"} <= columns else 0  # an older index is rebuilt at once
 
 
 def _plain(text):
@@ -161,6 +161,7 @@ def _works(path, images, terms):
             object_id, title, artist, row["displaydate"] or "",
             _number(row["beginyear"]), _number(row["endyear"]), row["classification"] or "",
             *image, _fold(artist), _fold(f"{title} {artist}"), "\n".join(terms.get(row["objectid"], ())),
+            _fold(" ".join(terms.get(row["objectid"], ()))),
         )
 
 
@@ -171,10 +172,10 @@ def _build(target, objects, published, subjects):
             """CREATE TABLE work (
                 id INTEGER PRIMARY KEY, title TEXT, artist TEXT, year TEXT, begin_year INTEGER, end_year INTEGER,
                 classification TEXT, uuid TEXT, width INTEGER, height INTEGER,
-                artist_text TEXT, all_text TEXT, subjects TEXT
+                artist_text TEXT, all_text TEXT, subjects TEXT, subject_text TEXT
             )"""
         )
-        db.executemany(f"INSERT OR IGNORE INTO work VALUES ({','.join('?' * 13)})", _works(objects, images, terms))
+        db.executemany(f"INSERT OR IGNORE INTO work VALUES ({','.join('?' * 14)})", _works(objects, images, terms))
         if not db.execute("SELECT COUNT(*) FROM work").fetchone()[0]:
             raise ValueError("The National Gallery of Art files hold no usable work")
         db.commit()
@@ -248,6 +249,14 @@ def _select(where, values):
         return db.execute(f"SELECT * FROM work WHERE {where}", values).fetchall()
 
 
+def _has_subject_text():
+    index = _index()
+    if not index.is_file():
+        raise IndexNotReady()
+    with closing(sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        return "subject_text" in {row[1] for row in db.execute("PRAGMA table_info(work)")}
+
+
 def _candidate(row):
     base = f"{IIIF}{row['uuid']}/full/"
     work_type = next((k for k, v in WORK_TYPES.items() if v == row["classification"]), None)
@@ -282,7 +291,8 @@ def search(criteria: Criteria, cursor: int | None = None):
     if not words:
         return [], None
     page = cursor or 1
-    column = "artist_text" if criteria.artist else "all_text"
+    # Each word is a word of the title, the artist or the subjects. An index not yet rebuilt has no subject text.
+    column = "artist_text" if criteria.artist else "all_text || subject_text" if _has_subject_text() else "all_text"
     where, values = [f"instr({column}, ?) > 0"] * len(words), [f" {word} " for word in words]
     # A work made over several years matches a period that it overlaps.
     begin, end = criteria.period()

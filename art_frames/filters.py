@@ -35,6 +35,7 @@ def _year(value):
 class SearchFilters:
     query: str = ""
     artist: bool = False  # the query is an artist name
+    exact: bool = False  # ask the museums the words as typed, without translating them
     museums: tuple[str, ...] = ()  # empty: every museum the household enabled
     types: tuple[str, ...] = ()  # of WORK_TYPES; empty: any work
     era: str | None = None  # of the photographs, one of ERAS
@@ -125,6 +126,7 @@ class SearchFilters:
         return cls(
             query=args.get("q", ""),
             artist=args.get("artist") == "1",
+            exact=args.get("exact") == "1",
             museums=[*args.getlist("museum"), *args.getlist("source")],  # "source": older links
             types=args.getlist("type"),
             era=args.get("era") or None,
@@ -142,6 +144,8 @@ class SearchFilters:
             values["q"] = self.query
         if self.artist:
             values["artist"] = "1"
+        if self.exact:
+            values["exact"] = "1"
         if self.museums:
             values["museum"] = list(self.museums)
         if self.types:

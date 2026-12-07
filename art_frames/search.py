@@ -25,6 +25,8 @@ from itertools import zip_longest
 from .filters import SearchFilters
 from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k, keys
 from .providers.content import screen, triggers
+from .query_terms import dutch
+from .query_terms import terms as translations
 
 TIMEOUT = 6  # seconds, per provider
 TTL = 3600  # seconds an answer is reused
@@ -32,6 +34,8 @@ MAX_PAGES = 10  # of results one call of next_candidate() reads at most
 OK, PARTIAL, UNAVAILABLE = "ok", "partial", "unavailable"
 COPIES = frozenset({"commons"})  # sources that largely republish museum works: the museum's record wins
 UNNAMED = frozenset({"", "unknown", "unknown artist", "anonymous"})
+MULTILINGUAL = frozenset({"commons"})  # sources that understand French: they get the typed words too
+DUTCH = frozenset({"rijks"})  # sources whose titles are Dutch: they get the Dutch terms too
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +47,7 @@ class Results:
     cursor: dict | None
     hidden: int = 0  # works the content filter left out this time
     errors: dict[str, Exception] = field(default_factory=dict)  # why each unavailable provider failed
+    terms: tuple[str, ...] = ()  # what was asked in place of the words typed; empty when they went as typed
 
 
 def _words(text):
@@ -143,7 +148,7 @@ class Searcher:
         threading.Thread(target=run, name=f"search-{source}", daemon=True).start()
         return future
 
-    def search(self, criteria, sources, cursor: dict | None = None, *, reveal=False) -> Results:
+    def search(self, criteria, sources, cursor: dict | None = None, *, reveal=False, translate=False) -> Results:
         """The next results of the checked ``sources``, taking turns in the order given.
 
         ``criteria`` is one Criteria, or several that differ by their type of work (and so by their era):
@@ -151,6 +156,11 @@ class Searcher:
 
         ``reveal``, for a search by hand only, keeps the works the content filter leaves out: each item
         then has ``flagged``, the reasons, and ``triggers``, the words behind them.
+
+        ``translate`` asks each source the English terms of the query (query_terms.py) in place of the words
+        typed, each term as a request of its own, the multilingual sources the typed words as well, and
+        the Rijksmuseum the Dutch terms after the English ones.
+        An artist's name goes as typed. ``Results.terms`` says what was asked in place of the query.
         """
         sources = list(dict.fromkeys(sources))
         if any(source not in self.adapters for source in sources):
@@ -162,9 +172,20 @@ class Searcher:
         content = asks[0].content
         # A size we do not know is a doubt. The filter is ours: it does not split the cache.
         asks = [replace(ask, sizes=True, content=ContentFilter()) for ask in asks]
-        # What the cursor follows: a source, or a source and a type when it is asked for several.
-        legs = {source if len(asks) == 1 else f"{source}/{ask.work_type}": (source, ask)
-                for source in sources for ask in asks}
+        typed = asks[0].query
+        translated = translate and not asks[0].artist
+        queries = translations(typed) if translated else (typed,)
+        in_dutch = dutch(typed) if translated and queries != (typed,) else ()
+        # What the cursor follows: a source, and a type and a term when it is asked for several.
+        legs = {}
+        for source in sources:
+            words = queries + ((typed,) if source in MULTILINGUAL and typed not in queries else ())
+            if source in DUTCH:
+                words += tuple(word for word in in_dutch if word not in words)
+            for ask in asks:
+                for word in words:
+                    name = source + (f"/{ask.work_type}" if len(asks) > 1 else "") + (f"/{word}" if len(words) > 1 else "")
+                    legs[name] = (source, replace(ask, query=word))
         if cursor is None:
             cursor = {"next": dict.fromkeys(legs), "ids": [], "works": {}}
         positions = {leg: cursor["next"][leg] for leg in legs if leg in cursor["next"]}
@@ -209,11 +230,13 @@ class Searcher:
         # After the duplicates: a copy must not replace a museum record that is left out.
         screened = [{**item, "flagged": screen(item, content), "triggers": triggers(item)} for item in items]
         kept = [item for item in screened if reveal or not item["flagged"]]
-        return Results(kept, status, more, len(screened) - len(kept), errors)
+        said = queries if queries != (typed,) else ()
+        return Results(kept, status, more, len(screened) - len(kept), errors, said)
 
     def find(self, filters: SearchFilters, enabled, cursor: dict | None = None, *, reveal=False) -> Results:
         """The next results of the ``filters``, among the museums ``enabled`` by the household."""
-        return self.search(filters.criteria(), filters.sources(enabled), cursor, reveal=reveal)
+        return self.search(filters.criteria(), filters.sources(enabled), cursor, reveal=reveal,
+                           translate=not filters.exact)
 
     def page(self, filters: SearchFilters, enabled, number: int, *, reveal=False) -> Results:
         """One numbered page, so that an address can say it. Earlier pages are asked again: the cache has them."""
