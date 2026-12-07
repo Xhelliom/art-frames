@@ -356,16 +356,17 @@ def test_schedule_with_no_app(tmp_path, monkeypatch):
 def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
     app, configs, client = site
     paired(app)
-    for path in ("/tv/main", "/"):
+    for path, start, end in (("/tv/main", 'id="show-block"', "</section>"),
+                             ("/", 'class="dropdown show-now"', "</details>")):
         page = client.get(path, headers=auth()).text
-        menu = page[page.index('class="dropdown show-now"'):]
-        menu = menu[:menu.index("</details>")]
+        menu = page[page.index(start):]
+        menu = menu[:menu.index(end)]
         assert "For how long?" in menu and "For 1 hour" in menu and "Until I resume" in menu
-        assert "Show a layout right away, then the schedule takes over again." in menu
         assert re.search(r"Until the next slot \(.+\)|4 hours, then back to the schedule \(.+\)", menu)
-        assert "Pick a layout" in menu
-        assert 'name="app" value="news"' in menu and 'action="/screen/show-app?tv=main"' in menu
+        assert 'name="app" value="news"' in menu and "/screen/show-app?tv=main" in menu
         assert "hold-banner" not in page
+    # The Home tile keeps the dropdown, with its words.
+    assert "Show a layout right away, then the schedule takes over again." in menu and "Pick a layout" in menu
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos"))
     for path in ("/", "/tv/main/schedule"):
         page = client.get(path, headers=auth()).text

@@ -458,10 +458,10 @@ def test_show_now_offers_every_artwork_and_keeps_the_chosen_length(house):
     app, _, screen, ids = house
     app.extensions["library"].set_state("tv_status", {"paired": True, "known": True, "awake": True})
     browser = app.test_client()
-    for path in ("/", "/tv/main"):
+    for path, found in (("/", r'<select name="artwork"[^>]*>(.*?)</select>'), ("/tv/main", r'<ul class="pick-works">(.*?)</ul>')):
         page = read(browser, path)
-        select = re.search(r'<select name="artwork"[^>]*>(.*?)</select>', page, re.S).group(1)
-        assert all(f'value="{art_id}"' in select for art_id in ids.values()), path
+        offered = re.search(found, page, re.S).group(1)
+        assert all(f'value="{art_id}"' in offered for art_id in ids.values()), path
         assert 'formaction="/screen/show-artwork?tv=main"' in page, path
     before = now()
     response = post(browser, f"{WEB_SHOW}?tv=main", {"artwork": ids["blue"], "hold": "hour", "back": "home"})

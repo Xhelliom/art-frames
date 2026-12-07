@@ -2383,3 +2383,46 @@ msgstr "%(until)s, puis retour à l’automatique"
 #: art_frames/web.py
 msgid "Starter page"
 msgstr "Page de démarrage"
+
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "Tap one and %(name)s shows it."
+msgstr "Touchez un choix : %(name)s l’affiche."
+
+#: art_frames/templates/_ui.html
+msgctxt "tab"
+msgid "Artwork"
+msgstr "Œuvre"
+
+#: art_frames/templates/_ui.html
+msgctxt "tab"
+msgid "Screen"
+msgstr "Écran"
+
+#: art_frames/templates/_ui.html
+msgid "Filter by title or artist"
+msgstr "Filtrer par titre ou artiste"
+
+#: art_frames/templates/_ui.html
+msgid "No work matches."
+msgstr "Aucune œuvre ne correspond."
+
+#: art_frames/templates/_ui.html
+msgid "See all"
+msgstr "tout voir"
+
+#: art_frames/templates/_ui.html
+msgid "No work in My selection yet."
+msgstr "Aucune œuvre dans Ma sélection pour l’instant."
+
+#: art_frames/templates/_ui.html
+msgid "playing now"
+msgstr "joue en ce moment"
+
+#: art_frames/templates/_ui.html
+msgid "Manage playlists"
+msgstr "Gérer les playlists"
+
+#: art_frames/templates/_ui.html
+msgid "No layout is installed."
+msgstr "Aucune vue n’est installée."
