@@ -90,7 +90,6 @@ def image_bytes():
 
 
 # Serial for pytest-xdist (-n auto): tests/test_app_install.py only, via xdist_group("serial") and --dist loadgroup.
-# Why the other files are not: the tests that send signals (test_app_install,
-# test_ops, test_remote, test_layout_install...) signal $PPID or a child they started, never another worker's
-# process, every file lives under the test's own tmp_path, and no test binds a fixed port. Three full parallel
-# runs in a row gave the same result, with no test flaky.
+# Why the other files are not: the tests that send signals (test_ops, test_remote, test_layout_install...) signal
+# $PPID or a child they started, never another worker's process, every file lives under the test's own tmp_path,
+# and no test binds a fixed port. CI durations and runs: docs/test-durations.md.
