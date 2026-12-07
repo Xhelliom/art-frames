@@ -1,55 +1,92 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, page_header, card_notes, timezone_field, settings_card, fold_card, duration_select, preset_group with context %}
-{% block title %}Household settings{% endblock %}
-{% set crumbs = [('Household settings', none)] %}
+{% from '_ui.html' import icon, page_header, card_notes, timezone_field, settings_card, fold_card, duration_select, preset_group, find_art_note with context %}
+{% from '_content.html' import content_choices %}
+{% block title %}{{ _('Household settings') }}{% endblock %}
+{% set crumbs = [(_('Household settings'), none)] %}
 {# Each TV that keeps its own website settings, with a button that makes it use the household's again. #}
 {% macro own_list(title) %}
 <div class="own-site">
   <h3>{{ title }}</h3>
-  <ul class="plain-list">{% for item in own_site %}<li><span>{{ item.name }}</span><form method="post" action="{{ url_for('follow_shared') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="display" value="{{ item.id }}"><button class="button outline sm" type="submit">Use household settings</button></form></li>{% endfor %}</ul>
+  <ul class="plain-list">{% for item in own_site %}<li><span>{{ item.name }}</span><form method="post" action="{{ url_for('follow_shared') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="display" value="{{ item.id }}"><button class="button outline sm" type="submit">{{ _('Use household settings') }}</button></form></li>{% endfor %}</ul>
 </div>
 {% endmacro %}
 {% block content %}
-{{ page_header('Household settings', 'Settings that every TV shares.') }}
+{{ page_header(_('Household settings'), _('Settings that every TV shares.')) }}
 <div class="settings-sections">
-{% if shared.timezone == 'UTC' and not timezone_ok %}<div class="alert banner" role="status">{{ icon('alert') }}<span class="banner-text"><strong>Art Frames uses UTC.</strong> Set your timezone so schedules start at the right hour.</span></div>{% endif %}
-{% call(part) settings_card('timezone', 'Timezone', 'Schedules, turn-on times and the daily artwork use this clock.', url_for('save_timezone'), errors.get('timezone')) %}
-  {% if part == 'fields' %}{{ timezone_field('timezone', cards.timezone.timezone, 'Timezone') }}{% endif %}
+{% if shared.timezone == 'UTC' and not timezone_ok %}<div class="alert banner" role="status">{{ icon('alert') }}<span class="banner-text"><strong>{{ _('Art Frames uses UTC.') }}</strong> {{ _('Set your timezone so schedules start at the right hour.') }}</span></div>{% endif %}
+{% call(part) settings_card('timezone', _('Timezone'), _('Schedules, turn-on times and the daily artwork use this clock.'), url_for('save_timezone'), errors.get('timezone')) %}
+  {% if part == 'fields' %}{{ timezone_field('timezone', cards.timezone.timezone, _('Timezone')) }}{% endif %}
 {% endcall %}
 
-{% call(part) settings_card('refresh', 'Refresh', 'How often each layout can show a new picture. Faster settings update the TV more often.', url_for('save_refresh'), errors.get('refresh')) %}
+{# English and Français are each language's own name, so they are not translated. #}
+{% call(part) settings_card('language', _('Language'), _('The language of these pages.'), url_for('save_language'), errors.get('language'), button=_('Save')) %}
+  {% if part == 'fields' %}<label>{{ _('Language') }}<select name="language">{% for value, text in [('auto', _('Automatic (browser language)')), ('en', 'English'), ('fr', 'Français')] %}<option value="{{ value }}" {% if value == cards.language.language %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>{% endif %}
+{% endcall %}
+
+{% call(part) settings_card('refresh', _('Layout updates'), _('How often weather, news and other layouts are redrawn. It does not change the daily artwork.'), url_for('save_refresh'), errors.get('refresh')) %}
   {% if part == 'fields' %}
-  {% call preset_group('preset', 'Refresh layouts', REFRESH_OPTIONS, refresh_preset(cards.refresh.refresh), custom_line='Choose the minutes yourself.') %}
-  {{ duration_select('refresh', 'Refresh each layout every', REFRESH_CHOICES, cards.refresh.refresh, 60) }}
+  {% call preset_group('preset', _('Redraw layouts'), REFRESH_OPTIONS, refresh_preset(cards.refresh.refresh), custom_line=_('Choose the minutes yourself.')) %}
+  {{ duration_select('refresh', _('Redraw each layout every'), REFRESH_CHOICES, cards.refresh.refresh, 60) }}
   {% endcall %}
-  {% if own_site %}<p class="small">These TVs keep their own value:</p>
-  <ul class="plain-list small">{% for item in own_site %}<li>{{ item.name }}: every {{ duration(item.refresh * 60) }}. <a href="#website" data-open-details>Use household settings</a></li>{% endfor %}</ul>{% endif %}
+  {% if own_site %}<p class="small">{{ _('These TVs keep their own value:') }}</p>
+  <ul class="plain-list small">{% for item in own_site %}<li>{{ _('%(name)s: every %(duration)s.', name=item.name, duration=duration(item.refresh * 60)) }} <a href="#website" data-open-details>{{ _('Use household settings') }}</a></li>{% endfor %}</ul>{% endif %}
   {% endif %}
 {% endcall %}
 
-{% set artwork_description = 'Artwork shows on every TV when no layout is scheduled. When it is off, the TVs show a plain frame instead.' if household_apps else 'The artwork Art Frames picks each day from your artwork.' %}
-{% call(part) settings_card('artwork', 'Daily artwork', artwork_description, url_for('save_artwork'), errors.get('artwork')) %}
+{% set artwork_description = ngettext('When no layout is scheduled, each TV shows one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and changes it as often as you choose. When it is off, the TVs show a plain frame instead.', 'When no layout is scheduled, each TV shows one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and changes it as often as you choose. When it is off, the TVs show a plain frame instead.', included) if household_apps else ngettext('Each TV gets one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and changes it as often as you choose.', 'Each TV gets one of your artworks (%(num)s included in Your artwork), picked separately for each TV, and changes it as often as you choose.', included) %}
+{% call(part) settings_card('artwork', _('Daily artwork'), artwork_description, url_for('save_artwork'), errors.get('artwork')) %}
   {% if part == 'fields' %}
-  {% if not household_apps %}<input type="hidden" name="supply_shown" value="1"><label class="check"><input type="checkbox" class="switch" name="supply" {% if cards.artwork.supply %}checked{% endif %}>Show the daily artwork on your TVs</label>{% endif %}
-  <label class="check"><input type="checkbox" class="switch" name="enabled" {% if cards.artwork.enabled %}checked{% endif %}>{{ 'Show daily artwork on your TVs' if household_apps else 'Pick a new artwork each day' }}</label>
-  <div class="form-grid"><label>Order<select name="order"><option value="shuffle" {% if cards.artwork.order == 'shuffle' %}selected{% endif %}>Shuffle</option><option value="sequential" {% if cards.artwork.order == 'sequential' %}selected{% endif %}>In order</option></select></label><label>New day starts at<input type="time" name="change_at" value="{{ cards.artwork.change_at }}" required></label></div>
-  <details id="museum-sources" {% if errors.get('artwork') %}open{% endif %}><summary>Museums for Find art</summary>{% for key, label in providers.items() %}<label class="check"><input type="checkbox" name="sources" value="{{ key }}" {% if key in cards.artwork.sources %}checked{% endif %}>{{ label }}</label>{% endfor %}</details>
+  {% if not included %}<p class="small">{{ find_art_note() }}</p>{% endif %}
+  {% if not household_apps %}<input type="hidden" name="supply_shown" value="1"><label class="check"><input type="checkbox" class="switch" name="supply" {% if cards.artwork.supply %}checked{% endif %}>{{ _('Show the daily artwork on your TVs') }}</label>{% endif %}
+  <label class="check"><input type="checkbox" class="switch" name="enabled" {% if cards.artwork.enabled %}checked{% endif %}>{{ _('Show daily artwork on your TVs') if household_apps else _('Pick a new artwork each day') }}</label>
+  <div class="form-grid"><label>{{ _('Order') }}<select name="order">{% for value, text in [('shuffle', _('Shuffle')), ('sequential', _('In order'))] %}<option value="{{ value }}" {% if value == cards.artwork.order %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label><label>{{ _('Artwork changes') }}<select name="change_every">{% for value, text in [('1h', _('Every hour')), ('3h', _('Every 3 hours')), ('6h', _('Every 6 hours')), ('day', _('Once a day'))] %}<option value="{{ value }}" {% if value == cards.artwork.change_every %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label><label>{{ _('Artwork changes at') }}<input type="time" name="change_at" value="{{ cards.artwork.change_at }}" required><small>{{ _('Changes during the day are counted from this time.') }}</small></label></div>
+  <input type="hidden" name="daily_shown" value="1">
+  <fieldset id="daily-sources"><legend>{{ _('The artwork comes from') }}</legend>
+    <label class="check"><input type="checkbox" name="daily" value="selection"{% if 'selection' in cards.artwork.daily %} checked{% endif %}>{{ _('My selection') }}</label>
+    {% for item in searches %}<label class="check"><input type="checkbox" name="daily" value="{{ item.id }}"{% if item.id in cards.artwork.daily %} checked{% endif %}>{{ _('Saved search: %(name)s', name=item.name) }}</label>
+    {% endfor %}{% for item in playlists %}<label class="check"><input type="checkbox" name="daily" value="{{ item.id }}"{% if item.id in cards.artwork.daily %} checked{% endif %}>{{ _('Playlist: %(name)s', name=item.name) }}</label>
+    {% endfor %}{% if playlists %}<p class="small">{{ _('During its period, a playlist replaces every other source, checked or not.') }}</p>{% endif %}<p class="small">{% if searches %}{{ _('Checked sources take turns. A saved search brings one new work, prepared a few hours before the change. If that fails, a work of My selection shows.') }}{% else %}{{ _('Save a search in Find art to get new works here.') }}{% endif %}</p>
+  </fieldset>
+  <input type="hidden" name="content_shown" value="1">
+  <details id="content-filters" {% if errors.get('artwork') %}open{% endif %}><summary>{{ _('Content filters') }}</summary><p class="small">{{ _('Checked categories are left out of searches. Works whose content, type, size or licence is uncertain are always left out.') }}</p>{{ content_choices('exclude', {'painting': cards.artwork.exclude_painting, 'photograph': cards.artwork.exclude_photograph}) }}</details>
   {% endif %}
 {% endcall %}
 
-{% call fold_card('website', 'Advanced', ('Ready selector and page data. For custom websites.' if household_apps else 'Website folder, ready selector and page data. For custom websites.'), open=errors.get('website') or panel_notes('card-website'), action_label='Open') %}
+{% call(part) settings_card('framing', _('Default framing'), _('How an artwork fills the screen when you have not set its framing yourself. An artwork framed by hand in Your artwork is never changed, and no picture is ever stretched.'), url_for('save_framing'), errors.get('framing')) %}
+  {% if part == 'fields' %}
+  <figure class="fit-preview" aria-label="{{ _('The two framings, side by side') }}">
+    <div><div class="fit-thumb whole" aria-hidden="true"><span></span></div><figcaption>{{ _('Whole artwork') }}</figcaption></div>
+    <div><div class="fit-thumb filled" aria-hidden="true"><span></span></div><figcaption>{{ _('Filled') }}</figcaption></div>
+  </figure>
+  {% for value, name, help in [('whole', _('Whole artwork'), _('Shows the whole picture, with bands when its shape is not the screen’s.')), ('fill', _('Fill the screen'), _('Cuts the edges of the picture, around its focal point, so it fills the screen.')), ('fill_little', _('Fill when little is cut'), _('Fills the screen when at most 15%% of the picture is cut, and shows the whole artwork otherwise. A portrait is never cut in two.'))] %}
+  <label class="check"><input type="radio" name="default_fit" value="{{ value }}"{% if cards.framing.default_fit == value %} checked{% endif %}>{{ name }}<small>{{ help }}</small></label>
+  {% endfor %}
+  {% endif %}
+{% endcall %}
+
+{% call(part) settings_card('museum-sources', _('Museums and image banks shown in Find art'), _('Only the checked ones appear in the Find art search list. A source that needs an API key stays off until you save one.'), url_for('save_museums'), errors.get('museum-sources')) %}
+  {% if part == 'fields' %}{% for key, label in providers.items() %}{% set need = provider_keys.get(key) %}{% set locked = need and not need.saved %}{% set on = key in cards['museum-sources'].sources %}<label class="check{% if locked %} muted{% endif %}"><input type="checkbox" name="sources" value="{{ key }}"{% if locked %} disabled{% elif on %} checked{% endif %}>{{ label }}{% if need %} {% if need.refused %}<span class="badge destructive">{{ _('Key refused') }}</span>{% elif locked %}<span class="badge secondary">{{ _('Key needed') }}</span>{% elif on %}<span class="badge success">{{ _('Active') }}</span>{% else %}<span class="badge outline">{{ _('Off') }}</span>{% endif %}{% endif %}</label>
+    <div class="provider-test"><button class="button outline sm" type="button" data-provider-test="{{ url_for('test_museum', source=key) }}">{{ _('Test') }}</button> <small data-test-result role="status" aria-live="polite"></small></div>
+    {% if need %}<div class="provider-key stack"><label>{% if need.saved %}{{ _('Replace the API key') }}{% else %}{{ _('API key') }}{% endif %}<input type="password" name="key_{{ key }}" autocomplete="off" spellcheck="false" maxlength="128" placeholder="{{ _('Paste the key here') }}"></label>
+      <small>{{ need.help }}</small>
+      <small>{% if need.saved %}{{ _('Key saved') }} · {% endif %}<a href="{{ need.url }}" target="_blank" rel="noopener noreferrer">{{ _('Create a key') }}</a> · {{ _('The key stays on this server. Leave the field empty to keep the saved key.') }}</small>
+      {% if need.saved %}<label class="check"><input type="checkbox" name="remove_{{ key }}" value="1">{{ _('Remove the key and turn this source off') }}</label>{% endif %}</div>{% endif %}
+  {% endfor %}<div class="provider-test"><button class="button outline sm" type="button" data-provider-test-all data-testing="{{ _('Testing…') }}">{{ _('Test all') }}</button></div>{% endif %}
+{% endcall %}
+
+{% call fold_card('website', _('Advanced'), (_('Ready selector and page data. For custom websites.') if household_apps else _('Website folder, ready selector and page data. For custom websites.')), open=errors.get('website') or panel_notes('card-website'), action_label=_('Open')) %}
   {{ card_notes('website', errors.get('website')) }}
-  <form method="post" action="{{ url_for('save_website') }}#website" class="stack" data-card-form data-card-label="Advanced"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <form method="post" action="{{ url_for('save_website') }}#website" class="stack" data-card-form data-card-label="{{ _('Advanced') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
     {# Installed layouts set their own folder and entry page (save_website leaves them as they are). #}
     {% if not household_apps %}
-    <label>Website build folder<input name="path" value="{{ cards.website.path }}" placeholder="my-site/dist"><small>Inside the sites folder. Leave it blank for the default website.</small></label>
-    <label>Entry page<input name="entry" value="{{ cards.website.entry }}" required></label>
+    <label>{{ _('Website build folder') }}<input name="path" value="{{ cards.website.path }}" placeholder="my-site/dist"><small>{{ _('Inside the sites folder. Leave it blank for the default website.') }}</small></label>
+    <label>{{ _('Entry page') }}<input name="entry" value="{{ cards.website.entry }}" required></label>
     {% endif %}
-    <label>Ready selector<input name="ready_selector" value="{{ cards.website.ready_selector }}" placeholder="[data-dayframe-ready]"><small>Optional. Art Frames waits for this element before it takes the picture.</small></label>
-    <label>Page data, JSON<textarea name="data" rows="5">{{ cards.website.data }}</textarea><small>Your website reads it from /dayframe.json.</small></label>
-    <div class="card-footer"><button class="button" type="submit">Save</button></div>
+    <label>{{ _('Ready selector') }}<input name="ready_selector" value="{{ cards.website.ready_selector }}" placeholder="[data-dayframe-ready]"><small>{{ _('Optional. Art Frames waits for this element before it takes the picture.') }}</small></label>
+    <label>{{ _('Page data, JSON') }}<textarea name="data" rows="5">{{ cards.website.data }}</textarea><small>{{ _('Your website reads it from /dayframe.json.') }}</small></label>
+    <div class="card-footer"><button class="button" type="submit">{{ _('Save') }}</button></div>
   </form>
-  {% if own_site %}{{ own_list('TVs with their own website settings') }}{% endif %}
+  {% if own_site %}{{ own_list(_('TVs with their own website settings')) }}{% endif %}
 {% endcall %}
 </div>
 {% endblock %}

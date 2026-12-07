@@ -13,6 +13,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from flask_babel import lazy_gettext
+
+# A refusal carries a lazy text: English in logs and background work, translated when a page draws it.
 PRIVATE_NETWORKS = tuple(
     ipaddress.ip_network(value) for value in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 )
@@ -22,13 +25,14 @@ def search_network(value):
     try:
         network = ipaddress.ip_network(value, strict=False)
     except ValueError as error:
-        raise ValueError("Enter a private IPv4 network, such as 192.168.1.0/24.") from error
+        raise ValueError(lazy_gettext("Enter a private IPv4 network, such as 192.168.1.0/24.")) from error
     if (
         network.version != 4
         or network.num_addresses > 256
         or not any(network.subnet_of(private) for private in PRIVATE_NETWORKS)
     ):
-        raise ValueError("Search a private IPv4 network with at most 256 addresses (/24 or smaller).")
+        raise ValueError(
+            lazy_gettext("Search a private IPv4 network with at most 256 addresses (/24 or smaller)."))
     return network
 
 
@@ -210,10 +214,10 @@ class TVDiscovery:
     def scan(self, value):
         network = search_network(value)
         if not self.lock.acquire(blocking=False):
-            raise DiscoveryBusy("A TV search is already running. Please wait.")
+            raise DiscoveryBusy(lazy_gettext("A TV search is already running. Please wait."))
         try:
             if time.monotonic() - self.last_started < 30:
-                raise DiscoveryBusy("Please wait 30 seconds between TV searches.")
+                raise DiscoveryBusy(lazy_gettext("Please wait 30 seconds between TV searches."))
             self.last_started = time.monotonic()
             results = _sweep(network)
             return sorted(

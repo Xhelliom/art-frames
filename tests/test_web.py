@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from art_frames import providers
 from art_frames.config import Config
 from art_frames.web import create_app
 
@@ -290,7 +291,7 @@ def test_museum_import_cannot_accept_arbitrary_url(app, monkeypatch):
     client = app.test_client()
     token = csrf(client)
     calls = []
-    monkeypatch.setattr("art_frames.web.sources.import_artwork", lambda *args: calls.append(args))
+    monkeypatch.setattr("art_frames.web.providers.import_artwork", lambda *args: calls.append(args))
     response = client.post(
         "/import", headers=auth(), data={"csrf": token, "source": "https://192.168.1.70", "source_id": "123"}
     )
@@ -304,7 +305,7 @@ def test_blocked_collection_is_not_presented_as_empty_search(app, monkeypatch):
     def blocked(*args, **kwargs):
         raise FetchError("Source returned HTTP 403", status=403)
 
-    monkeypatch.setattr("art_frames.web.sources.search", blocked)
+    monkeypatch.setattr(providers.artic, "search", blocked)
     response = app.test_client().get("/discover?source=artic&q=Monet&artist=1", headers=auth())
     assert b"blocking automated access" in response.data
     assert b"No downloadable images on this page" not in response.data
@@ -312,26 +313,22 @@ def test_blocked_collection_is_not_presented_as_empty_search(app, monkeypatch):
 
 
 def test_museum_artist_search_and_empty_page_keep_pagination(app, monkeypatch):
-    from art_frames.sources import SearchPage
+    from art_frames.providers import Criteria
 
     calls = []
-    monkeypatch.setattr(
-        "art_frames.web.sources.search",
-        lambda *args, **kwargs: calls.append((args, kwargs)) or SearchPage([], True),
-    )
+    monkeypatch.setattr(providers.met, "search", lambda criteria, cursor: calls.append((criteria, cursor)) or ([], 2))
     page = app.test_client().get("/discover?source=met&q=Monet&artist=1", headers=auth())
-    assert calls == [(("met", "Monet", 1), {"artist": True})]
+    assert calls == [(Criteria("Monet", artist=True, sizes=True, uhd=True, orientation="landscape"), None)]
     assert b"Next page" in page.data and b"artist=1" in page.data
 
 
 def test_existing_museum_choices_remain_opt_in(app, monkeypatch):
     app.extensions["configs"].save(Config(art={"sources": ["met", "artic"]}))
-    monkeypatch.setattr(
-        "art_frames.web.sources.search", lambda *args, **kwargs: pytest.fail("Disabled provider queried")
-    )
+    for adapter in providers.ADAPTERS.values():
+        monkeypatch.setattr(adapter, "search", lambda *args: pytest.fail("Disabled provider queried"))
     client = app.test_client()
     assert client.get("/discover?source=cleveland&q=Monet", headers=auth()).status_code == 400
-    assert b"Turn on more museums in Household settings" in client.get("/discover", headers=auth()).data
+    assert b"More museums are available:" in client.get("/discover", headers=auth()).data
 
 
 def test_live_preview_requires_auth_and_exports_data_without_tv_actions(app, monkeypatch, image_bytes):
@@ -375,3 +372,52 @@ def test_artwork_zoom_is_saved_and_displayed_in_collection(app, image_bytes):
     assert library.get(art_id)["zoom"] == 1.12
     page = client.get("/gallery", headers=auth())
     assert b"112%" in page.data and b'name="zoom"' in page.data
+
+
+def test_gallery_separates_my_selection_from_discoveries_with_keep_and_never_show_again(app, image_bytes):
+    client = app.test_client()
+    token = csrf(client)
+    library = app.extensions["library"]
+    mine = library.add(image_bytes, title="Chosen painting")
+    keeper = library.add(image_bytes, title="Found keeper", source="met", source_id="1", kind="discovery")
+    unwanted = library.add(image_bytes, title="Found unwanted", source="met", source_id="2", kind="discovery")
+    page = client.get("/gallery", headers=auth()).text
+    assert "My selection" in page and "Discoveries" in page
+    assert "Chosen painting" in page and "Found keeper" not in page and "/keep" not in page
+    page = client.get("/gallery?view=discoveries", headers=auth()).text
+    assert "Found keeper" in page and "Found unwanted" in page and "Chosen painting" not in page
+    assert f"/artwork/{keeper}/keep" in page and f"/artwork/{unwanted}/reject" in page
+    for action in ("keep", "reject"):
+        assert client.post(f"/artwork/{keeper}/{action}", headers=auth()).status_code == 400  # no CSRF token
+    response = client.post(f"/artwork/{keeper}/keep", headers=auth(), data={"csrf": token})
+    assert "/gallery?view=discoveries" in response.headers["Location"]
+    assert library.get(keeper)["kind"] == "selection"
+    response = client.post(f"/artwork/{unwanted}/reject", headers=auth(), data={"csrf": token})
+    assert "/gallery?view=discoveries" in response.headers["Location"]
+    assert {art["id"] for art in library.all()} == {mine, keeper}
+    assert library.is_blacklisted("met", "2")
+    assert not library.path_for(unwanted, "original").exists()
+    assert "No discoveries" in client.get("/gallery?view=discoveries", headers=auth()).text
+    assert "Found keeper" in client.get("/gallery", headers=auth()).text
+
+
+def test_keep_and_never_show_again_work_on_an_added_tv(app, image_bytes):
+    client = app.test_client()
+    token = csrf(client)
+    library = app.extensions["library"]
+    second = app.extensions["displays"].add("Den", "192.168.1.51")
+    keeper = library.add(image_bytes, title="Found keeper", source="met", source_id="1", kind="discovery")
+    unwanted = library.add(image_bytes, title="Found unwanted", source="met", source_id="2", kind="discovery")
+    page = client.get(f"/gallery?view=discoveries&tv={second}", headers=auth()).text
+    for art_id, action in ((keeper, "keep"), (unwanted, "reject")):
+        url = f"/artwork/{art_id}/{action}?tv={second}"
+        assert url in page
+        response = client.post(url, headers=auth(), data={"csrf": token}, follow_redirects=True)
+        assert "That action could not be completed" not in response.text
+    assert [(art["id"], art["kind"]) for art in library.all()] == [(keeper, "selection")]
+    assert library.is_blacklisted("met", "2")
+    assert not library.path_for(unwanted, "original").exists()
+    screen = app.extensions["displays"].get(second).library
+    assert screen.is_blacklisted("met", "2")
+    screen.delete(keeper)
+    assert library.all() == []

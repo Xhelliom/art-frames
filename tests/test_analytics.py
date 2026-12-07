@@ -371,14 +371,16 @@ def test_controller_hooks_record_wake_delivery_and_failures(make, configs):
                       ("failure", "publish", None)]
 
 
-def test_delivery_time_covers_only_the_publish(configs, library):
+def test_delivery_time_covers_only_the_publish(configs, library, monkeypatch):
+    clock = [1000.0]  # simulated: only the capture moves it, so a loaded machine cannot change the result
+    monkeypatch.setattr("art_frames.controller.monotonic", lambda: clock[0])
     configs.save(Config(tv={"ip": "192.168.1.50"}))
     screen = SimpleNamespace(
         status=lambda: {"awake": True, "playing": False, "paired": True, "known": True},
         publish=lambda image, owned, record, keep=(): (record("MY_F1"), ("MY_F1", ["MY_F1"], True))[1])
 
     def slow_capture(*args, **kwargs):
-        time.sleep(.3)
+        clock[0] += .3
         return b"image"
     controller = Controller(configs, library, tv_factory=lambda cfg: screen, capture=slow_capture)
     assert controller.tick(force=True) == "published"
@@ -501,7 +503,7 @@ def test_page_renders_synthetic_data(app, tmp_path):
         text = response.text
         assert "Time by state each day" in text and "<svg" in text and "fill-awake" in text
         assert "heat-" in text and "line-brightness" in text and "Turned on between" in text
-        assert "The website could not be turned into an image." in text
+        assert "The page could not be turned into an image." in text
         assert "1 of 2 (50%)" in text and "10.0 s" in text
         assert "Off (deep standby)" in text and "fill-deep" in text and "Standby or off" not in text
         assert "<td>11 PM</td>" in text  # the heatmap table lists all 24 hours

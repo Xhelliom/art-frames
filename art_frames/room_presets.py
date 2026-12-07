@@ -16,6 +16,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from flask_babel import gettext as _
+from flask_babel import lazy_gettext, ngettext
+
+from .i18n import decimal
+
 ROOM_STATE = "sensor_room"  # library state: {"room": key, "range": [low, high]}, the last pick and its range
 SAFE_RANGE = (0, 10)  # the range presets use before Art Frames reads the TV's own
 
@@ -34,12 +39,15 @@ class Room:
 
 
 ROOMS = (
-    Room("living", "Living room", "Bright by day, soft at night. Blank after 30 min, off after 1 hour.",
+    Room("living", lazy_gettext("Living room"),
+         lazy_gettext("Bright by day, soft at night. Blank after 30 min, off after 1 hour."),
          ((1, 20), (20, 40), (150, 60), (800, 100)), 5, 30, 60, "07:00", "23:00"),
-    Room("bedroom", "Bedroom", "Very dim at night. Blank after 10 min, off after 30 min. Does not turn on after "
-         "21:30.", ((1, 0), (10, 20), (100, 50), (500, 80)), 1, 10, 30, "07:00", "21:30"),
+    Room("bedroom", lazy_gettext("Bedroom"),
+         lazy_gettext("Very dim at night. Blank after 10 min, off after 30 min. Does not turn on after 21:30."),
+         ((1, 0), (10, 20), (100, 50), (500, 80)), 1, 10, 30, "07:00", "21:30"),
     # Never above 60 %: a dark basement never gets a bright screen.
-    Room("theater", "Dark home theater", "Never bright. Blank after 5 min, off after 30 min.",
+    Room("theater", lazy_gettext("Dark home theater"),
+         lazy_gettext("Never bright. Blank after 5 min, off after 30 min."),
          ((0.5, 0), (5, 10), (50, 30), (300, 60)), 1, 5, 30, "08:00", "23:00"),
 )
 BY_KEY = {room.key: room for room in ROOMS}
@@ -95,22 +103,24 @@ def changes(sensor, room, low, high, words):
     if now["points"] != new["points"]:
         kept = {(point["lux"], point["level"]) for point in now["points"]}
         count = sum((point["lux"], point["level"]) not in kept for point in new["points"]) or len(new["points"])
-        parts.append(f"{count} brightness point{'' if count == 1 else 's'}")
-    for field, label in (("away_after", "Dim after"), ("blank_after", "Blank after"), ("off_after", "TV off after")):
+        parts.append(ngettext("%(num)s brightness point", "%(num)s brightness points", count))
+    for field, label in (("away_after", lazy_gettext("Dim after %(before)s → %(after)s")),
+                         ("blank_after", lazy_gettext("Blank after %(before)s → %(after)s")),
+                         ("off_after", lazy_gettext("TV off after %(before)s → %(after)s"))):
         if now[field] != new[field]:
-            parts.append(f"{label} {said(now[field], words)} → {said(new[field], words)}")
+            parts.append(str(label) % {"before": said(now[field], words), "after": said(new[field], words)})
     if (now["hours_start"], now["hours_end"]) != (new["hours_start"], new["hours_end"]):
-        parts.append(f"hours {new['hours_start']}–{new['hours_end']}")
+        parts.append(_("hours %(start)s–%(end)s", start=new["hours_start"], end=new["hours_end"]))
     if not parts:
-        return "No change. These are the saved settings."
+        return _("No change. These are the saved settings.")
     if len(parts) == 1:
-        return f"This changes {parts[0]}."
-    return f"This changes {', '.join(parts[:-1])}, and {parts[-1]}."
+        return _("This changes %(change)s.", change=parts[0])
+    return _("This changes %(changes)s, and %(last)s.", changes=", ".join(parts[:-1]), last=parts[-1])
 
 
 def said(minutes, words):
     """A time in the change line: "Never" for a step that never runs (None)."""
-    return "Never" if minutes is None else words(minutes)
+    return _("Never") if minutes is None else words(minutes)
 
 
 # Drawings. x is lux on a log scale from 0.1 to 10,000 lux; y is the level, highest at the top.
@@ -143,13 +153,14 @@ def chart(anchors, low, high, offset=0, lux_now=None, level_now=None):
     """The Brightness points chart: the curve line, a dot per point, a dot for now, and the lux ticks."""
     width, height = 300, 100
     moved = [(lux, max(low, min(value + offset, high))) for lux, value in anchors]
-    now = None
+    now, value = None, ""
     if lux_now is not None and level_now is not None:
+        value = decimal(f"{lux_now:.1f} lux" if lux_now < 10 else f"{lux_now:.0f} lux") + f" → {level_now}"
         now = {"x": _x(lux_now, width), "y": _y(level_now, low, high, height),
-               "text": f"Now: {lux_now:.1f} lux → {level_now}" if lux_now < 10 else
-               f"Now: {lux_now:.0f} lux → {level_now}"}
+               "text": _("Now: %(value)s", value=value)}
     return {"width": width, "height": height, "line": line(moved, low, high, width, height),
-            "dots": [{"x": _x(lux, width), "y": _y(value, low, high, height), "text": f"{lux:g} lux → {value}"}
+            "dots": [{"x": _x(lux, width), "y": _y(value, low, high, height),
+                      "text": decimal(f"{lux:g} lux") + f" → {value}"}
                      for lux, value in moved],
-            "now": now, "ticks": [{"x": _x(lux, width), "text": text} for lux, text in TICKS],
+            "now": now, "now_value": value, "ticks": [{"x": _x(lux, width), "text": decimal(text)} for lux, text in TICKS],
             "low": low, "high": high}

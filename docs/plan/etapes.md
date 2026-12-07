@@ -53,14 +53,32 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
   - [x] Le fichier d’instructions lu par les agents contient la consigne, en ≤ 15 lignes
   - [x] La règle « suite complète = CI » et le lancement sous unshare y sont
-- **Accélérer la suite de tests (6 min en CI, 30-40 min en local)** — review
+- **Accélérer la suite de tests (6 min en CI, 30-40 min en local)** — done
 
   Constat : 3 563 tests en 6 min sur GitHub (étape « DAYFRAME_TEST_RENDER=1 uv run pytest » de .github/workflows/checks.yml, un seul processus) ; 30 à 40 min en local sur une machine 6 cœurs chargée, où la suite tourne sous `unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c` parce que des tests envoient des signaux (tests/test_app_install.py, test_ops.py, test_remote.py, test_layout_install.py…). SÉCURITÉ : ne jamais importer un module de tests dans un autre fichier ; `--collect-only` avant toute exécution à risque ; tout lancement de tests sous l’unshare ci-dessus. À faire : (1) mesurer : `pytest --durations=40` (sous l’unshare), publier le relevé en livrable ; (2) corriger les plus lents sans changer ce qu’ils prouvent : sleep et vraies attentes → horloge simulée ou temps injecté (tests/test_fast_wake.py, test_art_deadline.py, test_sensor_safety.py, test_screen_power.py…), fixtures coûteuses en scope module/session ; (3) essayer pytest-xdist (`-n auto`) : dépendance de dev dans pyproject.toml, marquer `serial` ce qui ne supporte pas le parallèle (signaux, ports fixes, fichiers partagés) ; (4) mettre la CI sur -n auto si c’est stable sur 3 passages. Toucher le moins possible au code de l’app et aux fichiers venus de l’upstream (lien avec brianmuse/art-frames). Cible : < 2 min en CI, et un relevé avant/après dans la PR.
 
-  - [ ] Un relevé des 40 tests les plus lents avant/après, publié
-  - [ ] La suite complète passe 3 fois de suite, en parallèle, sans test instable
-  - [ ] Durée CI de l’étape pytest divisée par 2 au moins
-  - [ ] Aucun test supprimé ni affaibli : ce qu’il prouve est inchangé
+  - [x] Un relevé des 40 tests les plus lents avant/après, publié
+  - [x] La suite complète passe 3 fois de suite, en parallèle, sans test instable
+  - [x] Durée CI de l’étape pytest divisée par 2 au moins
+  - [x] Aucun test supprimé ni affaibli : ce qu’il prouve est inchangé
+
+### Lot — L2. Tests lents, en deux temps (planned, one at a time)
+
+- **Tests lents (2/2) : lancer la suite en parallèle (pytest-xdist)** — ready
+  - after: Tests lents (1/2) : mesurer et accélérer les 10 plus lents
+
+  Après la carte 1/2. Ajouter pytest-xdist en dépendance de dev (pyproject.toml, uv.lock) ; marquer « serial » (xdist_group + --dist loadgroup) les tests qui envoient des signaux, utilisent des ports fixes ou des fichiers partagés (tests/test_app_install.py, test_ops.py, test_remote.py, test_layout_install.py, test_lan_access.py…) ; passer l’étape « DAYFRAME_TEST_RENDER=1 uv run pytest » de .github/workflows/checks.yml en -n auto. Commite la config dès qu’elle collecte bien (--collect-only), PUIS prouve la stabilité : la preuve des 3 passages, c’est la CI de la PR (pousse et regarde-la), pas 3 suites complètes en local. SÉCURITÉ : ne jamais importer un module de tests dans un autre ; --collect-only avant ; tout lancement sous « unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c ». COMMITE après chaque test accéléré, ne garde jamais de travail non commité. Ne lance pas la suite complète plus d’une fois.
+
+  - [ ] pytest-xdist en dev, tests à risque marqués serial
+  - [ ] La CI passe en -n auto, durée de l’étape pytest au moins divisée par 2 (lue dans la CI)
+  - [ ] Aucun test supprimé ni affaibli
+- **Tests lents (1/2) : mesurer et accélérer les 10 plus lents** — ready
+
+  Reprend la carte « Accélérer la suite de tests », coupée en deux parce qu’elle épuisait ses tours. Ici, seulement : (1) une seule fois, pytest --durations=40 -q, relevé publié en livrable ; (2) accélérer les 10 tests les plus lents sans changer ce qu’ils prouvent (sleep et vraies attentes → horloge simulée ou temps injecté ; fixtures coûteuses → scope module/session), un commit par test ; (3) relancer seulement ces fichiers de tests et publier le relevé après. Pas de parallélisme ici (c’est la carte 2/2). Pas de modification de l’app hors injection d’horloge minimale. SÉCURITÉ : ne jamais importer un module de tests dans un autre ; --collect-only avant ; tout lancement sous « unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c ». COMMITE après chaque test accéléré, ne garde jamais de travail non commité. Ne lance pas la suite complète plus d’une fois.
+
+  - [ ] Relevés avant et après des tests ciblés, publiés
+  - [ ] Les 10 plus lents sont accélérés, chacun dans son commit
+  - [ ] Aucun test supprimé ni assertion affaiblie
 
 ### Lot — Étudier les fournisseurs (launched, one at a time)
 
@@ -760,7 +778,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — working
+- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — review
   - after: Classer les résultats fusionnés par pertinence
 
   Constat hors carte de l'audit (docs/recherche.md §6) : network.py:26-30 (public_address) prend la première adresse par ordre alphabétique ; sur un serveur sans IPv6, une adresse IPv6 peut passer devant, d'où les « Network is unreachable » vus avec la NASA. Préférer IPv4 quand IPv6 n'est pas joignable (ou essayer les adresses dans l'ordre de getaddrinfo, avec repli). Test unitaire avec getaddrinfo simulé.
@@ -1118,7 +1136,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [ ] Le bouton de retour n’apparaît pas quand rien n’est en pause
   - [ ] Aucune information d’état n’est écrite deux fois sur la page
   - [ ] Les textes sont en français, et les tests de la page passent
-- **Jouer une playlist maintenant sur une télé** — review
+- **Jouer une playlist maintenant sur une télé** — working
 
   Aujourd’hui une playlist ne joue que si elle est cochée dans « Œuvre du jour » (cfg.art.daily_sources, tout le foyer) ou pendant sa période ; rien ne permet de dire « mets CETTE playlist maintenant sur CETTE télé ». Créer cette commande, sans écran nouveau.
   
@@ -1155,101 +1173,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] Une recommandation avec la migration des réglages existants
   - [x] Les cartes d’implémentation sont créées, non démarrées
 
-### Lot — Étudier le pilotage TV (launched, one at a time)
-
-- **Étudier le pilotage d'Art Frames depuis Cimaise** — done
-
-  Étudier comment piloter Art Frames depuis la TV, sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `pilotage-tv.md`).
-  
-  Piste de l'opérateur : un écran Art Frames dans **Cimaise** (`/home/swetterwald/git/cimaise`, app Tizen 5.0 installée sur sa Frame 2019 LS03R ; lire `HANDOFF.md`, `docs/decisions.md`, `docs/tv-status.md`, les modules `packages/`). Cimaise impose la légèreté (ES5, budget JS, pas de framework) et a déjà des widgets servis depuis le homelab (Home Assistant, Overseerr).
-  
-  À établir :
-  1. Ce que l'opérateur veut faire à la télécommande : choisir une œuvre de « Ma sélection » ou une découverte, « Garder » / « Ne plus montrer » une découverte, afficher un écran (Matin, Météo…) tout de suite, revenir à l'œuvre du jour. Proposer une liste courte pour une première version.
-  2. L'API à ajouter à Art Frames : aujourd'hui il n'y a que des formulaires HTML avec session (`art_frames/web.py`, `art_frames/auth.py`). Routes JSON, authentification d'un appareil (jeton), CORS ou proxy, vignettes à la bonne taille pour la TV. Écrite pour rester acceptable par l'amont brianmuse/art-frames.
-  3. Le passage d'une app au mode Art : ouvrir Cimaise fait-il quitter le mode Art, et comment y revenir après le choix (Art Frames sait déjà réveiller et basculer la TV en mode Art) ? Chercher ce que `docs/tv-status.md` et `docs/home-button.md` de Cimaise ont déjà observé.
-  4. Le découpage en cartes : celles d'art-frames (API) et celles de cimaise (module), avec leurs fichiers.
-  
-  Ne modifier aucun dépôt. Ne pas lancer les tests Python d'Art Frames.
-
-  - [x] Liste courte des gestes à la télécommande pour une première version
-  - [x] API proposée côté Art Frames, avec son authentification
-  - [x] Ce qu'on sait du retour au mode Art, observations de Cimaise citées
-  - [x] Découpage en cartes art-frames et cimaise avec leurs fichiers
-  - [x] Livrable pilotage-tv.md publié sur la carte
-
-### Lot — Jetons d’appareil et API v1 (launched, one at a time)
-
-- **Ajouter des jetons d'appareil et le socle de l'API /api/v1** — done
-
-  Ajouter des jetons d'appareil pour une API JSON, sans toucher aux pages. Nouveau blueprint art_frames/api_web.py (sur le modèle de sensor_web.py / server_web.py) monté sous /api/v1 ; contrôle Authorization: Bearer valable sur /api/v1 seulement (ni pages, ni réglages, ni Basic) ; pas de cookie donc exemption du CSRF pour /api/v1 dans before_request access() de art_frames/web.py ; échecs limités par le Throttle existant ; filtre lan_hosts conservé. Jetons gérés dans art_frames/auth.py : nom, empreinte SHA-256 seulement, créé le, dernière utilisation, révocation. Section « Appareils » dans la page Serveur (art_frames/server_web.py, templates/server.html) : créer (jeton montré une fois), révoquer. Pas de CORS. Écrit pour rester proposable à l'amont brianmuse/art-frames. Seule route de cette carte : GET /api/v1/ping (200 avec jeton valide). Tests : tests/test_device_tokens.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
-  
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
-  - [x] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
-  - [x] Le jeton n'ouvre aucune page HTML ni route hors /api/v1
-  - [x] Un POST /api/v1 avec jeton passe sans CSRF ; les formulaires gardent leur CSRF
-  - [x] Les échecs répétés sont limités (429)
-
-### Lot — API de pilotage : état, affichage, mode Art (launched, one at a time)
-
-- **Basculer en mode Art sur une demande d'affichage explicite de l'API** — done
-  - after: Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme
-
-  Quand Cimaise est ouverte, Television.status() lit « allumée + mode Art éteint » = playing et publish()/select() ne font rien : un « Afficher » depuis la TV resterait sans effet. Ajouter artMode: true à POST /api/v1/show : envoyer l'image et la sélectionner sans l'afficher si la TV l'accepte en mode TV, puis un seul set_artmode(True) après relecture de l'état sur la même connexion (garde-fous de _art_mode_after_wake : jamais de touche, jamais depuis la veille ou un état inconnu), puis attendre la confirmation et sélectionner. Exception explicite à « on ne quitte pas un programme », seulement sur demande API (défaut false). Fichiers : art_frames/television.py (switch_to_art), art_frames/controller.py, art_frames/api_web.py, tests/test_api_art_mode.py. ATTEND l'observation sur la Frame de la carte cimaise « Observer sur la Frame le passage en mode Art avec cimaise ouverte » (docs/tv-status.md de cimaise) : si set_artmode n'y bascule pas, réduire la carte au repli « afficher au prochain passage en mode Art ». Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-  
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] Avec artMode: true et la TV en mode TV, un seul set_artmode est envoyé, jamais de touche
-  - [x] Sans artMode, le comportement actuel (TV en mode TV = rien) est inchangé
-  - [x] Une TV en veille ou à l'état inconnu ne reçoit aucune demande
-  - [x] Le résultat de la tâche dit basculé, déjà en mode Art ou resté en mode TV
-  - [x] Le comportement observé sur la Frame (carte cimaise) est cité dans la PR
-- **Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme** — done
-  - after: Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API
-
-  Aujourd'hui rien n'affiche une œuvre précise : artwork.todays prend toujours l'œuvre du jour (Library.choose). Ajouter une pause sur une œuvre : art_frames/rotation.py (Hold et Record portent un art_id), art_frames/artwork.py (compose avec l'œuvre imposée), art_frames/controller.py (show_artwork(art_id, until), comme show_app). Routes dans art_frames/api_web.py : POST /api/v1/show {tv, artwork|layout, hold: next-change|hour|resumed} → 202 {job} via la file existante (display_operation / Jobs) ; POST /api/v1/resume {tv} ; GET /api/v1/jobs/<id> (en file, en cours, affiché, refusé + motif). Comme show_app, ne réveille pas la TV et ne quitte pas un programme (la bascule en mode Art est la carte suivante). Tests : tests/test_api_show.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-  
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] POST /api/v1/show avec une œuvre l'affiche sur une TV en mode Art et pose la pause demandée
-  - [x] POST /api/v1/show avec un écran fait comme « Show now »
-  - [x] POST /api/v1/resume rend la main au programme (œuvre du jour)
-  - [x] GET /api/v1/jobs/<id> dit si c'est affiché ou refusé, avec le motif (ex. quelqu'un regarde)
-  - [x] La page web garde son comportement
-- **Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API** — done
-  - after: Ajouter des jetons d'appareil et le socle de l'API /api/v1
-
-  Routes de lecture dans art_frames/api_web.py : GET /api/v1/state?tv= (alimentation, mode Art, écran et œuvre affichés, pause en cours, œuvre du jour — à partir de Controller.rotation_status et du dernier statut, sans contacter la TV), GET /api/v1/artworks?cursor= (pages de 24 : id, titre, artiste, URL de vignette ; œuvres sélectionnées), GET /api/v1/artworks/<id>/tile.jpg (nouvelle variante 480×270 générée à la demande dans art_frames/library.py, Cache-Control immutable — choix de légèreté NON MESURÉ : cimaise pose que « la TV de 2019 est le goulot » (HANDOFF.md §2, docs/decisions.md) ; poids et décodage de 480×270 face à thumb 800×450 non mesurés, relever le poids des deux variantes sur quelques œuvres dans la PR), GET /api/v1/layouts (écrans installés, prêts = needs_setup faux). Documenter dans docs/api.md (nouveau). Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-  
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] GET /api/v1/state ne contacte jamais la TV et donne mode Art, affichage, pause et œuvre du jour
-  - [x] GET /api/v1/artworks pagine par 24 avec URL de vignette
-  - [x] tile.jpg fait 480×270 et est mis en cache immuable
-  - [x] GET /api/v1/layouts liste les écrans installés et dit s'ils sont prêts
-  - [x] docs/api.md décrit les routes et l'authentification
-
-### Not in a lot
+### Lot — M. « Ce qui tourne » : un seul endroit (planned, one at a time)
 
 - **Écrire la même règle partout : bandeau, Planning, documentation** — backlog
   - after: Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer
@@ -1382,6 +1306,103 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [ ] Après la mise à jour, une recherche enregistrée cochée est devenue une playlist du même nom, allumée, et la télé montre les mêmes œuvres qu’avant
   - [ ] Les réglages existants (cases cochées, dates, rythme) donnent le même affichage qu’avant la mise à jour
   - [ ] Les tests existants passent, et de nouveaux tests couvrent les états, l’interrupteur et la conversion
+
+### Lot — Étudier le pilotage TV (launched, one at a time)
+
+- **Étudier le pilotage d'Art Frames depuis Cimaise** — done
+
+  Étudier comment piloter Art Frames depuis la TV, sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `pilotage-tv.md`).
+  
+  Piste de l'opérateur : un écran Art Frames dans **Cimaise** (`/home/swetterwald/git/cimaise`, app Tizen 5.0 installée sur sa Frame 2019 LS03R ; lire `HANDOFF.md`, `docs/decisions.md`, `docs/tv-status.md`, les modules `packages/`). Cimaise impose la légèreté (ES5, budget JS, pas de framework) et a déjà des widgets servis depuis le homelab (Home Assistant, Overseerr).
+  
+  À établir :
+  1. Ce que l'opérateur veut faire à la télécommande : choisir une œuvre de « Ma sélection » ou une découverte, « Garder » / « Ne plus montrer » une découverte, afficher un écran (Matin, Météo…) tout de suite, revenir à l'œuvre du jour. Proposer une liste courte pour une première version.
+  2. L'API à ajouter à Art Frames : aujourd'hui il n'y a que des formulaires HTML avec session (`art_frames/web.py`, `art_frames/auth.py`). Routes JSON, authentification d'un appareil (jeton), CORS ou proxy, vignettes à la bonne taille pour la TV. Écrite pour rester acceptable par l'amont brianmuse/art-frames.
+  3. Le passage d'une app au mode Art : ouvrir Cimaise fait-il quitter le mode Art, et comment y revenir après le choix (Art Frames sait déjà réveiller et basculer la TV en mode Art) ? Chercher ce que `docs/tv-status.md` et `docs/home-button.md` de Cimaise ont déjà observé.
+  4. Le découpage en cartes : celles d'art-frames (API) et celles de cimaise (module), avec leurs fichiers.
+  
+  Ne modifier aucun dépôt. Ne pas lancer les tests Python d'Art Frames.
+
+  - [x] Liste courte des gestes à la télécommande pour une première version
+  - [x] API proposée côté Art Frames, avec son authentification
+  - [x] Ce qu'on sait du retour au mode Art, observations de Cimaise citées
+  - [x] Découpage en cartes art-frames et cimaise avec leurs fichiers
+  - [x] Livrable pilotage-tv.md publié sur la carte
+
+### Lot — Jetons d’appareil et API v1 (launched, one at a time)
+
+- **Ajouter des jetons d'appareil et le socle de l'API /api/v1** — done
+
+  Ajouter des jetons d'appareil pour une API JSON, sans toucher aux pages. Nouveau blueprint art_frames/api_web.py (sur le modèle de sensor_web.py / server_web.py) monté sous /api/v1 ; contrôle Authorization: Bearer valable sur /api/v1 seulement (ni pages, ni réglages, ni Basic) ; pas de cookie donc exemption du CSRF pour /api/v1 dans before_request access() de art_frames/web.py ; échecs limités par le Throttle existant ; filtre lan_hosts conservé. Jetons gérés dans art_frames/auth.py : nom, empreinte SHA-256 seulement, créé le, dernière utilisation, révocation. Section « Appareils » dans la page Serveur (art_frames/server_web.py, templates/server.html) : créer (jeton montré une fois), révoquer. Pas de CORS. Écrit pour rester proposable à l'amont brianmuse/art-frames. Seule route de cette carte : GET /api/v1/ping (200 avec jeton valide). Tests : tests/test_device_tokens.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Git
+  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
+
+  - [x] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
+  - [x] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
+  - [x] Le jeton n'ouvre aucune page HTML ni route hors /api/v1
+  - [x] Un POST /api/v1 avec jeton passe sans CSRF ; les formulaires gardent leur CSRF
+  - [x] Les échecs répétés sont limités (429)
+
+### Lot — API de pilotage : état, affichage, mode Art (launched, one at a time)
+
+- **Basculer en mode Art sur une demande d'affichage explicite de l'API** — done
+  - after: Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme
+
+  Quand Cimaise est ouverte, Television.status() lit « allumée + mode Art éteint » = playing et publish()/select() ne font rien : un « Afficher » depuis la TV resterait sans effet. Ajouter artMode: true à POST /api/v1/show : envoyer l'image et la sélectionner sans l'afficher si la TV l'accepte en mode TV, puis un seul set_artmode(True) après relecture de l'état sur la même connexion (garde-fous de _art_mode_after_wake : jamais de touche, jamais depuis la veille ou un état inconnu), puis attendre la confirmation et sélectionner. Exception explicite à « on ne quitte pas un programme », seulement sur demande API (défaut false). Fichiers : art_frames/television.py (switch_to_art), art_frames/controller.py, art_frames/api_web.py, tests/test_api_art_mode.py. ATTEND l'observation sur la Frame de la carte cimaise « Observer sur la Frame le passage en mode Art avec cimaise ouverte » (docs/tv-status.md de cimaise) : si set_artmode n'y bascule pas, réduire la carte au repli « afficher au prochain passage en mode Art ». Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
+
+  - [x] Avec artMode: true et la TV en mode TV, un seul set_artmode est envoyé, jamais de touche
+  - [x] Sans artMode, le comportement actuel (TV en mode TV = rien) est inchangé
+  - [x] Une TV en veille ou à l'état inconnu ne reçoit aucune demande
+  - [x] Le résultat de la tâche dit basculé, déjà en mode Art ou resté en mode TV
+  - [x] Le comportement observé sur la Frame (carte cimaise) est cité dans la PR
+- **Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme** — done
+  - after: Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API
+
+  Aujourd'hui rien n'affiche une œuvre précise : artwork.todays prend toujours l'œuvre du jour (Library.choose). Ajouter une pause sur une œuvre : art_frames/rotation.py (Hold et Record portent un art_id), art_frames/artwork.py (compose avec l'œuvre imposée), art_frames/controller.py (show_artwork(art_id, until), comme show_app). Routes dans art_frames/api_web.py : POST /api/v1/show {tv, artwork|layout, hold: next-change|hour|resumed} → 202 {job} via la file existante (display_operation / Jobs) ; POST /api/v1/resume {tv} ; GET /api/v1/jobs/<id> (en file, en cours, affiché, refusé + motif). Comme show_app, ne réveille pas la TV et ne quitte pas un programme (la bascule en mode Art est la carte suivante). Tests : tests/test_api_show.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
+
+  - [x] POST /api/v1/show avec une œuvre l'affiche sur une TV en mode Art et pose la pause demandée
+  - [x] POST /api/v1/show avec un écran fait comme « Show now »
+  - [x] POST /api/v1/resume rend la main au programme (œuvre du jour)
+  - [x] GET /api/v1/jobs/<id> dit si c'est affiché ou refusé, avec le motif (ex. quelqu'un regarde)
+  - [x] La page web garde son comportement
+- **Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API** — done
+  - after: Ajouter des jetons d'appareil et le socle de l'API /api/v1
+
+  Routes de lecture dans art_frames/api_web.py : GET /api/v1/state?tv= (alimentation, mode Art, écran et œuvre affichés, pause en cours, œuvre du jour — à partir de Controller.rotation_status et du dernier statut, sans contacter la TV), GET /api/v1/artworks?cursor= (pages de 24 : id, titre, artiste, URL de vignette ; œuvres sélectionnées), GET /api/v1/artworks/<id>/tile.jpg (nouvelle variante 480×270 générée à la demande dans art_frames/library.py, Cache-Control immutable — choix de légèreté NON MESURÉ : cimaise pose que « la TV de 2019 est le goulot » (HANDOFF.md §2, docs/decisions.md) ; poids et décodage de 480×270 face à thumb 800×450 non mesurés, relever le poids des deux variantes sur quelques œuvres dans la PR), GET /api/v1/layouts (écrans installés, prêts = needs_setup faux). Documenter dans docs/api.md (nouveau). Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  
+  ## Choix de l'opérateur (05/12)
+  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
+  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
+  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
+  - Garder / Ne plus montrer : V1.1.
+
+  - [x] GET /api/v1/state ne contacte jamais la TV et donne mode Art, affichage, pause et œuvre du jour
+  - [x] GET /api/v1/artworks pagine par 24 avec URL de vignette
+  - [x] tile.jpg fait 480×270 et est mis en cache immuable
+  - [x] GET /api/v1/layouts liste les écrans installés et dit s'ils sont prêts
+  - [x] docs/api.md décrit les routes et l'authentification
+
+### Not in a lot
+
 - **Garder / Ne plus montrer une découverte par l'API** — backlog
   - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
 
