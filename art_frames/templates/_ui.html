@@ -163,6 +163,24 @@
 {# TvSelect: which TV "Show on TV" sends to, the page's TV by default. Nothing with one TV. #}
 {% macro tv_select() %}{% if screens | length > 1 %}<label><span class="sr-only">{{ _('TV') }}</span><select name="tv">{% for item in screens %}<option value="{{ item.id }}"{% if item.id == screen_id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>{% endif %}{% endmacro %}
 
+{# NowBanner: the Now page's one status line. playing = web.playing_view(). Only a hold can be undone. #}
+{% macro now_banner(now, tv, fallback='') %}
+{% set playing = now.playing %}
+{% if playing %}
+<div class="alert banner now-playing{% if playing.manual %} manual{% endif %}" id="now-playing">
+  <span class="banner-text">
+    <strong>{{ playing.title }}</strong>
+    <span class="small">{% for detail in playing.details %}{% if not loop.first %} · {% endif %}{{ detail }}{% endfor %}{% set switch = playing.switch %}{% if switch %}{% if playing.details %} · {% endif %}{% if switch.paused %}{{ switch.paused }}{% elif switch.soon %}{{ _('Switching soon') }}{% else %}<span data-countdown="{{ switch.at }}" data-countdown-text="{{ _('Switches to %(app)s in {left}', app=switch.app) }}" data-countdown-done="{{ _('Switching to %(app)s', app=switch.app) }}">{{ _('Switches to %(app)s at %(time)s', app=switch.app, time=switch.time) }}</span>{% endif %}{% endif %}</span>
+    {% if playing.waiting %}<span class="small">{{ _('Nothing is ready in it yet, so My selection shows.') }}</span>{% endif %}
+    {% if now.artwork_hint and not playing.manual %}<span class="small">{{ now.artwork_hint }}. {% if now.artwork == 'empty' %}<a href="{{ url_for('gallery') }}">{{ _('Add artwork') }}</a>{% else %}<a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>{% endif %}</span>{% endif %}
+    {% if fallback %}<span class="small">{{ fallback }}</span>{% endif %}
+    <span class="small now-links">{% if playing.playlist %}<a href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a>{% endif %}<a href="{{ url_for('tv_schedule') }}">{{ _('Schedule') }}</a></span>
+  </span>
+  {% if playing.manual %}<form method="post" action="{{ url_for('resume_schedule', tv=tv) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline sm" type="submit">{{ _('Back to automatic') }}</button></form>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
 {# HoldBanner: the schedule waits after Show now. One action: resume it. hold = web.hold_view().
    current keeps an Artwork page on its TV when the banner is another TV's. #}
 {% macro hold_banner(hold, tv, back='', compact=false, current=none) %}

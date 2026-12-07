@@ -458,25 +458,28 @@ def around_today(app):
     return ((start.month, start.day), (end.month, end.day)), end
 
 
+def banner(page):
+    return re.search(r'id="now-playing".*?</div>', page, re.S).group()
+
+
 def test_now_names_the_playlist_and_until_when(app, on_artwork):
     client, library = app.test_client(), app.extensions["library"]
     library.add(picture(), title="Mine")
-    assert "now-playlist" not in read(client, "/tv/main")
+    assert "playlist" not in banner(read(client, "/tv/main"))
     period, end = around_today(app)
     playlist(library, period=period, works=1)
-    text = read(client, "/tv/main")
-    block = re.search(r'id="now-playlist".*?</div>', text, re.S).group()
-    assert "Noël" in block and f"Until {end.strftime('%B')} {end.day}" in block
-    french = read(client, "/tv/main", {"Accept-Language": "fr"})
-    assert "Jusqu’au" in french
+    block = banner(read(client, "/tv/main"))
+    assert "playlist Noël" in block and f"until {end.strftime('%B')} {end.day}" in block
+    french = banner(read(client, "/tv/main", {"Accept-Language": "fr"}))
+    assert "jusqu’au" in french
 
 
 def test_now_names_a_checked_playlist_until_the_next_change(app, on_artwork):
     client, library = app.test_client(), app.extensions["library"]
     playlist_id, _ = playlist(library, "Marines", None, works=1)
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[playlist_id]))
-    block = re.search(r'id="now-playlist".*?</div>', read(client, "/tv/main"), re.S).group()
-    assert "Marines" in block and "Until the next change at 12:00 AM" in block
+    block = banner(read(client, "/tv/main"))
+    assert "playlist Marines" in block and re.search(r"next artwork on \w+ at 12:00 AM", block)
 
 
 def keywords_of(library, playlist_id):

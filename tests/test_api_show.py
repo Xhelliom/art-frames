@@ -353,8 +353,7 @@ def test_show_on_tv_sends_the_piece_holds_it_and_says_until_when(house):
     assert f"Affiché sur {name} jusqu’à " in french and ">Reprendre le programme maintenant</button>" in french
     # The TV's own page names the chosen piece, not the daily artwork.
     overview = read(browser, "/tv/main")
-    assert f"Shown on {name} until " in overview and "Showing the daily artwork" not in overview
-    assert f"Showing {chosen.title()}" in overview
+    assert f"On screen: « {chosen.title()} » · chosen by hand" in overview and ">Back to automatic</button>" in overview
     assert f"Shown on {name} until " in read(browser, "/")
 
 
@@ -475,7 +474,7 @@ def test_a_tv_without_installed_layouts_still_offers_to_resume(tmp_path):
     app, _, _, ids = build(tmp_path)
     browser = app.test_client()
     post(browser, WEB_SHOW, {"artwork": ids["blue"], "back": "gallery"})
-    assert ">Resume the schedule now</button>" in read(browser, "/tv/main")
+    assert ">Back to automatic</button>" in read(browser, "/tv/main")
 
 
 def test_show_now_from_a_filtered_search_returns_to_the_same_search(house, monkeypatch):
