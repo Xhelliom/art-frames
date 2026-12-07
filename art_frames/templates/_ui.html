@@ -136,17 +136,12 @@
 {# ShowNow: a DropdownMenu that sends one layout to a TV now and holds it. Pick how long first, then the layout:
    the layout buttons submit. menu = web.show_menu(); back = "home" or "schedule" or "" (the TV's Overview). #}
 {% macro show_now(menu, back='', label=_('Show now'), variant='', preview='') %}
-{% if menu %}
+{% if menu and menu.apps %}
 <details class="dropdown show-now" data-menu>
   <summary class="button {{ variant }}">{{ icon('play') }}{{ label }}{{ icon('down') }}</summary>
   <form class="dropdown-content show-now-menu" method="post" action="{{ url_for('show_app', tv=menu.tv) }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-    <fieldset class="show-now-hold"><legend class="dropdown-label">{{ _('For how long?') }}</legend>
-      <p class="show-now-help">{{ _('Show a layout right away, then the schedule takes over again.') }}</p>
-      <label class="check"><input type="radio" name="hold" value="next-change" checked>{{ menu.next }}</label>
-      <label class="check"><input type="radio" name="hold" value="hour">{{ _('For 1 hour') }}</label>
-      <label class="check"><input type="radio" name="hold" value="resumed">{{ _('Until I resume') }}</label>
-    </fieldset>
+    {{ hold_choices(menu, _('Show a layout right away, then the schedule takes over again.')) }}
     <hr class="dropdown-separator">
     <p class="dropdown-label">{{ _('Pick a layout') }}</p>
     {% for app in menu.apps %}{% if app.id in menu.setup %}<a class="dropdown-item" href="{{ url_for('app_page', app_id=app.id, tv=menu.tv, _anchor='field-' ~ menu.setup[app.id]) }}">{{ icon('app') }}<span>{{ app.name }}</span><span class="dropdown-item-note">{{ _('Set up first') }}</span></a>
@@ -158,6 +153,54 @@
   </form>
 </details>
 {% endif %}
+{% endmacro %}
+
+{# ShowBlock: the Now page's Show now, one tap per work, playlist or layout. menu = web.show_menu().
+   The tabs are links (?pick=) and the filter a GET form (?q=); app.js [data-pick] makes both instant. #}
+{% macro show_block(menu, tv_name, pick, query, matches, playing_playlist) %}
+{% if menu %}
+{% set works = menu.artworks | selectattr('kind', 'equalto', 'selection') | list %}
+<section class="card show-block" id="show-block" aria-labelledby="show-block-title" data-pick>
+  <div><h2 class="card-title" id="show-block-title">{{ _('Show now') }}</h2><p class="small">{{ _('Tap one and %(name)s shows it.', name=tv_name) }}</p></div>
+  <nav class="tabs show-tabs" aria-labelledby="show-block-title">{% for value, text in (('artwork', pgettext('tab', 'Artwork')), ('playlist', _('Playlist')), ('screen', pgettext('tab', 'Screen'))) %}<a class="tab" href="{{ url_for('tv_overview', pick=value) }}" data-pick-tab="{{ value }}"{% if value == pick %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}</nav>
+  <form id="pick-filter" method="get" action="{{ url_for('tv_overview') }}"><input type="hidden" name="pick" value="artwork"></form>
+  <form class="pick-form" method="post" action="{{ url_for('show_artwork', tv=menu.tv) }}" data-pick-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {# Enter on a duration submits a form by its first button, and a browser skips a disabled one. This one sends
+       nothing: method "dialog" outside a dialog. Without it, Enter would show the first work. #}
+    <button type="submit" formmethod="dialog" hidden></button>
+    <div class="pick-panel" data-pick-panel="artwork"{% if pick != 'artwork' %} hidden{% endif %}>
+      {% if works %}
+      <input type="search" name="q" form="pick-filter" value="{{ query }}" placeholder="{{ _('Filter by title or artist') }}" aria-label="{{ _('Filter by title or artist') }}" autocomplete="off" data-pick-filter>
+      <ul class="pick-works">{% for art in works %}<li data-search="{{ art.title }} {{ art.artist }}"{% if art.id not in matches %} hidden{% endif %}><button type="submit" class="pick-work" formaction="{{ url_for('show_artwork', tv=menu.tv) }}" name="artwork" value="{{ art.id }}" title="{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}"><img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"><span>{{ art.title }}</span></button></li>{% endfor %}</ul>
+      <p class="small" data-pick-none{% if works | selectattr('id', 'in', matches) | list %} hidden{% endif %}>{{ _('No work matches.') }}</p>
+      <p class="small">{{ _('My selection') }} · {{ ngettext('%(num)s work', '%(num)s works', works | length) }} · <a href="{{ url_for('gallery') }}">{{ _('See all') }}</a></p>
+      {% else %}<p class="small">{{ _('No work in My selection yet.') }} {{ find_art_note() }}</p>{% endif %}
+    </div><!-- /artwork -->
+    <div class="pick-panel" data-pick-panel="playlist"{% if pick != 'playlist' %} hidden{% endif %}>
+      {% for item in menu.playlists %}<button type="submit" class="pick-row" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="{{ item.id }}"{% if not item.works %} disabled{% endif %}>{% if item.works %}<img src="{{ url_for('artwork_image', art_id=item.works[0], variant='thumb') }}" alt="" loading="lazy">{% else %}{{ icon('collection') }}{% endif %}<span><strong>{{ item.name }}</strong><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.works | length) }} · {{ item.period }}{% if item.id == playing_playlist %} · {{ _('playing now') }}{% endif %}</span></span></button>
+      {% else %}<p class="small">{{ _('No playlist yet') }}</p>{% endfor %}
+      <p class="small"><a href="{{ url_for('playlists_page') }}">{{ _('Manage playlists') }}</a></p>
+    </div><!-- /playlist -->
+    <div class="pick-panel" data-pick-panel="screen"{% if pick != 'screen' %} hidden{% endif %}>
+      {% for app in menu.apps %}{% if app.id in menu.setup %}<a class="pick-row" href="{{ url_for('app_page', app_id=app.id, tv=menu.tv, _anchor='field-' ~ menu.setup[app.id]) }}">{{ icon('app') }}<span><strong>{{ app.name }}</strong><span class="small">{{ _('Set up first') }}</span></span></a>
+      {% else %}<button type="submit" class="pick-row" formaction="{{ url_for('show_app', tv=menu.tv) }}" name="app" value="{{ app.id }}">{{ icon('app') }}<span><strong>{{ app.name }}</strong></span></button>{% endif %}
+      {% else %}<p class="small">{{ _('No layout is installed.') }}</p>{% endfor %}
+    </div><!-- /screen -->
+    {{ hold_choices(menu) }}
+  </form>
+</section>
+{% endif %}
+{% endmacro %}
+
+{# HoldChoices: how long what Show now sends stays. The first one is already checked. #}
+{% macro hold_choices(menu, help='') %}
+<fieldset class="show-now-hold"><legend class="dropdown-label">{{ _('For how long?') }}</legend>
+  {% if help %}<p class="show-now-help">{{ help }}</p>{% endif %}
+  <label class="check"><input type="radio" name="hold" value="next-change" checked>{{ menu.next }}</label>
+  <label class="check"><input type="radio" name="hold" value="hour">{{ _('For 1 hour') }}</label>
+  <label class="check"><input type="radio" name="hold" value="resumed">{{ _('Until I resume') }}</label>
+</fieldset>
 {% endmacro %}
 
 {# TvSelect: which TV "Show on TV" sends to, the page's TV by default. Nothing with one TV. #}

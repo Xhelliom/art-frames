@@ -144,7 +144,7 @@ def test_the_preview_dialog_opens_from_the_link_without_javascript(site):
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(r'<dialog class="dialog preview-dialog" id="preview-dialog"[^>]*>', page)
     assert not re.search(r'<dialog[^>]* open ', page)
-    assert page.count('href="/tv/main?preview=1" data-open-dialog="preview-dialog"') == 2  # Show now and More
+    assert page.count('href="/tv/main?preview=1" data-open-dialog="preview-dialog"') == 1  # in "More"
     page = client.get("/tv/main?preview=1", headers=auth()).text
     assert re.search(r'<dialog class="dialog preview-dialog" id="preview-dialog"[^>]* open ', page)
 
