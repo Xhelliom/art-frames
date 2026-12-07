@@ -255,7 +255,7 @@ Le banc le justifie : deux tiers des œuvres 4K trouvées ne sont pas affichées
 
 ## 6. Constats hors carte
 
-- `network.py:26-30` (`public_address`) prend la première adresse par ordre alphabétique. Sur un serveur sans IPv6, une adresse IPv6 peut passer devant : c'est la cause des « Network is unreachable » vus avec la NASA. Dépend du DNS du moment.
+- ~~`network.py:26-30` (`public_address`) prenait la première adresse par ordre alphabétique~~ — **corrigé** : IPv4 est désormais préférée à IPv6 (cause des « Network is unreachable » vus avec la NASA sur un serveur sans IPv6).
 - Chicago, sans filtre 4K, ne dit jamais « aucun résultat » : après les œuvres proches viennent tous les autres tableaux.
 - Commons, comptage inexpliqué : « cat » annonce 63 676 fichiers contre 290 pour « dog », et « cat dog » 63 684 contre 225 pour « dog cat ».
 
