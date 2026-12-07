@@ -13,7 +13,11 @@ Après : `pytest -n auto`, trois passages de suite sur le même commit 3ab3984.
 | [2](https://github.com/Xhelliom/art-frames/actions/runs/47733727030/job/146575564383) | 2 min 06 s | 3563 passés | 2,8× |
 | [3](https://github.com/Xhelliom/art-frames/actions/runs/47733727030/job/146577905483) | 2 min 39 s | 3563 passés | 2,3× |
 
-La durée est divisée par 2 au moins à chaque passage. **La cible de moins de 2 min n'est pas atteinte.**
+La durée est divisée par 2 au moins à chacun de ces trois passages. **La cible de moins de 2 min n'est pas atteinte.**
+
+La durée varie d'un runner à l'autre : le [passage suivant](https://github.com/Xhelliom/art-frames/actions/runs/47805215124),
+sur badbf6c (documentation et commentaire seulement par rapport à 3ab3984), est vert mais a pris 3 min 43 s,
+soit 1,6× par rapport aux 6 min (2,8× par rapport aux 10 min 24 s du commit de base).
 
 ## En local
 
