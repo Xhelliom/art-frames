@@ -1157,6 +1157,13 @@ main a.app-chip { color: var(--foreground); }
 .hold-banner .banner-text { flex-basis: 12rem; }
 .hold-banner.compact { margin: 0; padding: var(--space-2) var(--space-3); border-width: 1px 0 0; border-radius: 0; font-size: var(--text-xs); }
 
+.now-playing { flex-wrap: wrap; border-left: 4px solid var(--accent); }
+.now-playing.manual { border-left-color: var(--foreground); }
+.now-playing .banner-text { display: grid; gap: 2px; flex-basis: 14rem; overflow-wrap: anywhere; }
+.now-playing .banner-text > .small { color: var(--muted-foreground); }
+.now-playing .now-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+@media (max-width: 600px) { .now-playing form, .now-playing form .button { width: 100%; } }
+
 .show-now > summary .icon:last-child { margin-left: -2px; opacity: .7; }
 .show-now-menu { left: auto; right: 0; min-width: 260px; margin: 0; }
 .tv-card-actions .show-now-menu { left: 0; right: auto; }
@@ -1226,8 +1233,6 @@ main a.app-chip { color: var(--foreground); }
 .dropdown-note { margin: var(--space-1) var(--space-2) var(--space-1); color: var(--muted-foreground); }
 .dropdown-item-note { margin-left: auto; color: var(--muted-foreground); font-size: var(--text-xs); }
 .now-picture { display: grid; gap: var(--space-3); min-width: 0; }
-.now-caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin: 0; }
-.now-caption .small { color: var(--muted-foreground); }
 .now-changed { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); }
 .now-changed img { width: 160px; aspect-ratio: 16/9; object-fit: contain; border-radius: var(--radius-sm); background: var(--muted); }
 .now-changed .small { margin: 0; }
