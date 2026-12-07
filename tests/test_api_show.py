@@ -488,3 +488,188 @@ def test_show_now_from_a_filtered_search_returns_to_the_same_search(house, monke
     assert len(screen.publications) == 1
     for kept in ("era=old", "filtered=1", "hide_painting=nudity", "hide_painting=violence", "q=green"):
         assert kept in response.location, kept
+
+
+# A playlist held on a TV: POST /show with "playlist"
+
+def playlist_of(app, ids, *colors, name="Marines"):
+    library = app.extensions["library"]
+    playlist_id = library.add_playlist(name)
+    library.add_to_playlist(playlist_id, [ids[color] for color in colors])
+    return playlist_id
+
+
+def test_show_a_playlist_sends_one_of_its_works_and_holds_the_playlist(house):
+    app, client, screen, ids = house
+    playlist_id = playlist_of(app, ids, "blue")
+    before = now()
+    job = show(client, playlist=playlist_id)
+    assert (job["state"], job["reason"], job["tv"]) == ("shown", None, "main")
+    assert [color_of(image) for image in screen.publications] == ["blue"]
+    hold = hold_of(app)
+    assert (hold.app, hold.playlist_id, hold.art_id) == (apps.ARTWORK_ID, playlist_id, None)
+    assert before < hold.until <= now() + MAX_HOLD
+    state = client.get(STATE).json
+    assert state["screen"]["id"] == "artwork" and state["playlist"] == {"id": playlist_id, "name": "Marines"}
+    assert state["pause"] == {"reason": "hold", "until": hold.until.isoformat()}
+    assert client.get(STATE + "?tv=main").json["artwork"]["id"] == ids["blue"]
+    app.extensions["controller"].tick()
+    assert len(screen.publications) == 1
+
+
+def prepare_discovery(app, day_of_now):
+    """A discovery made ready, outside the playlist, for the period the TV is in."""
+    library, cfg = app.extensions["library"], app.extensions["configs"].load()
+    found = library.add(painting("blue"), title="Find", source="met", source_id="9", kind="discovery", search_id="s1")
+    library.set_art_turn(artwork.art_period(cfg, day_of_now), "s1", artwork_id=found, done=True)
+    return found
+
+
+def test_every_change_during_the_pause_takes_a_work_of_the_playlist(house):
+    app, client, screen, ids = house
+    playlist_id = playlist_of(app, ids, "red")
+    cfg, library = app.extensions["configs"].load(), app.extensions["library"]
+    found = prepare_discovery(app, now())  # a discovery ready for this very change, not in the playlist
+    show(client, playlist=playlist_id, hold="resumed")
+    for days in range(0, 6):
+        later = now() + timedelta(days=days)
+        if days:
+            app.extensions["controller"].tick(later)
+        assert artwork.piece(cfg, library, later, playlist_id=hold_of(app).playlist_id)["title"] == "Red"
+        assert hold_of(app).playlist_id == playlist_id
+    assert {color_of(image) for image in screen.publications} == {"red"}
+    assert library.get(found)["shown_at"] is None  # it waits for its own turn
+
+
+def test_resume_and_the_end_of_the_pause_give_the_automatic_choice_back(house):
+    app, client, screen, ids = house
+    playlist_id = playlist_of(app, ids, "red")
+    cfg, library = app.extensions["configs"].load(), app.extensions["library"]
+    automatic = artwork.todays(cfg, library, now())["id"]
+    # Held and resumed again, and held for an hour then ended: the day's choice is the one it was.
+    show(client, playlist=playlist_id, hold="hour")
+    assert client.get(STATE + "?tv=main").json["artwork"]["id"] == ids["red"]
+    app.extensions["controller"].tick(now() + timedelta(hours=1, minutes=1))
+    assert hold_of(app) is None
+    assert artwork.todays(cfg, library, now())["id"] == automatic
+    show(client, playlist=playlist_id, hold="resumed")
+    assert client.post(RESUME, json={"tv": "main"}).json == {"status": "resumed"}
+    assert hold_of(app) is None and client.get(STATE).json["playlist"] is None
+    assert artwork.todays(cfg, library, now())["id"] == automatic
+    assert client.get(STATE).json["artwork_of_day"]["id"] == automatic
+    assert app.extensions["configs"].load().art.daily_sources == ["selection"]
+
+
+def test_a_playlist_hold_leaves_the_other_tvs_and_the_daily_sources_alone(house):
+    app, client, screen, ids = house
+    playlist_id = playlist_of(app, ids, "red")
+    other, kitchen = add_kitchen(app)
+    cfg, library = app.extensions["configs"].load(), app.extensions["library"]
+    kitchen_library = app.extensions["displays"].get(other).library
+    kitchen_before = artwork.todays(cfg, kitchen_library, now())["id"]
+    main_before = artwork.todays(cfg, library, now())["id"]
+    show(client, playlist=playlist_id, hold="resumed")
+    for days in range(0, 4):
+        later = now() + timedelta(days=days)
+        app.extensions["controller"].tick(later)
+        assert artwork.todays(cfg, kitchen_library, later)["id"] in set(ids.values())
+    assert artwork.todays(cfg, kitchen_library, now())["id"] == kitchen_before
+    assert kitchen.publications == [] and app.extensions["displays"].get(other).controller.rotation_status().hold is None
+    assert artwork.todays(cfg, library, now())["id"] == main_before
+    assert client.get(STATE + "?tv=" + other).json["playlist"] is None
+    assert app.extensions["configs"].load().art.daily_sources == ["selection"]
+    assert [item["id"] for item in library.playlists()] == [playlist_id]
+
+
+@pytest.mark.parametrize("body", [{"playlist": 3}, {"playlist": "x", "artwork": "y"}, {"playlist": "x", "layout": "news"}])
+def test_a_playlist_is_exclusive_with_an_artwork_or_a_layout(house, body):
+    _, client, _, _ = house
+    response = client.post(SHOW, json={"tv": "main", **body})
+    assert (response.status_code, response.json) == (400, {"status": "bad-request"})
+
+
+def test_the_web_form_shows_a_playlist_and_names_it(house):
+    app, _, screen, ids = house
+    playlist_id = playlist_of(app, ids, "blue")
+    browser = app.test_client()
+    response = post(browser, "/screen/show-playlist", {"playlist": playlist_id, "back": "gallery"})
+    assert response.status_code == 302
+    assert [color_of(image) for image in screen.publications] == ["blue"]
+    assert hold_of(app).playlist_id == playlist_id
+    assert "Marines" in read(browser, "/tv/main")
+    empty = playlist_of(app, ids, name="Vide")
+    post(browser, "/screen/resume", {})
+    assert hold_of(app) is None
+    published = len(screen.publications)
+    refused = post(browser, "/screen/show-playlist", {"playlist": empty, "back": "gallery"}, follow_redirects=True)
+    assert refused.status_code == 200 and hold_of(app) is None
+    assert "This playlist has no artwork ready to show." in html.unescape(refused.text)
+    assert len(screen.publications) == published
+
+
+def test_an_unknown_playlist_is_refused_and_nothing_is_held(house):
+    app, client, screen, _ = house
+    response = client.post(SHOW, json={"tv": "main", "playlist": "nope"})
+    assert (response.status_code, response.json) == (404, {"status": "unknown-playlist"})
+    assert hold_of(app) is None and screen.publications == []
+    state = client.get(STATE).json
+    assert state["playlist"] is None and (state["pause"] or {}).get("reason") != "hold"
+
+
+def test_an_empty_playlist_or_one_without_work_ready_is_refused_and_nothing_is_held(house):
+    app, client, screen, ids = house
+    library = app.extensions["library"]
+    empty = library.add_playlist("Vide")
+    pending = library.add_playlist("En attente")
+    found = library.add(painting("red"), title="Find", source="met", source_id="9", kind="discovery", search_id="s1")
+    library.add_to_playlist(pending, [found])  # a discovery not shown yet is not ready
+    for playlist_id in (empty, pending):
+        response = client.post(SHOW, json={"tv": "main", "playlist": playlist_id})
+        assert (response.status_code, response.json) == (409, {"status": "empty-playlist"})
+        assert hold_of(app) is None and screen.publications == []
+        state = client.get(STATE).json
+        assert state["playlist"] is None and (state["pause"] or {}).get("reason") != "hold"
+
+
+def test_a_playlist_holds_the_second_tv_alone(house):
+    app, client, screen, ids = house
+    library = app.extensions["library"]
+    ids["dark red"] = library.add(painting("darkred"), title="Dark red")
+    playlist_id = playlist_of(app, ids, "red", "dark red")
+    reds = {ids["red"], ids["dark red"]}
+    other, kitchen = add_kitchen(app)
+    display = app.extensions["displays"].get(other)
+    cfg, main_cfg = display.configs.load(), app.extensions["configs"].load()
+    main_before = artwork.todays(main_cfg, library, now())["id"]
+    automatic = artwork.todays(cfg, display.library, now())["id"]
+
+    assert show(client, tv=other, playlist=playlist_id, hold="resumed")["state"] == "shown"
+    assert [color_of(image) for image in kitchen.publications] == ["red"]
+    state = client.get(STATE, query_string={"tv": other}).json
+    assert state["playlist"]["id"] == playlist_id and state["artwork"]["id"] in reds
+
+    later = now() + timedelta(days=1)  # the next change of work, still during the pause
+    display.controller.tick(later)
+    assert [color_of(image) for image in kitchen.publications] == ["red", "red"]
+    changed = artwork.piece(cfg, display.library, later, playlist_id=playlist_id)["id"]
+    assert changed in reds - {state["artwork"]["id"]}
+
+    assert client.post(RESUME, json={"tv": other}).json == {"status": "resumed"}
+    display.controller.tick()
+    assert client.get(STATE, query_string={"tv": other}).json["playlist"] is None
+    assert artwork.todays(cfg, display.library, now())["id"] == automatic
+    assert color_of(kitchen.publications[-1]) == ("blue" if automatic == ids["blue"] else "red")
+
+    assert screen.publications == [] and hold_of(app) is None
+    assert artwork.todays(main_cfg, library, now())["id"] == main_before
+
+
+def test_the_web_form_shows_a_playlist_on_the_second_tv(house):
+    app, _, screen, ids = house
+    playlist_id = playlist_of(app, ids, "blue")
+    other, kitchen = add_kitchen(app)
+    browser = app.test_client()
+    response = post(browser, "/screen/show-playlist", {"playlist": playlist_id, "tv": other, "back": "gallery"})
+    assert response.status_code == 302
+    assert [color_of(image) for image in kitchen.publications] == ["blue"] and screen.publications == []
+    assert "Marines" in read(browser, f"/tv/{other}")

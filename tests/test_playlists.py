@@ -563,3 +563,36 @@ def test_an_invalid_edit_leaves_no_orphan_search(app):
     assert library.searches() == before
     post(client, f"/playlists/{item['id']}", {"name": "", "keywords": "sapin, neige"})
     assert library.searches() == before
+
+
+# A playlist held on one TV (Controller.show_playlist)
+
+
+def test_a_held_playlist_gives_each_change_one_of_its_works_and_leaves_the_sources_alone(library):
+    art_enabled = "selection"
+    cfg = settings(art_enabled, enabled=False)
+    others = [library.add(picture(), title=f"Other {n}") for n in range(3)]
+    held, mine = playlist(library, "Marines", period=None, works=2)
+    assert library.playlist_ready(held)
+    for n in range(8):  # also with daily artwork off, over many changes
+        when = DEC + timedelta(days=n)
+        assert artwork.todays(cfg, library, when, held)["id"] in mine
+    assert artwork.todays(cfg, library, DEC) is None  # the daily artwork stays off
+    assert cfg.art.daily_sources == [art_enabled] and set(others) - mine == set(others)
+
+
+def test_a_playlist_without_a_work_ready_is_not_ready(library):
+    empty, _ = playlist(library, "Vide", period=None)
+    assert not library.playlist_ready(empty) and not library.playlist_ready("nope")
+
+
+def test_a_held_playlist_ignores_a_discovery_made_ready_for_another_source(library):
+    cfg = settings("selection")
+    held, mine = playlist(library, "Marines", period=None, works=1)
+    found = library.add(picture(), title="Find", source="met", source_id="9", kind="discovery", search_id="s1")
+    day = artwork.art_period(cfg, DEC)
+    library.set_art_turn(day, "s1", artwork_id=found, done=True)
+    # The held choice lives under its own key: the day's own turn and choice stay as they were.
+    assert artwork.todays(cfg, library, DEC, held)["id"] in mine
+    assert not library.is_chosen(day) and library.art_turn(day)["artwork_id"] == found
+    assert artwork.todays(cfg, library, DEC)["id"] == found  # the automatic choice still gets it

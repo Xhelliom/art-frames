@@ -2336,3 +2336,16 @@ msgstr "Allumez le téléviseur en mode Art, puis lisez ses réglages."
 #, python-format
 msgid "Add to your artwork: %(title)s"
 msgstr "Ajouter à vos œuvres : %(title)s"
+
+#: art_frames/api_web.py
+msgid "This playlist has no artwork ready to show."
+msgstr "Cette playlist n’a aucune œuvre prête à afficher."
+
+#: art_frames/web.py
+msgid "Until you resume"
+msgstr "Jusqu’à la reprise"
+
+#: art_frames/web.py
+#, python-format
+msgid "Until %(time)s"
+msgstr "Jusqu’à %(time)s"

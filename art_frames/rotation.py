@@ -26,7 +26,8 @@ class Record:
     """What a rotation shows. `slot` is the plan key the record belongs to; `at` starts the swap interval.
 
     `hold_app` keeps one layout on screen until `hold_until`; without `hold_until`, until resumed.
-    With `art_id`, `hold_app` is the built-in Artwork and that piece stays, not the day's.
+    With `art_id`, `hold_app` is the built-in Artwork and that piece stays, not the day's. With `playlist_id`,
+    it is the built-in Artwork and each change takes a work of that playlist only.
     """
 
     slot: str | None = None
@@ -35,6 +36,7 @@ class Record:
     hold_app: str | None = None
     hold_until: str | None = None
     art_id: str | None = None
+    playlist_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -42,12 +44,19 @@ class Hold:
     """Keep one layout on screen until `until`, or until resumed (None).
 
     With `art_id`, `app` is the built-in Artwork and it shows that piece. This also works on a TV
-    without installed layouts.
+    without installed layouts. With `playlist_id`, it is the built-in Artwork too, and every change of
+    work takes one of that playlist (a pause of its own, like a season).
     """
 
     app: str
     until: datetime | None = None
     art_id: str | None = None
+    playlist_id: str | None = None
+
+    @property
+    def builtin(self):
+        """Whether the hold is the built-in Artwork (a chosen piece or a playlist), not an installed layout."""
+        return self.art_id is not None or self.playlist_id is not None
 
 
 class Rotation:
@@ -157,7 +166,7 @@ class Rotation:
         if not record.hold_app:
             return None
         until = datetime.fromisoformat(record.hold_until) if record.hold_until else None
-        return Hold(record.hold_app, until, record.art_id)
+        return Hold(record.hold_app, until, record.art_id, record.playlist_id)
 
     def active_hold(self, now, available=None):
         """The hold in effect now, or None. A hold ends at its time, or when its layout is no longer installed
@@ -169,6 +178,12 @@ class Rotation:
 
     def held_app(self, hold, available=None):
         """The apps.App that `hold` keeps on screen, or None: not installed, or no such artwork."""
+        if hold.playlist_id is not None:
+            try:
+                self.library.get_playlist(hold.playlist_id)
+            except ValueError:
+                return None
+            return apps.artwork_piece(playlist_id=hold.playlist_id)
         if hold.art_id is None:
             return apps.find(hold.app, available)
         try:
@@ -188,7 +203,7 @@ class Rotation:
         """Keep `hold.app` on screen until `hold.until`, or until resumed."""
         record = self._record()
         record.hold_app, record.hold_until = hold.app, hold.until.isoformat() if hold.until else None
-        record.art_id = hold.art_id
+        record.art_id, record.playlist_id = hold.art_id, hold.playlist_id
         self._save(record)
 
     def resume(self):
@@ -206,7 +221,7 @@ class Rotation:
         installed is ignored.
         """
         hold = self.active_hold(now, available)
-        if hold is None or not plan.apps and hold.art_id is None:
+        if hold is None or not plan.apps and not hold.builtin:
             return plan
         return held_plan(plan, self.held_app(hold, available))
 
@@ -262,7 +277,7 @@ class Rotation:
         `plan` is apps.plan() for now. `blocked` is the controller's swap_block() reason, or None.
         """
         held = self.active_hold(now, available)
-        if held is not None and not plan.apps and held.art_id is None:
+        if held is not None and not plan.apps and not held.builtin:
             held = None
         record = self._record()
         if held is not None:
@@ -352,7 +367,8 @@ class RotationStatus:
             "rotate": self.rotate, "current_app": self.current_app, "next_switch": _iso(self.next_switch),
             "next_change": _iso(self.next_change), "paused": self.paused,
             "hold": {"app": self.hold.app, "until": _iso(self.hold.until),
-                     **({"art_id": self.hold.art_id} if self.hold.art_id else {})} if self.hold else None,
+                     **({"art_id": self.hold.art_id} if self.hold.art_id else {}),
+                     **({"playlist_id": self.hold.playlist_id} if self.hold.playlist_id else {})} if self.hold else None,
             "swaps": dict(self.swaps),
             "apps": {app_id: {key: _iso(value) for key, value in asdict(health).items()}
                      for app_id, health in self.apps.items()},

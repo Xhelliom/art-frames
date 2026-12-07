@@ -1486,10 +1486,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if hold is None:
             return None
         until = _("until you resume") if hold.until is None else _("until %(time)s", time=when(hold.until, now))
-        if hold.art_id:
+        if hold.builtin:
             text = (_("Shown on %(tv)s until you resume", tv=cfg.tv_name) if hold.until is None else
                     _("Shown on %(tv)s until %(time)s", tv=cfg.tv_name, time=when(hold.until, now)))
-            return {"app": library.get(hold.art_id)["title"], "until": until,
+            name = library.get_playlist(hold.playlist_id)["name"] if hold.playlist_id else library.get(hold.art_id)["title"]
+            return {"app": name, "until": until,
                     "text": text, "button": _("Resume the schedule now")}
         shown = apps.find(hold.app, available)
         return {"app": source_name(shown) if shown else hold.app, "until": until}
@@ -1803,8 +1804,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """Whether the sensor blanked the screen because no one is in the room (sensor_control.AWAY_ACTIONS)."""
         return bool(library is not None and (library.state(sensor_control.CONTROL) or {}).get("blanked"))
 
-    def playlist_now(cfg, library, now):
-        """The playlist the daily artwork shows on this TV now, and until when, or None."""
+    def playlist_now(cfg, library, now, status=None):
+        """The playlist this TV shows now, and until when, or None: the playlist held on it, else the daily artwork's."""
+        held = status.hold.playlist_id if status and status.hold else None
+        if held:
+            item = library.get_playlist(held)
+            piece = artwork.todays(cfg, library, now, held)
+            until = (_("Until you resume") if status.hold.until is None
+                     else _("Until %(time)s", time=when(status.hold.until, now)))
+            return {"name": item["name"], "until": until, "waiting": piece is None or piece["id"] not in item["works"]}
         day = site.art_period(cfg, now)
         playlist_id, season = playlists.of_day(cfg, library, day)
         if playlist_id is None:
@@ -1861,14 +1869,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "plan": plan, "status": status, "line": line, "why": why, "switch": switch,
             "on_tv": on_tv(screen, cfg, now, shown, status),
             # A chosen artwork is held also on a TV without installed layouts.
-            "hold": hold_view(cfg, status, now, shown) if shown or status.hold and status.hold.art_id else None,
+            "hold": hold_view(cfg, status, now, shown) if shown or status.hold and status.hold.builtin else None,
             "show": show_menu(screen, cfg, now, shown),
             "headline": headline, "problems": problems,
             "wake": wake_words(cfg.app_schedule.week, " · "),
             "artwork": note, "artwork_hint": str(ARTWORK_HINTS.get(note, "")),
             # A chosen piece held on the TV is not the playlist's turn.
-            "playlist": (playlist_now(cfg, screen.library, now)
-                         if cfg.art.enabled and (apps.ARTWORK in plan.apps or "art" in cfg.site.providers)
+            "playlist": (playlist_now(cfg, screen.library, now, status)
+                         if (status.hold and status.hold.playlist_id) or cfg.art.enabled
+                         and (apps.ARTWORK in plan.apps or "art" in cfg.site.providers)
                          and not (status.hold and status.hold.art_id) else None),
         }
 
@@ -2994,6 +3003,26 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if not job.finished:
             said = _("Queued: %(label)s", label=job.label) if added else _("Already queued: %(label)s", label=job.label)
             flash(said, "info queued")
+        return redirect(url_for(endpoint, job=job.id, **values))
+
+    @app.post("/screen/show-playlist")
+    def show_playlist():
+        """"Show on TV" for a playlist, as POST /api/v1/show does with "playlist" and artMode: every change of work on
+        the TV takes one of its works until the hold ends. The form names the playlist ("playlist"), the TV
+        ("tv", by default the one in the address), how long to hold ("hold", as show_app) and the page to go back to."""
+        screen = api_web.find_screen(request.form.get("tv", g.screen.id))
+        if screen is None:
+            abort(404, UNKNOWN_TV)
+        endpoint, values = back_page()
+        hold = request.form.get("hold", "next-change")
+        try:
+            job = api_web.queue_playlist(screen, request.form.get("playlist", ""),
+                                         hold if hold in api_web.HOLDS else "next-change", True, place="artwork")
+        except ValueError as error:  # an unknown or empty playlist, or a full queue
+            flash(str(error), "error")
+            return redirect(url_for(endpoint, **values))
+        if not job.finished:
+            flash(_("Queued: %(label)s", label=job.label), "info queued")
         return redirect(url_for(endpoint, job=job.id, **values))
 
     @app.post("/screen/show-artwork")
