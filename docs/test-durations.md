@@ -1,12 +1,30 @@
 # Durée de la suite de tests : avant / après
 
-Mesures sur machine locale 6 cœurs (chargée), Python 3.14, 3 563 tests, toujours sous
-`unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c`
-avec `pytest --durations=40`. « Avant » = commit 25e70b4 (un processus). « Après » = HEAD, `pytest -n auto`.
+## En CI (GitHub, workflow Checks, étape pytest)
 
-**Limite honnête : la durée de l'étape CI sur GitHub n'a pas pu être mesurée d'ici.** Les chiffres ci-dessous sont locaux
-(même machine, même charge) ; la CI affichait 6 min en un processus. Le rapport local avant/après est de 23×,
-le gain sur CI sera à lire sur le premier run de la PR (cible < 2 min).
+Avant : environ 6 min, un seul processus (constat de départ). Le run du commit de base 25e70b4 a même pris
+[10 min 24 s](https://github.com/Xhelliom/art-frames/actions/runs/47707479490) (3563 passés).
+
+Après : `pytest -n auto`, trois passages de suite sur le même commit 3ab3984.
+
+| Passage | Durée pytest | Résultat | Gain sur 6 min |
+|---|---|---|---|
+| [1](https://github.com/Xhelliom/art-frames/actions/runs/47733727030/job/146348786671) | 2 min 53 s | 3563 passés | 2,1× |
+| [2](https://github.com/Xhelliom/art-frames/actions/runs/47733727030/job/146575564383) | 2 min 06 s | 3563 passés | 2,8× |
+| [3](https://github.com/Xhelliom/art-frames/actions/runs/47733727030/job/146577905483) | 2 min 39 s | 3563 passés | 2,3× |
+
+La durée est divisée par 2 au moins à chacun de ces trois passages. **La cible de moins de 2 min n'est pas atteinte.**
+
+La durée varie d'un runner à l'autre : le [passage suivant](https://github.com/Xhelliom/art-frames/actions/runs/47805215124),
+sur badbf6c (documentation et commentaire seulement par rapport à 3ab3984), est vert mais a pris 3 min 43 s,
+soit 1,6× par rapport aux 6 min (2,8× par rapport aux 10 min 24 s du commit de base).
+
+## En local
+
+Machine 6 cœurs chargée, Python 3.14, 3563 tests, toujours sous
+`unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c`
+avec `pytest --durations=40`. « Avant » = commit 25e70b4 (un processus). « Après » = commit 75867e9, `pytest -n auto`,
+donc avant la mise en série de tests/test_app_install.py (3ab3984).
 
 | Passage | Durée | Résultat |
 |---|---|---|
@@ -16,11 +34,13 @@ le gain sur CI sera à lire sur le premier run de la PR (cible < 2 min).
 | Après, -n auto, passage 3 | 1 min 56 s | 3559 passés, 4 ignorés |
 | Après, -n auto, passage 4 | 1 min 32 s | 3559 passés, 4 ignorés |
 
-Les passages 2 à 4 se suivent sans aucun échec ni test instable. Les 4 ignorés sont les tests Playwright
-(`DAYFRAME_TEST_RENDER` absent ici ; ils tournent en CI). Le test_tunnel_policy qui échouait avant passe désormais.
+Les 4 ignorés sont les tests Playwright (`DAYFRAME_TEST_RENDER` absent ici ; ils tournent en CI).
+Le test_tunnel_policy qui échouait avant passe désormais.
 
 ## Ce qui a changé
 - pytest-xdist en dépendance de dev, CI en `pytest -n auto`.
+- tests/test_app_install.py sur un seul worker (`xdist_group`, `--dist loadgroup`) et `ps -ww` dans son test
+  d'arrêt pendant la construction, après un échec de ce test en CI.
 - `tests/conftest.py` : plus de fsync disque ni de flush SQLite en test, et rendu des images mémorisé
   (cause réelle des tests lents : chaque `Library.add` recalculait deux JPEG).
 
