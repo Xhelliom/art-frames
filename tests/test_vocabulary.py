@@ -139,10 +139,11 @@ def test_the_artwork_page_says_works_are_included_and_shows_one_way_to_save(site
 
 def test_show_now_asks_for_how_long_and_add_tv_says_what_is_shared(site):
     _, _, client = site
+    page = read(client, "/", FRENCH)
+    assert "Affiche une vue tout de suite, puis le planning reprend la main." in page
     page = read(client, "/tv/main", FRENCH)
     menu = re.search(r'<fieldset class="show-now-hold">.*?</fieldset>', page, re.S).group(0)
-    for words in ("Pendant combien de temps ?", "Affiche une vue tout de suite, puis le planning reprend la main.",
-                  ">1 heure<", ">Jusqu’à ce que je reprenne<"):
+    for words in ("Pendant combien de temps ?", ">1 heure<", ">Jusqu’à ce que je reprenne<"):
         assert words in menu
     # The first choice depends on the time of day: the next change, or the longest hold.
     assert re.search(r"Jusqu’au prochain créneau \(|4 heures, puis retour au planning \(", menu)

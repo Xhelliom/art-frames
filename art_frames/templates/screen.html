@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, page_header, status_dot, show_now, now_banner, health_line with context %}
+{% from '_ui.html' import icon, page_header, status_dot, show_block, now_banner, health_line with context %}
 {% block title %}{{ cfg.tv_name }}{% endblock %}
 {% set crumbs = [(cfg.tv_name, url_for('tv_overview')), (_('Now'), none)] %}
 {% set state = tv_state(status, demo) %}
@@ -11,7 +11,6 @@
 {% set headline = ((_('Demo') ~ ' · ') if demo else '') ~ headline %}
 {% call page_header(cfg.tv_name, headline ~ ' · ' ~ (_('checked %(when)s', when=now.checked) if now.checked else _('not checked yet'))) %}
   <form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline" type="submit" title="{{ _('Checking never wakes the TV. Only the turn-on time or the sensor turns it on.') }}">{{ icon('search') }}{{ pgettext('button', 'Check') }}</button></form>
-  {{ show_now(now.show, preview=url_for('tv_overview', preview=1)) }}
   <details class="dropdown more-menu" data-menu>
     <summary class="button outline icon" title="{{ _('More') }}">{{ icon('more') }}<span class="sr-only">{{ _('More actions') }}</span></summary>
     <div class="dropdown-content">
@@ -31,7 +30,7 @@
       {% if now.on_tv and now.on_tv.state == 'switched' and now.on_tv.app_revision %}<img src="{{ url_for('sent_image', app=now.on_tv.app_id, v=now.on_tv.app_revision, size='large') }}" alt="{{ _('The picture of %(app)s that %(name)s shows', app=now.on_tv.app, name=cfg.tv_name) }}"><div class="empty-frame" data-tv-artwork-error hidden role="status"><p>{{ _('This picture changed or could not load.') }}</p><a href="{{ url_for('tv_overview') }}">{{ _('Reload') }}</a></div>
       {% elif now.on_tv and now.on_tv.state == 'switched' %}<div class="empty-frame"><p>{{ _('%(app)s is on the TV', app=now.on_tv.app or _('Another layout')) }}</p><span>{{ _('Art Frames has no copy of this picture yet.') }}</span></div>
       {% elif now.on_tv %}<img src="{{ url_for('sent_image', v=now.on_tv.revision, size='large') }}" alt="{{ _('The last picture Art Frames sent to %(name)s', name=cfg.tv_name) }}"><div class="empty-frame" data-tv-artwork-error hidden role="status"><p>{{ _('This picture changed or could not load.') }}</p><a href="{{ url_for('tv_overview') }}">{{ _('Reload') }}</a></div>
-      {% else %}<div class="empty-frame"><p>{{ _('Nothing shown yet') }}</p>{% if now.show and now.plan.app and now.plan.app.id in now.show.setup %}<a class="button" href="{{ url_for('app_page', app_id=now.plan.app.id, _anchor='field-' ~ now.show.setup[now.plan.app.id]) }}">{{ _('Set up %(name)s', name=now.plan.app.name) }}</a>{% elif now.show and now.plan.app %}<form method="post" action="{{ url_for('show_app', tv=screen_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="hold" value="next-change"><button class="button" type="submit" name="app" value="{{ now.plan.app.id }}">{{ icon('play') }}{{ _('Show %(app)s now', app=now.plan.app.name) }}</button></form>{% else %}<span>{{ _('Art Frames sends a picture when %(name)s is on in Art Mode.', name=cfg.tv_name) }}</span>{% endif %}</div>{% endif %}
+      {% else %}<div class="empty-frame"><p>{{ _('Nothing shown yet') }}</p>{% if now.show and now.plan.app and now.plan.app.id in now.show.setup %}<a class="button" href="{{ url_for('app_page', app_id=now.plan.app.id, _anchor='field-' ~ now.show.setup[now.plan.app.id]) }}">{{ _('Set up %(name)s', name=layout_text(now.plan.app.id, source_name(now.plan.app))) }}</a>{% elif now.show and now.plan.app %}<form method="post" action="{{ url_for('show_app', tv=screen_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="hold" value="next-change"><button class="button" type="submit" name="app" value="{{ now.plan.app.id }}">{{ icon('play') }}{{ _('Show %(app)s now', app=layout_text(now.plan.app.id, source_name(now.plan.app))) }}</button></form>{% else %}<span>{{ _('Art Frames sends a picture when %(name)s is on in Art Mode.', name=cfg.tv_name) }}</span>{% endif %}</div>{% endif %}
     </div>
     {% if now.on_tv and now.on_tv.state == 'changed' %}
     <div class="card now-changed">
@@ -41,6 +40,7 @@
     {% endif %}
   </section>
   <aside class="screen-sidebar">
+    {{ show_block(now.show, cfg.tv_name, pick, query, matches, now.playlist_id) }}
     <section class="card now-panel" aria-label="{{ _('What %(name)s shows', name=cfg.tv_name) }}">
       <div class="now-item">
         <p class="now-label">{{ _('On the TV') }}</p>

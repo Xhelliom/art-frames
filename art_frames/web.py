@@ -10,6 +10,7 @@ import json
 import re
 import secrets
 import socket
+import unicodedata
 from collections import Counter
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -439,6 +440,11 @@ def every(seconds):
 def source_name(item):
     """A source's name on a page: the built-in Artwork in the page's language, a layout's as its manifest writes it."""
     return _("Artwork") if item.id == apps.ARTWORK.id else item.name
+
+
+def folded(text):
+    """A text as the Show now filter compares it, without case or accents (app.js does the same)."""
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
 
 
 def schedule_text(plan):
@@ -1053,7 +1059,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         duration=duration, choices=choices, day_names=day_names, rule_label=rule_label, clock=clock,
         help_parts=help_parts, choice_label=choice_label, setting_words=setting_words, changed_count=changed_count,
         SWITCH_CHOICES=SWITCH_CHOICES, REFRESH_CHOICES=REFRESH_CHOICES, REFRESH_OPTIONS=REFRESH_OPTIONS, refresh_preset=refresh_preset, DAYS=DAY_LABELS,
-        scale_label=scale_label, layout_text=layout_text,
+        scale_label=scale_label, layout_text=layout_text, source_name=source_name,
         DEFAULT_SWAP_SECONDS=DEFAULT_SWAP_SECONDS,
     )
     # Resolve a stable target from each URL, never from another tab's session state.
@@ -1511,25 +1517,36 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """{app id: the key of its first empty private setting}, for each layout that needs setup."""
         return {chosen.id: missing[0].key for chosen in available if (missing := missing_secrets(chosen, root))}
 
-    def show_menu(screen, cfg, now, available):
-        """The "Show now" menu of one TV: its layouts and how long a hold lasts.
+    def period_words(playlist):
+        if not playlist["starts"]:
+            return _("No period")
+        return _("From %(start)s to %(end)s, every year", start=month_day(playlist["starts"]),
+                 end=month_day(playlist["ends"]))
 
-        None without installed layouts, or for a TV that is not paired (outside demo mode).
+    def show_menu(screen, cfg, now, available):
+        """What "Show now" offers on one TV: its layouts, the works, the playlists and how long a hold lasts.
+
+        None for a TV with a custom website, or that is not paired (outside demo mode).
         """
-        if cfg.site.path or not available or not demo and not screen.library.state("tv_status", {}).get("paired"):
+        if cfg.site.path or not demo and not screen.library.state("tv_status", {}).get("paired"):
             return None
         plan = screen.controller.plan(cfg, now, available)
         until = rotation.hold_until_next_change(plan, now)
         nearest = plan.next_change is not None and until == plan.next_change
         hours = int(rotation.MAX_HOLD.total_seconds() // 3600)
         if nearest:
-            names = names_text(source_name(item) for item in plan.next_apps) or _("The schedule")
+            names = names_text(layout_text(item.id, source_name(item)) for item in plan.next_apps) or _("The schedule")
             following = _("Until the next slot (%(name)s %(time)s)", name=names, time=at(until, now))
         else:
             following = ngettext("%(num)s hour, then back to the schedule (until %(time)s)",
                                  "%(num)s hours, then back to the schedule (until %(time)s)", hours,
                                  time=when(until, now))
-        return {"tv": screen.id, "apps": available, "artworks": library.all(),
+        works = library.all()
+        known = {art["id"] for art in works}
+        listed = [{"id": item["id"], "name": item["name"], "period": period_words(item),
+                   "works": [art_id for art_id in item["works"] if art_id in known]} for item in library.playlists()]
+        return {"tv": screen.id, "artworks": works, "playlists": listed,
+                "apps": [{"id": item.id, "name": layout_text(item.id, source_name(item))} for item in available],
                 # Layouts with an empty private setting cannot show anything yet: the menu links to their settings.
                 "setup": setup_keys(available),
                 "next": following}
@@ -1830,7 +1847,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             end = playlists.season_end(item, date.fromisoformat(day[:10]))
             last = month_day((end.month, end.day))
         piece = artwork.todays(cfg, library, now, held)
-        return {"name": item["name"], "last": last, "waiting": piece is None or piece["id"] not in item["works"]}
+        return {"id": playlist_id, "name": item["name"], "last": last, "waiting": piece is None or piece["id"] not in item["works"]}
 
     def playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen):
         """The Now page's banner: what plays, why, until when, and what comes next. Stored state only.
@@ -1933,6 +1950,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "plan": plan, "status": status, "line": line, "switch": switch, "playing": playing,
             "on_tv": on_screen, "hold": hold,
             "show": show_menu(screen, cfg, now, shown),
+            "playlist_id": playlist["id"] if playlist and playing and playing["playlist"] and not playlist["waiting"] else None,
             "headline": headline, "problems": problems,
             "wake": wake_words(cfg.app_schedule.week, " · "),
             "artwork": note, "artwork_hint": str(ARTWORK_HINTS.get(note, "")),
@@ -1943,6 +1961,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """What the TV shows now, why, and what comes next. Never contacts the TV.
 
         ?preview=1 opens the Preview first dialog (the menu item's link without JavaScript).
+        ?pick= names the Show now tab and ?q= filters its works, so both work without JavaScript.
         """
         cfg = configs.load()
         available = apps.usable(cfg)
@@ -1956,8 +1975,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         artwork = library.state("tv_artwork", {})
         if artwork.get("device") != cfg.tv.identity:
             artwork = {}
+        pick = request.args.get("pick")
+        query = request.args.get("q", "")
+        works = summary["show"]["artworks"] if summary["show"] else []
         return render_template(
-            "screen.html", now=summary, schedule=summary["line"], apps_supported=apps.supported(),
+            "screen.html", pick=pick if pick in ("playlist", "screen") else "artwork", query=query,
+            matches={art["id"] for art in works if folded(query.strip()) in folded(f"{art['title']} {art['artist']}")},
+            now=summary, schedule=summary["line"], apps_supported=apps.supported(),
             status=library.state("tv_status", {}),
             preview_revision=revision, preview_name=preview_app.name if preview_app else "",
             preview_choice=choice.id if choice else "", setup_apps=setup,
@@ -2788,9 +2812,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         searches = {item["id"]: item for item in library.searches()}
         listed = []
         for item in library.playlists():
-            period = (_("From %(start)s to %(end)s, every year", start=month_day(item["starts"]),
-                        end=month_day(item["ends"])) if item["starts"] else _("No period"))
-            listed.append({**item, "period": period,
+            listed.append({**item, "period": period_words(item),
                            "keywords": [found["name"] for found in keyword_searches(item, searches.values())],
                            "keyword_ids": [found["id"] for found in keyword_searches(item, searches.values())],
                            "artworks": [works[art_id] for art_id in item["works"] if art_id in works],
