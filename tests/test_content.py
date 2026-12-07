@@ -339,3 +339,10 @@ def test_the_filters_are_in_french(site):
     for words in ("Nus", "Violence et macabre", "Filtres de contenu", "Les œuvres filtrées sont affichées"):
         assert words in text
     assert "Violence et macabre" in page(client, "/household", **FRENCH)
+
+
+def test_a_work_without_any_subject_stays_hidden_in_manual_search():
+    """Decided 2026-12-06 (docs/recherche.md §4.0): no subject is a doubt, left out even with every category allowed."""
+    item = {**record("met", "436535"), "subjects": []}
+    assert screen(item, OPEN) == ("content",)
+    assert screen(item, STRICT) == ("content",)

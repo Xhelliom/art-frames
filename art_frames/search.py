@@ -8,6 +8,8 @@ returned, so that a later page never repeats one. It is None when there is nothi
 ``find()`` and ``page()`` take the filters of filters.py, the ones a saved search stores.
 ``next_candidate()`` gives a saved search's next work, and keeps its cursor in the library.
 
+The merged page is ranked (_rank), not just interleaved; only the answers that arrived are ranked.
+
 The criteria's content filter applies to every result, so a saved search gets no flagged or doubtful work.
 """
 
@@ -107,6 +109,28 @@ def _turns(lists):
     return [item for turn in zip_longest(*lists) for item in turn if item is not None]
 
 
+def _has(words, term):
+    """Whether every word of ``term`` is among ``words`` (sets of normalised words)."""
+    wanted = set(_words(term).split())
+    return bool(wanted) and wanted <= words
+
+
+def _rank(item, terms):
+    """What puts a work first (smaller is better): the main term in the title, any term in the title, any term
+    in the subjects; then a museum before NASA, a painting or photograph before the rest, a 4K image first.
+    The sort is stable: works that tie keep the order of the turns."""
+    title = set(_words(item.get("title")).split())
+    subjects = [set(_words(subject).split()) for subject in item.get("subjects") or []]
+    return (
+        not _has(title, terms[0]),
+        not any(_has(title, term) for term in terms),
+        not any(_has(words, term) for words in subjects for term in terms),
+        item["source"] == "nasa",
+        item.get("work_type") not in ("painting", "photograph"),
+        not covers_4k(item.get("width"), item.get("height")),
+    )
+
+
 def saved_filters(saved):
     """The filters of a saved search (Library.searches()). Raises ValueError for one that cannot be read."""
     return SearchFilters.from_dict({**saved["criteria"], "museums": saved["providers"]})
@@ -176,6 +200,8 @@ class Searcher:
         translated = translate and not asks[0].artist
         queries = translations(typed) if translated else (typed,)
         in_dutch = dutch(typed) if translated and queries != (typed,) else ()
+        # Every term really asked, the main one first: a title in French or Dutch counts as much as an English one.
+        asked = queries + tuple(word for word in (typed, *in_dutch) if word not in queries)
         # What the cursor follows: a source, and a type and a term when it is asked for several.
         legs = {}
         for source in sources:
@@ -226,6 +252,8 @@ class Searcher:
             found[source] = kept
 
         items = _turns(found[source] for source in sources if source in found)
+        if not asks[0].artist:  # the page received, ranked: nothing waits for a slow provider
+            items.sort(key=lambda item: _rank(item, asked))
         more = {"next": following, "ids": sorted(ids), "works": works} if following else None
         # After the duplicates: a copy must not replace a museum record that is left out.
         screened = [{**item, "flagged": screen(item, content), "triggers": triggers(item)} for item in items]

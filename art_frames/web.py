@@ -2758,7 +2758,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return list(found.values())
 
     def keyword_criteria(word, content):
-        criteria = SearchFilters(query=playlists.english(word), content=content).to_dict()
+        criteria = SearchFilters(query=playlists.english(word), orientation="landscape",
+                                 content=content).to_dict()  # an import keeps its own criterion
         criteria.pop("museums")
         return criteria
 

@@ -16,7 +16,7 @@
 2. Chaque musée renvoie une page de 12 candidats au plus. Un musée qui met plus de 6 s est noté « lent » et ses œuvres arrivent à la page suivante.
 3. L'application retire ce que l'API n'a pas filtré (4K, orientation, type), puis les doublons.
 4. Le filtre de contenu masque les œuvres signalées **et les doutes** : sans sujets, ou d'un type autre que peinture ou photographie, ou de taille ou licence inconnue (`providers/content.py`).
-5. Les résultats sont **juxtaposés à tour de rôle** (un de chaque musée, dans l'ordre des réglages). Aucun classement par pertinence entre musées.
+5. Les résultats sont pris **à tour de rôle** (un de chaque musée, dans l'ordre des réglages), puis **classés** : mot principal dans le titre, puis un autre terme dans le titre, puis dans les sujets ; à égalité, NASA après les musées, peintures et photos avant le reste, 4K d'abord, sinon l'ordre des tours. Le classement ne porte que sur les réponses arrivées, sans attendre les sources lentes, et pas sur une recherche par artiste (voir « Mise en œuvre (recommandation 4 b : classement) »).
 
 Filtres d'origine : paysage, 4K, nus masqués dans les peintures, nus et violence dans les photos (`filters.py`, `config.py`). Musées d'origine : `["cleveland", "met", "artic"]` (`config.py:491`). Je n'ai pas lu la configuration de l'installation de l'opérateur : ses musées activés peuvent différer.
 
@@ -372,3 +372,56 @@ Tous les chiffres de l'audit sont retrouvés à l'identique. `nga.search()` renv
 **Banc de 13 requêtes françaises**, 8 musées, 4K seul, 10 premiers, mêmes notes 0-2 : note moyenne **1,52 → 1,53**, requêtes sans résultat 0 → 0. Autrement dit, **ces deux ajouts élargissent les candidats mais ne changent pas la première page du banc** (la note ne bouge que pour portrait de femme, 1,2 → 1,5, du fait du néerlandais, et un peu en baisse pour paysage d'automne, 1,7 → 1,5, œuvres du jour). Leur intérêt est dans la profondeur : plus d'œuvres au fil des pages et pour les recherches enregistrées. Une œuvre revenue, non notée, a compté pour 0.
 
 Coût : un appel de plus par terme néerlandais, pour le Rijksmuseum seulement.
+
+## Mise en œuvre (recommandation 4 b : classement)
+
+`Searcher.search()` prend toujours les résultats à tour de rôle, puis les **classe** (`_rank`, tri stable) : mot principal du dictionnaire dans le titre, puis un autre terme dans le titre, puis un terme dans les sujets ; à égalité, une œuvre de musée avant NASA, une peinture ou une photo avant le reste, une image 4K d'abord ; sinon l'ordre des tours. Le classement ne porte que sur les réponses **arrivées** : une source lente reste « partielle » et ses œuvres viennent à la page suivante, comme avant. Une recherche par artiste n'est pas classée. Aucun appel de plus.
+
+### Mesuré avant / après (6 décembre 2026, réseau réel)
+
+Même méthode que les sections précédentes : 13 requêtes françaises, 8 musées, **4K seul** (aucun filtre de contenu ni d'orientation), première page, 10 premiers résultats, notes 0-2 de l'audit (`ratings.py`, `sheets.json`), `SSL_CERT_FILE` positionné, requêtes à la suite. « Avant » : même code avec `_rank` neutralisé ; « après » : classement actif, rejoués l'un après l'autre le même jour. Seule la liste de départ des œuvres vues diffère.
+
+| 13 requêtes françaises, 8 musées, 4K seul | avant | après | audit (simulation A2) |
+|---|---|---|---|
+| note moyenne | **1,55** | **1,57** | 1,58 → 1,79 |
+| bons (note 2) sur 10, moyenne | **7,0** | **7,3** | 6,9 → 8,3 |
+| requêtes sans résultat | 0 / 13 | 0 / 13 | 0 / 13 |
+
+| requête | avant | après |
+|---|---|---|
+| fleurs | 1,5 (6 bons) | 1,6 (7) |
+| Noël | 1,8 (9) | 2,0 (10) |
+| mer | 1,7 (8) | 1,5 (7) |
+| chat | 1,4 (6) | 1,5 (7) |
+| montagne | 1,9 (9) | 1,9 (9) |
+| neige | 1,9 (9) | 1,7 (8) |
+| nuit | 1,7 (7) | 1,6 (6) |
+| portrait de femme | 1,5 (6) | 1,5 (6) |
+| estampe japonaise | 0,1 (0) | 0,1 (0) |
+| nature morte | 2,0 (10) | 2,0 (10) |
+| paysage d'automne | 1,7 (7) | 2,0 (10) |
+| Venise | 1,9 (9) | 2,0 (10) |
+| nymphéas | 1,0 (5) | 1,0 (5) |
+
+**Le gain de l'audit n'est pas retrouvé.** Le classement donne +0,02 (1,55 → 1,57), non +0,21 (1,58 → 1,79). Trois raisons probables, non vérifiées une à une :
+- le point de départ est déjà à 1,55 : le dictionnaire et le néerlandais, faits depuis, remontent déjà les bonnes œuvres, que l'audit n'avait pas ;
+- cinq requêtes montent (Noël, paysage d'automne, Venise, fleurs, chat), trois baissent (mer, neige, nuit) : la page reçue de chaque source ne change pas, et le classement ne fait que la réordonner ;
+- l'audit simulait sur les réponses du jour de la collecte ; ici les réponses sont celles d'aujourd'hui.
+
+Limites de la mesure : le **Met** a refusé de nombreux appels (`FetchError`, limites de débit : 17 fois avant, 30 fois après, avec reprises) et **NASA** a échoué à plusieurs reprises (`OSError`), **Getty** a dépassé le délai (12 fois, avant) ; les reprises sont limitées à 3 essais et ne comptent ni NASA ni Getty. Les 10 premiers ne sont donc pas strictement comparables d'un rejeu à l'autre. Trois œuvres de « après » (fleurs, mer, neige) ne figurent pas dans les notes du banc : elles comptent 0, ce qui sous-estime légèrement l'« après ». **Les termes classés.** Après relecture, `_rank` reçoit tous les termes réellement demandés (anglais, puis néerlandais pour le Rijksmuseum, puis le mot tapé pour Commons ; le terme principal reste en tête), non plus les seuls termes anglais. Les 13 requêtes ci-dessus et les 30 ci-dessous ont été rejouées avec ce code.
+
+### Banc complet de 30 requêtes (6 décembre 2026)
+
+Archive retrouvée : `recherche-banc.zip`, carte d'audit d2689d77. Les 30 requêtes de `run.py` (13 françaises, 15 anglaises ou mixtes, 2 noms d'artistes, ces derniers non classés) rejouées en réel avec `Searcher.find()`, 8 musées, 4K seul, première page, 10 premiers, notes 0-2 de `ratings.py`. « Avant » : `_rank` neutralisé ; « après » : classement actif, l'un après l'autre. Une œuvre revenue sans note compte 0.
+
+| | avant | après |
+|---|---|---|
+| 30 requêtes : note moyenne | **1,38** | **1,37** |
+| 30 requêtes : bons (note 2) sur 10 | 6,3 | 6,3 |
+| 13 françaises : note | 1,55 | 1,57 |
+| 15 anglaises ou mixtes : note | 1,29 | 1,25 |
+| 2 noms d'artistes : note | 0,90 | 0,90 |
+| requêtes sans résultat | 1 / 30 (Hokusai) | 1 / 30 (Hokusai) |
+| œuvres sans note | 1 / 238 | 8 / 239 |
+
+**Le gain de l'audit (1,58 → 1,79, 4K seul) n'est pas retrouvé sur le banc complet.** Le classement est neutre en moyenne (1,38 → 1,37) : il monte sur paysage d'automne (1,7 → 2,0), Noël (1,8 → 2,0), Venise (1,9 → 2,0), chat, Paris, fleurs ; il baisse sur mer et sea (1,7 → 1,5), neige et snow (1,9 → 1,7), Venice (1,9 → 1,5, dont 2 œuvres non notées comptées 0), nuit. Les requêtes anglaises (-0,04) n'y gagnent rien. Mêmes raisons probables que ci-dessus, non vérifiées une à une. Limites : réponses du jour, non celles de la collecte ; le Met et NASA ont refusé des appels (reprises limitées) ; les 8 œuvres non notées de « après » sous-estiment un peu cette colonne (au plus 0,1 sur la moyenne d'une requête).
