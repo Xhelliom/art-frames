@@ -72,7 +72,6 @@ def test_a_french_layout_is_a_vue_and_ecran_is_the_panel():
     assert [done for text, _, done in french() if "layout" in text.lower() and layout_as_screen.search(done)] == []
     words = {(text, context): done for text, context, done in french()}
     assert words["Layouts", ""] == words["Layouts", "layouts page"] == "Vues"
-    assert words["Pick a layout", ""] == "Choisissez une vue"
     assert words["Layout", ""] == "Vue"
     assert words["No layout is scheduled now", ""] == "Aucune vue n’est prévue en ce moment"
     assert words["Turn screen on", ""] == "Allumer l’écran"
@@ -139,8 +138,6 @@ def test_the_artwork_page_says_works_are_included_and_shows_one_way_to_save(site
 
 def test_show_now_asks_for_how_long_and_add_tv_says_what_is_shared(site):
     _, _, client = site
-    page = read(client, "/", FRENCH)
-    assert "Affiche une vue tout de suite, puis le planning reprend la main." in page
     page = read(client, "/tv/main", FRENCH)
     menu = re.search(r'<fieldset class="show-now-hold">.*?</fieldset>', page, re.S).group(0)
     for words in ("Pendant combien de temps ?", ">1 heure<", ">Jusqu’à ce que je reprenne<"):

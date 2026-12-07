@@ -548,8 +548,10 @@ def test_without_installed_layouts_artwork_and_playlist_tabs_stay(tmp_path, monk
     assert "No layout is installed." in panel(block(client, "?pick=screen"), "screen")
     _, _, jobs = tap(client, block(client), "artwork", ids["La Pie"], monkeypatch)
     assert len(jobs) == 1
-    # The Home tile keeps its menu of layouts only.
-    assert 'class="dropdown show-now"' not in client.get("/", headers=auth()).text
+    # So does the Home tile's menu.
+    menu = home_menu(client)
+    assert f'value="{ids["La Pie"]}"' in menu and f'value="{ids["Marines"]}"' in menu
+    assert "No layout is installed." in menu
 
 
 def test_an_empty_house_and_an_unknown_tab_still_draw_the_block(tmp_path):
@@ -573,3 +575,47 @@ def test_the_block_has_no_english_word_in_french(house):
     menu = re.search(r'<form class="dropdown-content show-now-menu".*?</form>',
                      client.get("/", headers={**auth(), **FRENCH}).text, re.S).group()
     assert ">Artwork<" not in menu
+
+
+# Below the block, and the Home tile's menu, which offers the same three things in the same order.
+
+def test_the_page_reads_state_picture_block_then_room_health_and_turn_on_time(house):
+    _, client, _ = house
+    page = client.get("/tv/main", headers=auth()).text
+    marks = ('id="now-playing"', 'class="now-picture"', 'id="show-block"', 'class="now-facts"',
+             '<p class="now-label">Health</p>', '<p class="now-label">Turn-on time</p>')
+    found = [page.index(mark) for mark in marks]  # one column on a phone: the page's own order
+    assert found == sorted(found)
+    assert "screen-sidebar" not in page and "now-panel" not in page
+
+
+def home_menu(client, headers=None):
+    page = html.unescape(client.get("/", headers={**auth(), **(headers or {})}).text)
+    return re.search(r'<form class="dropdown-content show-now-menu".*?</form>', page, re.S).group()
+
+
+def test_the_home_menu_offers_work_playlist_and_screen_then_how_long(house):
+    _, client, ids = house
+    menu = home_menu(client)
+    marks = ('>Artwork</p>', 'name="artwork"', '>Playlist</p>', f'name="playlist" value="{ids["Marines"]}"',
+             '>Screen</p>', 'name="app" value="weather"', '<fieldset class="show-now-hold">')
+    found = [menu.index(mark) for mark in marks]
+    assert found == sorted(found)
+    assert 'formaction="/screen/show-playlist?tv=main"' in menu and 'formaction="/screen/show-artwork?tv=main"' in menu
+    assert re.search(rf'<button[^>]*value="{ids["Vide"]}"[^>]*disabled', menu)  # nothing to show in it
+    # Enter on the list or on a duration must not send anything: the form's default button does nothing.
+    assert re.search(r'<form[^>]*>(?:(?!<button).)*<button type="submit" formmethod="dialog" hidden>', menu, re.S)
+    french = " ".join(re.sub(r"<[^>]+>", " ", home_menu(client, FRENCH)).split())
+    for words in ("Œuvre", "Playlist", "Écran", "Pendant combien de temps ?"):
+        assert words in french, words
+    assert not re.search(r"\bArtwork\b", french)
+
+
+def test_a_playlist_of_the_home_menu_plays_and_returns_home(house, monkeypatch):
+    _, client, ids = house
+    jobs = []
+    monkeypatch.setattr(Jobs, "submit", lambda self, job: jobs.append(job) or (job, True))
+    response = client.post("/screen/show-playlist?tv=main", headers=auth(), data={
+        "csrf": csrf(client), "back": "home", "playlist": ids["Marines"], "hold": "next-change"})
+    assert 'name="back" value="home"' in home_menu(client)
+    assert response.location.startswith("/?job=") and len(jobs) == 1
