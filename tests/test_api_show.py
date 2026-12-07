@@ -672,3 +672,35 @@ def test_the_web_form_shows_a_playlist_on_the_second_tv(house):
     assert response.status_code == 302
     assert [color_of(image) for image in kitchen.publications] == ["blue"] and screen.publications == []
     assert "Marines" in read(browser, f"/tv/{other}")
+
+
+def hold_banners(page):
+    return re.findall(r'<div class="alert banner hold-banner.*?</div>', page, re.S)
+
+
+def test_the_playlists_page_says_where_a_playlist_plays_and_goes_back_to_automatic(house):
+    app, _, screen, ids = house
+    playlist_id = playlist_of(app, ids, "blue")
+    other, kitchen = add_kitchen(app)
+    browser = app.test_client()
+    assert hold_banners(read(browser, "/playlists")) == []
+
+    response = post(browser, "/screen/show-playlist", {"playlist": playlist_id, "tv": other, "back": "playlists"})
+    assert response.status_code == 302 and response.location.startswith("/playlists")
+    assert [color_of(image) for image in kitchen.publications] == ["blue"] and screen.publications == []
+    (banner,) = hold_banners(read(browser, "/playlists"))
+    assert re.search(r"Marines plays on Kitchen until .*\d:\d\d", banner)
+    assert "Back to automatic" in banner and f"/screen/resume?tv={other}" in banner
+    (french,) = hold_banners(read(browser, "/playlists", FRENCH))
+    assert "Marines joue sur Kitchen jusqu’à" in french and "Revenir à l’automatique" in french
+
+    back = post(browser, f"/screen/resume?tv={other}&current=main", {"back": "playlists"})
+    assert back.location == "/playlists?tv=main"
+    assert hold_banners(read(browser, "/playlists")) == []
+
+
+def test_the_playlists_page_says_a_playlist_plays_until_resumed(house):
+    app, client, _, ids = house
+    show(client, playlist=playlist_of(app, ids, "blue"), hold="resumed")
+    (banner,) = hold_banners(read(app.test_client(), "/playlists"))
+    assert re.search(r"Marines plays on .+ until you resume", banner)
