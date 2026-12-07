@@ -190,7 +190,7 @@ UI = """{% from '_ui.html' import settings_card, advanced_section, advanced_row,
 {% call advanced_row('r', changed=2) %}{% endcall %}
 {{ timezone_field('timezone', 'UTC') }}
 {{ day_toggle('days', []) }}
-{{ show_now({'tv': 'main', 'next': 'n', 'setup': {'a': 'k'}, 'apps': [{'id': 'a', 'name': 'A'}]}, preview='/p') }}
+{{ show_now({'tv': 'main', 'next': 'n', 'setup': {'a': 'k'}, 'apps': [{'id': 'a', 'name': 'A'}], 'artworks': [], 'playlists': []}) }}
 {{ hold_banner({'app': 'News', 'until': 'X'}, 'main') }}
 {{ health_line({'id': 'a', 'title': 'T'}, 3, tv='main') }}{{ health_line(none, 0, tv='main') }}
 {% call fold_card('f', 'F') %}{% endcall %}
@@ -202,14 +202,13 @@ UI = """{% from '_ui.html' import settings_card, advanced_section, advanced_row,
               "Des outils pour les installations particulières.", "2 modifiés", ">Fuseau horaire",
               'placeholder="Rechercher : EST, Tokyo, UTC+1"', "<legend>Jours</legend>", "Afficher maintenant",
               "Pendant combien de temps ?",
-              "Affiche une vue tout de suite, puis le planning reprend la main.", ">1 heure<",
-              "Jusqu’à ce que je reprenne", "Choisissez une vue",
-              "À configurer d’abord", "Aperçu d’abord…", "News reste affiché X.", "Le planning attend.",
+              ">1 heure<", "Jusqu’à ce que je reprenne", ">Œuvre</p>", ">Playlist</p>", ">Écran</p>",
+              "À configurer d’abord", "News reste affiché X.", "Le planning attend.",
               "Reprendre le planning", "+2 autres", "Tout va bien", ">Modifier</span>", "Personnalisé…",
               "Choisissez chaque valeur vous-même.")),
     (ENGLISH, (">Unsaved</span>", ">Save</button>", ">Advanced</h2>", "2 changed", ">Timezone", "<legend>On</legend>",
                "Show now", "For how long?",
-               "Show a layout right away, then the schedule takes over again.", "For 1 hour", "Until I resume", "Holding News X.", "The schedule waits.", "+2 more", "All good",
+               "For 1 hour", "Until I resume", "Holding News X.", "The schedule waits.", "+2 more", "All good",
                ">Edit</span>", "Custom…", "Choose each value yourself.")),
 ])
 def test_the_shared_pieces_speak_the_page_language(tmp_path, headers, phrases):
