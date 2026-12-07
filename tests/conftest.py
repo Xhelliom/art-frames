@@ -16,6 +16,14 @@ def no_action_wait(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_disk_flush(monkeypatch):
+    """Tests never lose power: skip the disk flush (fsync) of every file write, about a fifth of adding a piece.
+
+    test_reliability still proves that writes ask for a flush: it counts the calls to os.fsync."""
+    monkeypatch.setattr("os.fsync", lambda fd: None)
+
+
+@pytest.fixture(autouse=True)
 def no_key_check(monkeypatch):
     """Saving an API key asks the provider once: tests never reach the network, the provider is "down"."""
     from art_frames.network import FetchError
