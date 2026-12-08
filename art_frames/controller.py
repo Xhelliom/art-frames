@@ -259,7 +259,7 @@ class Controller:
         which must not move the layout's own state forward). `options` go to site.capture().
         """
         if app is not None and app.builtin:
-            return artwork.compose(cfg, self.library, now, app.art_id, app.playlist_id)
+            return artwork.compose(cfg, self.library, now, app.art_id)
         if not RENDER_LOCK.acquire(timeout=max(wait, getattr(CALLER, "wait", 0))):
             CALLER.timed_out = True
             raise Busy("Another website render is running")
@@ -348,14 +348,6 @@ class Controller:
     def show_artwork(self, art_id, until, now=None, art_mode=None):
         """Like show_app, for one chosen artwork: the built-in Artwork shows it instead of the day's piece."""
         return self._show_now(Hold(apps.ARTWORK_ID, until, art_id), now, art_mode)
-
-    def show_playlist(self, playlist_id, until, now=None, art_mode=None):
-        """Like show_artwork, for a playlist: a work of it shows at once, and until `until` (or resume) every
-        change of work on this TV takes one of its works. Other TVs and the daily sources stay as they are.
-        Raises ValueError for an unknown playlist, or one with no work ready."""
-        if not self.library.playlist_ready(playlist_id):
-            raise ValueError("This playlist has no artwork ready to show.")
-        return self._show_now(Hold(apps.ARTWORK_ID, until, playlist_id=playlist_id), now, art_mode)
 
     def _show_now(self, hold, now, art_mode):
         def run():
@@ -1331,8 +1323,8 @@ class Controller:
         plan = rotation.apply_hold(schedule, now, available)
         if show is not None:
             shown = rotation.held_app(show, available)
-            if shown is None or not show.builtin and not schedule.apps:
-                raise ValueError("That artwork was not found" if show.builtin else "That layout is not installed")
+            if shown is None or show.art_id is None and not schedule.apps:
+                raise ValueError("That artwork was not found" if show.art_id else "That layout is not installed")
             plan = held_plan(schedule, shown)
         # Forget the images of layouts this TV no longer shows. A hold keeps the schedule's images for later.
         rotation.images({app.id for app in [*schedule.apps, *plan.apps]})

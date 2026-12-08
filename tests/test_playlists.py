@@ -344,6 +344,7 @@ def test_typing_a_word_makes_a_playlist_that_fills_itself(app, searcher):
     (saved,) = library.searches()
     assert item["name"] == saved["name"] == "Noël" and item["searches"] == [saved["id"]]
     assert saved["providers"] == [] and saved["criteria"]["query"] == "christmas" and saved["criteria"]["uhd"]
+    assert saved["criteria"]["orientation"] == "landscape"  # an import keeps its criterion, whatever the search default
     assert app.extensions["configs"].load().art.daily_sources == ["selection", item["id"]]
     cfg = settings("selection", item["id"])
     for offset in range(2):  # My selection and the playlist take turns
@@ -458,28 +459,25 @@ def around_today(app):
     return ((start.month, start.day), (end.month, end.day)), end
 
 
-def banner(page):
-    return re.search(r'id="now-playing".*?</div>', page, re.S).group()
-
-
 def test_now_names_the_playlist_and_until_when(app, on_artwork):
     client, library = app.test_client(), app.extensions["library"]
     library.add(picture(), title="Mine")
-    assert "playlist" not in banner(read(client, "/tv/main"))
+    assert "now-playlist" not in read(client, "/tv/main")
     period, end = around_today(app)
     playlist(library, period=period, works=1)
-    block = banner(read(client, "/tv/main"))
-    assert "playlist Noël" in block and f"until {end.strftime('%B')} {end.day}" in block
-    french = banner(read(client, "/tv/main", {"Accept-Language": "fr"}))
-    assert "jusqu’au" in french
+    text = read(client, "/tv/main")
+    block = re.search(r'id="now-playlist".*?</div>', text, re.S).group()
+    assert "Noël" in block and f"Until {end.strftime('%B')} {end.day}" in block
+    french = read(client, "/tv/main", {"Accept-Language": "fr"})
+    assert "Jusqu’au" in french
 
 
 def test_now_names_a_checked_playlist_until_the_next_change(app, on_artwork):
     client, library = app.test_client(), app.extensions["library"]
     playlist_id, _ = playlist(library, "Marines", None, works=1)
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[playlist_id]))
-    block = banner(read(client, "/tv/main"))
-    assert "playlist Marines" in block and re.search(r"next artwork on \w+ at 12:00 AM", block)
+    block = re.search(r'id="now-playlist".*?</div>', read(client, "/tv/main"), re.S).group()
+    assert "Marines" in block and "Until the next change at 12:00 AM" in block
 
 
 def keywords_of(library, playlist_id):
@@ -566,74 +564,3 @@ def test_an_invalid_edit_leaves_no_orphan_search(app):
     assert library.searches() == before
     post(client, f"/playlists/{item['id']}", {"name": "", "keywords": "sapin, neige"})
     assert library.searches() == before
-
-
-# A playlist held on one TV (Controller.show_playlist)
-
-
-def test_a_held_playlist_gives_each_change_one_of_its_works_and_leaves_the_sources_alone(library):
-    art_enabled = "selection"
-    cfg = settings(art_enabled, enabled=False)
-    others = [library.add(picture(), title=f"Other {n}") for n in range(3)]
-    held, mine = playlist(library, "Marines", period=None, works=2)
-    assert library.playlist_ready(held)
-    for n in range(8):  # also with daily artwork off, over many changes
-        when = DEC + timedelta(days=n)
-        assert artwork.todays(cfg, library, when, held)["id"] in mine
-    assert artwork.todays(cfg, library, DEC) is None  # the daily artwork stays off
-    assert cfg.art.daily_sources == [art_enabled] and set(others) - mine == set(others)
-
-
-def test_a_playlist_without_a_work_ready_is_not_ready(library):
-    empty, _ = playlist(library, "Vide", period=None)
-    assert not library.playlist_ready(empty) and not library.playlist_ready("nope")
-
-
-def test_a_held_playlist_ignores_a_discovery_made_ready_for_another_source(library):
-    cfg = settings("selection")
-    held, mine = playlist(library, "Marines", period=None, works=1)
-    found = library.add(picture(), title="Find", source="met", source_id="9", kind="discovery", search_id="s1")
-    day = artwork.art_period(cfg, DEC)
-    library.set_art_turn(day, "s1", artwork_id=found, done=True)
-    # The held choice lives under its own key: the day's own turn and choice stay as they were.
-    assert artwork.todays(cfg, library, DEC, held)["id"] in mine
-    assert not library.is_chosen(day) and library.art_turn(day)["artwork_id"] == found
-    assert artwork.todays(cfg, library, DEC)["id"] == found  # the automatic choice still gets it
-
-
-FRENCH = {"Accept-Language": "fr"}
-
-
-def playlist_card(page, playlist_id):
-    return re.search(rf'id="playlist-{playlist_id}".*?</section>', page, re.S).group()
-
-
-def test_each_playlist_with_works_has_a_play_on_tv_button(app):
-    client, library = app.test_client(), app.extensions["library"]
-    full, _ = playlist(library, "Marines", None, works=1)
-    empty, _ = playlist(library, "Vide", None)
-    page = read(client, "/playlists")
-    card = playlist_card(page, full)
-    assert "/screen/show-playlist" in card and f'name="playlist" value="{full}"' in card
-    assert 'name="back" value="playlists"' in card and "Play on TV" in card
-    assert 'name="tv"' not in card  # one TV: nothing to choose
-    assert "/screen/show-playlist" not in playlist_card(page, empty)
-    assert "Jouer sur la télé" in playlist_card(read(client, "/playlists", FRENCH), full)
-
-
-def test_with_two_tvs_the_button_asks_which_one(app):
-    client, library = app.test_client(), app.extensions["library"]
-    full, _ = playlist(library, "Marines", None, works=1)
-    other = app.extensions["displays"].add("Kitchen")
-    card = playlist_card(read(client, "/playlists"), full)
-    assert '<select name="tv">' in card and f'value="{other}"' in card
-    card = playlist_card(read(client, f"/playlists?tv={other}"), full)
-    assert f'value="{other}" selected' in card
-
-
-def test_the_page_explains_both_ways_to_play(app):
-    client = app.test_client()
-    page = read(client, "/playlists")
-    assert "Play one on a TV now" in page and "check it under Daily artwork" in page
-    french = read(client, "/playlists", FRENCH)
-    assert "Jouez-en une sur une télé maintenant" in french and "cochez-la dans l’œuvre du jour" in french

@@ -57,14 +57,13 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
 | `art_mode` | `true` or `false`, or `null` when the last reading does not tell. `power` `"on"` with `art_mode` `false` means someone watches TV |
 | `checked_at` | When that status was saved, or `null`. An unchanged status is saved again every 5 minutes |
 | `screen` | The layout the TV has on screen by Art Frames' records (`artwork` is the built-in Artwork), or `null`: no layout installed, a custom website, or a rotation that has shown nothing yet. With `art_mode` not `true`, the TV does not show it now |
-| `artwork` | The artwork on that screen (the chosen one during an artwork hold, a work of the playlist during a playlist hold), or `null` when the screen shows no artwork |
-| `playlist` | `{"id", "name"}` of the playlist held on that TV, or `null` |
+| `artwork` | The artwork on that screen (the chosen one during an artwork hold), or `null` when the screen shows no artwork |
 | `pause` | `null`, or why the schedule does not change the screen: `{"reason": …, "until": …}` |
 | `artwork_of_day` | Today's artwork for this TV, or `null`: none selected, or daily artwork is off |
 
 `pause.reason` is one of:
 
-- `hold`: one layout, one chosen artwork or one playlist stays on screen until `until` (`null`: until you resume),
+- `hold`: one layout or one chosen artwork stays on screen until `until` (`null`: until you resume),
 - `wake`: the morning wake is running or about to,
 - `blanked`: the screen is blank (a test, or the room sensor),
 - `screen-off`: the screen was just turned off,
@@ -104,7 +103,7 @@ The installed layouts. The built-in Artwork is not listed.
 
 ### `POST /api/v1/show`
 
-Shows one artwork, one layout or one playlist on a TV now, then holds it there. Send a JSON object:
+Shows one artwork or one layout on a TV now, then holds it there. Send a JSON object:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -114,9 +113,8 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 | Field | Meaning |
 | --- | --- |
 | `tv` | The TV's ID, `main` by default |
-| `artwork` | An artwork's `id`. Send one of `artwork`, `layout` and `playlist`, not several |
+| `artwork` | An artwork's `id`. Send this or `layout`, not both |
 | `layout` | A layout's `id`, as "Show now" on the pages |
-| `playlist` | A playlist's `id`. A work of it shows at once, and until the hold ends every change of work on this TV takes one of its works, at the pace set for the daily artwork. Other TVs and the "Daily artwork" boxes do not change. `resume`, or the end of the hold, gives the automatic choice back |
 | `hold` | `next-change` (default: until the schedule changes next, 4 hours at most), `hour`, or `resumed` (until you resume) |
 | `artMode` | `false` (default), or `true`: switch a TV in TV mode to Art Mode to show the choice |
 
@@ -124,10 +122,9 @@ The answer is 202 `{"job": "…"}`: the command waits in the TV's queue. Follow 
 
 | Code | `status` | Why |
 | --- | --- | --- |
-| 400 | `bad-request` | Not a JSON object, not exactly one of `artwork`, `layout` and `playlist`, or `artMode` that is not `true` or `false` |
+| 400 | `bad-request` | Not a JSON object, not exactly one of `artwork` and `layout`, or `artMode` that is not `true` or `false` |
 | 400 | `bad-hold` | An unknown `hold` |
-| 404 | `unknown-tv`, `unknown-artwork`, `unknown-layout`, `unknown-playlist` | No such TV, artwork, layout or playlist |
-| 409 | `empty-playlist` | The playlist has no work ready to show. No hold started |
+| 404 | `unknown-tv`, `unknown-artwork`, `unknown-layout` | No such TV, artwork or layout on this TV |
 | 409 | `needs-setup` | The layout still needs a private setting |
 | 429 | `queue-full` | This TV already has too many commands waiting |
 

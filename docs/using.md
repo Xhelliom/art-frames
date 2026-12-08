@@ -43,23 +43,9 @@ With a mat on, website content stays inside the painting opening. To turn mats o
 
 ## Now
 
-The **Now** page (`/tv/<id>`) shows, from top to bottom on a phone:
+The **Now** page (`/tv/<id>`) shows the picture that is **On the TV** and a panel with the layout, the reason, the next change and the turn-on time.
 
-1. One line that says what is on the screen, whether you chose it or it is **Automatic**, until when and what comes next. After a choice by hand, **Back to automatic** ends it.
-2. The picture.
-3. The **Show now** block. It stands on the right of the picture on a wide screen.
-4. Short lines: **On the TV**, **Room** (with a sensor), **Health** and **Turn-on time**.
-
-**Show now** has three tabs. Tap one item and the TV shows it:
-
-- **Artwork**: the works of **My selection**, with a filter by title or artist.
-- **Playlist**: one of your playlists. At each change of work, the TV takes one of its works.
-- **Screen**: **Artwork** or an installed layout. A layout that needs setup opens its settings.
-
-**For how long?**, under the tabs, is already set to the next change of the schedule (or 4 hours). You can choose **For 1 hour** or **Until I resume** before you tap. The block shows only for a paired TV.
-
-On **Home**, the **Show now** menu of each TV offers the same three in the same order, then the duration. Its list of works also holds your discoveries.
-
+- **Show now** shows a layout at once. Choose how long the schedule waits.
 - **Check** asks the TV what it shows. It never wakes the TV.
 - **More actions** → **Turn on now** wakes the TV. It shows only when the TV has a MAC address.
 - **More actions** → **Preview first…** opens a preview. Choose a layout and select **Make a preview**. Then select **Show on** *TV name* to send that image. The schedule holds it until the next change.

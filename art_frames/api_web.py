@@ -11,7 +11,6 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, Response, current_app, g, request, url_for
-from flask_babel import gettext as _
 from flask_babel import lazy_gettext
 
 from . import apps, artwork, rotation
@@ -103,8 +102,7 @@ def state():
     power, art_mode = _viewing(screen.library.state("tv_status") or {})
     held = status.hold
     chosen = held.art_id if held else None
-    held_list = held.playlist_id if held else None
-    if chosen or held_list:
+    if chosen:
         shown = apps.ARTWORK  # also on a TV without installed layouts
     else:
         shown = apps.find(status.current_app, apps.sources(cfg)) if status.current_app else None
@@ -119,11 +117,7 @@ def state():
         "art_mode": art_mode,
         "checked_at": screen.library.state("tv_status_at"),
         "screen": {"id": shown.id, "name": shown.name} if shown else None,
-        "artwork": (_piece(screen.library.get(chosen)) if chosen
-                    else _piece(artwork.todays(cfg, screen.library, now, held_list)) if held_list
-                    else today if shown and shown.artwork else None),
-        "playlist": ({"id": held_list, "name": screen.library.get_playlist(held_list)["name"]}
-                     if held_list else None),
+        "artwork": _piece(screen.library.get(chosen)) if chosen else today if shown and shown.artwork else None,
         "pause": pause,
         "artwork_of_day": today,
     }
@@ -190,23 +184,6 @@ def queue_artwork(screen, art_id, hold, switch, **options):
                   lambda ctl: ctl.show_artwork(art_id, until, art_mode=report), report, **options)
 
 
-class EmptyPlaylist(ValueError):
-    """The playlist exists but has no work ready to show."""
-
-
-def queue_playlist(screen, playlist_id, hold, switch, **options):
-    """Queue a playlist for a TV, then hold it: POST /show with "playlist", and "Show on TV" for a playlist on
-    the pages (web.py). Every change of work on that TV takes one of its works until the hold ends. Returns
-    the job. Raises ValueError for an unknown playlist, EmptyPlaylist for one with no work ready, and QueueFull."""
-    name = screen.library.get_playlist(playlist_id)["name"]
-    if not screen.library.playlist_ready(playlist_id):
-        raise EmptyPlaylist(_("This playlist has no artwork ready to show."))
-    until = hold_end(screen, screen.configs.load(), hold)
-    report = {"art_mode": None} if switch else None
-    return _queue(screen, name, ("show-playlist", playlist_id, hold, switch),
-                  lambda ctl: ctl.show_playlist(playlist_id, until, art_mode=report), report, **options)
-
-
 def _queue(screen, title, key, action, report, **options):
     label = lazy_gettext("Show %(app)s now", app=title)
     return current_app.extensions["tv_command"](screen, label, key, action, report, **options)
@@ -222,8 +199,8 @@ def show():
     body = _body()
     if body is None:
         return {"status": "bad-request"}, 400
-    art_id, layout, playlist = body.get("artwork"), body.get("layout"), body.get("playlist")
-    wanted = [item for item in (art_id, layout, playlist) if item is not None]
+    art_id, layout = body.get("artwork"), body.get("layout")
+    wanted = [item for item in (art_id, layout) if item is not None]
     if len(wanted) != 1 or not isinstance(wanted[0], str):
         return {"status": "bad-request"}, 400
     hold = body.get("hold", "next-change")
@@ -236,9 +213,7 @@ def show():
     if screen is None:
         return {"status": "unknown-tv"}, 404
     try:
-        if playlist is not None:
-            job = queue_playlist(screen, playlist, hold, switch)
-        elif art_id is not None:
+        if art_id is not None:
             job = queue_artwork(screen, art_id, hold, switch)
         else:
             cfg = screen.configs.load()
@@ -253,10 +228,8 @@ def show():
                          lambda ctl: ctl.show_app(chosen.id, until, art_mode=report), report)
     except QueueFull:
         return {"status": "queue-full"}, 429
-    except EmptyPlaylist:
-        return {"status": "empty-playlist"}, 409
-    except ValueError:  # from queue_artwork or queue_playlist
-        return {"status": "unknown-playlist" if playlist is not None else "unknown-artwork"}, 404
+    except ValueError:  # from queue_artwork
+        return {"status": "unknown-artwork"}, 404
     return {"job": job.id}, 202
 
 

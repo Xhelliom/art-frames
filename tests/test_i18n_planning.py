@@ -188,15 +188,12 @@ def test_the_now_line_names_artwork_in_french_and_english(site, monkeypatch):  #
     rotation.set_hold(Hold("news", noon + timedelta(hours=2)))
     assert line() == "Ensuite Œuvres, après le maintien."
     assert line(ENGLISH) == "Then Artwork, after the hold."
-    has(main(read(client, "/")), "Œuvres à 14:00 (après le maintien)")
-    has(main(read(client, "/", ENGLISH)), "Artwork at 2:00 PM (after the hold)")
-    has(main(read(client, "/tv/main")), "jusqu’à 14:00, puis le planning reprend (Œuvres)")
-    has(main(read(client, "/tv/main", ENGLISH)), "until 2:00 PM, then the schedule resumes (Artwork)")
+    for path in ("/", "/tv/main"):
+        has(main(read(client, path)), "Œuvres à 14:00 (après le maintien)")
+        has(main(read(client, path, ENGLISH)), "Artwork at 2:00 PM (after the hold)")
     # Artwork itself is held: the banner, on the three pages that draw it.
     rotation.set_hold(Hold(apps.ARTWORK.id))
-    for path in ("/tv/main/schedule", "/"):
+    for path in ("/tv/main/schedule", "/", "/tv/main"):
         has(main(read(client, path)), "Œuvres reste affiché jusqu’à la reprise.")
         has(main(read(client, path, ENGLISH)), "Holding Artwork until you resume.")
-    has(main(read(client, "/tv/main")), "À l’écran : Œuvres · choisi à la main")
-    has(main(read(client, "/tv/main", ENGLISH)), "On screen: Artwork · chosen by hand")
     assert apps.ARTWORK.name == "Artwork"

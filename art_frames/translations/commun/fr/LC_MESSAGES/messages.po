@@ -380,6 +380,10 @@ msgid "Show now"
 msgstr "Afficher maintenant"
 
 #: art_frames/templates/_ui.html
+msgid "Pick a layout"
+msgstr "Choisissez une vue"
+
+#: art_frames/templates/_ui.html
 msgid "Set up first"
 msgstr "À configurer d’abord"
 
@@ -825,6 +829,10 @@ msgstr "Réglages d’affichage"
 #: art_frames/templates/_ui.html
 msgid "For how long?"
 msgstr "Pendant combien de temps ?"
+
+#: art_frames/templates/_ui.html
+msgid "Show a layout right away, then the schedule takes over again."
+msgstr "Affiche une vue tout de suite, puis le planning reprend la main."
 
 #: art_frames/templates/_ui.html
 msgid "For 1 hour"

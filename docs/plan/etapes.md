@@ -760,7 +760,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — review
+- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — done
   - after: Classer les résultats fusionnés par pertinence
 
   Constat hors carte de l'audit (docs/recherche.md §6) : network.py:26-30 (public_address) prend la première adresse par ordre alphabétique ; sur un serveur sans IPv6, une adresse IPv6 peut passer devant, d'où les « Network is unreachable » vus avec la NASA. Préférer IPv4 quand IPv6 n'est pas joignable (ou essayer les adresses dans l'ordre de getaddrinfo, avec repli). Test unitaire avec getaddrinfo simulé.
@@ -855,7 +855,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — Banc de recherche après G (launched, one at a time)
 
-- **Rejouer le banc de recherche après le lot G (toutes améliorations ensemble)** — review
+- **Rejouer le banc de recherche après le lot G (toutes améliorations ensemble)** — working
 
   Après le lot G (traduction et élargissement, sujets NGA + néerlandais Rijks, classement, défauts de l’audit, correctif IPv6), rejouer UNE fois le banc de l’audit sur homelab, avec toutes les améliorations ensemble.
   - Reprendre le banc et l’archive de la carte d’audit d2689d77 et le commit 4c15f2b (« Rejouer le banc de recherche »).

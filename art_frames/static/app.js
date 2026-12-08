@@ -681,35 +681,6 @@ document.querySelectorAll('[data-tv-switch], [data-menu]').forEach((menu) => {
   });
 });
 
-// Show now block (_ui.html show_block). Without JavaScript its tabs are links and its filter a GET form.
-document.querySelectorAll('[data-pick]').forEach((block) => {
-  const tabs = [...block.querySelectorAll('[data-pick-tab]')];
-  tabs.forEach((tab) => tab.addEventListener('click', (event) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    tabs.forEach((other) => other.toggleAttribute('aria-current', other === tab));
-    tab.setAttribute('aria-current', 'page');
-    block.querySelectorAll('[data-pick-panel]').forEach((panel) => { panel.hidden = panel.dataset.pickPanel !== tab.dataset.pickTab; });
-  }));
-  // Enter on a duration sends nothing. Without this, the submit handler above would still grey out every button.
-  block.querySelector('[data-pick-form]').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && event.target.type === 'radio') event.preventDefault();
-  });
-  const filter = block.querySelector('[data-pick-filter]');
-  if (!filter) return;
-  const folded = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const apply = () => {
-    let found = 0;
-    block.querySelectorAll('[data-search]').forEach((work) => {
-      work.hidden = !folded(work.dataset.search).includes(folded(filter.value.trim()));
-      if (!work.hidden) found += 1;
-    });
-    block.querySelector('[data-pick-none]').hidden = found > 0;
-  };
-  filter.addEventListener('input', apply);
-  filter.form.addEventListener('submit', (event) => { event.preventDefault(); apply(); });
-});
-
 // Sidebar: on narrow screens it is a Sheet. Without JavaScript the menu button's #sidebar link opens it.
 (() => {
   const sidebar = document.querySelector('[data-sidebar]');
@@ -1356,7 +1327,7 @@ document.querySelectorAll('[data-preview-panel]').forEach((panel) => {
     reloading = true;
     setTimeout(() => {
       // An open Activity drawer counts too: a reload would close it. The next tick tries again.
-      if (document.hidden || document.querySelector('dialog[open], details[data-menu][open], [data-pick]:focus-within, [data-activity-drawer]:not([hidden])')) { reloading = false; return; }
+      if (document.hidden || document.querySelector('dialog[open], details[data-menu][open], [data-activity-drawer]:not([hidden])')) { reloading = false; return; }
       try { sessionStorage.setItem('art-frames-countdown', at); } catch (error) { return; }
       location.reload();
     }, 20000);
@@ -1617,3 +1588,39 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     open(icon.closest("article"));
   });
 });
+
+// Household settings: the Test buttons of the museums and image banks. The server words each result.
+(() => {
+  const buttons = [...document.querySelectorAll("[data-provider-test]")];
+  const all = document.querySelector("[data-provider-test-all]");
+  if (!buttons.length) return;
+  const run = async (button) => {
+    const out = button.parentElement.querySelector("[data-test-result]");
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    out.textContent = all ? all.dataset.testing : "";
+    out.dataset.state = "pending";
+    try {
+      const csrf = button.closest("form").elements.csrf.value;
+      const response = await fetch(button.dataset.providerTest, {
+        method: "POST", headers: {Accept: "application/json"}, body: new URLSearchParams({csrf}),
+        signal: AbortSignal.timeout(60000),
+      });
+      const data = await response.json();
+      out.textContent = data.text;
+      out.dataset.state = data.state;
+    } catch (error) {
+      out.textContent = "";
+      out.dataset.state = "error";
+    } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  };
+  buttons.forEach((button) => button.addEventListener("click", () => run(button)));
+  if (all) all.addEventListener("click", async () => {
+    all.disabled = true;
+    await Promise.all(buttons.map(run));
+    all.disabled = false;
+  });
+})();

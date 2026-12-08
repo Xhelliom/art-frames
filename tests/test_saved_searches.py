@@ -237,7 +237,7 @@ def test_a_candidate_meets_the_criteria(tmp_path):
     items = [*met("small", width=900, height=600), *met("upright", width=4000, height=5000),
              *met("nude", subjects=["Nudes"]), *met("photo", work_type="photograph"), *met("good")]
     searcher = Searcher({"met": museum([items])})
-    search_id = saved(library, types=("painting",))
+    search_id = saved(library, types=("painting",), orientation="landscape")
     assert [take(library, searcher, search_id) for _ in range(2)] == ["good", None]
 
 
