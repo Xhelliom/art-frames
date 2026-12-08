@@ -502,7 +502,7 @@ Les motifs de masquage viennent d'une sonde faite après le rejeu (`reveal`, mê
 
 *Cat* (0,8 / 4 / 4) est ex æquo avec *Christmas* et relève de la même cause (« chat » : 11 œuvres).
 
-**Pour la suite.** Hormis les deux requêtes sur l'estampe, ce qui s'affiche est juste : il manque surtout des œuvres.
+**Pour la suite.** Dans ces 5 requêtes, hormis les deux sur l'estampe, ce qui s'affiche est juste : il manque surtout des œuvres.
 
 1. **Élargir aussi les requêtes anglaises** (des clés anglaises dans le dictionnaire) : petit, sans modèle. Vise *Christmas*, *cat*, *portrait of a woman*.
 2. **Décider du sort des estampes** (et des fiches sans sujets, masquées sur décision de l'opérateur) : c'est ce qui plafonne *japanese print*, *estampe japonaise*, *Hokusai* et *bouquet*.
