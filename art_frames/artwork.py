@@ -49,8 +49,15 @@ EMPTY = N_("Add artwork in Art Frames to show it here.")
 OFF = N_("Turn on daily artwork in Art Frames to show it here.")
 
 
-def todays(cfg, library, now):
-    """The current period's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off."""
+def todays(cfg, library, now, playlist_id=None):
+    """The current period's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off.
+    With `playlist_id` (a playlist held on this TV) it is one of that playlist's works, as in a season,
+    also with daily artwork off."""
+    if playlist_id:
+        # Under a key of its own: the held choice never becomes the period's own, so resuming (or the end
+        # of the hold) leaves the automatic choice as it was.
+        day = f"hold:{playlist_id}:{art_period(cfg, now)}"
+        return library.choose(day, cfg.art.order, playlist=playlist_id, season=True)
     if not cfg.art.enabled:
         return None
     day = art_period(cfg, now)
@@ -132,27 +139,26 @@ def _passing(error):
     return isinstance(error, (OSError, HTTPException)) and not isinstance(error, UnidentifiedImageError)
 
 
-def piece(cfg, library, now, art_id=None):
-    """The artwork row to show: the chosen piece `art_id`, even with daily artwork off, else the day's."""
-    return library.get(art_id) if art_id else todays(cfg, library, now)
+def piece(cfg, library, now, art_id=None, playlist_id=None):
+    """The artwork row to show: the chosen piece `art_id`, even with daily artwork off, else a work of the
+    held playlist, else the day's."""
+    return library.get(art_id) if art_id else todays(cfg, library, now, playlist_id)
 
 
-def revision(cfg, library, now, art_id=None):
+def revision(cfg, library, now, art_id=None, playlist_id=None):
     """The picture's revision: it changes only with the piece, its framing, the TV's mats or the art switch."""
-    art = piece(cfg, library, now, art_id)
+    art = piece(cfg, library, now, art_id, playlist_id)
     data = {"kind": "artwork", "version": VERSION, "enabled": cfg.art.enabled, "mats": cfg.mats,
             "art": art["id"] if art else None,
             "framing": library.state("art_revision:" + art["id"], 0) if art else None}
-    if art and not art["fit_manual"] and library.default_fit() != "whole":
-        data["default_fit"] = library.default_fit()  # a framing set by hand ignores it; "whole" keeps old revisions
     if art is None and household_text(EMPTY, cfg.language) != EMPTY:
         data["language"] = cfg.language  # the plain frame's line; English revisions stay as they were
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def compose(cfg, library, now, art_id=None):
+def compose(cfg, library, now, art_id=None, playlist_id=None):
     """The JPEG bytes the TV shows: 3840×2160. A chosen piece (`art_id`) that cannot be read raises."""
-    art = piece(cfg, library, now, art_id)
+    art = piece(cfg, library, now, art_id, playlist_id)
     if art is None:
         return placeholder(household_text(OFF if not cfg.art.enabled else EMPTY, cfg.language))
     try:

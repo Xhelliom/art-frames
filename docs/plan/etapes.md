@@ -62,24 +62,6 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Durée CI de l’étape pytest divisée par 2 au moins
   - [x] Aucun test supprimé ni affaibli : ce qu’il prouve est inchangé
 
-### Lot — L2. Tests lents, en deux temps (planned, one at a time)
-
-- **Tests lents (2/2) : lancer la suite en parallèle (pytest-xdist)** — ready
-  - after: Tests lents (1/2) : mesurer et accélérer les 10 plus lents
-
-  Après la carte 1/2. Ajouter pytest-xdist en dépendance de dev (pyproject.toml, uv.lock) ; marquer « serial » (xdist_group + --dist loadgroup) les tests qui envoient des signaux, utilisent des ports fixes ou des fichiers partagés (tests/test_app_install.py, test_ops.py, test_remote.py, test_layout_install.py, test_lan_access.py…) ; passer l’étape « DAYFRAME_TEST_RENDER=1 uv run pytest » de .github/workflows/checks.yml en -n auto. Commite la config dès qu’elle collecte bien (--collect-only), PUIS prouve la stabilité : la preuve des 3 passages, c’est la CI de la PR (pousse et regarde-la), pas 3 suites complètes en local. SÉCURITÉ : ne jamais importer un module de tests dans un autre ; --collect-only avant ; tout lancement sous « unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c ». COMMITE après chaque test accéléré, ne garde jamais de travail non commité. Ne lance pas la suite complète plus d’une fois.
-
-  - [ ] pytest-xdist en dev, tests à risque marqués serial
-  - [ ] La CI passe en -n auto, durée de l’étape pytest au moins divisée par 2 (lue dans la CI)
-  - [ ] Aucun test supprimé ni affaibli
-- **Tests lents (1/2) : mesurer et accélérer les 10 plus lents** — ready
-
-  Reprend la carte « Accélérer la suite de tests », coupée en deux parce qu’elle épuisait ses tours. Ici, seulement : (1) une seule fois, pytest --durations=40 -q, relevé publié en livrable ; (2) accélérer les 10 tests les plus lents sans changer ce qu’ils prouvent (sleep et vraies attentes → horloge simulée ou temps injecté ; fixtures coûteuses → scope module/session), un commit par test ; (3) relancer seulement ces fichiers de tests et publier le relevé après. Pas de parallélisme ici (c’est la carte 2/2). Pas de modification de l’app hors injection d’horloge minimale. SÉCURITÉ : ne jamais importer un module de tests dans un autre ; --collect-only avant ; tout lancement sous « unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c ». COMMITE après chaque test accéléré, ne garde jamais de travail non commité. Ne lance pas la suite complète plus d’une fois.
-
-  - [ ] Relevés avant et après des tests ciblés, publiés
-  - [ ] Les 10 plus lents sont accélérés, chacun dans son commit
-  - [ ] Aucun test supprimé ni assertion affaiblie
-
 ### Lot — Étudier les fournisseurs (launched, one at a time)
 
 - **Étudier les fournisseurs d'œuvres et la recherche multi-sources** — done
@@ -1053,7 +1035,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Lot — J. Écran de la télé : afficher maintenant (launched, one at a time)
 
-- **Ranger le reste de la page de la télé sous le bloc, et aligner le menu de l’accueil** — backlog
+- **Ranger le reste de la page de la télé sous le bloc, et aligner le menu de l’accueil** — done
   - after: Page Playlists : bouton « Jouer sur la télé » sur chaque playlist
 
   Une fois le bandeau d’état et le bloc « Afficher maintenant » en place, finir le rangement.
@@ -1067,11 +1049,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
 
-  - [ ] Sur téléphone, la page de la télé montre dans l’ordre : état, image, bloc de choix, puis Pièce, Santé, Allumage
-  - [ ] Le menu « Afficher maintenant » des tuiles de l’accueil propose œuvre, playlist et écran dans le même ordre que le bloc
-  - [ ] Le menu de l’accueil ne dépasse pas d’un écran de 360 px de large
-  - [ ] docs/using.md décrit la page telle qu’elle est
-- **Page Playlists : bouton « Jouer sur la télé » sur chaque playlist** — backlog
+  - [x] Sur téléphone, la page de la télé montre dans l’ordre : état, image, bloc de choix, puis Pièce, Santé, Allumage
+  - [x] Le menu « Afficher maintenant » des tuiles de l’accueil propose œuvre, playlist et écran dans le même ordre que le bloc
+  - [x] Le menu de l’accueil ne dépasse pas d’un écran de 360 px de large
+  - [x] docs/using.md décrit la page telle qu’elle est
+- **Page Playlists : bouton « Jouer sur la télé » sur chaque playlist** — done
   - after: Page de la télé : bloc « Afficher maintenant » à onglets Œuvre / Playlist / Écran
 
   La page Playlists dit de cocher une playlist dans « Œuvre du jour » pour la jouer. Mettre le geste à côté de la chose, comme « Afficher sur la TV » sous chaque œuvre.
@@ -1084,11 +1066,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png. Maquette du bouton : docs/images/ecran-tele/piste-c-menu-complete-et-boutons.png.
 
-  - [ ] Chaque playlist non vide a un bouton qui la lance sur une télé ; avec plusieurs télés, on choisit laquelle
-  - [ ] Après le geste, la page dit sur quelle télé la playlist joue et jusqu’à quand, avec le retour à l’automatique
-  - [ ] Une playlist vide n’a pas de bouton
-  - [ ] Le texte de la page ne renvoie plus seulement à la case des réglages du foyer
-- **Page de la télé : bloc « Afficher maintenant » à onglets Œuvre / Playlist / Écran** — backlog
+  - [x] Chaque playlist non vide a un bouton qui la lance sur une télé ; avec plusieurs télés, on choisit laquelle
+  - [x] Après le geste, la page dit sur quelle télé la playlist joue et jusqu’à quand, avec le retour à l’automatique
+  - [x] Une playlist vide n’a pas de bouton
+  - [x] Le texte de la page ne renvoie plus seulement à la case des réglages du foyer
+- **Page de la télé : bloc « Afficher maintenant » à onglets Œuvre / Playlist / Écran** — done
   - after: Page de la télé : dire en une ligne ce qui joue et jusqu’à quand, avec « Revenir à l’automatique »
 
   Remplacer, sur la page « En ce moment », le menu déroulant « Afficher maintenant » par un bloc visible à trois onglets, pour choisir en un geste ce que la télé affiche et montrer ce qu’on peut mettre en mode Art.
@@ -1109,13 +1091,13 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
 
-  - [ ] Sur la page de la télé, toucher une vignette d’œuvre l’affiche sur la télé sans ouvrir de menu
-  - [ ] L’onglet Playlist lance une playlist sur cette télé ; l’onglet Écran lance Météo ou une autre vue installée
-  - [ ] La durée a une valeur par défaut : on peut afficher sans la choisir
-  - [ ] Sans vue installée, les onglets Œuvre et Playlist restent utilisables
-  - [ ] Les onglets fonctionnent sans JavaScript et sur un téléphone de 360 px de large, sans débordement
-  - [ ] Aucun mot anglais dans le bloc en français (« Artwork » compris)
-- **Page de la télé : dire en une ligne ce qui joue et jusqu’à quand, avec « Revenir à l’automatique »** — backlog
+  - [x] Sur la page de la télé, toucher une vignette d’œuvre l’affiche sur la télé sans ouvrir de menu
+  - [x] L’onglet Playlist lance une playlist sur cette télé ; l’onglet Écran lance Météo ou une autre vue installée
+  - [x] La durée a une valeur par défaut : on peut afficher sans la choisir
+  - [x] Sans vue installée, les onglets Œuvre et Playlist restent utilisables
+  - [x] Les onglets fonctionnent sans JavaScript et sur un téléphone de 360 px de large, sans débordement
+  - [x] Aucun mot anglais dans le bloc en français (« Artwork » compris)
+- **Page de la télé : dire en une ligne ce qui joue et jusqu’à quand, avec « Revenir à l’automatique »** — done
   - after: Jouer une playlist maintenant sur une télé
 
   Sur la page « En ce moment », ce qui joue et jusqu’à quand se lit en cinq endroits (phrase d’en-tête, légende de l’image, bandeau de pause, lignes « Pourquoi » et « Playlist »), et le retour à l’automatique n’existe que dans le bandeau de pause, sous le nom « Reprendre le planning ».
@@ -1131,12 +1113,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
 
-  - [ ] En mode automatique, la page dit en une ligne ce qui joue, d’où cela vient (planning, playlist) et quand vient le prochain changement
-  - [ ] Après un choix à la main (œuvre, playlist ou écran), la même ligne dit « choisi à la main », jusqu’à quand, et montre le bouton de retour à l’automatique
-  - [ ] Le bouton de retour n’apparaît pas quand rien n’est en pause
-  - [ ] Aucune information d’état n’est écrite deux fois sur la page
-  - [ ] Les textes sont en français, et les tests de la page passent
-- **Jouer une playlist maintenant sur une télé** — working
+  - [x] En mode automatique, la page dit en une ligne ce qui joue, d’où cela vient (planning, playlist) et quand vient le prochain changement
+  - [x] Après un choix à la main (œuvre, playlist ou écran), la même ligne dit « choisi à la main », jusqu’à quand, et montre le bouton de retour à l’automatique
+  - [x] Le bouton de retour n’apparaît pas quand rien n’est en pause
+  - [x] Aucune information d’état n’est écrite deux fois sur la page
+  - [x] Les textes sont en français, et les tests de la page passent
+- **Jouer une playlist maintenant sur une télé** — done
 
   Aujourd’hui une playlist ne joue que si elle est cochée dans « Œuvre du jour » (cfg.art.daily_sources, tout le foyer) ou pendant sa période ; rien ne permet de dire « mets CETTE playlist maintenant sur CETTE télé ». Créer cette commande, sans écran nouveau.
   
@@ -1152,11 +1134,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Ne pas toucher aux gabarits de la page de la télé (cartes suivantes). Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
 
-  - [ ] POST /api/v1/show avec "playlist" affiche tout de suite une œuvre de cette playlist sur la télé nommée et la tient pour la durée demandée
-  - [ ] Pendant la pause, chaque changement d’œuvre de cette télé prend une œuvre de cette playlist ; les autres télés et les cases « Œuvre du jour » ne changent pas
-  - [ ] « Reprendre » (POST /screen/resume ou /api/v1/resume) ou la fin de la durée rend la main au choix automatique
-  - [ ] Une playlist inconnue ou vide est refusée avec un message, sans pause créée
-  - [ ] Les tests existants passent, et de nouveaux tests couvrent la tenue, la fin et le refus
+  - [x] POST /api/v1/show avec "playlist" affiche tout de suite une œuvre de cette playlist sur la télé nommée et la tient pour la durée demandée
+  - [x] Pendant la pause, chaque changement d’œuvre de cette télé prend une œuvre de cette playlist ; les autres télés et les cases « Œuvre du jour » ne changent pas
+  - [x] « Reprendre » (POST /screen/resume ou /api/v1/resume) ou la fin de la durée rend la main au choix automatique
+  - [x] Une playlist inconnue ou vide est refusée avec un message, sans pause créée
+  - [x] Les tests existants passent, et de nouveaux tests couvrent la tenue, la fin et le refus
 
 ### Lot — K. Étude : planning, œuvre du jour et playlists (launched, one at a time)
 

@@ -16,14 +16,12 @@ from urllib.parse import urlencode, urlsplit
 
 from ..network import get_json
 from . import keys
-from .base import LIMIT, N_, Criteria, import_size
+from .base import LIMIT, Criteria, import_size
 
 NAME = "Pexels"
 COLLECTION_URL = "https://www.pexels.com/"
 KEY_URL = "https://www.pexels.com/api/new/"
 NEEDS_KEY = True
-KEY_HELP = N_("Paste the API key of your Pexels account")  # under the field, in the household settings
-KEY_KIND = N_("the API key of your Pexels account")  # what a refusal tells to check
 API = "https://api.pexels.com/v1"
 API_HOSTS = {"api.pexels.com"}
 IMAGES = "images.pexels.com"
@@ -126,9 +124,3 @@ def search(criteria: Criteria, cursor: int | None = None):
         except ValueError:
             continue  # too small, or doubtful: left out
     return items, page + 1 if found.get("next_page") else None
-
-
-def check_key(key):
-    """Ask for one photograph with this key; FetchError (with its HTTP status) when the answer is not 200."""
-    params = urlencode({"query": "lake", "per_page": 1})
-    get_json(f"{API}/search?{params}", hosts=API_HOSTS, headers={"Authorization": key})

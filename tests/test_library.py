@@ -86,17 +86,17 @@ def test_capture_waits_for_autosave_image_and_opening_to_match(library, image_by
     def slow_render(*args):
         render(*args)
         written.set()
-        assert release.wait(30)
+        assert release.wait(5)
     monkeypatch.setattr(library, "_render", slow_render)
     def read_presentation():
         started.set()
         return library.presentation(piece)
     with ThreadPoolExecutor(max_workers=2) as pool:
         save = pool.submit(library.update, piece, selected=True, fit="crop", x=.5, y=.5, mat_width=.04, mat_color="#e9e2d7")
-        assert written.wait(30)
+        assert written.wait(5)
         capture = pool.submit(read_presentation)
         try:
-            assert started.wait(30)
+            assert started.wait(5)
             with pytest.raises(TimeoutError):
                 capture.result(timeout=.1)
         finally:

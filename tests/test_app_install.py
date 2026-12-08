@@ -15,9 +15,6 @@ from pathlib import Path
 import pytest
 from test_remote import DOCKER_FILES_CHECK, config, managed_layout, prepare_fixture, remote
 
-# One xdist worker runs this whole file (-n auto, --dist loadgroup): it sends signals and shares process state.
-pytestmark = pytest.mark.xdist_group("serial")
-
 SCRIPTS = Path(__file__).parents[1] / "scripts"
 spec = importlib.util.spec_from_file_location("installer_apps", SCRIPTS / "install-layout.py")
 installer = importlib.util.module_from_spec(spec)
@@ -1079,7 +1076,7 @@ def test_stopped_update_puts_back_env_so_later_runs_save_the_right_one(tmp_path,
         # exit 1 stops build-check.sh before it checks another image.
         (scripts / "check-containers.sh").write_text(
             'target=$(ps -o ppid= -p "$PPID" | tr -d " ")\n'
-            f'case "$(ps -ww -o args= -p "$target")" in "sh {scripts}/update-remote.sh compose.static.yaml")\n'
+            f'case "$(ps -o args= -p "$target")" in "sh {scripts}/update-remote.sh compose.static.yaml")\n'
             '    kill -9 "$target" ;;\n'
             'esac\n'
             'exit 1\n')

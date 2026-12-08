@@ -175,7 +175,7 @@ def museums_card(client):
 def test_without_a_key_the_provider_is_greyed_and_asks_for_one(tmp_path):
     _, client = make(tmp_path)
     page = museums_card(client)
-    assert "Unsplash" in page and "Key needed" in page
+    assert "Unsplash" in page and "API key required" in page
     assert 'name="sources" value="unsplash" disabled' in page
     assert 'type="password" name="key_unsplash"' in page and "autocomplete" in page
     assert "Create a key" in page and keys_link(page)
@@ -241,4 +241,4 @@ def test_the_credit_is_kept_with_the_work_and_says_unsplash_licence_in_french(tm
 def test_the_french_household_card_asks_for_the_key(tmp_path):
     _, client = make(tmp_path)
     page = client.get("/household", headers={**auth(), "Accept-Language": "fr"}).text
-    assert "Clé nécessaire" in page and "Créer une clé" in page
+    assert "Clé API nécessaire" in page and "Créer une clé" in page

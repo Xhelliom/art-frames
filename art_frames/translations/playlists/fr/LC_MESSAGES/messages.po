@@ -130,11 +130,11 @@ msgstr "Pendant sa période, une playlist remplace toutes les autres sources, co
 
 #: art_frames/templates/playlists.html
 msgid ""
-"Themes for your TVs, shared by all of them. Check a playlist under Daily artwork to play it; during its "
-"period it replaces everything else."
+"Themes for your TVs, shared by all of them. Play one on a TV now, or check it under Daily artwork to play "
+"it day after day; during its period it replaces everything else."
 msgstr ""
-"Des thèmes pour vos TV, communs à toutes. Cochez une playlist dans l’œuvre du jour pour la jouer ; pendant "
-"sa période, elle remplace tout le reste."
+"Des thèmes pour vos TV, communs à toutes. Jouez-en une sur une télé maintenant, ou cochez-la dans l’œuvre "
+"du jour pour la jouer au quotidien ; pendant sa période, elle remplace tout le reste."
 
 #: art_frames/templates/playlists.html
 msgid "New playlist"
@@ -217,3 +217,16 @@ msgstr "Aucune playlist"
 msgid "Nothing is ready in it yet, so My selection shows."
 msgstr "Rien n’y est encore prêt : Ma sélection s’affiche."
 
+#: art_frames/templates/playlists.html
+msgid "Play on TV"
+msgstr "Jouer sur la télé"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s plays on %(tv)s until you resume"
+msgstr "%(name)s joue sur %(tv)s jusqu’à ce que vous repreniez"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s plays on %(tv)s until %(time)s"
+msgstr "%(name)s joue sur %(tv)s jusqu’à %(time)s"

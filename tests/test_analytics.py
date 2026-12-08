@@ -371,16 +371,14 @@ def test_controller_hooks_record_wake_delivery_and_failures(make, configs):
                       ("failure", "publish", None)]
 
 
-def test_delivery_time_covers_only_the_publish(configs, library, monkeypatch):
-    clock = [1000.0]  # simulated: only the capture moves it, so a loaded machine cannot change the result
-    monkeypatch.setattr("art_frames.controller.monotonic", lambda: clock[0])
+def test_delivery_time_covers_only_the_publish(configs, library):
     configs.save(Config(tv={"ip": "192.168.1.50"}))
     screen = SimpleNamespace(
         status=lambda: {"awake": True, "playing": False, "paired": True, "known": True},
         publish=lambda image, owned, record, keep=(): (record("MY_F1"), ("MY_F1", ["MY_F1"], True))[1])
 
     def slow_capture(*args, **kwargs):
-        clock[0] += .3
+        time.sleep(.3)
         return b"image"
     controller = Controller(configs, library, tv_factory=lambda cfg: screen, capture=slow_capture)
     assert controller.tick(force=True) == "published"

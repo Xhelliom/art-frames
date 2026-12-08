@@ -54,7 +54,8 @@ def test_the_sent_picture_shows_large_with_its_app_and_confirmation(site):
                                        "image_sha256": digest})
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(rf'<img src="/screen/sent.jpg\?v={digest}&amp;size=large&amp;tv=main" alt="The last picture Art Frames sent to Frame 1">', page)
-    assert '<p class="now-value">Morning (redrawn every 15 min)</p>' in page and "Confirmed by the TV." in page
+    assert "On screen: Morning · Automatic · schedule" in page and "redrawn every 15 min" in page
+    assert "Confirmed by the TV." in page
     assert "On screen since " in page and "Sent 10 minutes ago" not in page
     assert "Nothing shown yet" not in page
 
@@ -143,7 +144,7 @@ def test_the_preview_dialog_opens_from_the_link_without_javascript(site):
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(r'<dialog class="dialog preview-dialog" id="preview-dialog"[^>]*>', page)
     assert not re.search(r'<dialog[^>]* open ', page)
-    assert page.count('href="/tv/main?preview=1" data-open-dialog="preview-dialog"') == 2  # Show now and More
+    assert page.count('href="/tv/main?preview=1" data-open-dialog="preview-dialog"') == 1  # in "More"
     page = client.get("/tv/main?preview=1", headers=auth()).text
     assert re.search(r'<dialog class="dialog preview-dialog" id="preview-dialog"[^>]* open ', page)
 
@@ -220,15 +221,15 @@ def test_after_a_rotation_swap_now_and_home_name_the_app_the_tv_shows(site):
     assert client.get(f"/screen/sent.jpg?tv=main&app=../x&v={digest}", headers=auth()).status_code == 404
 
 
-def test_during_a_hold_why_names_the_held_app_and_when_the_schedule_resumes(site):
+def test_during_a_hold_the_banner_names_the_held_app_and_when_the_schedule_resumes(site):
     app, library, client = site
     paired(library)
     cfg = app.extensions["configs"].load()
     now = datetime.now(ZoneInfo(cfg.timezone))
     Rotation(library, identity(app)).set_hold(Hold("news", now + timedelta(hours=1)))
     page = html.unescape(client.get("/tv/main", headers=auth()).text)
-    assert '<p class="now-value">Show now: holding News</p>' in page
-    assert re.search(r'<p class="small">The schedule waits until [^<]+\.</p>', page)
+    assert "News · chosen by hand</strong>" in page
+    assert re.search(r"until [^<]+, then the schedule resumes \(Morning\)", page)
 
 
 def test_the_preview_dialog_has_no_options(site):
