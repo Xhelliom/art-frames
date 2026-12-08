@@ -143,6 +143,8 @@ def revision(cfg, library, now, art_id=None):
     data = {"kind": "artwork", "version": VERSION, "enabled": cfg.art.enabled, "mats": cfg.mats,
             "art": art["id"] if art else None,
             "framing": library.state("art_revision:" + art["id"], 0) if art else None}
+    if art and not art["fit_manual"] and library.default_fit() != "whole":
+        data["default_fit"] = library.default_fit()  # a framing set by hand ignores it; "whole" keeps old revisions
     if art is None and household_text(EMPTY, cfg.language) != EMPTY:
         data["language"] = cfg.language  # the plain frame's line; English revisions stay as they were
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()

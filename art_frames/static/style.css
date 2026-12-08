@@ -1488,3 +1488,12 @@ main a.app-chip { color: var(--foreground); }
 .hours-grid .hours-lead { grid-column: 1 / -1; margin: 0 0 calc(-1 * var(--space-4)); color: var(--foreground); }
 /* The live line joins the curve and the last change into one sentence. */
 .live-line [data-sensor-field='curve']:not(:empty)::after { content: '.'; }
+
+/* Household settings › Default framing: the two thumbnails of a 16:9 screen */
+.fit-preview { display: flex; gap: 1rem; margin: 0 0 1rem; }
+.fit-preview > div { flex: 0 1 11rem; }
+.fit-preview figcaption { margin-top: .25rem; font-size: .8rem; text-align: center; }
+.fit-thumb { aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; background: #e9e2d7; border: 1px solid rgba(0, 0, 0, .25); border-radius: 3px; }
+.fit-thumb span { display: block; background: linear-gradient(135deg, #668877, #b58f5a 60%, #3d5a73); }
+.fit-thumb.whole span { height: 100%; aspect-ratio: 1; }
+.fit-thumb.filled span { width: 100%; height: 100%; }

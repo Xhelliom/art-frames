@@ -25,6 +25,8 @@ class FetchError(ValueError):
 
 def public_address(host: str, port: int) -> str:
     addresses = sorted({item[4][0] for item in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)})
+    # IPv4 first: a server without IPv6 would fail on an address that sorts ahead of it.
+    addresses.sort(key=lambda addr: ":" in addr)
     if not addresses or any(not ipaddress.ip_address(addr).is_global for addr in addresses):
         raise FetchError("The source must resolve exclusively to public internet addresses")
     return addresses[0]

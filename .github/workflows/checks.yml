@@ -21,7 +21,7 @@ jobs:
       - run: npm --prefix website run build
       - run: uv run playwright install --with-deps chromium
       - run: uv run ruff check .
-      - run: DAYFRAME_TEST_RENDER=1 uv run pytest
+      - run: DAYFRAME_TEST_RENDER=1 uv run pytest -n auto
       - run: uv export --frozen --no-header --no-dev --no-emit-project --format requirements-txt > /tmp/requirements.lock && diff -u requirements.lock /tmp/requirements.lock
       - run: uv export --frozen --no-header --only-group renderer --no-emit-project --format requirements-txt > /tmp/renderer.lock && diff -u renderer/requirements.lock /tmp/renderer.lock
       - run: uv export --frozen --no-header --only-group static-renderer --no-emit-project --format requirements-txt > /tmp/static.lock && diff -u renderer/requirements.static.lock /tmp/static.lock
