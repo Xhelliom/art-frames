@@ -76,23 +76,23 @@ def test_now_and_home_name_the_daily_artwork_and_when_it_changes(site, image_byt
     delivered(app, apps.ARTWORK.id)
     line = "Daily artwork: Water Lilies, Monet · changes at 12:00 AM"
     page = english(client, "/tv/main")
-    has(page, f'<p class="now-value">{line}</p>', "On screen since ")
+    has(page, "On screen: « Water Lilies », Monet · Automatic · schedule", "next artwork", "On screen since ")
     assert "Sent 10 minutes ago" not in page
     has(english(client, "/"), f"<dd>{line}")
-    for path in ("/", "/tv/main"):
-        has(french(client, path), "Œuvre du jour : Water Lilies, Monet · change à 00:00")
-    has(french(client, "/tv/main"), "Affiché depuis ", "Affiche l’œuvre du jour")
+    has(french(client, "/"), "Œuvre du jour : Water Lilies, Monet · change à 00:00")
+    has(french(client, "/tv/main"), "Affiché depuis ", "À l’écran : « Water Lilies », Monet · Automatique · planning")
     # A picture of an earlier period: no title that may not be on the TV.
     delivered(app, apps.ARTWORK.id, current=False)
     page = english(client, "/tv/main")
-    has(page, '<p class="now-value">Daily artwork · changes at 12:00 AM</p>')
+    has(page, "Daily artwork · Automatic · schedule", "next artwork")
+    assert "Water Lilies" not in page.split('id="now-playing"')[1].split("</div>")[0]
 
 
 def test_now_and_home_say_how_often_a_layout_is_redrawn(site):  # noqa: F811
     app, library, client = site
     paired(library)
     delivered(app, "morning")
-    has(english(client, "/tv/main"), '<p class="now-value">Morning (redrawn every 15 min)</p>', "On screen since ")
+    has(english(client, "/tv/main"), "On screen: Morning · Automatic · schedule", "redrawn every 15 min", "On screen since ")
     has(english(client, "/"), "<dd>Morning (redrawn every 15 min) · on screen since ")
     has(french(client, "/"), "<dd>Morning (redessinée toutes les 15 min) · affiché depuis ")
     # A picture the TV did not confirm is only sent.

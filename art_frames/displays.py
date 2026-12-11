@@ -48,7 +48,7 @@ class DisplayLibrary:
                         "default_fit", "set_default_fit", "framing", "ensure_framing",
                         "add_search", "delete_search", "get_search", "rename_search", "searches",
                         "set_search_cursor",
-                        "add_playlist", "add_to_playlist", "delete_playlist", "get_playlist", "playlists",
+                        "add_playlist", "add_to_playlist", "delete_playlist", "get_playlist", "playlist_ready", "playlists",
                         "remove_from_playlist", "update_playlist"})
 
     def __init__(self, library, display_id):
