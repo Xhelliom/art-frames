@@ -282,8 +282,13 @@ def test_the_show_now_menu_sends_a_needs_setup_app_to_its_settings(site):
     app, client, _ = site
     paired(app.extensions["library"])
     page = client.get("/tv/main", headers=auth()).text
-    menu = re.search(r'<form class="dropdown-content show-now-menu".*?</form>', page, re.S).group(0)
-    assert '<a class="dropdown-item" href="/layouts/photos?tv=main#field-album_url">' in menu and "Set up first" in menu
+    block = re.search(r'<section[^>]*id="show-block".*?</section>', page, re.S).group(0)
+    assert '<a class="pick-row" href="/layouts/photos?tv=main#field-album_url">' in block and "Set up first" in block
+    assert 'value="photos"' not in block and 'name="app" value="morning"' in block
+    # The Home tile's menu does the same.
+    home = client.get("/", headers=auth()).text
+    menu = re.search(r'<form class="dropdown-content show-now-menu".*?</form>', home, re.S).group(0)
+    assert '<a class="dropdown-item" href="/layouts/photos?tv=main#field-album_url">' in menu
     assert 'value="photos"' not in menu and 'name="app" value="morning"' in menu
 
 

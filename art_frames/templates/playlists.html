@@ -1,11 +1,12 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, page_header %}
+{% from '_ui.html' import icon, page_header, hold_banner, tv_select with context %}
 {% from '_playlists.html' import period_fields with context %}
 {% block title %}{{ _('Playlists') }}{% endblock %}
 {% set crumbs = [(_('Artwork'), url_for('gallery')), (_('Playlists'), none)] %}
 {% block content %}
-{{ page_header(_('Artwork'), _('Themes for your TVs, shared by all of them. Check a playlist under Daily artwork to play it; during its period it replaces everything else.')) }}
+{{ page_header(_('Artwork'), _('Themes for your TVs, shared by all of them. Play one on a TV now, or check it under Daily artwork to play it day after day; during its period it replaces everything else.')) }}
 <nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}" aria-current="page">{{ _('Playlists') }}</a></nav>
+{% for tv, hold in holds %}{{ hold_banner(hold, tv, 'playlists', current=screen_id) }}{% endfor %}
 <form class="card playlist-new" method="post" action="{{ url_for('create_playlist') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>{{ _('New playlist') }}<input name="name" required maxlength="80" placeholder="{{ _('Christmas, winter, seascapes…') }}"></label>
@@ -23,6 +24,7 @@
   <h2>{{ item.name }}</h2>
   <p class="small">{{ item.period }} · {{ ngettext('%(num)s work', '%(num)s works', item.artworks | length) }}</p>
   {% for feed in item.feeds %}<p class="small">{{ _('Fed by the saved search %(name)s, which asks the museums for “%(query)s”.', name=feed.name, query=feed.criteria.get('query', '')) }}</p>{% endfor %}
+  {% if item.artworks %}<form class="show-on-tv" method="post" action="{{ url_for('show_playlist') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="playlist" value="{{ item.id }}"><input type="hidden" name="back" value="playlists">{{ tv_select() }}<button class="button sm" type="submit">{{ icon('play') }}{{ _('Play on TV') }}<span class="sr-only"> {{ item.name }}</span></button></form>{% endif %}
   {% if item.artworks %}<ul class="playlist-works">{% for art in item.artworks %}<li>
     <img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"><p>{{ art.title }}</p>
     {% if art.kind == 'discovery' %}<p><a href="{{ url_for('gallery', view='discoveries') }}">{{ _('Discovery: keep it or never show it again') }}</a></p>{% endif %}

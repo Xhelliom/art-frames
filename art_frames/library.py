@@ -462,6 +462,12 @@ class Library:
 
     # Themed playlists (playlists.py). A period is None or ((month, day), (month, day)), repeated each year.
 
+    def playlist_ready(self, playlist_id):
+        """Whether the playlist exists and has a work that can show now (its own, or a discovery already shown)."""
+        with self.connection() as db:
+            return bool(db.execute("SELECT 1 FROM playlists WHERE id=?", (playlist_id,)).fetchone()
+                        and self._playlist_rows(db, playlist_id))
+
     @staticmethod
     def _playlist_fields(name, period):
         name = name.strip()
