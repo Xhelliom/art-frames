@@ -1548,7 +1548,13 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     boxes().forEach((box) => box.closest("article").classList.toggle("checked", box.checked));
   };
   form.addEventListener("change", update);
-  clear.addEventListener("click", () => { boxes().forEach((box) => { box.checked = false; }); update(); });
+  clear.addEventListener("click", () => {
+    boxes().forEach((box) => { box.checked = false; });
+    // The address keeps the checked works through a bulk action: drop them so a reload checks nothing.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("work")) { url.searchParams.delete("work"); history.replaceState(null, "", url); }
+    update();
+  });
   window.addEventListener("pageshow", update);  // the browser may restore the boxes on "back"
   update();
 

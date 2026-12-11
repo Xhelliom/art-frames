@@ -367,3 +367,26 @@ def test_tapping_pictures_fills_the_action_bar_on_a_phone(tmp_path, museums, imp
     finally:
         server.shutdown()
         thread.join(timeout=2)
+
+
+# The checked works stay checked after a bulk action
+
+
+def test_checked_works_stay_checked_after_adding_them_to_my_selection(app, client, museums, imports):
+    response = post(client, "/import?q=a", {"work": ["met:1", "nga:4"], "back": "discover"})
+    body = page(client, response.location)
+    for key in ("met:1", "nga:4"):
+        assert re.search(rf'<input type="checkbox" name="work" value="{key}"[^>]* checked', body)
+    assert "2 works added to your artwork." in body
+    assert 'data-selection-clear' in body
+
+
+def test_checked_works_stay_checked_after_adding_them_to_a_playlist(app, client, museums, imports):
+    response = post(client, "/playlists/works?q=a",
+                    {"work": ["met:1", "nga:4"], "back": "discover", "do": "create", "playlist_name": "Mine"})
+    body = page(client, response.location)
+    assert len(re.findall(r'name="work" value="[a-z]+:\d+"[^>]* checked', body)) == 2
+
+
+def test_the_page_checks_nothing_without_a_kept_selection(client, museums):
+    assert " checked" not in re.sub(r"<script.*?</script>", "", page(client, "/discover?q=a"), flags=re.S).split('name="work"', 1)[-1].split(">", 1)[0]
