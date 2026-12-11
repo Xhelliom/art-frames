@@ -8,7 +8,7 @@
 {% set crumbs = [(_('Artwork'), url_for('gallery')), (_('Find art'), none)] %}
 {% block content %}
 {{ page_header(_('Artwork'), _('Search public-domain museum collections. Works you add go to Your artwork.')) }}
-<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}" aria-current="page">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a></nav>
+<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('playing_page') }}">{{ _('Playing') }}</a><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}" aria-current="page">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a></nav>
 <form method="get" class="search-form">
   <input type="hidden" name="tv" value="{{ screen_id }}">
   {% if view != 'grid' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}

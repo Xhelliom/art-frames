@@ -2831,7 +2831,46 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(str(error), "error")
         else:
             flash(done, "success")
+        if request.form.get("back") == "playing":
+            return redirect(url_for("playing_page"))
         return redirect(url_for("playlists_page", _anchor=anchor))
+
+    def state_words(item, state):
+        """What a source does, in words, with its dates when it has some. item is None for My selection."""
+        dates = (_("from %(start)s to %(end)s", start=month_day(item["starts"]), end=month_day(item["ends"]))
+                 if item and item["starts"] else "")
+        words = {playlists.PLAYING: _("Plays"),
+                 playlists.DATES_ONLY: _("Plays %(dates)s", dates=dates),
+                 playlists.ALL_YEAR: _("Plays all year, and alone %(dates)s", dates=dates),
+                 playlists.ALONE: _("Plays alone %(dates)s", dates=dates),
+                 playlists.STOPPED: _("Stopped") + (f" ({dates})" if dates else "")}
+        return words[state]
+
+    @app.get("/playing")
+    def playing_page():
+        """What plays in Art Mode: My selection and each playlist, with a switch, in plain words."""
+        cfg = configs.load()
+        now = datetime.now(ZoneInfo(cfg.timezone))
+        states = playlists.playing(cfg, library, site.art_period(cfg, now))
+        works = {art["id"]: art for art in library.all()}
+        searches = list(library.searches())
+        chosen = [art for art in works.values() if art["selected"]]
+        rows = [{"id": playlists.SELECTION, "name": _("My selection"), "state": states[playlists.SELECTION],
+                 "words": state_words(None, states[playlists.SELECTION]), "keywords": [],
+                 "count": len(chosen), "thumbs": chosen[:3], "action": url_for("switch_selection")}]
+        for item in library.playlists():
+            own = [works[art_id] for art_id in item["works"] if art_id in works]
+            rows.append({"id": item["id"], "name": item["name"], "state": states[item["id"]],
+                         "words": state_words(item, states[item["id"]]),
+                         "keywords": [found["name"] for found in keyword_searches(item, searches)],
+                         "count": len(own), "thumbs": own[:3], "action": url_for("switch_playlist", playlist_id=item["id"])})
+        art = cfg.art
+        every = {"1h": _("every hour"), "3h": _("every 3 hours"), "6h": _("every 6 hours"), "day": _("once a day")}
+        rhythm = _("Order: %(order)s, the artwork changes %(every)s.",
+                   order=_("in order") if art.order == "sequential" else _("shuffled"),
+                   every=every.get(art.change_every, art.change_every))
+        return render_template("playing.html", rows=rows, rhythm=rhythm, now=now_summary(g.screen),
+                               max_keywords=MAX_KEYWORDS)
 
     @app.get("/playlists")
     def playlists_page():
@@ -2892,9 +2931,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def create():
             period = posted_period()
             words = (posted_keywords(request.form.get("keywords", "")) or [name]) if "fill" in request.form else []
-            playlist_id = library.add_playlist(name, period)
+            title = name or (words[0] if words else "")  # the playing page asks for keywords only
+            playlist_id = library.add_playlist(title, period)
             if words:
-                library.update_playlist(playlist_id, name, period, [keyword_search(cfg, word) for word in words])
+                library.update_playlist(playlist_id, title, period, [keyword_search(cfg, word) for word in words])
             if "all_year" in request.form or "fill" in request.form and period is None:
                 def check(raw):
                     daily = checked_sources(raw["art"].get("daily_sources", ["selection"]))
@@ -2948,7 +2988,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(str(error), "error")
         else:
             flash(_("Playlist switched on.") if on else _("Playlist switched off."), "success")
-        return redirect(url_for("household") if back == "household" else url_for("playlists_page"))
+        return redirect(url_for({"household": "household", "playing": "playing_page"}.get(back, "playlists_page")))
 
     @app.post("/playlists/selection/plays")
     def switch_selection():
