@@ -1931,3 +1931,10 @@ msgctxt "layout:weather"
 msgid "Art off"
 msgstr "Sans œuvre"
 
+#: art_frames/templates/playing.html
+msgid "What the artwork comes from is chosen in Artwork."
+msgstr "Ce qui alimente l’œuvre du jour se choisit dans Œuvres."
+
+#: art_frames/templates/playing.html
+msgid "Choose what plays"
+msgstr "Choisir ce qui tourne"

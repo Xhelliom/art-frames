@@ -232,3 +232,86 @@ msgstr "Recherches enregistrées qui l’alimentent"
 msgid "Delete this playlist? Its works and searches stay."
 msgstr "Supprimer cette playlist ? Ses œuvres et ses recherches restent."
 
+#: art_frames/templates/playing.html
+msgid "Playing"
+msgstr "Ce qui tourne"
+
+#: art_frames/templates/playing.html
+msgid "In Art Mode, your TVs pick at random among what is switched on here."
+msgstr "En mode Art, vos télés tirent au hasard parmi ce qui est allumé ici."
+
+#: art_frames/templates/playing.html
+msgid "Change it in Household settings › Daily artwork"
+msgstr "À régler dans Réglages du foyer › Œuvre du jour"
+
+#: art_frames/templates/playing.html
+msgid "Order: %(order)s, the artwork changes %(every)s."
+msgstr "Ordre : %(order)s, l’œuvre change %(every)s."
+
+#: art_frames/templates/playing.html
+msgid "in order"
+msgstr "dans l’ordre"
+
+#: art_frames/templates/playing.html
+msgid "shuffled"
+msgstr "au hasard"
+
+#: art_frames/templates/playing.html
+msgid "every hour"
+msgstr "toutes les heures"
+
+#: art_frames/templates/playing.html
+msgid "every 3 hours"
+msgstr "toutes les 3 heures"
+
+#: art_frames/templates/playing.html
+msgid "every 6 hours"
+msgstr "toutes les 6 heures"
+
+#: art_frames/templates/playing.html
+msgid "once a day"
+msgstr "une fois par jour"
+
+#: art_frames/templates/playing.html
+msgid "from %(start)s to %(end)s"
+msgstr "du %(start)s au %(end)s"
+
+#: art_frames/templates/playing.html
+msgid "Plays"
+msgstr "Joue"
+
+#: art_frames/templates/playing.html
+msgid "Plays %(dates)s"
+msgstr "Joue %(dates)s"
+
+#: art_frames/templates/playing.html
+msgid "Plays all year, and alone %(dates)s"
+msgstr "Joue toute l’année, et seule %(dates)s"
+
+#: art_frames/templates/playing.html
+msgid "Plays alone %(dates)s"
+msgstr "Joue seule %(dates)s"
+
+#: art_frames/templates/playing.html
+msgid "Stopped"
+msgstr "Arrêtée"
+
+#: art_frames/templates/playing.html
+msgid "Switch on %(name)s"
+msgstr "Allumer %(name)s"
+
+#: art_frames/templates/playing.html
+msgid "Switch off %(name)s"
+msgstr "Éteindre %(name)s"
+
+#: art_frames/templates/playing.html
+msgid "Keywords: %(words)s"
+msgstr "Mots-clés : %(words)s"
+
+#: art_frames/templates/playing.html
+msgid "Separate keywords with commas, up to %(num)s. The first one names the playlist."
+msgstr "Séparez les mots-clés par des virgules, %(num)s au plus. Le premier donne son nom à la playlist."
+
+#: art_frames/templates/playing.html
+msgid "To give a playlist dates, or choose its works, open Playlists."
+msgstr "Pour donner des dates à une playlist ou choisir ses œuvres, ouvrez Playlists."

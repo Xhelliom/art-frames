@@ -440,11 +440,9 @@ def test_works_of_my_selection_are_added_in_bulk_and_removed(app):
 def test_daily_artwork_checks_playlists(app):
     client, library = app.test_client(), app.extensions["library"]
     playlist_id, _ = playlist(library, "Marines", None)
-    assert f'value="{playlist_id}"' in read(client, "/household")
     post(client, "/household/artwork", {"enabled": "on", "order": "shuffle", "change_at": "00:00",
                                         "daily_shown": "1", "daily": [playlist_id]})
     assert app.extensions["configs"].load().art.daily_sources == [playlist_id]
-    assert "Playlist: Marines" in read(client, "/household")
 
 
 @pytest.fixture
@@ -812,3 +810,57 @@ def test_the_app_converts_at_start(tmp_path, museum):
     again = create_app(tmp_path, password=PASSWORD, testing=True)
     (item,) = again.extensions["library"].playlists()
     assert item["name"] == "Prairies" and again.extensions["configs"].load().art.daily_sources == [item["id"]]
+
+
+def test_the_playing_page_lists_my_selection_and_each_playlist_with_a_written_state(app):
+    client, library = app.test_client(), app.extensions["library"]
+    plain, _ = playlist(library, "Marines", None, works=4)
+    dated, _ = playlist(library, "Noël")
+    page = read(client, "/playing", FRENCH)
+    assert "En mode Art, vos télés tirent au hasard parmi ce qui est allumé ici." in page
+    assert "Ma sélection" in page and "Marines" in page and "Noël" in page
+    assert page.count('class="playing-row') == 4  # three sources and the new-playlist row
+    assert page.count("/thumb.jpg") == 6  # three each for My selection and Marines, which hold the same four works
+    assert f'action="/playlists/{plain}/plays?tv=main"' in page and 'action="/playlists/selection/plays?tv=main"' in page
+    assert "Arrêtée" in page  # Marines has no dates and is not checked
+    assert "1 décembre" in page and "6 janvier" in page  # the dates are in the state of Noël
+    assert "/household?tv=main#artwork" in page
+
+
+def test_a_stopped_playlist_reads_stopped_and_the_switch_works_without_javascript(app):
+    client, library, configs = app.test_client(), app.extensions["library"], app.extensions["configs"]
+    dated, _ = playlist(library, "Noël")
+    post(client, f"/playlists/{dated}/plays", {"back": "playing"})
+    response = post(client, f"/playlists/{dated}/plays", {"back": "playing"})
+    assert response.headers["Location"].startswith("/playing")
+    assert "Arrêtée" in read(client, "/playing", FRENCH)
+    post(client, "/playlists/selection/plays", {"on": "1", "back": "playing"})
+    assert playlists.SELECTION in configs.load().art.daily_sources
+
+
+def test_a_new_playlist_is_made_from_the_playing_page(app, searcher):
+    client = app.test_client()
+    page = read(client, "/playing", FRENCH)
+    assert 'action="/playlists?tv=main"' in page and "Nouvelle playlist" in page
+    assert post(client, "/playlists", {"name": "Marines", "fill": "on", "back": "playing"}).headers["Location"].startswith("/playing")
+
+
+def test_the_artwork_pages_open_on_the_playing_tab_and_the_menu_stays_active(app):
+    client = app.test_client()
+    app.extensions["configs"].mutate(lambda raw: raw["site"].update(providers=["art"]))
+    for path in ("/gallery", "/discover", "/playlists", "/playing"):
+        tabs = re.search(r'<nav class="tabs underline page-tabs".*?</nav>', read(client, path, FRENCH)).group(0)
+        assert tabs.index("Ce qui tourne") < tabs.index("Vos œuvres")
+    assert re.search(r'href="/playing[^"]*" aria-current="page"><svg', read(client, "/playing", FRENCH))
+
+
+def test_household_settings_no_longer_show_the_sources_and_point_to_the_new_page(app):
+    client, configs = app.test_client(), app.extensions["configs"]
+    page = read(client, "/household", FRENCH)
+    assert 'id="daily-sources"' not in page and "L’œuvre vient de" not in page
+    assert "Choisir ce qui tourne" in page and "/playing" in page
+    plain, _ = playlist(app.extensions["library"], "Marines", None)
+    playlists.switch(configs, app.extensions["library"], plain, True)
+    post(client, "/household/artwork", {"order": "shuffle", "change_at": "06:00", "enabled": "on"})
+    assert plain in configs.load().art.daily_sources
+

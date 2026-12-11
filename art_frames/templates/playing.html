@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, page_header, now_banner, tv_select with context %}
+{% block title %}{{ _('Playing') }}{% endblock %}
+{% set crumbs = [(_('Artwork'), url_for('playing_page')), (_('Playing'), none)] %}
+{% block content %}
+{{ page_header(_('Artwork'), _('In Art Mode, your TVs pick at random among what is switched on here.')) }}
+<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('playing_page') }}" aria-current="page">{{ _('Playing') }}</a><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a></nav>
+{{ now_banner(now, screen_id) }}
+<p class="small playing-rhythm">{{ rhythm }} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Change it in Household settings › Daily artwork') }}</a></p>
+<ul class="playing-list" id="playing-list">
+{% for row in rows %}
+  <li class="playing-row card{% if row.state == 'stopped' %} stopped{% endif %}" id="playing-{{ row.id }}">
+    <form class="playing-switch" method="post" action="{{ row.action }}" data-playing-switch>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="playing">
+      {% if row.state == 'stopped' %}<button class="switch-button" type="submit" name="on" value="1" role="switch" aria-checked="false"><span class="sr-only">{{ _('Switch on %(name)s', name=row.name) }}</span></button>
+      {% else %}<button class="switch-button" type="submit" name="on" value="" role="switch" aria-checked="true"><span class="sr-only">{{ _('Switch off %(name)s', name=row.name) }}</span></button>{% endif %}
+    </form>
+    <div class="playing-text">
+      <h2>{{ row.name }}</h2>
+      <p class="small">{{ row.words }} · {{ ngettext('%(num)s work', '%(num)s works', row.count) }}</p>
+      {% if row.keywords %}<p class="small">{{ _('Keywords: %(words)s', words=row.keywords | join(', ')) }}</p>{% endif %}
+    </div>
+    {% if row.thumbs %}<ul class="playing-thumbs">{% for art in row.thumbs %}<li><img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"></li>{% endfor %}</ul>{% endif %}
+  </li>
+{% endfor %}
+  <li class="playing-row card playing-new" id="playing-new">
+    <form method="post" action="{{ url_for('create_playlist') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="playing"><input type="hidden" name="fill" value="on">
+      <label>{{ _('New playlist') }}<input name="keywords" required maxlength="200" placeholder="{{ _('fir, snow, nativity scene') }}"></label>
+      <p class="small">{{ _('Separate keywords with commas, up to %(num)s. The first one names the playlist.', num=max_keywords) }}</p>
+      <button class="button sm" type="submit">{{ _('Create playlist') }}</button>
+    </form>
+  </li>
+</ul>
+<p class="small">{{ _('To give a playlist dates, or choose its works, open Playlists.') }}</p>
+{% endblock %}
