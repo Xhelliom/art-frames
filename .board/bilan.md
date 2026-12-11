@@ -1,6 +1,9 @@
 Issue : codé
 
-- Fait : correction #25 (edf135d), mots-clés multiples #27 (dc2f496), étude écran télé #28 (579ab37) sur une branche partie de homelab ; #26 (clé API) intact ; main non touchée.
-- Branche poussée, PR ouverte vers homelab : https://github.com/Xhelliom/art-frames/pull/30 (mentionne la remise de main à 5edc5b0).
-- Tests des playlists et suite rapide verts (vérifiés lors du premier passage).
-- Reste : revue et fusion de la PR par le propriétaire.
+Carte « Rejouer le banc de recherche après le lot G ».
+
+- Fait : 30 requêtes rejouées une fois en réel sur homelab (4190d63), 6 musées, orientation « Toutes » ; section « Après le lot G » dans docs/recherche.md (avant/après, 5 pires requêtes et causes). Aucun code de produit.
+- Résultat : note 0,04 → 1,40, bons 0,2 → 6,5, œuvres en page 1 0,3 → 13,8, requêtes à zéro 23 → 0.
+- Limite : le banc a attendu jusqu'à 90 s par source ; l'application n'attend que 6 s (Met et Rijksmuseum souvent plus lents), la page 1 à l'écran peut être plus pauvre.
+- Tests : aucun, la carte ne change que la documentation.
+- Reste : revue et fusion de la PR vers homelab ; les pistes (dictionnaire anglais, estampes) sont hors carte.
