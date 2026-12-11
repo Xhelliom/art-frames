@@ -46,7 +46,7 @@
     {% for art in results %}{% set key = art.source ~ ':' ~ art.source_id %}{% set mine = (art.source, art.source_id | string) in owned %}{% set picture = url_for('discover_thumbnail', source=art.source, object_id=art.source_id) if art.source in proxied else art.thumb %}
       <article class="card art-card">
         <div class="work-picture">
-          <label class="discovery-image"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}><img src="{{ picture }}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="work-check" aria-hidden="true">{{ icon('check') }}</span></label>
+          <label class="discovery-image"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}{% if key in kept %} checked{% endif %}><img src="{{ picture }}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="work-check" aria-hidden="true">{{ icon('check') }}</span></label>
           <a class="button secondary icon sm work-preview" href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-preview aria-label="{{ _('Larger view: %(title)s', title=art.title) }}">{{ icon('info') }}</a>
         </div>
         <div class="art-info">{{ flag_badges(art.flagged, art.triggers) }}<p class="eyebrow">{{ providers[art.source] }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p>{{ art.artist }}</p>

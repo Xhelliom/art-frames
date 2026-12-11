@@ -2957,7 +2957,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         endpoint, values = back_page() if found else ("gallery", {})
 
         def back(**more):
-            return redirect(url_for(endpoint, **values, **more))
+            return redirect(url_for(endpoint, **values, **(kept_checks(works) if found else {}), **more))
 
         if not works:
             flash(_("Check at least one work."), "error")
@@ -3066,6 +3066,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             exact_values=dict(values, exact="1"),
             reveal=reveal,
             holds=artwork_holds(),
+            kept=set(request.args.getlist("work")),
             proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
         )
 
@@ -3077,6 +3078,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if len(works) > MAX_IMPORT or not all(source and ident and len(ident) <= 300 for source, ident in works):
             abort(400)
         return works
+
+    def kept_checks(works):
+        """The address values that keep ``works`` checked on Find art after a bulk action ("work", each "source:id")."""
+        return {"work": [f"{source}:{ident}" for source, ident in works]}
 
     def import_work(screen, source, object_id):
         """Add one search result to Your artwork, checked again here. Returns its ID. It needs no request:
@@ -3111,7 +3116,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if not job.finished:
             said = _("Queued: %(label)s", label=job.label) if added else _("Already queued: %(label)s", label=job.label)
             flash(said, "info queued")
-        return redirect(url_for(endpoint, job=job.id, **values))
+        return redirect(url_for(endpoint, job=job.id, **values, **(kept_checks(works) if endpoint == "discover" else {})))
 
     @app.post("/screen/show-playlist")
     def show_playlist():

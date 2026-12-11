@@ -1,9 +1,5 @@
-Issue : codé
+Issue : partiel
 
-Carte « Rejouer le banc de recherche après le lot G ».
-
-- Fait : 30 requêtes rejouées une fois en réel sur homelab (4190d63), 6 musées, orientation « Toutes » ; section « Après le lot G » dans docs/recherche.md (avant/après, 5 pires requêtes et causes). Aucun code de produit.
-- Résultat : note 0,04 → 1,40, bons 0,2 → 6,5, œuvres en page 1 0,3 → 13,8, requêtes à zéro 23 → 0.
-- Limite : le banc a attendu jusqu'à 90 s par source ; l'application n'attend que 6 s (Met et Rijksmuseum souvent plus lents), la page 1 à l'écran peut être plus pauvre.
-- Tests : aucun, la carte ne change que la documentation.
-- Reste : revue et fusion de la PR vers homelab ; les pistes (dictionnaire anglais, estampes) sont hors carte.
+Fait (Trouver des œuvres) : après « Ajouter à Ma sélection » ou l’ajout à une playlist, l’adresse de retour porte les œuvres cochées (`work=source:id`), la page les recoche, donc aussi celles en cours d’import. La confirmation (« N œuvres ajoutées… ») et le bouton « Tout décocher » existaient déjà ; « Tout décocher » retire en plus `work` de l’adresse.
+Pas fait : la galerie (Ma sélection). Son ajout à une playlist redirige volontairement vers la page Playlists, donc il n’y a rien à garder coché ; elle n’a pas de bouton « Ajouter à Ma sélection ». Décision de produit à prendre si on veut changer cela.
+Tests : 3 ajoutés dans tests/test_find_art_gallery.py (fichier entier vert). Pas de test JS pour le retrait de `work`.
