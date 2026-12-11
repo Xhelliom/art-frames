@@ -855,7 +855,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Lot — Banc de recherche après G (launched, one at a time)
 
-- **Rejouer le banc de recherche après le lot G (toutes améliorations ensemble)** — working
+- **Rejouer le banc de recherche après le lot G (toutes améliorations ensemble)** — done
 
   Après le lot G (traduction et élargissement, sujets NGA + néerlandais Rijks, classement, défauts de l’audit, correctif IPv6), rejouer UNE fois le banc de l’audit sur homelab, avec toutes les améliorations ensemble.
   - Reprendre le banc et l’archive de la carte d’audit d2689d77 et le commit 4c15f2b (« Rejouer le banc de recherche »).
@@ -1157,6 +1157,13 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Lot — M. « Ce qui tourne » : un seul endroit (planned, one at a time)
 
+- **Garder les œuvres cochées après « Ajouter à Ma sélection », pour enchaîner sur une playlist** — backlog
+
+  Aujourd’hui, quand on coche des œuvres (recherche « Trouver des œuvres », galerie) puis qu’on clique « Ajouter à Ma sélection », la sélection est vidée : impossible d’ajouter ensuite les mêmes œuvres à une playlist. Garder les cases cochées après chaque action groupée (Ma sélection, playlist), afficher une confirmation (« 6 œuvres ajoutées à Ma sélection »), et offrir un bouton explicite « Tout décocher ». Les œuvres en cours d’import (résultats Internet) doivent rester cochées elles aussi. Fichiers probables : art_frames/web.py (checked_works, add_to_playlist, ajout à la sélection), art_frames/templates/discover.html, art_frames/templates/ de la galerie, art_frames/static/app.js. Tests ciblés seulement ; la suite complète, c’est la CI.
+
+  - [ ] après « Ajouter à Ma sélection », les mêmes œuvres restent cochées et on peut les ajouter à une playlist sans les recocher
+  - [ ] une confirmation dit combien d’œuvres ont été ajoutées
+  - [ ] un bouton « Tout décocher » vide la sélection
 - **Écrire la même règle partout : bandeau, Planning, documentation** — backlog
   - after: Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer
 
@@ -1409,4 +1416,25 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - Un seul geste : l'affichage bascule toujours la TV en mode Art.
   - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
   - Garder / Ne plus montrer : V1.1.
+
+
+## Phase 5 — Explorer les collections
+
+Flâner dans les œuvres par musée, catégorie ou collection, depuis un catalogue local en cache, comme l’Art Store
+
+### Lot — N. Explorer les collections (planned, one at a time)
+
+- **Onglet Explorer dans Œuvres : par musée, par catégorie, par collection** — backlog
+  - after: Construire le catalogue local et le cache des vignettes
+
+  Dans la page Œuvres (art_frames/web.py, art_frames/templates/), un onglet « Explorer » lu uniquement depuis le catalogue local (aucun appel d’API pendant la navigation) : « Par musée » (grille des musées → leurs œuvres), « Par catégorie » (catégories communes, puis filtre secondaire département et époque), « Collections » (sélections toutes faites). Grille de vignettes avec défilement progressif ; sur chaque œuvre : Ajouter à Ma sélection, Ajouter à une playlist, Afficher maintenant (réutiliser ce qui existe). Textes en français via les traductions existantes. Tests ciblés seulement.
+
+- **Construire le catalogue local et le cache des vignettes** — backlog
+  - after: Étude Explorer : ce que chaque musée permet de parcourir, et le poids du cache
+
+  Selon docs/explorer.md : un catalogue local (table SQLite, cf. art_frames/library.py) des œuvres parcourables de chaque musée, avec catégorie commune, département d’origine, époque, musée, taille, licence, URL source ; les vignettes téléchargées sur disque sous le répertoire de données ; une tâche de fond (art_frames/jobs.py) qui le remplit puis le rafraîchit la nuit, en respectant les quotas, reprenable, sans jamais bloquer l’app. Mêmes filtres que la recherche (4K, licence, contenu). Tests ciblés seulement ; la suite complète, c’est la CI.
+
+- **Étude Explorer : ce que chaque musée permet de parcourir, et le poids du cache** — backlog
+
+  Pour l’onglet Explorer (parcourir par musée, catégorie, collection sans recherche). Pour chaque fournisseur d’art_frames/providers/ (met, artic, cleveland, nga, rijks, getty, commons) : comment lister TOUT le fonds parcourable (départements, classifications, types, pagination, dumps ouverts comme les CSV du Met ou de la NGA), combien d’œuvres passent nos filtres actuels (4K, licence, contenu), quelles métadonnées utiles (titre, artiste, date, département, classification, vignette). Propose : 1) une dizaine de CATÉGORIES COMMUNES (décision : catégories communes à tous les musées, départements d’origine en filtre secondaire) avec la table de correspondance par musée ; 2) des époques ; 3) 6 à 10 collections toutes faites ; 4) le plan du cache : index en SQLite, vignettes sur disque (taille cible, ex. 400 px), volume total estimé sur le volume /data du cluster, rafraîchissement de nuit, quotas d’API. Livrable : docs/explorer.md. Aucun code de production.
 

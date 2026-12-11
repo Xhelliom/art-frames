@@ -448,11 +448,6 @@ msgid "Paused after a failed update. See Health."
 msgstr "En pause après une mise à jour en échec. Voir Santé."
 
 #: art_frames/web.py
-#, python-format
-msgid "Schedule: %(times)s"
-msgstr "Planning : %(times)s"
-
-#: art_frames/web.py
 msgid "Paused: screen blank, room empty"
 msgstr "En pause : écran noir, pièce vide"
 
@@ -1923,11 +1918,6 @@ msgstr "pour %(name)s"
 
 #: art_frames/templates/screen.html
 #, python-format
-msgid "Showing %(app)s"
-msgstr "Affiche %(app)s"
-
-#: art_frames/templates/screen.html
-#, python-format
 msgid "checked %(when)s"
 msgstr "vérifié %(when)s"
 
@@ -1976,11 +1966,6 @@ msgid "Art Frames sends a picture when %(name)s is on in Art Mode."
 msgstr "Art Frames envoie une image quand %(name)s est allumé en mode Art."
 
 #: art_frames/templates/screen.html
-msgctxt "shown image"
-msgid "Picture"
-msgstr "Image"
-
-#: art_frames/templates/screen.html
 #, python-brace-format, python-format
 msgid "Switches to %(app)s in {left}"
 msgstr "Passe à %(app)s dans {left}"
@@ -2006,10 +1991,6 @@ msgid "What %(name)s shows"
 msgstr "Ce que %(name)s affiche"
 
 #: art_frames/templates/screen.html
-msgid "A picture from Art Frames"
-msgstr "Une image d’Art Frames"
-
-#: art_frames/templates/screen.html
 msgid "Taking turns"
 msgstr "En alternance"
 
@@ -2029,20 +2010,6 @@ msgstr "Reprendre maintenant"
 #: art_frames/templates/screen.html
 msgid "Keep this level"
 msgstr "Garder ce niveau"
-
-#: art_frames/templates/screen.html
-msgid "Why"
-msgstr "Pourquoi"
-
-#: art_frames/templates/screen.html
-#, python-format
-msgid "Show now: holding %(app)s"
-msgstr "Afficher maintenant : %(app)s maintenu"
-
-#: art_frames/templates/screen.html
-#, python-format
-msgid "The schedule waits %(until)s."
-msgstr "Le planning attend %(until)s."
 
 #: art_frames/templates/screen.html
 #, python-format
@@ -2240,10 +2207,6 @@ msgstr "les activer"
 msgid "Next, add your first artwork. Install layouts to also show weather or news."
 msgstr "Ajoutez maintenant vos premières œuvres. Installez des vues pour afficher aussi la météo ou les infos."
 
-#: art_frames/templates/screen.html
-msgid "Showing the daily artwork"
-msgstr "Affiche l’œuvre du jour"
-
 #: art_frames/controller.py
 msgid "The picture could not be made; Art Frames will retry"
 msgstr "L’image n’a pas pu être préparée ; Art Frames va réessayer"
@@ -2336,3 +2299,130 @@ msgstr "Allumez le téléviseur en mode Art, puis lisez ses réglages."
 #, python-format
 msgid "Add to your artwork: %(title)s"
 msgstr "Ajouter à vos œuvres : %(title)s"
+
+#: art_frames/api_web.py
+msgid "This playlist has no artwork ready to show."
+msgstr "Cette playlist n’a aucune œuvre prête à afficher."
+
+#: art_frames/web.py
+#, python-format
+msgid "On screen: %(what)s"
+msgstr "À l’écran : %(what)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "Planned: %(what)s"
+msgstr "Prévu : %(what)s"
+
+#: art_frames/web.py
+msgid "chosen by hand"
+msgstr "choisi à la main"
+
+#: art_frames/web.py
+msgctxt "origin"
+msgid "Automatic"
+msgstr "Automatique"
+
+#: art_frames/web.py
+msgid "Automatic · schedule"
+msgstr "Automatique · planning"
+
+#: art_frames/web.py
+#, python-format
+msgid "Automatic · playlist %(name)s"
+msgstr "Automatique · playlist %(name)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "playlist %(name)s"
+msgstr "playlist %(name)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "« %(title)s »"
+msgstr "« %(title)s »"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(until)s, then the schedule resumes (%(what)s)"
+msgstr "%(until)s, puis le planning reprend (%(what)s)"
+
+#: art_frames/web.py
+#, python-format
+msgid "until %(date)s"
+msgstr "jusqu’au %(date)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "next artwork %(time)s"
+msgstr "prochaine œuvre %(time)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "then %(next)s"
+msgstr "puis %(next)s"
+
+#: art_frames/web.py
+msgid "No change planned"
+msgstr "Aucun changement prévu"
+
+#: art_frames/templates/_ui.html
+msgid "Back to automatic"
+msgstr "Revenir à l’automatique"
+
+#: art_frames/web.py
+#, python-format
+msgid "redrawn %(every)s"
+msgstr "redessinée %(every)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(until)s, then back to automatic"
+msgstr "%(until)s, puis retour à l’automatique"
+
+#: art_frames/web.py
+msgid "Starter page"
+msgstr "Page de démarrage"
+
+#: art_frames/templates/_ui.html
+#, python-format
+msgid "Tap one and %(name)s shows it."
+msgstr "Touchez un choix : %(name)s l’affiche."
+
+#: art_frames/templates/_ui.html
+msgctxt "tab"
+msgid "Artwork"
+msgstr "Œuvre"
+
+#: art_frames/templates/_ui.html
+msgctxt "tab"
+msgid "Screen"
+msgstr "Écran"
+
+#: art_frames/templates/_ui.html
+msgid "Filter by title or artist"
+msgstr "Filtrer par titre ou artiste"
+
+#: art_frames/templates/_ui.html
+msgid "No work matches."
+msgstr "Aucune œuvre ne correspond."
+
+#: art_frames/templates/_ui.html
+msgid "See all"
+msgstr "tout voir"
+
+#: art_frames/templates/_ui.html
+msgid "No work in My selection yet."
+msgstr "Aucune œuvre dans Ma sélection pour l’instant."
+
+#: art_frames/templates/_ui.html
+msgid "playing now"
+msgstr "joue en ce moment"
+
+#: art_frames/templates/_ui.html
+msgid "Manage playlists"
+msgstr "Gérer les playlists"
+
+#: art_frames/templates/_ui.html
+msgid "No layout is installed."
+msgstr "Aucune vue n’est installée."
