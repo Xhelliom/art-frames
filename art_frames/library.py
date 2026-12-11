@@ -159,6 +159,9 @@ class Library:
             if "via" not in {row["name"] for row in db.execute("PRAGMA table_info(art_turns)")}:
                 # A playlist's turn: see playlists.WORKS.
                 db.execute("ALTER TABLE art_turns ADD COLUMN via TEXT")
+            if "stopped" not in {row["name"] for row in db.execute("PRAGMA table_info(playlists)")}:
+                # 1 when someone switched the playlist off: it does not play, even during its dates.
+                db.execute("ALTER TABLE playlists ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0")
         self.path.chmod(0o600)
 
     @contextmanager
@@ -497,7 +500,7 @@ class Library:
         with self.connection() as db:
             found = [dict(row) for row in db.execute("SELECT * FROM playlists ORDER BY created_at, rowid")]
             for item in found:
-                item.update(starts=day(item["starts"]), ends=day(item["ends"]))
+                item.update(starts=day(item["starts"]), ends=day(item["ends"]), stopped=bool(item["stopped"]))
                 for key, table, column in (("works", "playlist_artworks", "artwork_id"),
                                            ("searches", "playlist_searches", "search_id")):
                     query = f"SELECT {column} FROM {table} WHERE playlist_id=? ORDER BY rowid"
@@ -521,6 +524,12 @@ class Library:
             # A search deleted meanwhile is left out.
             db.executemany("INSERT OR IGNORE INTO playlist_searches SELECT ?, id FROM searches WHERE id=?",
                            [(playlist_id, search_id) for search_id in searches])
+
+    def set_playlist_stopped(self, playlist_id, stopped):
+        """Switch a playlist off (it plays in no case, even during its dates) or back on."""
+        with self.connection() as db:
+            if not db.execute("UPDATE playlists SET stopped=? WHERE id=?", (int(bool(stopped)), playlist_id)).rowcount:
+                raise ValueError(_("Playlist was not found"))
 
     def delete_playlist(self, playlist_id):
         """Forget a playlist. Its works and its saved searches stay."""
