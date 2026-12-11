@@ -269,21 +269,20 @@ def checked(text):
     return {value: bool(mark) for value, mark in boxes}
 
 
-def test_the_daily_artwork_card_checks_my_selection_and_searches(app):
+def test_the_daily_artwork_card_checks_my_selection_and_playlists_not_searches(app):
     client, library = app.test_client(), app.extensions["library"]
-    first, second = search(library, "One <3"), search(library, "Two")
+    first, second = search(library, "One <3"), library.add_playlist("Two")
     text = card(client)
-    assert checked(text) == {"selection": True, first: False, second: False}
-    assert "My selection" in text and "One <3" in text
+    assert checked(text) == {"selection": True, second: False}
+    assert "My selection" in text and "One <3" not in text
     assert save(client, [first, second, "gone"]).status_code == 302
-    assert app.extensions["configs"].load().art.daily_sources == [first, second]
-    assert checked(card(client)) == {"selection": False, first: True, second: True}
+    assert app.extensions["configs"].load().art.daily_sources == [second]
+    assert checked(card(client)) == {"selection": False, second: True}
     response = save(client, [])
     assert response.status_code == 400 and "Check My selection or at least one saved search." in html.unescape(response.text)
-    assert app.extensions["configs"].load().art.daily_sources == [first, second]
-    library.delete_search(first)
-    library.delete_search(second)
-    assert checked(card(client)) == {"selection": True}  # the checked searches are gone
+    assert app.extensions["configs"].load().art.daily_sources == [second]
+    library.delete_playlist(second)
+    assert checked(card(client)) == {"selection": True}  # the checked playlist is gone
     assert "Ma sélection" in card(client, {"Accept-Language": "fr"})
 
 

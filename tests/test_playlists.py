@@ -638,3 +638,177 @@ def test_the_page_explains_both_ways_to_play(app):
     assert "Play one on a TV now" in page and "check it under Daily artwork" in page
     french = read(client, "/playlists", FRENCH)
     assert "Jouez-en une sur une télé maintenant" in french and "cochez-la dans l’œuvre du jour" in french
+
+
+# The switch: one place that says whether a playlist plays (playlists.playing, playlists.switch).
+
+IN_DECEMBER, IN_JULY = "2026-12-20", "2026-07-20"
+
+
+def test_playing_gives_each_source_one_state(configs, library):
+    plain, _ = playlist(library, "Marines", None)
+    dated, _ = playlist(library, "Noël")
+    yearly, _ = playlist(library, "Vœux")
+    library.set_playlist_stopped(yearly, True)
+    cfg = configs.mutate(lambda raw: raw["art"].update(daily_sources=["selection", plain])).art
+    assert playlists.playing(configs.load(), library, IN_JULY) == {
+        "selection": playlists.PLAYING, plain: playlists.PLAYING, dated: playlists.DATES_ONLY,
+        yearly: playlists.STOPPED}
+    assert cfg.daily_sources == ["selection", plain]
+    assert playlists.playing(configs.load(), library, IN_DECEMBER)[dated] == playlists.ALONE
+
+
+def test_a_dated_playlist_checked_all_year_is_alone_during_its_dates(configs, library):
+    dated, _ = playlist(library, "Noël")
+    configs.mutate(lambda raw: raw["art"].update(daily_sources=["selection", dated]))
+    assert playlists.playing(configs.load(), library, IN_JULY)[dated] == playlists.ALL_YEAR
+    assert playlists.playing(configs.load(), library, IN_DECEMBER)[dated] == playlists.ALONE
+
+
+def test_a_playlist_that_is_not_checked_and_has_no_dates_is_stopped(configs, library):
+    plain, _ = playlist(library, "Marines", None)
+    assert playlists.playing(configs.load(), library, IN_JULY)[plain] == playlists.STOPPED
+
+
+def test_a_stopped_playlist_does_not_play_even_in_its_dates(configs, library):
+    dated, _ = playlist(library, "Noël", works=1)
+    cfg = settings("selection")
+    assert playlists.sources(cfg, library, IN_DECEMBER) == ([dated], True)
+    library.set_playlist_stopped(dated, True)
+    assert library.get_playlist(dated)["stopped"] is True
+    assert playlists.sources(cfg, library, IN_DECEMBER) == (["selection"], False)
+    assert playlists.sources(settings("selection", dated), library, IN_JULY) == (["selection"], False)
+    assert playlists.playing(cfg, library, IN_DECEMBER)[dated] == playlists.STOPPED
+    library.set_playlist_stopped(dated, False)
+    assert playlists.sources(cfg, library, IN_DECEMBER) == ([dated], True)
+
+
+def test_a_playlist_is_not_stopped_by_default(library):
+    plain, _ = playlist(library, "Marines", None)
+    assert library.playlists()[0]["stopped"] is False
+    with pytest.raises(ValueError):
+        library.set_playlist_stopped("nothing", True)
+    assert plain
+
+
+def test_the_stopped_column_is_added_to_an_older_catalog(tmp_path):
+    from art_frames.library import Library
+    first = Library(tmp_path)
+    playlist_id = first.add_playlist("Noël", CHRISTMAS)
+    with first.connection() as db:
+        db.execute("ALTER TABLE playlists DROP COLUMN stopped")
+    assert Library(tmp_path).get_playlist(playlist_id)["stopped"] is False
+
+
+def daily(configs):
+    return configs.load().art.daily_sources
+
+
+def test_switching_a_playlist_without_dates_on_and_off_checks_and_unchecks_it(configs, library):
+    plain, _ = playlist(library, "Marines", None)
+    playlists.switch(configs, library, plain, True)
+    assert daily(configs) == ["selection", plain]
+    playlists.switch(configs, library, plain, True)
+    assert daily(configs) == ["selection", plain]
+    playlists.switch(configs, library, plain, False)
+    assert daily(configs) == ["selection"] and library.get_playlist(plain)["stopped"] is False
+
+
+def test_switching_a_dated_playlist_off_stops_it_and_on_lets_it_play_again(configs, library):
+    dated, _ = playlist(library, "Noël")
+    configs.mutate(lambda raw: raw["art"].update(daily_sources=["selection", dated]))
+    playlists.switch(configs, library, dated, False)
+    assert daily(configs) == ["selection"] and library.get_playlist(dated)["stopped"] is True
+    assert playlists.playing(configs.load(), library, IN_DECEMBER)[dated] == playlists.STOPPED
+    playlists.switch(configs, library, dated, True)
+    assert library.get_playlist(dated)["stopped"] is False and daily(configs) == ["selection"]
+    assert playlists.playing(configs.load(), library, IN_DECEMBER)[dated] == playlists.ALONE
+
+
+def test_my_selection_is_switched_and_the_list_is_never_empty(configs, library):
+    plain, _ = playlist(library, "Marines", None)
+    playlists.switch(configs, library, plain, True)
+    playlists.switch(configs, library, playlists.SELECTION, False)
+    assert daily(configs) == [plain]
+    playlists.switch(configs, library, plain, False)
+    assert daily(configs) == ["selection"]
+    playlists.switch(configs, library, playlists.SELECTION, False)
+    assert daily(configs) == ["selection"]
+    playlists.switch(configs, library, playlists.SELECTION, True)
+    assert daily(configs) == ["selection"]
+
+
+def test_switching_an_unknown_playlist_is_refused(configs, library):
+    with pytest.raises(ValueError):
+        playlists.switch(configs, library, "00000000-0000-0000-0000-000000000000", True)
+
+
+def test_a_playlist_switched_on_enters_the_draw_at_the_next_change(configs, library):
+    plain, _ = playlist(library, "Marines", None, works=1)
+    cfg = configs.load()
+    assert playlists.sources(cfg, library, IN_JULY) == (["selection"], False)
+    playlists.switch(configs, library, plain, True)
+    assert playlists.sources(configs.load(), library, IN_JULY) == (["selection", plain], False)
+
+
+def test_the_plays_buttons_switch_a_playlist_and_my_selection(app):
+    client, library, configs = app.test_client(), app.extensions["library"], app.extensions["configs"]
+    plain, _ = playlist(library, "Marines", None)
+    dated, _ = playlist(library, "Noël")
+    assert post(client, f"/playlists/{plain}/plays", {"on": "1", "back": "playlists"}).status_code == 302
+    assert daily(configs) == ["selection", plain]
+    post(client, f"/playlists/{dated}/plays", {"back": "playlists"})
+    assert library.get_playlist(dated)["stopped"] is True
+    post(client, f"/playlists/{dated}/plays", {"on": "1"})
+    assert library.get_playlist(dated)["stopped"] is False
+    post(client, "/playlists/selection/plays", {})
+    assert daily(configs) == [plain]
+    post(client, "/playlists/selection/plays", {"on": "1"})
+    assert daily(configs) == [plain, "selection"]
+
+
+def test_the_household_card_no_longer_offers_saved_searches(app):
+    client, library = app.test_client(), app.extensions["library"]
+    found = search(library, "Prairies")
+    assert f'value="{found}"' not in read(client, "/household")
+
+
+def test_a_checked_saved_search_becomes_a_playlist_of_the_same_name(configs, library):
+    found, other, fed = search(library, "Prairies"), search(library, "Rivières"), search(library, "Neige")
+    playlist(library, "Noël", None, searches=[fed])
+    configs.mutate(lambda raw: raw["art"].update(daily_sources=["selection", found, fed]))
+    playlists.convert_searches(configs, library)
+    converted = library.playlists()[1]
+    assert converted["name"] == "Prairies" and converted["searches"] == [found]
+    assert converted["starts"] is None and converted["stopped"] is False
+    assert daily(configs) == ["selection", converted["id"], fed]  # the feed of a playlist stays as it was
+    assert library.get_search(other) and len(library.playlists()) == 2
+
+
+def test_the_conversion_replayed_changes_nothing(configs, library):
+    found = search(library, "Prairies")
+    configs.mutate(lambda raw: raw["art"].update(daily_sources=[found]))
+    playlists.convert_searches(configs, library)
+    once = (library.playlists(), daily(configs))
+    playlists.convert_searches(configs, library)
+    assert (library.playlists(), daily(configs)) == once and len(once[0]) == 1
+
+
+def test_the_tv_shows_the_same_works_after_the_conversion(configs, library, museum, searcher):
+    found = search(library, "Prairies")
+    configs.mutate(lambda raw: raw["art"].update(sources=["met"], daily_sources=[found]))
+    playlists.convert_searches(configs, library)
+    cfg = configs.load()
+    (item,) = library.playlists()
+    assert playlists.sources(cfg, library, IN_JULY) == ([item["id"]], False)
+    assert playlists.playing(cfg, library, IN_JULY)[item["id"]] == playlists.PLAYING
+    assert playlists.of_day(cfg, library, IN_JULY) == (item["id"], False)
+
+
+def test_the_app_converts_at_start(tmp_path, museum):
+    first = create_app(tmp_path, password=PASSWORD, testing=True)
+    found = search(first.extensions["library"], "Prairies")
+    first.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[found]))
+    again = create_app(tmp_path, password=PASSWORD, testing=True)
+    (item,) = again.extensions["library"].playlists()
+    assert item["name"] == "Prairies" and again.extensions["configs"].load().art.daily_sources == [item["id"]]

@@ -37,15 +37,83 @@ def season_end(playlist, day: date):
         return date(year, month, 28)
 
 
+# What a source of the daily artwork does (playing()).
+PLAYING = "playing"  # it takes its turns
+DATES_ONLY = "dates_only"  # it has dates and plays only during them
+ALL_YEAR = "all_year"  # checked all year, and alone during its dates
+ALONE = "alone"  # its dates are running: it replaces the others
+STOPPED = "stopped"  # it plays in no case
+
+
+def playing(cfg, library, day: str):
+    """What each of My selection and the playlists does on the change ``day``, by ID: one of PLAYING,
+    DATES_ONLY, ALL_YEAR, ALONE or STOPPED. My selection, checked while another playlist is alone, still
+    reads PLAYING: it comes back when that one's dates end."""
+    on = date.fromisoformat(day[:10])
+    checked = set(cfg.art.daily_sources)
+    states = {SELECTION: PLAYING if SELECTION in checked else STOPPED}
+    for item in library.playlists():
+        if item["stopped"]:
+            state = STOPPED
+        elif item["starts"] is None:
+            state = PLAYING if item["id"] in checked else STOPPED
+        elif in_season(item, on):
+            state = ALONE
+        else:
+            state = ALL_YEAR if item["id"] in checked else DATES_ONLY
+        states[item["id"]] = state
+    return states
+
+
+def switch(configs, library, source, on: bool):
+    """Switch My selection or a playlist on or off for the whole household. A playlist without dates is
+    checked among the daily sources or not; one with dates is stopped or not. The list is never left empty:
+    My selection comes back."""
+    if source != SELECTION:
+        item = library.get_playlist(source)
+        dated = item["starts"] is not None
+    else:
+        dated = False
+    if dated:
+        library.set_playlist_stopped(source, not on)
+        if on:
+            return
+    elif source != SELECTION:
+        library.set_playlist_stopped(source, False)
+
+    def change(raw):
+        daily = [item for item in raw["art"].get("daily_sources", [SELECTION]) if item != source]
+        raw["art"]["daily_sources"] = [*daily, source] if on and not dated else daily or [SELECTION]
+
+    configs.mutate(change)
+
+
+def convert_searches(configs, library):
+    """Make each checked saved search that feeds no playlist a playlist of the same name, fed by it, and
+    check that playlist in its place. Done once; run again, it finds nothing left to do."""
+    fed = {key for item in library.playlists() for key in item["searches"]}
+    checked = set(configs.load().art.daily_sources)
+    swaps = {}
+    for found in library.searches():
+        if found["id"] in checked and found["id"] not in fed:
+            playlist_id = library.add_playlist(found["name"])
+            library.update_playlist(playlist_id, found["name"], None, [found["id"]])
+            swaps[found["id"]] = playlist_id
+    if swaps:
+        configs.mutate(lambda raw: raw["art"].update(
+            daily_sources=[swaps.get(item, item) for item in raw["art"]["daily_sources"]]))
+
+
 def sources(cfg, library, day: str):
     """What the daily artwork takes turns from on the change ``day`` (an art period), and whether that is a
     season: the playlists whose period it is in, else the checked sources that still exist."""
     on = date.fromisoformat(day[:10])
     lists = library.playlists()
-    season = [item["id"] for item in lists if in_season(item, on)]
+    season = [item["id"] for item in lists if in_season(item, on) and not item["stopped"]]
     if season:
         return season, True
-    known = {SELECTION, *(item["id"] for item in lists), *(item["id"] for item in library.searches())}
+    known = {SELECTION, *(item["id"] for item in lists if not item["stopped"]),
+             *(item["id"] for item in library.searches())}
     return [source for source in cfg.art.daily_sources if source in known], False
 
 

@@ -32,18 +32,17 @@ msgstr "Playlist introuvable"
 
 #: art_frames/web.py
 #, python-format
-msgid "Until %(date)s"
-msgstr "Jusqu’au %(date)s"
+msgid "%(name)s plays on %(tv)s until you resume"
+msgstr "%(name)s joue sur %(tv)s jusqu’à ce que vous repreniez"
 
 #: art_frames/web.py
 #, python-format
-msgid "Until the next change at %(time)s"
-msgstr "Jusqu’au prochain changement à %(time)s"
+msgid "%(name)s plays on %(tv)s until %(time)s"
+msgstr "%(name)s joue sur %(tv)s jusqu’à %(time)s"
 
 #: art_frames/web.py
-msgctxt "date format"
-msgid "MMMM d"
-msgstr "d MMMM"
+msgid "No period"
+msgstr "Sans période"
 
 #: art_frames/web.py
 #, python-format
@@ -51,8 +50,9 @@ msgid "From %(start)s to %(end)s, every year"
 msgstr "Du %(start)s au %(end)s, chaque année"
 
 #: art_frames/web.py
-msgid "No period"
-msgstr "Sans période"
+msgctxt "date format"
+msgid "MMMM d"
+msgstr "d MMMM"
 
 #: art_frames/web.py
 #, python-format
@@ -66,6 +66,14 @@ msgstr "Playlist créée."
 #: art_frames/web.py
 msgid "Playlist saved."
 msgstr "Playlist enregistrée."
+
+#: art_frames/web.py
+msgid "Playlist switched on."
+msgstr "Playlist allumée."
+
+#: art_frames/web.py
+msgid "Playlist switched off."
+msgstr "Playlist éteinte."
 
 #: art_frames/web.py
 msgid "Playlist deleted."
@@ -91,7 +99,7 @@ msgstr "Nouvelle playlist : son nom"
 msgid "Create playlist"
 msgstr "Créer une playlist"
 
-#: art_frames/templates/_playlists.html art_frames/templates/screen.html
+#: art_frames/templates/_playlists.html art_frames/templates/_ui.html
 msgid "Playlist"
 msgstr "Playlist"
 
@@ -111,7 +119,16 @@ msgstr "Dernier jour"
 msgid "Month"
 msgstr "Mois"
 
-#: art_frames/templates/discover.html art_frames/templates/gallery.html art_frames/templates/playlists.html
+#: art_frames/templates/_ui.html art_frames/templates/playlists.html
+msgid "No playlist yet"
+msgstr "Aucune playlist"
+
+#: art_frames/templates/_ui.html
+msgid "Nothing is ready in it yet, so My selection shows."
+msgstr "Rien n’y est encore prêt : Ma sélection s’affiche."
+
+#: art_frames/templates/_ui.html art_frames/templates/discover.html art_frames/templates/gallery.html
+#: art_frames/templates/playlists.html
 msgid "Playlists"
 msgstr "Playlists"
 
@@ -161,7 +178,9 @@ msgstr "sapin, neige, crèche"
 msgid ""
 "Separate keywords with commas, up to %(num)s. Each one searches by itself and the playlist takes the works "
 "of all of them. Without keywords, the name is searched."
-msgstr "Séparez les mots-clés par des virgules, %(num)s au plus. Chacun cherche de son côté et la playlist reprend les œuvres de tous. Sans mot-clé, on cherche le nom."
+msgstr ""
+"Séparez les mots-clés par des virgules, %(num)s au plus. Chacun cherche de son côté et la playlist reprend "
+"les œuvres de tous. Sans mot-clé, on cherche le nom."
 
 #: art_frames/templates/playlists.html
 msgid "Period, every year (optional)"
@@ -183,6 +202,10 @@ msgstr "Pour en faire une avec des œuvres choisies, cochez-les dans Vos œuvres
 #, python-format
 msgid "Fed by the saved search %(name)s, which asks the museums for “%(query)s”."
 msgstr "Alimentée par la recherche enregistrée %(name)s, qui demande « %(query)s » aux musées."
+
+#: art_frames/templates/playlists.html
+msgid "Play on TV"
+msgstr "Jouer sur la télé"
 
 #: art_frames/templates/playlists.html
 msgid "Discovery: keep it or never show it again"
@@ -209,24 +232,3 @@ msgstr "Recherches enregistrées qui l’alimentent"
 msgid "Delete this playlist? Its works and searches stay."
 msgstr "Supprimer cette playlist ? Ses œuvres et ses recherches restent."
 
-#: art_frames/templates/playlists.html
-msgid "No playlist yet"
-msgstr "Aucune playlist"
-
-#: art_frames/templates/screen.html
-msgid "Nothing is ready in it yet, so My selection shows."
-msgstr "Rien n’y est encore prêt : Ma sélection s’affiche."
-
-#: art_frames/templates/playlists.html
-msgid "Play on TV"
-msgstr "Jouer sur la télé"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s plays on %(tv)s until you resume"
-msgstr "%(name)s joue sur %(tv)s jusqu’à ce que vous repreniez"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(name)s plays on %(tv)s until %(time)s"
-msgstr "%(name)s joue sur %(tv)s jusqu’à %(time)s"

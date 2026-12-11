@@ -1000,6 +1000,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     except (ValueError, OSError) as error:
         apps.log.warning("Could not restore TV options from an earlier install: %s", type(error).__name__)
     library = Library(root)
+    playlists.convert_searches(configs, library)  # a checked saved search becomes a playlist, once
     providers.nga.use(root)
     providers.keys.use(root)
     controller = Controller(configs, library, demo=demo)
@@ -2937,6 +2938,26 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         return change_playlists(save, _("Playlist saved."), "playlist-" + playlist_id)
 
+    def play_switch(source):
+        """Switch My selection or a playlist on or off for the household, then return to where "back" says."""
+        on = bool(request.form.get("on"))
+        back = request.form.get("back", "playlists")
+        try:
+            playlists.switch(displays.configs, library, source, on)
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            flash(_("Playlist switched on.") if on else _("Playlist switched off."), "success")
+        return redirect(url_for("household") if back == "household" else url_for("playlists_page"))
+
+    @app.post("/playlists/selection/plays")
+    def switch_selection():
+        return play_switch(playlists.SELECTION)
+
+    @app.post("/playlists/<playlist_id>/plays")
+    def switch_playlist(playlist_id):
+        return play_switch(playlist_id)
+
     @app.post("/playlists/<playlist_id>/delete")
     def delete_playlist(playlist_id):
         return change_playlists(lambda: library.delete_playlist(playlist_id), _("Playlist deleted."))
@@ -4212,7 +4233,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     def daily_choices():
         """Everything the Daily artwork card can check, in its order."""
-        return ["selection", *(item["id"] for item in (*library.searches(), *library.playlists()))]
+        return ["selection", *(item["id"] for item in library.playlists())]
 
     def household_page(edit=None, code=200):
         shared = displays.configs.load()

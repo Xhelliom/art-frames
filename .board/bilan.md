@@ -1,5 +1,6 @@
-Issue : partiel
+Issue : codé
 
-Fait (Trouver des œuvres) : après « Ajouter à Ma sélection » ou l’ajout à une playlist, l’adresse de retour porte les œuvres cochées (`work=source:id`), la page les recoche, donc aussi celles en cours d’import. La confirmation (« N œuvres ajoutées… ») et le bouton « Tout décocher » existaient déjà ; « Tout décocher » retire en plus `work` de l’adresse.
-Pas fait : la galerie (Ma sélection). Son ajout à une playlist redirige volontairement vers la page Playlists, donc il n’y a rien à garder coché ; elle n’a pas de bouton « Ajouter à Ma sélection ». Décision de produit à prendre si on veut changer cela.
-Tests : 3 ajoutés dans tests/test_find_art_gallery.py (fichier entier vert). Pas de test JS pour le retrait de `work`.
+Fait : colonne `stopped` (migration, `playlists()`, `get_playlist()`, `set_playlist_stopped`) ; `playlists.sources()` ignore une playlist arrêtée ; `playlists.playing()` (états playing / dates_only / all_year / alone / stopped) ; `playlists.switch()` ; `playlists.convert_searches()` appelée à l'ouverture dans `create_app` (rejouable) ; `POST /playlists/<id>/plays` et `/playlists/selection/plays` ; `daily_choices()` sans recherches ; case « Recherche enregistrée » retirée de household.html (sinon case décochée sans effet). Textes français ajoutés.
+Tests : tests/test_playlists.py (états, interrupteur, arrêtée dans ses dates, conversion rejouée, migration, routes) ; test_daily_sources.py adapté (la carte ne propose plus les recherches). Passent : test_playlists, test_daily_sources, test_config, test_now_banner, test_api_show, test_i18n.
+Choix à confirmer : sélection cochée pendant la saison d'une autre playlist = « tourne » ; playlist sans dates ni case = « arrêtée » ; une recherche cochée qui nourrit déjà une playlist reste dans daily_sources mais n'est plus proposée par la carte (un enregistrement la retire).
+Pas fait (hors carte) : les écrans qui liront playing() et appelleront les routes plays.
