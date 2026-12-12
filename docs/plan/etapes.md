@@ -62,6 +62,25 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Durée CI de l’étape pytest divisée par 2 au moins
   - [x] Aucun test supprimé ni affaibli : ce qu’il prouve est inchangé
 
+### Lot — F2. Paris Musées et Yale (planned, one at a time)
+
+- **Ajouter Yale (Center for British Art et Art Gallery)** — backlog
+
+  Yale Center for British Art et Yale University Art Gallery : œuvres du domaine public, IIIF (collections.britishart.yale.edu, artgallery.yale.edu ; API LUX lux.collections.yale.edu si plus simple). Un seul adaptateur ou deux selon l'API.
+  
+  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+- **Ajouter Paris Musées (clé API)** — backlog
+
+  Collections des musées de la Ville de Paris (apicollections.parismusees.paris.fr, GraphQL, clé API gratuite), images CC0 en haute définition. Utilise le champ « Clé API » générique des réglages du foyer ajouté par la carte Unsplash : sans clé, grisé et jamais interrogé. Requêtes possibles en français.
+  
+  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+
 ### Lot — Étudier les fournisseurs (launched, one at a time)
 
 - **Étudier les fournisseurs d'œuvres et la recherche multi-sources** — done
@@ -918,24 +937,6 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
-- **Ajouter Paris Musées (clé API)** — backlog
-  - after: Ajouter le SMK (Statens Museum for Kunst, Danemark)
-
-  Collections des musées de la Ville de Paris (apicollections.parismusees.paris.fr, GraphQL, clé API gratuite), images CC0 en haute définition. Utilise le champ « Clé API » générique des réglages du foyer ajouté par la carte Unsplash : sans clé, grisé et jamais interrogé. Requêtes possibles en français.
-  
-  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-- **Ajouter Yale (Center for British Art et Art Gallery)** — backlog
-  - after: Ajouter le SMK (Statens Museum for Kunst, Danemark)
-
-  Yale Center for British Art et Yale University Art Gallery : œuvres du domaine public, IIIF (collections.britishart.yale.edu, artgallery.yale.edu ; API LUX lux.collections.yale.edu si plus simple). Un seul adaptateur ou deux selon l'API.
-  
-  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
 - **Ajouter le SMK (Statens Museum for Kunst, Danemark)** — done
   - after: Importer plusieurs images ou un dossier entier dans Vos œuvres
 
@@ -1155,15 +1156,15 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] Une recommandation avec la migration des réglages existants
   - [x] Les cartes d’implémentation sont créées, non démarrées
 
-### Lot — M. « Ce qui tourne » : un seul endroit (planned, one at a time)
+### Lot — M. « Ce qui tourne » : un seul endroit (launched, one at a time)
 
-- **Garder les œuvres cochées après « Ajouter à Ma sélection », pour enchaîner sur une playlist** — backlog
+- **Garder les œuvres cochées après « Ajouter à Ma sélection », pour enchaîner sur une playlist** — done
 
   Aujourd’hui, quand on coche des œuvres (recherche « Trouver des œuvres », galerie) puis qu’on clique « Ajouter à Ma sélection », la sélection est vidée : impossible d’ajouter ensuite les mêmes œuvres à une playlist. Garder les cases cochées après chaque action groupée (Ma sélection, playlist), afficher une confirmation (« 6 œuvres ajoutées à Ma sélection »), et offrir un bouton explicite « Tout décocher ». Les œuvres en cours d’import (résultats Internet) doivent rester cochées elles aussi. Fichiers probables : art_frames/web.py (checked_works, add_to_playlist, ajout à la sélection), art_frames/templates/discover.html, art_frames/templates/ de la galerie, art_frames/static/app.js. Tests ciblés seulement ; la suite complète, c’est la CI.
 
-  - [ ] après « Ajouter à Ma sélection », les mêmes œuvres restent cochées et on peut les ajouter à une playlist sans les recocher
-  - [ ] une confirmation dit combien d’œuvres ont été ajoutées
-  - [ ] un bouton « Tout décocher » vide la sélection
+  - [x] après « Ajouter à Ma sélection », les mêmes œuvres restent cochées et on peut les ajouter à une playlist sans les recocher
+  - [x] une confirmation dit combien d’œuvres ont été ajoutées
+  - [x] un bouton « Tout décocher » vide la sélection
 - **Écrire la même règle partout : bandeau, Planning, documentation** — backlog
   - after: Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer
 
@@ -1185,7 +1186,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [ ] Le bandeau donne la raison exacte de l’œuvre à l’écran, playlist et dates comprises
   - [ ] docs/using.md décrit les trois niveaux tels qu’ils fonctionnent
   - [ ] Aucun texte ne parle plus de cocher une source dans les réglages du foyer
-- **Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer** — backlog
+- **Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer** — working
   - after: Une playlist qui se remplit seule a des œuvres dès sa création
 
   Ce qui tourne vaut pour tout le foyer (cfg.art.daily_sources), alors que le planning et « Afficher maintenant » sont par télé. Avec deux télés, on ne peut pas dire durablement « la chambre joue Marines ». Ajouter une exception facultative par télé, invisible quand il n’y a qu’une télé.
@@ -1207,7 +1208,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [ ] La page de la télé dit que l’œuvre vient du réglage de cette télé
   - [ ] Remettre « comme tout le foyer » rend à la télé ce qui tourne dans le foyer
   - [ ] Des réglages écrits avant la mise à jour se relisent sans erreur
-- **Une playlist qui se remplit seule a des œuvres dès sa création** — backlog
+- **Une playlist qui se remplit seule a des œuvres dès sa création** — done
   - after: Page Playlists : nom, mots-clés, interrupteur ; les dates en option repliée
 
   Une playlist à mots-clés démarre vide : elle reçoit une œuvre nouvelle par tour (artwork.prepare), soit une tous les deux ou trois jours quand plusieurs sources alternent, et ses découvertes ne rejouent qu’une fois montrées (`Library._playlist_rows`). En attendant, Ma sélection joue à sa place. Ses découvertes non gardées s’effacent 30 jours après leur dernier passage (`Library.purge`, KEEP_DISCOVERY) : à vérifier d’abord par un test, c’est lu dans le code et pas observé.
@@ -1221,12 +1222,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
 
-  - [ ] Une playlist créée avec des mots-clés contient des œuvres dans la minute, si les musées répondent
-  - [ ] Allumée, elle montre une de ses œuvres dès son premier tour, sans passer par Ma sélection
-  - [ ] Si aucun musée ne répond, la playlist est créée quand même et la page le dit
-  - [ ] Une œuvre refusée par le filtre de contenu ou trop petite n’entre pas dans la playlist
-  - [ ] Les œuvres d’une playlist ne disparaissent pas toutes seules tant que la playlist existe
-- **Page Playlists : nom, mots-clés, interrupteur ; les dates en option repliée** — backlog
+  - [x] Une playlist créée avec des mots-clés contient des œuvres dans la minute, si les musées répondent
+  - [x] Allumée, elle montre une de ses œuvres dès son premier tour, sans passer par Ma sélection
+  - [x] Si aucun musée ne répond, la playlist est créée quand même et la page le dit
+  - [x] Une œuvre refusée par le filtre de contenu ou trop petite n’entre pas dans la playlist
+  - [x] Les œuvres d’une playlist ne disparaissent pas toutes seules tant que la playlist existe
+- **Page Playlists : nom, mots-clés, interrupteur ; les dates en option repliée** — done
   - after: Page « Ce qui tourne » dans Œuvres : un seul endroit pour ce qui passe en mode Art
 
   La création d’une playlist pose cinq questions (nom, se remplir seule, mots-clés, dates, « La jouer aussi hors de sa période ») et une playlist faite d’œuvres cochées ne joue jamais sans que rien le dise. Ramener la page à ce que l’opérateur demande : des mots-clés, et ça tourne.
@@ -1242,13 +1243,13 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
 
-  - [ ] Créer une playlist demande un nom ou des mots-clés et un bouton ; elle tourne sans autre geste
-  - [ ] Une playlist créée à partir d’œuvres cochées tourne dès sa création
-  - [ ] Chaque playlist montre un interrupteur et dit en clair si elle tourne, quand, ou si elle est arrêtée
-  - [ ] Les dates se règlent dans une option repliée, avec trois choix écrits en toutes lettres
-  - [ ] La case « La jouer aussi hors de sa période » n’existe plus
-  - [ ] Une playlist qui existait avant la mise à jour joue aux mêmes moments qu’avant
-- **Page « Ce qui tourne » dans Œuvres : un seul endroit pour ce qui passe en mode Art** — backlog
+  - [x] Créer une playlist demande un nom ou des mots-clés et un bouton ; elle tourne sans autre geste
+  - [x] Une playlist créée à partir d’œuvres cochées tourne dès sa création
+  - [x] Chaque playlist montre un interrupteur et dit en clair si elle tourne, quand, ou si elle est arrêtée
+  - [x] Les dates se règlent dans une option repliée, avec trois choix écrits en toutes lettres
+  - [x] La case « La jouer aussi hors de sa période » n’existe plus
+  - [x] Une playlist qui existait avant la mise à jour joue aux mêmes moments qu’avant
+- **Page « Ce qui tourne » dans Œuvres : un seul endroit pour ce qui passe en mode Art** — done
   - after: Moteur : un interrupteur « tourne » par playlist, et une seule fonction qui dit ce qui tourne
 
   Ce qui passe en mode Art se règle aujourd’hui dans Réglages du foyer › Œuvre du jour (cases « L’œuvre vient de »), loin des œuvres et des playlists. Le mettre dans « Œuvres », en premier onglet.
@@ -1266,13 +1267,13 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
 
-  - [ ] La page « Œuvres » s’ouvre sur une liste : Ma sélection et chaque playlist, avec un interrupteur et un état écrit en clair
-  - [ ] Basculer un interrupteur change ce qui tourne sur les télés au prochain changement d’œuvre, sans passer par les réglages du foyer
-  - [ ] Une playlist avec des dates affiche ses dates dans son état ; une playlist éteinte affiche « arrêtée »
-  - [ ] Les réglages du foyer ne montrent plus les cases « L’œuvre vient de » et renvoient à la nouvelle page
-  - [ ] La page tient sur un téléphone de 360 px de large, sans débordement, et les interrupteurs marchent sans JavaScript
-  - [ ] Les textes sont en français
-- **Moteur : un interrupteur « tourne » par playlist, et une seule fonction qui dit ce qui tourne** — backlog
+  - [x] La page « Œuvres » s’ouvre sur une liste : Ma sélection et chaque playlist, avec un interrupteur et un état écrit en clair
+  - [x] Basculer un interrupteur change ce qui tourne sur les télés au prochain changement d’œuvre, sans passer par les réglages du foyer
+  - [x] Une playlist avec des dates affiche ses dates dans son état ; une playlist éteinte affiche « arrêtée »
+  - [x] Les réglages du foyer ne montrent plus les cases « L’œuvre vient de » et renvoient à la nouvelle page
+  - [x] La page tient sur un téléphone de 360 px de large, sans débordement, et les interrupteurs marchent sans JavaScript
+  - [x] Les textes sont en français
+- **Moteur : un interrupteur « tourne » par playlist, et une seule fonction qui dit ce qui tourne** — done
   - after: Ranger le reste de la page de la télé sous le bloc, et aligner le menu de l’accueil
 
   Aujourd’hui, savoir si une playlist joue demande de croiser deux choses rangées à deux endroits : la liste cochée du foyer (cfg.art.daily_sources) et ses dates (in_season). Aucun moyen d’arrêter une playlist qui a des dates, et une recherche enregistrée cochée fait doublon avec une playlist à mots-clés. Poser le socle, sans écran nouveau.
@@ -1290,11 +1291,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
 
-  - [ ] Éteindre une playlist qui a des dates l’empêche de jouer, même pendant ses dates ; la rallumer la fait rejouer
-  - [ ] Allumer une playlist sans dates la fait entrer dans le tirage au prochain changement d’œuvre, pour tout le foyer
-  - [ ] Après la mise à jour, une recherche enregistrée cochée est devenue une playlist du même nom, allumée, et la télé montre les mêmes œuvres qu’avant
-  - [ ] Les réglages existants (cases cochées, dates, rythme) donnent le même affichage qu’avant la mise à jour
-  - [ ] Les tests existants passent, et de nouveaux tests couvrent les états, l’interrupteur et la conversion
+  - [x] Éteindre une playlist qui a des dates l’empêche de jouer, même pendant ses dates ; la rallumer la fait rejouer
+  - [x] Allumer une playlist sans dates la fait entrer dans le tirage au prochain changement d’œuvre, pour tout le foyer
+  - [x] Après la mise à jour, une recherche enregistrée cochée est devenue une playlist du même nom, allumée, et la télé montre les mêmes œuvres qu’avant
+  - [x] Les réglages existants (cases cochées, dates, rythme) donnent le même affichage qu’avant la mise à jour
+  - [x] Les tests existants passent, et de nouveaux tests couvrent les états, l’interrupteur et la conversion
 
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
