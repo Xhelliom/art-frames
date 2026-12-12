@@ -1,23 +1,16 @@
 Issue : codé
 
-Fait : l'onglet « Explorer » de la page Œuvres, lu uniquement dans le catalogue local.
-- Par musée, Par catégorie, Collections : tuiles avec image et nombre d'œuvres, puis grille des œuvres.
-- Filtres secondaires « Département du musée » et « Époque », dans les trois vues.
-- Défilement progressif par 48 œuvres ; sans JavaScript, un lien « Plus d'œuvres ».
-- Sur chaque œuvre : Ajouter à Ma sélection, Ajouter à une playlist, Afficher maintenant. Les routes de « Trouver des œuvres » sont réutilisées. La page reste en place et le résultat s'affiche en haut.
-- Seuls les musées activés dans le foyer apparaissent, avec ses filtres de contenu. Les textes sont traduits (groupe « explorer »).
+Fait : la proposition, dans `docs/collections.md`, et une maquette publiée sur la carte. Aucun code de l'application n'est modifié.
+- Plusieurs collections : une œuvre peut être dans zéro, une ou plusieurs collections. Les œuvres existantes restent dans « Ma sélection », sans collection, et tournent comme avant (§ 2).
+- Playlist qui suit une collection : par un lien lu à chaque tirage, pas par une copie. Exemple suivi jour par jour et cas limites (§ 3).
+- Vocabulaire : « collection » désigne les rangements de l'opérateur ; l'onglet « Collections » d'Explorer devient « Thèmes » ; nouveau glossaire prêt à poser (§ 4).
+- Découpage : 8 cartes, dont celle de l'API qui existe déjà. Les 6 premières suffisent pour « Ma galerie » sur la télé (§ 8).
 
-Correction après l'échec de la CI (PR du lot, #40) : le test « aucun réseau » comptait les connexions d'une recherche de télé laissée en arrière-plan par un autre test. Reproduit, puis corrigé : seuls les appels des pages comptent. Le test détecte toujours une page qui appellerait le réseau.
+Vérifié : le suivi d'une collection a été essayé avec le vrai tirage (`Library.choose`) et un script jetable, non conservé. L'arrivée d'une œuvre, les doublons et la suppression d'une collection donnent ce que dit le § 3.
 
-Vérifié :
-- tests ciblés et ruff ; la suite complète reste à la CI ;
-- dans Chromium, ordinateur et téléphone, avec 450 œuvres d'essai : défilement sans doublon, ajout, playlist, échec d'import. Aucune requête extérieure. Cet essai a révélé un bug, corrigé : les boutons restaient bloqués après la première action.
+Pas fait :
+- Les cartes ne sont pas déposées sur le board : elles attendent les réponses aux 4 questions du § 7.
+- `translating.md` n'est pas modifié : son glossaire changera avec la carte 1, en même temps que les écrans.
+- Rien n'a été essayé sur une télé. Pas de recette : rien ne change à l'écran.
 
-Pas vérifié :
-- avec le vrai catalogue, qui n'est pas sur cette machine : les images des captures sont des dessins d'essai ;
-- « Afficher maintenant » sur une vraie télé : l'essai va jusqu'au message « Associez votre téléviseur ».
-
-Limites :
-- L'onglet reste vide tant que la première nuit de remplissage n'est pas passée ; la page le dit.
-- Une collection n'apparaît qu'à partir de 40 œuvres. Les œuvres « à classer » ne sont visibles que par musée ou collection.
-- La liste des départements garde les 30 plus grands de chaque musée.
+Trouvé en route : aucune page ne permet de supprimer une œuvre gardée (`Library.delete` n'est jamais appelé). Une carte à part est proposée.
