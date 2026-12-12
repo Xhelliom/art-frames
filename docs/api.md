@@ -103,6 +103,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 | `title` | 1 to 300 characters |
 | `artist` | Optional, up to 300 characters |
 | `external_id` | Your own name for this image, 1 to 300 characters. All tokens share these names, so start yours with the name of your application |
+| `collection` | Optional. The name of the collection to file the artwork in, up to 80 characters. See below |
 
 A new image gets 201:
 
@@ -112,13 +113,23 @@ A new image gets 201:
 
 **Sending the same `external_id` again makes no duplicate.** It gets 200 with `"status": "exists"` and the artwork already there. Art Frames ignores the new image, title and artist, so a retry is safe. To add a new version of an image, send it with another `external_id`.
 
-Use the artwork's `id` with [`show`](#post-apiv1show) to put it on a TV. Adding an image sends nothing to a TV by itself. Art Frames ignores other fields; there is no `collection` field yet.
+Use the artwork's `id` with [`show`](#post-apiv1show) to put it on a TV. Adding an image sends nothing to a TV by itself. Art Frames ignores other fields.
+
+#### `collection`
+
+Add `-F "collection=My gallery"` to file the artwork in that collection. There is nothing to prepare: Art Frames creates the collection when there is none. Upper and lower case make no difference.
+
+- **Always send the same name.** The first name an application sends stays tied to the collection. If someone then renames "My gallery" to "My finds" in Art Frames, `My gallery` still files there.
+- **A retry files once.** With an `external_id` already known, the artwork is filed in the collection you name and stays in its other collections. An artwork that someone took out of the collection comes back if you send it again, so send only what is new.
+- Without `collection`, or with an empty one, the artwork's collections do not change.
+- A refused image creates no collection.
 
 A refused image gets a `status`, and a `message` in the household's language:
 
 | Code | `status` | Why |
 | --- | --- | --- |
 | 400 | `bad-title`, `bad-artist`, `bad-external-id` | The field is too long, or a required one is empty |
+| 400 | `bad-collection` | The collection's name is over 80 characters |
 | 400 | `no-image` | No file in `image` |
 | 413 | `too-large` | The request is over 25 MB |
 | 413 | `too-many-pixels` | The image is over 40 megapixels |

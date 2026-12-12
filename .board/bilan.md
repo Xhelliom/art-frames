@@ -1,20 +1,16 @@
 Issue : codé
 
-**Fait** (`art_frames/library.py`)
-- Deux tables, créées vides à l’ouverture : `collections` et `collection_artworks`. La version du schéma ne change pas : une version plus ancienne ouvre toujours le catalogue et les ignore.
-- Créer, renommer, supprimer, ranger, retirer, lister avec compteurs, œuvres d’une collection, œuvres sans collection.
-- Une œuvre peut être dans zéro, une ou plusieurs collections. Ranger une découverte la garde. Aucune opération ne supprime une œuvre.
-- Nom unique sans tenir compte des majuscules, accents compris (« Été » = « ÉTÉ »), et des espaces en trop.
-- Trois messages d’erreur traduits en français, et un mot dans `docs/architecture.md`.
+**Fait** (`art_frames/api_web.py`, `docs/api.md`, `tests/test_api_add.py`)
+- L’envoi d’une image accepte un champ facultatif `collection` : le nom de la collection où la ranger, créée au besoin.
+- La collection est retrouvée par sa clé, même renommée dans Art Frames, et sans tenir compte des majuscules ni des espaces en trop.
+- Renvoyer le même `external_id` ne duplique ni l’œuvre ni le rangement. Si la collection demandée est nouvelle pour l’œuvre, elle y est ajoutée sans quitter les autres.
+- Nom de plus de 80 caractères : refus 400 `bad-collection`, avec un message déjà traduit. Une image refusée ne crée pas de collection.
+- `docs/api.md` documente le champ, le refus et les règles de renvoi.
 
-**À savoir pour les cartes suivantes**
-- La clé est vide tant qu’aucune application n’a désigné la collection. `Library.collection_for(nom)` la pose : elle cherche par clé, puis par nom, sinon crée la collection. C’est le §6 de l’étude, prêt pour le champ `collection` de l’API, que rien n’appelle encore.
-- Conséquence : une collection créée à la main puis renommée **avant** le premier envoi de l’application n’est pas reconnue sous son ancien nom ; l’application en crée une autre.
-- « Sans collection » ne liste que les œuvres gardées, pas les découvertes.
-- Ranger dans une collection supprimée est refusé ; une œuvre supprimée entre-temps est laissée de côté.
+**À savoir**
+- Une œuvre sortie à la main d’une collection y revient si l’application la renvoie avec ce nom (§6 de l’étude). C’est écrit dans la documentation.
+- La réponse ne dit pas dans quelle collection l’œuvre est rangée : la carte ne le demandait pas.
+- Aucune page ne montre encore les collections : c’est la carte 4.
 
 **Vérifié**
-- `tests/test_collections.py` : 17 tests, un par critère au moins, dont l’ouverture d’un catalogue d’avant les collections.
-- `ruff` et `translations.py check` passent. La suite complète revient à la CI de la PR.
-
-**Pas fait, hors de la carte** : aucun écran, aucune route, aucun lien avec les playlists. Donc ni capture ni recette.
+- `tests/test_api_add.py` : 27 tests passent, dont 4 nouveaux. `ruff` et `translations.py check` passent. La suite complète revient à la CI de la PR.
