@@ -370,12 +370,91 @@ def test_a_playlist_with_a_period_is_edited(app):
     assert library.playlists() == []
 
 
-def test_a_seasonal_playlist_plays_outside_its_period_only_when_asked(app):
+def test_every_playlist_made_on_the_page_is_switched_on(app):
     client, library = app.test_client(), app.extensions["library"]
+    configs = app.extensions["configs"]
+    post(client, "/playlists", {"name": "Plain"})
+    post(client, "/playlists", {"name": "Fills", "fill": "on"})
     post(client, "/playlists", {"name": "Noël", "fill": "on", **DATES})
-    assert app.extensions["configs"].load().art.daily_sources == ["selection"]
-    post(client, "/playlists", {"name": "Hiver", "fill": "on", "all_year": "on", **DATES})
-    assert app.extensions["configs"].load().art.daily_sources == ["selection", library.playlists()[1]["id"]]
+    plain, fills, dated = library.playlists()
+    assert configs.load().art.daily_sources == ["selection", plain["id"], fills["id"]]
+    assert not dated["stopped"] and dated["id"] not in configs.load().art.daily_sources  # plays in its dates
+    state = playlists.playing(configs.load(), library, "2026-12-07")
+    assert state[dated["id"]] == playlists.ALONE and state[plain["id"]] == playlists.PLAYING
+
+
+def test_the_creation_form_asks_for_a_name_and_keywords_only(app):
+    text = read(app.test_client(), "/playlists")
+    form = text[text.index('class="card playlist-new"'):text.index("</form>")]
+    assert 'name="name"' in form and 'name="keywords"' in form and "Create and play" in form
+    assert "<summary>Options</summary>" in form and form.index("<details>") < form.index('name="fill"')
+    assert form.index("<details>") < form.index('name="start_day"')
+    assert "all_year" not in text and "Also play it outside its period" not in text
+    assert "Without a period" not in text
+
+
+def test_each_playlist_has_a_switch_and_says_what_it_does(app):
+    client, library = app.test_client(), app.extensions["library"]
+    post(client, "/playlists", {"name": "Plain"})
+    (item,) = library.playlists()
+    text = read(client, "/playlists")
+    assert f'/playlists/{item["id"]}/plays' in text and 'aria-checked="true"' in text and "Plays" in text
+    post(client, f"/playlists/{item['id']}/plays", {"back": "playlists"})  # off: no "on" field
+    text = read(client, "/playlists")
+    assert 'aria-checked="false"' in text and "Stopped" in text
+
+
+def test_a_playlist_made_from_checked_works_plays_at_once(app):
+    client, library = app.test_client(), app.extensions["library"]
+    art = library.add(picture(), title="One")
+    post(client, "/playlists/works", {"do": "create", "playlist_name": "Mine", "artwork": [art]})
+    (item,) = library.playlists()
+    assert app.extensions["configs"].load().art.daily_sources == ["selection", item["id"]]
+    post(client, "/playlists/works", {"do": "create", "playlist_name": "Other", "artwork": [art]})
+    other = library.playlists()[1]
+    post(client, "/playlists/works", {"do": "add", "playlist": item["id"], "artwork": [art]})
+    assert app.extensions["configs"].load().art.daily_sources == ["selection", item["id"], other["id"]]
+
+
+def test_the_three_dates_choices_write_the_dates_and_the_switch_only(app):
+    client, library = app.test_client(), app.extensions["library"]
+    configs = app.extensions["configs"]
+    post(client, "/playlists", {"name": "Noël"})
+    (item,) = library.playlists()
+    key = item["id"]
+
+    def save(mode, **more):
+        post(client, f"/playlists/{key}", {"name": "Noël", "dates": mode, **more})
+        return library.get_playlist(key), key in configs.load().art.daily_sources
+
+    found, checked = save("only", **DATES)
+    assert (found["starts"], found["ends"], checked, found["stopped"]) == ((12, 1), (1, 6), False, False)
+    found, checked = save("alone", **DATES)
+    assert (found["starts"], checked) == ((12, 1), True)
+    found, checked = save("only", **DATES)
+    assert (found["starts"], checked) == ((12, 1), False)
+    save("only")  # no dates given: refused, nothing changes
+    assert library.get_playlist(key)["starts"] == (12, 1)
+    found, checked = save("with_rest", **DATES)
+    assert (found["starts"], checked) == (None, True)
+    assert library.get_playlist(key)["name"] == "Noël" and library.get_playlist(key)["searches"] == []
+    text = read(client, "/playlists")
+    assert "Dates (option)" in text and "All year, with the rest" in text and "Only during its dates" in text
+    assert "All year, and alone during its dates" in text
+
+
+def test_saving_without_a_dates_choice_or_with_the_same_one_leaves_the_switch(app):
+    client, library = app.test_client(), app.extensions["library"]
+    configs = app.extensions["configs"]
+    old, _works = playlist(library)  # existed before the update: dated, not checked
+    stopped = library.add_playlist("Stopped")
+    library.set_playlist_stopped(stopped, True)
+    post(client, f"/playlists/{old}", {"name": "Noël", **DATES})
+    post(client, f"/playlists/{stopped}", {"name": "Stopped", "dates": "with_rest"})  # same choice as shown
+    assert configs.load().art.daily_sources == ["selection"]
+    assert not library.get_playlist(old)["stopped"] and library.get_playlist(stopped)["stopped"]
+    state = playlists.playing(configs.load(), library, "2026-06-01")
+    assert state[old] == playlists.DATES_ONLY and state[stopped] == playlists.STOPPED
 
 
 def test_checked_results_make_a_playlist(app, monkeypatch):
@@ -630,12 +709,14 @@ def test_with_two_tvs_the_button_asks_which_one(app):
     assert f'value="{other}" selected' in card
 
 
-def test_the_page_explains_both_ways_to_play(app):
+def test_the_header_says_the_rule_and_points_to_what_plays(app):
     client = app.test_client()
+    post(client, "/playlists", {"name": "Plain"})
     page = read(client, "/playlists")
-    assert "Play one on a TV now" in page and "check it under Daily artwork" in page
+    assert "plays in Art Mode as soon as it is switched on" in page and "Daily artwork" not in page
     french = read(client, "/playlists", FRENCH)
-    assert "Jouez-en une sur une télé maintenant" in french and "cochez-la dans l’œuvre du jour" in french
+    assert "tourne en mode Art dès qu’elle est allumée" in french and "« Ce qui tourne »" in french
+    assert "Créer et faire tourner" in french and "Dates (option)" in french and "Tourne en mode Art" in french
 
 
 # The switch: one place that says whether a playlist plays (playlists.playing, playlists.switch).
