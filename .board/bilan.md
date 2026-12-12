@@ -1,17 +1,20 @@
 Issue : codé
 
-**Fait** (`gallery.html`, `_playlists.html`, `web.py`, `style.css`, traductions, `docs/using.md`)
-- Ma sélection : filtres « Toutes N · <collection> N · Sans collection N · + Nouvelle ». Le menu principal ne gagne pas d’onglet.
-- Barre des œuvres cochées : « Ranger dans… » à côté de la playlist, avec les collections existantes ou une nouvelle. Les œuvres restent cochées, même depuis « Sans collection » : celles qu’on vient de ranger y restent visibles jusqu’à la visite suivante.
-- Collection ouverte : ses œuvres, Renommer, Supprimer (la confirmation dit qu’aucune œuvre n’est supprimée) et « Retirer de <collection> » sur chaque œuvre.
-- Chaque œuvre affiche les collections où elle est rangée, comme sur la maquette.
+**Fait** (`library.py`, `web.py`, `displays.py`, `gallery.html`, `playlists.html`, traductions)
+- Table `playlist_collections` et `Library.follow_collections(playlist, collections)`. Les œuvres d’une playlist se lisent à chaque tirage : ajoutées une à une + collections suivies, chacune une fois.
+- `Library.playlists()` rend la liste complète dans `works`, et à côté `added` (ajoutées une à une) et `collections` (suivies). Le compteur, « Afficher maintenant », le bandeau et la préparation lisent `works` : `artwork.py` n’a changé que dans un commentaire.
+- Supprimer une collection : la confirmation nomme les playlists qui la suivent.
+- Page Playlists : pas de bouton « Retirer » sur une œuvre venue seulement d’une collection, il n’aurait rien fait.
+
+**Corrigé en route**
+- Avec une deuxième télé choisie, « Vos œuvres » plantait depuis la carte 4 : les collections n’étaient pas partagées entre télés. L’interrupteur d’une playlist et l’import en masse avaient le même défaut, plus ancien.
+
+**Pas fait**
+- Aucun écran ne permet encore de suivre une collection : c’est la carte 6. Donc pas de recette sur cette carte.
 
 **À savoir**
-- « Cocher pour une playlist » devient « Cocher pour ranger ou mettre en playlist ».
-- L’ajout et l’import d’images ne se montrent que sous « Toutes » : ils ne rangent pas encore dans une collection (carte 7).
-- Les œuvres cochées passent par l’adresse de la page (8 caractères par œuvre). Plusieurs centaines tiennent ; au-delà, un proxy placé devant Art Frames pourrait refuser l’adresse.
-- « En faire une playlist » et les playlists qui suivent une collection ne sont pas là : cartes 5 et 6.
+- Tirage ordinaire : si Ma sélection dépannait et qu’une première œuvre arrive, le bandeau dit encore « Rien n’est prêt » jusqu’au changement suivant. C’était déjà le cas pour une œuvre ajoutée à la main.
 
 **Vérifié**
-- 191 tests passent sur les modules touchés, dont 6 nouveaux (`tests/test_collections_page.py`). `ruff` et `translations.py check` passent. La suite complète revient à la CI de la PR.
-- Parcours essayé dans Chromium, en mode démo et en français : créer, ranger, retirer, et la confirmation de suppression ouverte. Aucune erreur de console, rien ne dépasse à 390 px. Renommer et supprimer sont vérifiés par les tests.
+- `tests/test_playlist_collections.py` : 24 tests, un ou plusieurs par ligne du tableau du § 3, plus l’exemple suivi, les pages et la deuxième télé.
+- Les tests des modules touchés passent, ainsi que `ruff` et `translations.py check`. La suite complète revient à la CI de la PR. Rien n’a été essayé sur une vraie télé.

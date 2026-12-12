@@ -233,6 +233,14 @@ msgid "Delete “%(name)s”? No work is deleted: they all stay in Your artwork.
 msgstr "Supprimer « %(name)s » ? Aucune œuvre n’est supprimée : elles restent toutes dans Vos œuvres."
 
 #: art_frames/templates/gallery.html
+#, python-format
+msgid "The playlist %(names)s will stop following it."
+msgid_plural "The playlists %(names)s will stop following it."
+msgstr[0] "La playlist %(names)s ne la suivra plus."
+msgstr[1] "Les playlists %(names)s ne la suivront plus."
+msgstr[2] "Les playlists %(names)s ne la suivront plus."
+
+#: art_frames/templates/gallery.html
 msgid "Check to file or add to a playlist"
 msgstr "Cocher pour ranger ou mettre en playlist"
 
