@@ -75,7 +75,7 @@ def dataset(objects=OBJECTS, images=IMAGES, terms=TERMS):
         "objects_terms.csv": table(TERM_COLUMNS, terms),
     }
 
-    def download(url, path, *, hosts, limit):
+    def download(url, path, *, hosts, limit, resumes):
         assert hosts == nga.HOSTS and url.startswith(nga.DATASET)
         Path(path).write_text(files[url.rsplit("/", 1)[1]], encoding="utf-8")
 
@@ -259,7 +259,7 @@ def test_without_an_index_the_search_says_so():
         nga.artwork(1)
 
 
-def interrupted(url, path, *, hosts, limit):
+def interrupted(url, path, *, hosts, limit, resumes):
     Path(path).write_text("half a fi", encoding="utf-8")
     raise OSError("connection reset")
 

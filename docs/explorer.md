@@ -232,7 +232,7 @@ Une erreur sur un musée n'arrête pas les autres. Les réglages de contenu peuv
 
 Ces durées viennent de la connexion du serveur de développement, lente ce jour-là (souvent moins de 1 Mo/s). Elles n'ont pas été mesurées depuis le cluster.
 
-**Commons, deux précautions.** Demander la vignette de 500 px, une largeur que Wikimedia sert, puis la réduire à 400. Certaines petites vignettes pèsent pourtant de 1 à 5 Mo (5 sur 30, cause non cherchée) : plafonner à 1 Mo et laisser ces œuvres sans vignette plutôt que de ralentir la nuit.
+**Commons, deux précautions.** Demander la vignette de 500 px, une largeur que Wikimedia sert, puis la réduire à 400. Certaines petites vignettes pèsent pourtant de 1 à 5 Mo (5 sur 30, cause non cherchée) : plafonner à 1 Mo et laisser ces œuvres sans vignette plutôt que de ralentir la nuit. *Cause trouvée en construisant le catalogue : pour un fichier large de 3 840 px, Commons donnait l'original à la place d'une vignette. Corrigé dans `commons.py` ; le plafond reste.*
 
 ## 7. À décider par l'opérateur
 
@@ -242,6 +242,8 @@ Ces durées viennent de la connexion du serveur de développement, lente ce jour
 4. **Poids de Commons** : 80 % du catalogue. Recommandé : dans les grilles de toutes sources, alterner les musées, comme le fait la recherche, pour que Commons ne recouvre pas les autres.
 
 ## 8. Pour la carte « catalogue local »
+
+*Fait : voir « Explorer's local catalogue » dans [architecture.md](architecture.md). Getty, Chicago et Cleveland attendent la décision du § 7.*
 
 Dans l'ordre, chaque étape étant utile seule :
 

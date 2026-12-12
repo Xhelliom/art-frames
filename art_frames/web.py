@@ -91,6 +91,7 @@ from .config import (
 from .controller import ERRORS, Busy, Controller, app_copy, shown_error, shown_wake
 from .displays import Displays
 from .env import env
+from .explorer import Catalogue, Filler
 from .filters import SearchFilters
 from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
@@ -984,6 +985,11 @@ def no_network():
     raise RuntimeError("Tests and the demo never call GitHub")
 
 
+def household_content(cfg):
+    return providers.ContentFilter(**{kind: frozenset(getattr(cfg.art, f"exclude_{kind}"))
+                                      for kind in providers.WORK_TYPES})
+
+
 def create_app(root: Path, *, config_path=None, password=None, demo=False, testing=False, reach=None, updates=None):
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     # A password file must be long. Without one, auth.json holds the password, or first-run setup makes it.
@@ -1051,6 +1057,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     app.extensions["searcher"] = Searcher()  # Find art's searches share its cache
     displays.searcher = app.extensions["searcher"]
     app.extensions["sensors"] = SensorHub(displays, demo=demo)
+
+    def explorer_settings():
+        cfg = app.extensions["configs"].load()  # not "configs", which below becomes the current request's
+        return cfg.art.sources, household_content(cfg), cfg.timezone
+    app.extensions["explorer"] = Filler(Catalogue(root / "explorer"), explorer_settings)  # __main__ starts it
     app.register_blueprint(sensor_pages)
     from .server_web import pages as server_pages
 
@@ -2756,10 +2767,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if isinstance(error, FetchError) and error.status == 403:
             return _("This museum is blocking automated access right now.")
         return _("This museum could not be reached right now.")
-
-    def household_content(cfg):
-        return providers.ContentFilter(**{kind: frozenset(getattr(cfg.art, f"exclude_{kind}"))
-                                          for kind in providers.WORK_TYPES})
 
     def saved_searches(enabled, household, shape):
         """The saved searches as Find art lists them. "href" opens one; without it, "note" says why not."""

@@ -102,6 +102,9 @@ def main():
         museum = nga.Refresher(lambda: "nga" in app.extensions["configs"].load().art.sources)
         museum.start()
         atexit.register(museum.stop)
+        explorer = app.extensions["explorer"]
+        explorer.start()
+        atexit.register(explorer.stop)
     signin = app.extensions["auth"]
     code = auth.show_code(signin.code) if not args.demo and signin.mode == "setup" else None
     print(where.banner(code, qr_code=sys.stdout.isatty()), flush=True)

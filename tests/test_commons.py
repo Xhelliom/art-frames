@@ -688,6 +688,15 @@ def test_a_jpeg_no_wider_than_the_rendering_is_its_own_image(monkeypatch):
     not_a_candidate(monkeypatch, heavy)
 
 
+def test_a_painting_no_wider_than_the_rendering_has_a_small_thumbnail(monkeypatch):
+    """The API gives its original in place of a rendering: up to 5 MB for a picture of a list."""
+    record = copy.deepcopy(page(MAGPIE))
+    url = "https://upload.wikimedia.org/wikipedia/commons/7/7d/Coast.jpg"
+    record["imageinfo"][0].update(url=url, thumburl=url)
+    assert commons._candidate(record)["thumb"] == (
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/Coast.jpg/960px-Coast.jpg")
+
+
 def test_a_long_file_name_has_a_short_thumbnail(monkeypatch):
     record, name = photo(UNSCALED), "a" * 170 + ".jpg"
     url = f"https://upload.wikimedia.org/wikipedia/commons/2/21/{name}"

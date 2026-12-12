@@ -19,7 +19,7 @@ FILTERS = frozenset({"artist", "period", "work_type"})
 OFFERS = ("painting", "photograph")
 OFFERS_4K = True
 UNAVAILABLE = None
-HEADER_BYTES = 256 * 1024
+HEADER_BYTES = 64 * 1024  # holds the size of every image tried (docs/explorer.md)
 MEDIUM = {"painting": "Paintings", "photograph": "Photographs"}  # the search's `medium` values
 
 
@@ -31,9 +31,16 @@ def _work_type(data):
     return None
 
 
+def record(object_id):
+    """The museum's own record of an object."""
+    return get_json(f"{API}/v1/objects/{positive_id(object_id)}", hosts=HOSTS)
+
+
 def artwork(object_id):
-    object_id = positive_id(object_id)
-    data = get_json(f"{API}/v1/objects/{object_id}", hosts=HOSTS)
+    return candidate(positive_id(object_id), record(object_id))
+
+
+def candidate(object_id, data):
     if not data.get("isPublicDomain") or not data.get("primaryImage"):
         raise ValueError("This artwork has no public-domain image available")
     work_type = _work_type(data)
@@ -55,13 +62,22 @@ def artwork(object_id):
     }
 
 
-def _size(url):
-    """Pixel size from the start of the JPEG. An unreadable image only leaves the size unknown."""
+def image_size(url):
+    """Pixel size from the start of the JPEG; unknown when it cannot be read there. Raises when the museum
+    does not answer."""
+    head = fetch(url, hosts=HOSTS, first=HEADER_BYTES)
     try:
-        head = fetch(url, hosts=HOSTS, first=HEADER_BYTES)
         with Image.open(io.BytesIO(head)) as image:
             return pixels(*image.size)
-    except (OSError, ValueError, SyntaxError, http.client.HTTPException, Image.DecompressionBombError):
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return pixels(None, None)
+
+
+def _size(url):
+    """The same for a search, where an image that does not answer only leaves the size unknown."""
+    try:
+        return image_size(url)
+    except (OSError, ValueError, http.client.HTTPException):
         return pixels(None, None)
 
 
@@ -86,10 +102,10 @@ def search(criteria: Criteria, cursor: int | None = None):
     # v1 search retired in October 2026; v1.1 supplies bounded pagination.
     raw = get_json(f"{API}/v1.1/search?{urlencode(params)}", hosts=HOSTS)
 
-    def candidate(object_id):
+    def sized(object_id):
         # The search ignores isPublicDomain, so artwork() rejects the other works here.
         item = artwork(object_id)
         return {**item, **_size(item["image"])} if criteria.sizes or criteria.uhd else item
 
-    items = resolve((raw.get("objectIDs") or [])[:LIMIT], candidate)
+    items = resolve((raw.get("objectIDs") or [])[:LIMIT], sized)
     return items, page + 1 if page * LIMIT < int(raw.get("total", 0)) else None
