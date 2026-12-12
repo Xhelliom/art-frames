@@ -9,6 +9,17 @@
 </span>
 {% endmacro %}
 
+{# "File in…": the collections that can take the checked works, and a new one. Its form is the playlists' one;
+   data-playlist-choice makes Enter in the name press the "create" button (app.js). #}
+{% macro collection_choice(collections, action) %}
+<details class="collection-choice"><summary class="button sm">{{ _('File in…') }}</summary>
+  <div class="collection-panel" role="group" aria-label="{{ _('Collections') }}">
+    {% for item in collections %}<button class="button ghost sm" type="submit" name="collection" value="{{ item.id }}" formaction="{{ action }}">{{ item.name }}</button>{% endfor %}
+    <span class="playlist-choice" data-playlist-choice><label><span class="sr-only">{{ _('Name of the new collection') }}</span><input name="collection_name" maxlength="80" placeholder="{{ _('New collection: its name') }}" data-playlist-name></label>
+    <button class="button outline sm" type="submit" name="do" value="create" formaction="{{ action }}">{{ _('Create and file') }}</button></span>
+  </div></details>
+{% endmacro %}
+
 {# A yearly period: the first and last day. All four left empty: no period. #}
 {% macro period_fields(months, starts=none, ends=none) %}
 {% for prefix, legend, value in [('start', _('First day'), starts), ('end', _('Last day'), ends)] %}
