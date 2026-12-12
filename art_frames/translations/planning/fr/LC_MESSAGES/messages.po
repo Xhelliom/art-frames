@@ -23,8 +23,8 @@ msgid "Art all day"
 msgstr "L’art toute la journée"
 
 #: art_frames/starters.py
-msgid "The daily artwork, with no layouts."
-msgstr "L’œuvre du jour, sans aucune vue."
+msgid "What plays, with no layouts."
+msgstr "Ce qui tourne, sans aucune vue."
 
 #: art_frames/starters.py
 msgid "Morning info, art the rest of the day"
@@ -227,8 +227,8 @@ msgid "%(name)s on every TV: %(setting)s"
 msgstr "%(name)s sur tous les téléviseurs : %(setting)s"
 
 #: art_frames/web.py
-msgid "Daily artwork on every TV"
-msgstr "Œuvre du jour sur tous les téléviseurs"
+msgid "Artwork on every TV"
+msgstr "Œuvres sur tous les téléviseurs"
 
 #: art_frames/web.py
 msgid "Refresh on every TV"
@@ -240,8 +240,8 @@ msgid "Applied “%(plan)s”."
 msgstr "Modèle « %(plan)s » appliqué."
 
 #: art_frames/web.py
-msgid "Daily artwork"
-msgstr "Œuvre du jour"
+msgid "Artwork rhythm and filters"
+msgstr "Rythme et filtres des œuvres"
 
 #: art_frames/web.py
 msgid "Refresh"
@@ -435,8 +435,8 @@ msgid "No artwork is included yet."
 msgstr "Aucune œuvre n’est encore incluse."
 
 #: art_frames/templates/schedule.html
-msgid "Daily artwork is off, so the TV shows a plain frame."
-msgstr "L’œuvre du jour est désactivée : le téléviseur affiche un cadre uni."
+msgid "Artwork is off, so the TV shows a plain frame."
+msgstr "Les œuvres sont désactivées : le téléviseur affiche un cadre uni."
 
 #: art_frames/templates/schedule.html
 msgid "Copy to other days…"
@@ -643,23 +643,24 @@ msgid "What changes, and when"
 msgstr "Ce qui change, et quand"
 
 #: art_frames/templates/schedule.html
-msgid "Outside scheduled layouts, the TV shows the daily artwork."
-msgstr "Hors des vues prévues, la TV montre l’œuvre du jour."
+#, python-format
+msgid "Outside scheduled layouts, the TV shows what is switched on in %(link)sPlaying%(end)s."
+msgstr "Hors des vues prévues, la TV montre ce qui est allumé dans %(link)s« Ce qui tourne »%(end)s."
 
 #: art_frames/templates/schedule.html
 #, python-format
-msgid "Each layout is redrawn %(every)s. This does not change the daily artwork."
-msgstr "Chaque vue est redessinée %(every)s. Cela ne change pas l’œuvre du jour."
+msgid "Each layout is redrawn %(every)s. This does not change the artwork."
+msgstr "Chaque vue est redessinée %(every)s. Cela ne change pas l’œuvre affichée."
 
 #: art_frames/templates/schedule.html
 #, python-format
-msgid "The daily artwork changes at %(time)s."
-msgstr "L’œuvre du jour change à %(time)s."
+msgid "The artwork changes at %(time)s."
+msgstr "L’œuvre change à %(time)s."
 
 #: art_frames/templates/schedule.html
 #, python-format
-msgid "The daily artwork changes %(every)s, counted from %(time)s."
-msgstr "L’œuvre du jour change %(every)s, à compter de %(time)s."
+msgid "The artwork changes %(every)s, counted from %(time)s."
+msgstr "L’œuvre change %(every)s, à compter de %(time)s."
 
 #: art_frames/templates/schedule.html
 #, python-format
@@ -737,8 +738,10 @@ msgstr "La changer dans les réglages avancés"
 
 #: art_frames/templates/schedule.html
 #, python-format
-msgid "%(name)s has its own refresh setting, so it is redrawn %(every)s. This does not change the daily artwork."
-msgstr ""
-"%(name)s a son propre réglage d’actualisation : l’image est redessinée %(every)s. Cela ne change pas "
-"l’œuvre du jour."
+msgid "%(name)s has its own refresh setting, so it is redrawn %(every)s. This does not change the artwork."
+msgstr "%(name)s a son propre réglage : redessiné %(every)s. Cela ne change pas l’œuvre affichée."
+
+#: art_frames/templates/schedule.html
+msgid "First what you choose by hand, then the schedule, then what plays."
+msgstr "D’abord le choix à la main, puis le planning, puis ce qui tourne."
 

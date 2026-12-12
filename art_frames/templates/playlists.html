@@ -4,38 +4,50 @@
 {% block title %}{{ _('Playlists') }}{% endblock %}
 {% set crumbs = [(_('Artwork'), url_for('gallery')), (_('Playlists'), none)] %}
 {% block content %}
-{{ page_header(_('Artwork'), _('Themes for your TVs, shared by all of them. Play one on a TV now, or check it under Daily artwork to play it day after day; during its period it replaces everything else.')) }}
-<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}" aria-current="page">{{ _('Playlists') }}</a></nav>
+{{ page_header(_('Artwork'), _('A playlist plays in Art Mode as soon as it is switched on; with dates, it replaces everything else during them. See and switch everything in Playing.')) }}
+<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('playing_page') }}">{{ _('Playing') }}</a><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}" aria-current="page">{{ _('Playlists') }}</a></nav>
+{% if watch_job and watch_job.lane.startswith('first-works:') %}<div class="card import-progress" role="status"><p>{{ watch_job.label }}</p></div>{% endif %}
 {% for tv, hold in holds %}{{ hold_banner(hold, tv, 'playlists', current=screen_id) }}{% endfor %}
 <form class="card playlist-new" method="post" action="{{ url_for('create_playlist') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>{{ _('New playlist') }}<input name="name" required maxlength="80" placeholder="{{ _('Christmas, winter, seascapes…') }}"></label>
-  <label class="check"><input type="checkbox" name="fill" checked>{{ _('Fill it by itself with new works found for this name') }}</label>
   <label>{{ _('Keywords (optional)') }}<input name="keywords" placeholder="{{ _('fir, snow, nativity scene') }}"></label>
   <p class="small">{{ _('Separate keywords with commas, up to %(num)s. Each one searches by itself and the playlist takes the works of all of them. Without keywords, the name is searched.', num=max_keywords) }}</p>
-  <details><summary>{{ _('Period, every year (optional)') }}</summary>{{ period_fields(months) }}
-    <label class="check"><input type="checkbox" name="all_year">{{ _('Also play it outside its period') }}</label></details>
-  <p class="small">{{ _('Without a period, a playlist that fills itself is checked under Daily artwork.') }}</p>
-  <div><button class="button sm" type="submit">{{ _('Create playlist') }}</button></div>
+  <details><summary>{{ _('Options') }}</summary>
+    <label class="check"><input type="checkbox" name="fill" checked>{{ _('Fill it by itself with new works found for this name') }}</label>
+    <p class="small">{{ _('Period, every year (optional)') }}</p>{{ period_fields(months) }}</details>
+  <div><button class="button sm" type="submit">{{ _('Create and play') }}</button></div>
 </form>
 <p class="small">{{ _('To make one from works you choose, check them in Your artwork or in Find art.') }}</p>
 <div class="playlist-list">{% for item in playlists %}
 <section class="card playlist-card" id="playlist-{{ item.id }}">
   <h2>{{ item.name }}</h2>
+  <form class="playing-switch" method="post" action="{{ url_for('switch_playlist', playlist_id=item.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="playlists">
+    {% if item.state == 'stopped' %}<button class="switch-button" type="submit" name="on" value="1" role="switch" aria-checked="false"><span class="sr-only">{{ _('Switch on %(name)s', name=item.name) }}</span></button>
+    {% else %}<button class="switch-button" type="submit" name="on" value="" role="switch" aria-checked="true"><span class="sr-only">{{ _('Switch off %(name)s', name=item.name) }}</span></button>{% endif %}
+    <span>{{ _('Plays in Art Mode') }} · <strong>{{ item.words }}</strong></span>
+  </form>
   <p class="small">{{ item.period }} · {{ ngettext('%(num)s work', '%(num)s works', item.artworks | length) }}</p>
   {% for feed in item.feeds %}<p class="small">{{ _('Fed by the saved search %(name)s, which asks the museums for “%(query)s”.', name=feed.name, query=feed.criteria.get('query', '')) }}</p>{% endfor %}
   {% if item.artworks %}<form class="show-on-tv" method="post" action="{{ url_for('show_playlist') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="playlist" value="{{ item.id }}"><input type="hidden" name="back" value="playlists">{{ tv_select() }}<button class="button sm" type="submit">{{ icon('play') }}{{ _('Play on TV') }}<span class="sr-only"> {{ item.name }}</span></button></form>{% endif %}
   {% if item.artworks %}<ul class="playlist-works">{% for art in item.artworks %}<li>
     <img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"><p>{{ art.title }}</p>
     {% if art.kind == 'discovery' %}<p><a href="{{ url_for('gallery', view='discoveries') }}">{{ _('Discovery: keep it or never show it again') }}</a></p>{% endif %}
-    {% if not art.selected %}<p>{{ _('Left out of daily artwork') }}</p>{% endif %}
+    {% if not art.selected %}<p>{{ _('Does not play on the TV') }}</p>{% endif %}
     <form method="post" action="{{ url_for('remove_from_playlist', playlist_id=item.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button ghost sm" type="submit" name="artwork" value="{{ art.id }}">{{ _('Remove') }}<span class="sr-only"> {{ art.title }}</span></button></form>
   </li>{% endfor %}</ul>{% endif %}
   <details><summary class="button outline sm">{{ _('Edit') }}<span class="sr-only"> {{ item.name }}</span></summary>
     <form class="playlist-new" method="post" action="{{ url_for('save_playlist', playlist_id=item.id) }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>{{ _('Name') }}<input name="name" value="{{ item.name }}" required maxlength="80"></label>
-      <p class="small">{{ _('Period, every year (optional)') }}</p>{{ period_fields(months, item.starts, item.ends) }}
+      <details{% if item.starts %} open{% endif %}><summary>{{ _('Dates (option)') }}</summary>
+        {{ period_fields(months, item.starts, item.ends) }}
+        <fieldset><legend class="sr-only">{{ _('When it plays') }}</legend>
+          <label class="check"><input type="radio" name="dates" value="with_rest"{% if item.mode == 'with_rest' %} checked{% endif %}>{{ _('All year, with the rest (no dates)') }}</label>
+          <label class="check"><input type="radio" name="dates" value="only"{% if item.mode == 'only' %} checked{% endif %}>{{ _('Only during its dates') }}</label>
+          <label class="check"><input type="radio" name="dates" value="alone"{% if item.mode == 'alone' %} checked{% endif %}>{{ _('All year, and alone during its dates') }}</label>
+        </fieldset></details>
       <label>{{ _('Keywords') }}<input name="keywords" value="{{ item.keywords | join(', ') }}" placeholder="{{ _('fir, snow, nativity scene') }}"></label>
       <p class="small">{{ _('Separate keywords with commas, up to %(num)s. Removing a keyword removes its search.', num=max_keywords) }}</p>
       {% if searches %}<fieldset><legend>{{ _('Saved searches that feed it') }}</legend>{% for search in searches if search.id not in item.keyword_ids %}<label class="check"><input type="checkbox" name="search" value="{{ search.id }}"{% if search.id in item.searches %} checked{% endif %}>{{ search.name }}</label>{% endfor %}</fieldset>{% endif %}

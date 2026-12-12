@@ -224,7 +224,7 @@
     {% if playing.waiting %}<span class="small">{{ _('Nothing is ready in it yet, so My selection shows.') }}</span>{% endif %}
     {% if now.artwork_hint and not playing.manual %}<span class="small">{{ now.artwork_hint }}. {% if now.artwork == 'empty' %}<a href="{{ url_for('gallery') }}">{{ _('Add artwork') }}</a>{% else %}<a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>{% endif %}</span>{% endif %}
     {% if fallback %}<span class="small">{{ fallback }}</span>{% endif %}
-    <span class="small now-links">{% if playing.playlist %}<a href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a>{% endif %}<a href="{{ url_for('tv_schedule') }}">{{ _('Schedule') }}</a></span>
+    <span class="small now-links">{% if playing.own %}<a href="{{ url_for('playing_page', exceptions=1, _anchor='tv-exceptions') }}">{{ _('This TV’s setting') }}</a>{% endif %}{% if playing.playlist %}<a href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a>{% endif %}<a href="{{ url_for('tv_schedule') }}">{{ _('Schedule') }}</a></span>
   </span>
   {% if playing.manual %}<form method="post" action="{{ url_for('resume_schedule', tv=tv) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline sm" type="submit">{{ _('Back to automatic') }}</button></form>{% endif %}
 </div>

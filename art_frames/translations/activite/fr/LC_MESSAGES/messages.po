@@ -253,8 +253,8 @@ msgstr ""
 " un cadre uni."
 
 #: art_frames/web.py
-msgid "Daily artwork is off"
-msgstr "L’œuvre du jour est désactivée"
+msgid "Artwork is off"
+msgstr "Les œuvres sont désactivées"
 
 #: art_frames/web.py
 msgid "Artwork shows when no layout is scheduled, so the TV shows a plain frame."

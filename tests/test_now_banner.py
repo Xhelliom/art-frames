@@ -61,11 +61,11 @@ def test_automatic_says_what_plays_where_it_comes_from_and_the_next_change(site)
     plan = app.extensions["displays"].get("main").controller.plan(cfg, now, apps.installed())
     Rotation(library, identity(app)).record_shown(plan, "news", now)
     block = banner(read(client))
-    assert "On screen: News" in words(block) and "Automatic · schedule" in words(block)
+    assert "On screen: News · on the schedule" in words(block) and "Automatic" not in words(block)
     assert "Switches to Photos at " in block and "data-countdown=" in block
     assert "<form" not in block  # nothing is held, so nothing to undo
     french = words(banner(read(client, FRENCH)))
-    assert "À l’écran : News" in french and "Automatique · planning" in french
+    assert "À l’écran : News · au planning" in french
 
 
 def test_automatic_names_the_artwork_s_playlist_and_when_it_changes(app_with_art):
@@ -73,9 +73,24 @@ def test_automatic_names_the_artwork_s_playlist_and_when_it_changes(app_with_art
     playlist_id, _ = playlist(library, "Marines", None, works=1)
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[playlist_id]))
     block = banner(read(client))
-    assert "Automatic · playlist Marines" in words(block) and re.search(r"next artwork on \w+ at 12:00 AM", words(block))
+    assert "· playlist Marines" in words(block) and "on the schedule" not in words(block) and re.search(r"next artwork on \w+ at 12:00 AM", words(block))
     french = words(banner(read(client, FRENCH)))
-    assert "Automatique · playlist Marines" in french and re.search(r"prochaine œuvre \S+.* à 00:00", french)
+    assert "· playlist Marines" in french and re.search(r"prochaine œuvre \S+.* à 00:00", french)
+
+
+def test_without_a_playlist_the_work_comes_from_my_selection(app_with_art):
+    _, client, _ = app_with_art
+    assert "« Mine » · My selection" in words(banner(read(client))) or "Artwork · My selection" in words(banner(read(client)))
+    assert "· Ma sélection" in words(banner(read(client, FRENCH)))
+
+
+def test_a_playlist_switched_off_today_is_still_named_while_its_work_shows(app_with_art):
+    app, client, library = app_with_art
+    playlist_id, _ = playlist(library, "Marines", None, works=1)
+    app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[playlist_id]))
+    assert "playlist Marines" in words(banner(read(client)))
+    app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=["selection"]))
+    assert "playlist Marines" in words(banner(read(client)))  # its work stays until the next change
 
 
 def test_a_season_says_until_which_day(app_with_art):
@@ -83,7 +98,8 @@ def test_a_season_says_until_which_day(app_with_art):
     period, end = around_today(app_with_art[0])
     playlist(library, period=period, works=1)
     block = words(banner(read(client)))
-    assert "playlist Noël" in block and f"until {end.strftime('%B')} {end.day}" in block
+    assert f"· playlist Noël, alone until {end.strftime('%B')} {end.day}" in block
+    assert f"playlist Noël, seule jusqu’au {end.day}" in words(banner(read(client, FRENCH)))
 
 
 def test_a_held_layout_says_chosen_by_hand_and_offers_the_way_back(site):  # noqa: F811
@@ -136,6 +152,6 @@ def test_a_tv_without_installed_layouts_has_the_banner_too(tmp_path):
     assert "Starter page · Automatic" in block and "redrawn every 15 min" in block
     app.extensions["configs"].mutate(lambda raw: raw["site"].update(providers=["art"]))
     block = words(banner(read(client)))
-    assert "Daily artwork · Automatic · playlist Marines" in block and "next artwork" in block
+    assert "Artwork · playlist Marines" in block and "next artwork" in block
     hold(app, Hold(apps.ARTWORK_ID, soon(app), art_id=library.add(picture(), title="Impression")))
     assert re.search(r"until [^,]+, then back to automatic", words(banner(read(client))))

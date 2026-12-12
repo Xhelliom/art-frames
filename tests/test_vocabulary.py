@@ -128,7 +128,7 @@ def test_the_artwork_page_says_works_are_included_and_shows_one_way_to_save(site
     _, library, client = site
     library.add(image_bytes, title="Piece")
     page = read(client, "/gallery", FRENCH)
-    assert "Chaque œuvre ajoutée a « Inclure dans l’œuvre du jour » coché par défaut." in page
+    assert "Chaque œuvre ajoutée a « Tourne sur la télé » coché par défaut." in page
     # Without JavaScript only the button shows; app.js hides it and shows the note instead.
     assert re.search(r"<span data-autosave-note hidden>[^<]+</span>", page)
     assert "[data-autosave-note]" in (ROOT / "art_frames/static/app.js").read_text(encoding="utf-8")
@@ -149,7 +149,7 @@ def test_show_now_asks_for_how_long_and_add_tv_says_what_is_shared(site):
 
 
 @pytest.mark.parametrize(("enabled", "line"), [(True, "Ajoutez des œuvres dans Art Frames pour les voir ici."),
-                                               (False, "Activez l’œuvre du jour dans Art Frames pour la voir ici.")])
+                                               (False, "Activez les œuvres dans Art Frames pour en voir une ici.")])
 def test_the_plain_frame_on_the_tv_speaks_the_household_language(library, enabled, line):
     french_home, english_home = (Config(language=language, art={"enabled": enabled}) for language in ("fr", "en"))
     assert artwork.compose(french_home, library, at("08:00")) == artwork.placeholder(line)

@@ -97,13 +97,13 @@ def test_the_now_page_in_french_and_english(site):
     sent(app)
     french = main(read(client, "/tv/main"))
     has(french, "vérifié il y a 4 minutes", "Plus d’actions", "Vérifier</button>", "Aperçu d’abord…",
-        'alt="La dernière image qu’Art Frames a envoyée à Frame 1"', "Sur le téléviseur", "Automatique · planning",
+        'alt="La dernière image qu’Art Frames a envoyée à Frame 1"', "Sur le téléviseur", "au planning",
         ">Santé</p>", "Heure d’allumage", "Un aperçu n’est pas encore sur le téléviseur.", "Créer un aperçu",
         "Aucun aperçu pour l’instant", "Afficher sur Frame 1", 'data-preview-label-text="Aperçu de {app}"',
         "Pas encore confirmé par le téléviseur.", "Envoyé il y a 10 minutes")
     english = main(read(client, "/tv/main", ENGLISH))
     has(english, "checked 4 minutes ago", "More actions", 'alt="The last picture Art Frames sent to Frame 1"',
-        "On the TV", "Automatic · schedule", "Turn-on time", "Make a preview", "No preview yet", "Show on Frame 1",
+        "On the TV", "on the schedule", "Turn-on time", "Make a preview", "No preview yet", "Show on Frame 1",
         'data-preview-label-text="Preview of {app}"', "Not confirmed by the TV yet.",
         "Sent 10 minutes ago")
 

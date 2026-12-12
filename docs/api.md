@@ -116,7 +116,7 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 | `tv` | The TV's ID, `main` by default |
 | `artwork` | An artwork's `id`. Send one of `artwork`, `layout` and `playlist`, not several |
 | `layout` | A layout's `id`, as "Show now" on the pages |
-| `playlist` | A playlist's `id`. A work of it shows at once, and until the hold ends every change of work on this TV takes one of its works, at the pace set for the daily artwork. Other TVs and the "Daily artwork" boxes do not change. `resume`, or the end of the hold, gives the automatic choice back |
+| `playlist` | A playlist's `id`. A work of it shows at once, and until the hold ends every change of work on this TV takes one of its works, at the artwork rhythm of Household settings. Other TVs and what is switched on in **Playing** do not change. `resume`, or the end of the hold, gives the automatic choice back |
 | `hold` | `next-change` (default: until the schedule changes next, 4 hours at most), `hour`, or `resumed` (until you resume) |
 | `artMode` | `false` (default), or `true`: switch a TV in TV mode to Art Mode to show the choice |
 

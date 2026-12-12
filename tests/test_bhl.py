@@ -221,3 +221,11 @@ def test_the_household_settings_know_how_to_ask_for_its_key(monkeypatch):
 
     monkeypatch.setattr(bhl, "get_json", refuse)
     assert providers.check_key("bhl", "a-key") == "refused"
+
+
+def test_the_household_page_shows_the_saved_illustration_and_print_filters_checked(tmp_path):
+    """An unchecked box would be saved as "nothing left out" at the next save of the card."""
+    _, client = make(tmp_path)
+    page_ = client.get("/household", headers=auth()).text
+    for kind in ("illustration", "print"):
+        assert f'name="exclude_{kind}" value="nudity" checked' in page_

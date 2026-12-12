@@ -37,6 +37,8 @@ WAITING = lazy_gettext("Waiting for another TV update to finish")
 EXTRA = ("pending", "revision")
 BUSY_TEXT = lazy_gettext("Another TV update ran for too long. Try again.")
 IMPORTS = "import"  # the lane of the bulk imports
+# A new playlist's first works: how many, and how many misses in a row end one search's share.
+FIRST_WORKS, FIRST_MISSES = 5, 3
 
 
 class QueueFull(ValueError):
@@ -143,6 +145,35 @@ def import_job(tv, tv_name, works, import_one, *, into=""):
     label = LazyString(lambda: ngettext("Add %(num)s work", "Add %(num)s works", len(works)))
     key = (IMPORTS, *([into] if into else []), *works)
     return Job(tv, tv_name, label, key, run=run, lane=f"{IMPORTS}:{tv}", progress=progress, place="artwork")
+
+
+def _first_result(added):
+    if added:
+        return _added(added)
+    return _("No work was found for it: the museums did not answer, or had nothing that fits.")
+
+
+def first_works_job(tv, tv_name, playlist_id, searches, add_one):
+    """The first works of a new playlist, FIRST_WORKS in all, its ``searches`` taking turns.
+    ``add_one(search)`` adds one work and says whether it did."""
+    def run():
+        misses = dict.fromkeys(searches, 0)
+        added = 0
+        while misses and added < FIRST_WORKS:
+            for search in list(misses):
+                if added == FIRST_WORKS:
+                    break
+                if add_one(search):
+                    added, misses[search] = added + 1, 0
+                    continue
+                misses[search] += 1
+                if misses[search] == FIRST_MISSES:
+                    del misses[search]
+        return LazyString(_first_result, added), "success" if added else "info"
+
+    # A lane of its own: neither a TV command nor a long bulk import keeps the new playlist waiting.
+    return Job(tv, tv_name, lazy_gettext("Looking for the first works…"), ("first-works", playlist_id), run=run,
+               lane=f"first-works:{tv}", place="artwork")
 
 
 class Jobs:

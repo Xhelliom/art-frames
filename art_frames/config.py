@@ -482,6 +482,10 @@ class Site(Model):
         return value
 
 
+# A source of the daily artwork: "selection" (My selection) or the ID of a saved search or playlist.
+SourceId = Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]
+
+
 class Art(Model):
     enabled: bool = True
     order: Literal["shuffle", "sequential"] = "shuffle"
@@ -493,8 +497,7 @@ class Art(Model):
     )
     # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches
     # and playlists.
-    daily_sources: list[Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]] = (
-        Field(default_factory=lambda: ["selection"], min_length=1, max_length=50))
+    daily_sources: list[SourceId] = Field(default_factory=lambda: ["selection"], min_length=1, max_length=50)
     # Categories of sensitive content left out of searches, for paintings, photographs, illustrations and prints.
     exclude_painting: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
     exclude_photograph: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity", "violence"])
@@ -787,7 +790,14 @@ class TVOptions(Model):
     app_schedule: AppSchedule = Field(default_factory=AppSchedule)
     app_settings: dict[str, dict[str, bool | int | str]] = Field(default_factory=dict, max_length=8)
     sensor: Sensor = Field(default_factory=Sensor)
+    # What this TV's daily artwork takes turns from instead of art.daily_sources; None follows the household.
+    daily_sources: list[SourceId] | None = Field(None, max_length=50)
     _apps = field_validator("app_settings")(app_values)
+
+    @field_validator("daily_sources")
+    @classmethod
+    def own_sources(cls, value):
+        return list(dict.fromkeys(value)) if value else None
 
     @model_validator(mode="before")
     @classmethod
@@ -802,6 +812,15 @@ class TVOptions(Model):
         schedule = AppSchedule.model_validate(value.get("app_schedule") or {})
         return {**value, "wake": {key: item for key, item in wake.items() if key not in LEGACY_WAKE},
                 "app_schedule": {**schedule.model_dump(), "week": with_wake(schedule.week, at, days)}}
+
+
+    @model_serializer(mode="wrap")
+    def without_unset_sources(self, handler):
+        # Saved only when a TV has its own, so an older Art Frames can still read the settings.
+        data = handler(self)
+        if data.get("daily_sources") is None:
+            data.pop("daily_sources", None)
+        return data
 
 
 class Display(TVOptions):
@@ -847,6 +866,8 @@ class Config(TVOptions):
         data = handler(self)
         if data.get("language") == "auto":
             del data["language"]
+        if data.get("daily_sources") is None:  # as TVOptions, whose serializer this one replaces
+            data.pop("daily_sources", None)
         return data
 
     @field_validator("timezone")
