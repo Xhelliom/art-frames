@@ -49,6 +49,18 @@ def test_the_library_has_one_name():
     assert ("Add to your artwork", "", "Ajouter à vos œuvres") in french()
 
 
+def test_a_museum_has_works_and_explore_has_themes():
+    museum = re.compile(r"museum.{0,20} collections?\b|collections? (temporarily|of the museum)|enabled collection"
+                        r"|all the collections", re.I)
+    assert [text for text, _ in marked() if museum.search(text)] == []
+    musee = re.compile(r"collections? (de|des|du) musées?|collection (momentanément|activée)|toutes les collections", re.I)
+    assert [done for _, _, done in french() if musee.search(done)] == []
+    assert {("Themes", "", "Thèmes"), ("← All the themes", "", "← Tous les thèmes")} <= set(french())
+    glossary = (ROOT / "docs/translating.md").read_text(encoding="utf-8").split("## Glossary")[1]
+    assert all(f"| {line} |" in glossary for line in (
+        "museum | musée", "collection | collection", "theme | thème", "playlist | playlist"))
+
+
 def test_now_and_next_have_one_translation():
     assert {done for text, _, done in french() if text in ("Now", "Now:")} == {"En ce moment", "En ce moment :"}
     assert {done for text, _, done in french() if text.startswith(("Now: %", "Now: <"))

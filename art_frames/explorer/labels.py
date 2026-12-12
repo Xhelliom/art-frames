@@ -1,4 +1,5 @@
-"""What the pages call Explorer's categories, epochs and collections (rules.py has their keys).
+"""What the pages call Explorer's categories, epochs and themes (rules.py has their keys, and calls
+themes "collections").
 
 They are translated when a page is drawn. A museum's departments keep its own words.
 """

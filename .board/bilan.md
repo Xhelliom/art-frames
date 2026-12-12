@@ -1,17 +1,16 @@
 Issue : codé
 
-Fait : `POST /api/v1/artworks` ajoute une image à « Vos œuvres » (onglet Ma sélection), avec le jeton d'accès existant et `Library.add`. Envoi en formulaire `multipart/form-data` : `image`, `title`, `artist` (facultatif), `external_id`.
-- Nouvelle image : 201 `added`, avec l'œuvre créée.
-- Même `external_id` renvoyé : 200 `exists`, avec l'œuvre déjà là. Deux envois simultanés ne font pas non plus de doublon.
-- Refus avec `status` et `message` (en français si la maison est en français) : jeton absent ou faux (401), plus de 25 Mo ou de 40 mégapixels (413), fichier qui n'est pas une image JPEG, PNG ou WebP entière (415), champ vide ou trop long (400).
-- `docs/api.md` décrit la route. `docs/hosting.md` renvoie à cette page au lieu de ne citer que `ping`.
-- Aucun appel à un service d'IA.
+**Fait**
+- Explorer : l’onglet s’appelle « Thèmes » (« Themes »), avec le retour « ← Tous les thèmes ».
+- Trouver des œuvres : « Cherchez parmi les œuvres du domaine public des musées », « Musée momentanément indisponible » et « Essayez un autre musée activé ».
+- Glossaire de `docs/translating.md` : musée, collection, thème et playlist, selon le §4. `docs/using.md` est à jour ; les playlists n’y sont plus décrites comme des « themes ».
+- Le code d’Explorer et ses adresses gardent leurs noms ; un commentaire l’explique dans `explorer/rules.py`.
+- Un test de vocabulaire empêche le retour des anciens textes.
 
-Vérifié : nouveaux tests `tests/test_api_add.py` (23), et les tests jetons, bibliothèque, traductions et lecture de l'API. Essai aussi avec `curl` sur un vrai serveur local. La suite complète est laissée à la CI. Rien n'a été essayé depuis frame-art-catalog ni sur une télé.
+**Vérifié**
+- Tests des fichiers touchés (Explorer, vocabulaire, traductions, web) : ils passent. `ruff` et `translations.py check` aussi.
+- Pas d’essai dans un navigateur, donc pas de capture. La suite complète revient à la CI de la PR.
 
-À savoir pour frame-art-catalog :
-- Un renvoi ne change ni l'image, ni le titre, ni l'artiste : on peut réessayer sans risque. Une image refaite s'envoie sous un autre `external_id`, et donne une deuxième œuvre.
-- Les identifiants sont communs à tous les jetons : les préfixer, par exemple `frame-art-catalog:…`.
-- Une image déjà ajoutée à la main n'est pas reconnue : elle serait en double.
-
-Pas fait : le champ `collection`. Les collections n'existent pas encore dans le code, seulement dans la proposition `docs/collections.md`. Envoyé aujourd'hui, ce champ est ignoré, et la doc le dit. À ajouter après la carte « Socle » de cette proposition.
+**Laissé tel quel, hors de la carte**
+- La vue Matin, sans œuvre ni agenda, dit « Votre collection, à votre rythme. » : elle parle des œuvres du foyer, pas d’un musée. À revoir avec les cartes suivantes.
+- Le site public (`site/index.html`), le README et l’étude `docs/explorer.md` parlent encore des collections des musées ou d’Explorer.

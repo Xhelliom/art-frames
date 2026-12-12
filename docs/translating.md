@@ -73,7 +73,11 @@ One thing has one word, in English and in French.
 | --- | --- | --- |
 | layout | vue | A layout, such as Weather, News or Morning dashboard: the « Vues » menu, « Aucune vue n’est prévue ». |
 | screen | écran | Only the TV’s panel: « Écran noir », « Allumer l’écran ». Never a layout. |
-| Your artwork | Vos œuvres | The works saved in Art Frames. « Collection » is only a museum’s. |
+| Your artwork | Vos œuvres | The works saved in Art Frames. |
+| museum | musée | Where you search. It has works, never a « collection ». |
+| collection | collection | Where you file works of Your artwork, such as « Ma galerie ». It never plays by itself. |
+| theme | thème | A ready-made group of museum works in Explore, such as « Les impressionnistes ». |
+| playlist | playlist | What plays. It can follow collections. |
 | Now / Next | En ce moment / Ensuite | The labels of what a TV shows now and later. |
 | plan | planning | One day of a TV’s schedule. |
 | template | modèle | A ready-made schedule to start from. |
