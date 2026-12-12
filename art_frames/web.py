@@ -2876,9 +2876,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def playlists_page():
         works = {art["id"]: art for art in library.all()}
         searches = {item["id"]: item for item in library.searches()}
+        cfg = configs.load()
+        now = datetime.now(ZoneInfo(cfg.timezone))
+        states = playlists.playing(cfg, library, site.art_period(cfg, now))
+        checked = set(cfg.art.daily_sources)
         listed = []
         for item in library.playlists():
-            listed.append({**item, "period": period_words(item),
+            listed.append({**item, "period": period_words(item), "state": states[item["id"]],
+                           "words": state_words(item, states[item["id"]]),
+                           "mode": playlists.dates_mode(item, checked),
                            "keywords": [found["name"] for found in keyword_searches(item, searches.values())],
                            "keyword_ids": [found["id"] for found in keyword_searches(item, searches.values())],
                            "artworks": [works[art_id] for art_id in item["works"] if art_id in works],
@@ -2922,9 +2928,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.post("/playlists")
     def create_playlist():
-        """A new playlist. "fill" gives it one saved search for each keyword ("keywords", the playlist's name
-        when none), in every enabled museum. It is checked among the sources of the daily artwork when it
-        fills itself and has no period, which would else never play, or when "all_year" asks for it."""
+        """A new playlist, switched on at once. "fill" gives it one saved search for each keyword ("keywords",
+        the playlist's name when none), in every enabled museum. With dates it plays during them; without, it
+        takes its turns with the rest."""
         cfg = configs.load()
         name = request.form.get("name", "").strip()
 
@@ -2935,12 +2941,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             playlist_id = library.add_playlist(title, period)
             if words:
                 library.update_playlist(playlist_id, title, period, [keyword_search(cfg, word) for word in words])
-            if "all_year" in request.form or "fill" in request.form and period is None:
-                def check(raw):
-                    daily = checked_sources(raw["art"].get("daily_sources", ["selection"]))
-                    raw["art"]["daily_sources"] = [*daily, playlist_id]
-
-                displays.configs.mutate(check)
+            playlists.switch(displays.configs, library, playlist_id, True)
 
         return change_playlists(create, _("Playlist created."))
 
@@ -2952,11 +2953,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         def save():
             item = library.get_playlist(playlist_id)
+            checked = set(cfg.art.daily_sources)
             words = posted_keywords(request.form.get("keywords", ""))
             known = keyword_searches(item, library.searches())
             kept = {found["name"].casefold(): found["id"] for found in known if found["name"].casefold()
                     in {word.casefold() for word in words}}
             period = posted_period()
+            mode = request.form.get("dates")
+            if mode == "with_rest":
+                period = None
+            elif mode in ("only", "alone") and period is None:
+                raise ValueError(_("Give its first and last day"))
             ids, made = [], []
             try:
                 for word in words:
@@ -2975,6 +2982,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 if found["id"] not in ids and not any(found["id"] in other["searches"]
                                                       for other in library.playlists()):
                     library.delete_search(found["id"])
+            if mode in playlists.DATES_MODES and mode != playlists.dates_mode(item, checked):
+                playlists.set_dates_mode(displays.configs, library, playlist_id, mode)
 
         return change_playlists(save, _("Playlist saved."), "playlist-" + playlist_id)
 
@@ -3032,6 +3041,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return back()
         if not found:
             library.add_to_playlist(playlist_id, works)
+            if created:
+                playlists.switch(displays.configs, library, playlist_id, True)
             flash(_("Playlist created.") if created else _("Added to the playlist."), "success")
             return redirect(url_for("playlists_page", _anchor="playlist-" + playlist_id))
         screen = g.screen
@@ -3048,6 +3059,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 library.delete_playlist(playlist_id)
             flash(str(error), "error")
             return back()
+        if created:
+            playlists.switch(displays.configs, library, playlist_id, True)
         if not job.finished:
             said = (_("Queued: %(label)s", label=job.label) if added
                     else _("Already queued: %(label)s", label=job.label))

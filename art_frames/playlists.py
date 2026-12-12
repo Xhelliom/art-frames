@@ -88,6 +88,28 @@ def switch(configs, library, source, on: bool):
     configs.mutate(change)
 
 
+DATES_MODES = ("with_rest", "only", "alone")  # no dates, among the rest / dates only / all year, alone in dates
+
+
+def dates_mode(item, checked):
+    """Which of the three choices of "Dates (option)" a playlist is in, ``checked`` being the daily sources."""
+    if item["starts"] is None:
+        return "with_rest"
+    return "alone" if item["id"] in checked else "only"
+
+
+def set_dates_mode(configs, library, playlist_id, mode):
+    """Write the switch that goes with a dates choice (the dates themselves are saved by the caller): on
+    for "with_rest" and "alone" (checked among the daily sources), "only" playing only in its dates."""
+    library.set_playlist_stopped(playlist_id, False)
+
+    def change(raw):
+        daily = [item for item in raw["art"].get("daily_sources", [SELECTION]) if item != playlist_id]
+        raw["art"]["daily_sources"] = [*daily, playlist_id] if mode != "only" else daily or [SELECTION]
+
+    configs.mutate(change)
+
+
 def convert_searches(configs, library):
     """Make each checked saved search that feeds no playlist a playlist of the same name, fed by it, and
     check that playlist in its place. Done once; run again, it finds nothing left to do."""

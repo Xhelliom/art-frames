@@ -315,3 +315,43 @@ msgstr "Séparez les mots-clés par des virgules, %(num)s au plus. Le premier do
 #: art_frames/templates/playing.html
 msgid "To give a playlist dates, or choose its works, open Playlists."
 msgstr "Pour donner des dates à une playlist ou choisir ses œuvres, ouvrez Playlists."
+
+#: art_frames/templates/playlists.html
+msgid "A playlist plays in Art Mode as soon as it is switched on; with dates, it replaces everything else during them. See and switch everything in Playing."
+msgstr "Une playlist tourne en mode Art dès qu’elle est allumée ; avec des dates, elle remplace tout le reste pendant ces dates. Voyez et réglez tout dans « Ce qui tourne »."
+
+#: art_frames/templates/playlists.html
+msgid "Options"
+msgstr "Options"
+
+#: art_frames/templates/playlists.html
+msgid "Create and play"
+msgstr "Créer et faire tourner"
+
+#: art_frames/templates/playlists.html
+msgid "Plays in Art Mode"
+msgstr "Tourne en mode Art"
+
+#: art_frames/templates/playlists.html
+msgid "Dates (option)"
+msgstr "Dates (option)"
+
+#: art_frames/templates/playlists.html
+msgid "When it plays"
+msgstr "Quand elle tourne"
+
+#: art_frames/templates/playlists.html
+msgid "All year, with the rest (no dates)"
+msgstr "Toute l’année avec le reste (sans dates)"
+
+#: art_frames/templates/playlists.html
+msgid "Only during its dates"
+msgstr "Seulement pendant ses dates"
+
+#: art_frames/templates/playlists.html
+msgid "All year, and alone during its dates"
+msgstr "Toute l’année, et seule pendant ses dates"
+
+#: art_frames/web.py
+msgid "Give its first and last day"
+msgstr "Donnez son premier et son dernier jour"
