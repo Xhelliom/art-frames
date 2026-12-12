@@ -2707,8 +2707,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 if chosen is None:  # deleted meanwhile
                     return redirect(url_for("gallery"))
                 artworks = [art for art in artworks if chosen in filed.get(art["id"], ())]
-        return render_template("gallery.html", view=view, holds=artwork_holds(),
-                               playlists=library.playlists(), collections=listed, filed=filed, chosen=chosen,
+        lists = library.playlists()
+        followers = [item["name"] for item in lists if chosen and chosen["id"] in item["collections"]]
+        return render_template("gallery.html", view=view, holds=artwork_holds(), playlists=lists,
+                               followers=len(followers), follower_names=names_text(followers), collections=listed, filed=filed, chosen=chosen,
                                opened=chosen if chosen and chosen["id"] != UNFILED else None, unfiled_key=UNFILED,
                                unfiled=len(unfiled) if view == "selection" else 0, checked=checked,
                                artworks=[shown_framing(art) for art in artworks],

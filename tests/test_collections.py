@@ -148,11 +148,12 @@ def test_an_existing_catalog_opens_without_loss(library, works):
     playlist = library.add_playlist("Salon")
     library.add_to_playlist(playlist, works[:2])
     chosen = library.choose("2026-10-26")["id"]
+    rows, playlists = library.all(), library.playlists()
     with library.connection() as db:  # a catalog from before collections
+        db.execute("DROP TABLE playlist_collections")
         db.execute("DROP TABLE collection_artworks")
         db.execute("DROP TABLE collections")
         before = list(db.iterdump())
-    rows, playlists = library.all(), library.playlists()
     reopened = Library(library.root)
     assert (reopened.all(), reopened.playlists(), reopened.collections()) == (rows, playlists, [])
     assert reopened.choose("2026-10-26")["id"] == chosen

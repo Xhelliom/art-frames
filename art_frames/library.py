@@ -147,6 +147,11 @@ class Library:
                     added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY(collection_id, artwork_id)
                 );
+                CREATE TABLE IF NOT EXISTS playlist_collections(
+                    playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                    PRIMARY KEY(playlist_id, collection_id)
+                );
                 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
             version = db.execute("SELECT version FROM schema_version").fetchone()[0]
@@ -551,7 +556,10 @@ class Library:
         return playlist_id
 
     def playlists(self):
-        """Every playlist, oldest first, with the IDs of its works and of its saved searches, oldest first."""
+        """Every playlist, oldest first, with IDs, oldest first: all its "works", each once, those "added" to it
+        one by one (by hand or by its searches), the "collections" it follows and its saved "searches".
+
+        "works" is read from the collections each time: filing an artwork changes it at once."""
         def day(value):
             return tuple(int(part) for part in value.split("-")) if value else None
 
@@ -559,10 +567,13 @@ class Library:
             found = [dict(row) for row in db.execute("SELECT * FROM playlists ORDER BY created_at, rowid")]
             for item in found:
                 item.update(starts=day(item["starts"]), ends=day(item["ends"]), stopped=bool(item["stopped"]))
-                for key, table, column in (("works", "playlist_artworks", "artwork_id"),
+                for key, table, column in (("added", "playlist_artworks", "artwork_id"),
+                                           ("collections", "playlist_collections", "collection_id"),
                                            ("searches", "playlist_searches", "search_id")):
                     query = f"SELECT {column} FROM {table} WHERE playlist_id=? ORDER BY rowid"
                     item[key] = [row[0] for row in db.execute(query, (item["id"],))]
+                followed = [row[0] for row in db.execute(self.FOLLOWED + " ORDER BY m.rowid", (item["id"],))]
+                item["works"] = list(dict.fromkeys(item["added"] + followed))
         return found
 
     def get_playlist(self, playlist_id):
@@ -583,6 +594,17 @@ class Library:
             db.executemany("INSERT OR IGNORE INTO playlist_searches SELECT ?, id FROM searches WHERE id=?",
                            [(playlist_id, search_id) for search_id in searches])
 
+    def follow_collections(self, playlist_id, collection_ids):
+        """Set the collections a playlist follows: it plays their works, whatever comes in or goes out later."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM playlists WHERE id=?", (playlist_id,)).fetchone():
+                raise ValueError(_("Playlist was not found"))
+            db.execute("DELETE FROM playlist_collections WHERE playlist_id=?", (playlist_id,))
+            # A collection deleted meanwhile is left out.
+            db.executemany("INSERT OR IGNORE INTO playlist_collections SELECT ?, id FROM collections WHERE id=?",
+                           [(playlist_id, collection_id) for collection_id in collection_ids])
+
     def set_playlist_stopped(self, playlist_id, stopped):
         """Switch a playlist off (it plays in no case, even during its dates) or back on."""
         with self.connection() as db:
@@ -590,7 +612,7 @@ class Library:
                 raise ValueError(_("Playlist was not found"))
 
     def delete_playlist(self, playlist_id):
-        """Forget a playlist. Its works and its saved searches stay."""
+        """Forget a playlist. Its works, its collections and its saved searches stay."""
         with self.connection() as db:
             if not db.execute("DELETE FROM playlists WHERE id=?", (playlist_id,)).rowcount:
                 raise ValueError(_("Playlist was not found"))
@@ -613,7 +635,8 @@ class Library:
             db.execute(query, (playlist_id, art_id))
 
     # Collections: where the household files its kept artworks. An artwork is in none, one or several of them.
-    # A collection never plays by itself, and neither emptying nor deleting one deletes an artwork.
+    # A collection never plays by itself: a playlist follows it (follow_collections). Neither emptying nor deleting
+    # one deletes an artwork.
 
     @staticmethod
     def _collection_name(name):
@@ -702,7 +725,7 @@ class Library:
             db.execute("UPDATE collections SET name=? WHERE id=?", (name, collection_id))
 
     def delete_collection(self, collection_id):
-        """Forget a collection. Its artworks stay, in their other collections too."""
+        """Forget a collection. Its artworks stay, in their other collections too. No playlist follows it any more."""
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             self._require_collection(db, collection_id)
@@ -960,14 +983,19 @@ class Library:
             self._record_choice(db, table, day, display_id, picked)
             return dict(picked)
 
-    @staticmethod
-    def _playlist_rows(db, playlist_id):
-        """The playlist's works that can show: its own, its discoveries a TV already showed and those added
-        ready to play."""
+    # The artworks of the collections a playlist follows. An artwork in two of these collections comes twice.
+    FOLLOWED = ("SELECT m.artwork_id FROM playlist_collections f "
+                "JOIN collection_artworks m ON m.collection_id=f.collection_id WHERE f.playlist_id=?")
+
+    def _playlist_rows(self, db, playlist_id):
+        """The playlist's works that can show, each once: its own, those of the collections it follows, its
+        discoveries a TV already showed and those added ready to play."""
         return db.execute(
-            "SELECT a.* FROM playlist_artworks p JOIN artwork a ON a.id=p.artwork_id WHERE p.playlist_id=? "
-            "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NOT NULL OR p.ready) ORDER BY a.created_at, a.id",
-            (playlist_id,),
+            "SELECT a.* FROM artwork a LEFT JOIN playlist_artworks p ON p.artwork_id=a.id AND p.playlist_id=? "
+            "WHERE a.selected=1 AND (p.artwork_id IS NOT NULL AND "
+            "(a.kind='selection' OR a.shown_at IS NOT NULL OR p.ready) "
+            f"OR a.id IN ({self.FOLLOWED})) ORDER BY a.created_at, a.id",
+            (playlist_id, playlist_id),
         ).fetchall()
 
     def _record_choice(self, db, table, day, display_id, art):
