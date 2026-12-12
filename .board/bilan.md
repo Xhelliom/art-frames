@@ -1,21 +1,23 @@
 Issue : codé
 
-Fait : docs/explorer.md (étude seule, aucun code de production).
-- Pour les 7 musées : comment lister tout le fonds, combien d’œuvres passent les filtres actuels, quelles métadonnées.
-- 10 catégories communes avec table de correspondance, 7 époques, 10 collections par règle.
-- Plan du cache : ≈ 37 700 œuvres, ≈ 0,7 Go de vignettes WebP de 400 px, ≈ 35 Mo d’index, pointe ≈ 1,1 Go pour 4,7 Go libres sur /data. Premier remplissage : 5 à 6 nuits, surtout Commons.
+Fait : l'onglet « Explorer » de la page Œuvres, lu uniquement dans le catalogue local.
+- Par musée, Par catégorie, Collections : tuiles avec image et nombre d'œuvres, puis grille des œuvres.
+- Filtres secondaires « Département du musée » et « Époque », dans les trois vues.
+- Défilement progressif par 48 œuvres ; sans JavaScript, un lien « Plus d'œuvres ».
+- Sur chaque œuvre : Ajouter à Ma sélection, Ajouter à une playlist, Afficher maintenant. Les routes de « Trouver des œuvres » sont réutilisées. La page reste en place et le résultat s'affiche en haut.
+- Seuls les musées activés dans le foyer apparaissent, avec ses filtres de contenu. Les textes sont traduits (groupe « explorer »).
 
-Chiffres exacts pour la NGA, Chicago, Cleveland et Getty ; estimés sur échantillon pour le Met, le Rijksmuseum et Commons (fourchettes dans le document).
+Correction après l'échec de la CI (PR du lot, #40) : le test « aucun réseau » comptait les connexions d'une recherche de télé laissée en arrière-plan par un autre test. Reproduit, puis corrigé : seuls les appels des pages comptent. Le test détecte toujours une page qui appellerait le réseau.
 
-À décider par l’opérateur (§ 7) :
-- Chicago, Cleveland et Getty seraient vides avec les filtres actuels.
-- Les estampes et dessins sont exclus par le filtre de type : pas de catégorie pour eux en première version.
-- Commons pèse 80 % du catalogue.
-- Les photographies du Rijksmuseum passent les filtres mais montrent leur carton de montage : écartées du plan.
+Vérifié :
+- tests ciblés et ruff ; la suite complète reste à la CI ;
+- dans Chromium, ordinateur et téléphone, avec 450 œuvres d'essai : défilement sans doublon, ajout, playlist, échec d'import. Aucune requête extérieure. Cet essai a révélé un bug, corrigé : les boutons restaient bloqués après la première action.
 
-Pas fait :
-- Exactitude du rangement par catégorie non mesurée (environ 70 titres relus à l’œil).
-- Doublons entre Commons et les musées, et débit depuis le cluster : non mesurés.
+Pas vérifié :
+- avec le vrai catalogue, qui n'est pas sur cette machine : les images des captures sont des dessins d'essai ;
+- « Afficher maintenant » sur une vraie télé : l'essai va jusqu'au message « Associez votre téléviseur ».
 
-Vérifications : document seul, aucun test lancé. Pas de push ni de PR. Pas de recette : rien de visible dans l’application.
-Livrable publié sur la carte : planche d’essai des vignettes 400 px.
+Limites :
+- L'onglet reste vide tant que la première nuit de remplissage n'est pas passée ; la page le dit.
+- Une collection n'apparaît qu'à partir de 40 œuvres. Les œuvres « à classer » ne sont visibles que par musée ou collection.
+- La liste des départements garde les 30 plus grands de chaque musée.
