@@ -34,7 +34,7 @@ def send(client, files, headers=None, **fields):
     with client.session_transaction() as session:
         token = session["csrf"]
     data = {"csrf": token, "images": [(io.BytesIO(body), name) for name, body in files], **fields}
-    return client.post("/import", headers={**AUTH, **(headers or {})}, data=data)
+    return client.post("/gallery/import", headers={**AUTH, **(headers or {})}, data=data)
 
 
 def stored(app):
@@ -96,12 +96,12 @@ def test_without_javascript_the_page_comes_back_with_the_summary(app, client):
 
 
 def test_the_summary_in_french(client):
-    text = client.get("/import/summary?imported=24&small=2&duplicate=1", headers={**AUTH, **FRENCH}).get_json()["text"]
+    text = client.get("/gallery/import/summary?imported=24&small=2&duplicate=1", headers={**AUTH, **FRENCH}).get_json()["text"]
     assert text == "24 importées, 2 écartées (trop petites), 1 déjà présente"
 
 
 def test_the_summary_leaves_out_what_is_zero(client):
-    assert client.get("/import/summary?imported=1&failed=1", headers=AUTH).get_json()["text"] == (
+    assert client.get("/gallery/import/summary?imported=1&failed=1", headers=AUTH).get_json()["text"] == (
         "1 imported, 1 could not be read")
 
 

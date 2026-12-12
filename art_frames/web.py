@@ -2686,7 +2686,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             parts.append(ngettext("%(num)s could not be read", "%(num)s could not be read", failed))
         return ", ".join(parts) or _("Nothing to import")
 
-    @app.post("/import")
+    @app.post("/gallery/import")
     def import_images():
         """Add many images at once. The page sends them one by one; without JavaScript, all in one request."""
         force = "force" in request.form
@@ -2706,7 +2706,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         flash(import_summary(counts), "success" if counts["imported"] else "info")
         return redirect(url_for("gallery"))
 
-    @app.get("/import/summary")
+    @app.get("/gallery/import/summary")
     def import_summary_text():
         counts = {name: min(max(request.args.get(name, 0, type=int), 0), 100_000) for name in IMPORT_STATUSES}
         return {"text": import_summary(counts)}
