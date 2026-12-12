@@ -27,8 +27,8 @@ msgid "By category"
 msgstr "Par catégorie"
 
 #: art_frames/web.py
-msgid "Collections"
-msgstr "Collections"
+msgid "Themes"
+msgstr "Thèmes"
 
 #: art_frames/explorer/labels.py
 msgctxt "category of works"
@@ -212,8 +212,8 @@ msgid "← All the categories"
 msgstr "← Toutes les catégories"
 
 #: art_frames/templates/explorer.html
-msgid "← All the collections"
-msgstr "← Toutes les collections"
+msgid "← All the themes"
+msgstr "← Tous les thèmes"
 
 #: art_frames/templates/explorer.html
 msgid "Museum department"

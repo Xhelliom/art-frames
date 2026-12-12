@@ -166,5 +166,7 @@ def collections(work, filed):
     return [key for key, belongs in tests.items() if belongs]
 
 
+# The pages call these "themes" (« Thèmes »): there, a "collection" is where the household files its own works
+# (docs/translating.md, Glossary). The code, the database and the addresses (?by=collection) keep the first name.
 COLLECTIONS = ("impressionists", "dutch-golden-age", "masterpieces", "seaside", "bouquets", "winter",
                "american-wilderness", "venice", "asian-scrolls", "early-photography")

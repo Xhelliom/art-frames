@@ -7,7 +7,7 @@
 {% block title %}{{ _('Find art') }}{% endblock %}
 {% set crumbs = [(_('Artwork'), url_for('gallery')), (_('Find art'), none)] %}
 {% block content %}
-{{ page_header(_('Artwork'), _('Search public-domain museum collections. Works you add go to Your artwork.')) }}
+{{ page_header(_('Artwork'), _('Search the museums’ public-domain works. Works you add go to Your artwork.')) }}
 {{ artwork_tabs('discover') }}
 <form method="get" class="search-form">
   <input type="hidden" name="tv" value="{{ screen_id }}">
@@ -31,7 +31,7 @@
 {% for key, reason in failed.items() %}<p class="result-note">{{ providers[key] }} : {{ reason }}</p>{% endfor %}
 {% if slow %}<p class="result-note">{{ _('Still waiting for %(museums)s: their works come on the next page, or when you reload this one.', museums=slow | join(', ')) }}</p>{% endif %}
 {% if unavailable %}
-  <section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('Collection temporarily unavailable.') }}</h2><p>{{ unavailable }} {{ _('Your saved artwork is still available.') }}</p>{% if collection_url %}<p>{{ _('Try another enabled collection, or <a href="%(museum)s" target="_blank" rel="noopener noreferrer">browse this museum directly ↗</a> and upload a downloaded image in <a href="%(gallery)s">Your artwork</a>.', museum=collection_url, gallery=url_for('gallery')) }}</p>{% endif %}</section>
+  <section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('Museum temporarily unavailable.') }}</h2><p>{{ unavailable }} {{ _('Your saved artwork is still available.') }}</p>{% if collection_url %}<p>{{ _('Try another enabled museum, or <a href="%(museum)s" target="_blank" rel="noopener noreferrer">browse this museum directly ↗</a> and upload a downloaded image in <a href="%(gallery)s">Your artwork</a>.', museum=collection_url, gallery=url_for('gallery')) }}</p>{% endif %}</section>
 {% elif results %}
   <div class="result-bar">
     <p class="result-note">{{ _('page %(number)s', number=page) }} · {{ _('public-domain images') }} · {{ _('Tap a picture to check it.') }}</p>

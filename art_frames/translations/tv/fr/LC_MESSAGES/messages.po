@@ -1459,8 +1459,8 @@ msgid "Search"
 msgstr "Rechercher"
 
 #: art_frames/templates/discover.html
-msgid "Collection temporarily unavailable."
-msgstr "Collection momentanément indisponible."
+msgid "Museum temporarily unavailable."
+msgstr "Musée momentanément indisponible."
 
 #: art_frames/templates/discover.html
 msgid "Your saved artwork is still available."
@@ -2247,17 +2247,17 @@ msgid "Mats and brightness are on <a href=\"%(url)s\">Display settings</a>."
 msgstr "Les passe-partout et la luminosité sont dans <a href=\"%(url)s\">Réglages d’affichage</a>."
 
 #: art_frames/templates/discover.html
-msgid "Search public-domain museum collections. Works you add go to Your artwork."
-msgstr "Cherchez dans les collections de musées du domaine public. Les œuvres ajoutées vont dans Vos œuvres."
+msgid "Search the museums’ public-domain works. Works you add go to Your artwork."
+msgstr "Cherchez parmi les œuvres du domaine public des musées. Les œuvres ajoutées vont dans Vos œuvres."
 
 #: art_frames/templates/discover.html
 #, python-format
 msgid ""
-"Try another enabled collection, or <a href=\"%(museum)s\" target=\"_blank\" rel=\"noopener "
+"Try another enabled museum, or <a href=\"%(museum)s\" target=\"_blank\" rel=\"noopener "
 "noreferrer\">browse this museum directly ↗</a> and upload a downloaded image in <a "
 "href=\"%(gallery)s\">Your artwork</a>."
 msgstr ""
-"Essayez une autre collection activée, ou <a href=\"%(museum)s\" target=\"_blank\" rel=\"noopener "
+"Essayez un autre musée activé, ou <a href=\"%(museum)s\" target=\"_blank\" rel=\"noopener "
 "noreferrer\">consultez directement ce musée ↗</a> et envoyez une image téléchargée dans <a "
 "href=\"%(gallery)s\">Vos œuvres</a>."
 

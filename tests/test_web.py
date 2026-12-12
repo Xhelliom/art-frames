@@ -317,6 +317,7 @@ def test_blocked_collection_is_not_presented_as_empty_search(app, monkeypatch):
     assert b"blocking automated access" in response.data
     assert b"No downloadable images on this page" not in response.data
     assert b"https://www.artic.edu/collection" in response.data
+    assert b"Museum temporarily unavailable." in response.data and b"Try another enabled museum" in response.data
 
 
 def test_museum_artist_search_and_empty_page_keep_pagination(app, monkeypatch):

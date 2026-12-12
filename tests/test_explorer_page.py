@@ -75,8 +75,8 @@ def imports(app, monkeypatch):
     return asked
 
 
-def page(app, path, status=200):
-    response = app.test_client().get(path, headers={**AUTH, **FRENCH})
+def page(app, path, status=200, language=None):
+    response = app.test_client().get(path, headers={**AUTH, **(language or FRENCH)})
     assert response.status_code == status, response.text
     return html.unescape(response.text)
 
@@ -101,7 +101,8 @@ def test_the_tab_opens_on_the_enabled_museums_that_have_works(filled):
     text = page(filled, "/explorer")
     tabs = re.search(r'<nav class="tabs underline page-tabs".*?</nav>', text).group(0)
     assert re.search(r'aria-current="page">Explorer<', tabs)
-    assert [label in text for label in ("Par musée", "Par catégorie", "Collections")] == [True] * 3
+    assert [label in text for label in ("Par musée", "Par catégorie", "Thèmes")] == [True] * 3
+    assert ">Themes</a>" in page(filled, "/explorer", language={"Accept-Language": "en"})
     # The Rijksmuseum has a work but is turned off.
     assert tiles(text) == [(providers.PROVIDERS["nga"], "3 œuvres"), (providers.PROVIDERS["met"], "1 œuvre")]
     assert titles(page(filled, "/explorer?by=museum&museum=nga")) == ["Portrait 3", "River 1", "River 2"]
@@ -127,6 +128,7 @@ def test_a_collection_is_offered_once_it_is_large_enough(app, monkeypatch):
     monkeypatch.setattr(catalogue_module.rules, "COLLECTION_MINIMUM", 2)
     assert tiles(page(app, "/explorer?by=collection")) == [("Venise", "2 œuvres")]
     assert titles(page(app, "/explorer?by=collection&collection=venice")) == ["Venice 1", "Venice 2"]
+    assert "← Tous les thèmes" in page(app, "/explorer?by=collection&collection=venice")
 
 
 def test_the_scroll_gets_the_next_works_alone(app):

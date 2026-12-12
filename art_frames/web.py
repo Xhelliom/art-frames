@@ -3275,7 +3275,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/explorer")
     def explorer():
-        """Browse the local catalogue by museum, category or collection. Nothing here asks a museum: a page that
+        """Browse the local catalogue by museum, category or theme ("collection" in the code). Nothing here asks a museum: a page that
         is not filled yet says so. ?part=works gives one page of works alone, for the scroll (app.js)."""
         cfg = configs.load()
         catalogue = app.extensions["explorer"].catalogue
@@ -3296,7 +3296,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             abort(400)
         content = household_content(cfg)
         shared = {"by": by, "chosen": chosen, "tabs": [("museum", _("By museum")), ("category", _("By category")),
-                                                       ("collection", _("Collections"))],
+                                                       ("collection", _("Themes"))],
                   "more_museums": any(key not in enabled for key in EXPLORER_MUSEUMS)}
         try:
             if not chosen:
