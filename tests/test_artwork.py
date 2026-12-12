@@ -167,14 +167,14 @@ def page(three_apps, tmp_path):  # noqa: F811
 def test_the_schedule_says_artwork_is_the_base_layer_and_how_to_fix_a_placeholder(page, image_bytes):
     app, schedule = page
     text = schedule()
-    assert "Outside scheduled layouts, the TV shows the daily artwork." in text and "No artwork is included yet." in text
+    assert "Outside scheduled layouts, the TV shows what is switched on in" in text and "No artwork is included yet." in text
     assert re.search(r'Add artwork from <a href="/discover[^"]*">Find art</a>', text)
     app.extensions["library"].add(image_bytes, title="Piece")
     text = schedule()
-    assert "Outside scheduled layouts, the TV shows the daily artwork.</p>" in text and "Add artwork from" not in text
+    assert "Outside scheduled layouts, the TV shows what is switched on in" in text and "Add artwork from" not in text
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(enabled=False))
     text = schedule()
-    assert "Daily artwork is off" in text and re.search(r'<a href="/household[^"]*#artwork">Turn it on</a>', text)
+    assert "Artwork is off" in text and re.search(r'<a href="/household[^"]*#artwork">Turn it on</a>', text)
 
 
 def test_the_strip_merges_artwork_and_every_day_needs_no_note(page):
@@ -226,7 +226,7 @@ def test_the_show_now_menu_and_route_offer_artwork(page, monkeypatch):
 
 @pytest.mark.parametrize("enabled,title,link", [
     (True, "No artwork is included yet", '<a class="button outline sm" href="/gallery'),
-    (False, "Daily artwork is off", '<a class="button outline sm" href="/household')])
+    (False, "Artwork is off", '<a class="button outline sm" href="/household')])
 def test_health_and_now_say_why_artwork_is_a_plain_frame(page, image_bytes, enabled, title, link):
     app, _ = page
     if not enabled:
@@ -248,8 +248,8 @@ def test_health_and_now_say_why_artwork_is_a_plain_frame(page, image_bytes, enab
 def test_a_household_switch_names_what_it_turns_off(page):
     app, _ = page
     text = app.test_client().get("/household", headers=auth()).text
-    assert "Show daily artwork on your TVs" in text and "Pick a new artwork each day" not in text
-    assert "When no layout is scheduled, each TV shows one of your artworks" in text
+    assert "Show artwork on your TVs" in text and "Change the artwork on your TVs" not in text
+    assert "How often the artwork on your TVs changes" in text
     assert "When it is off, the TVs show a plain frame instead." in text
 
 

@@ -21,7 +21,7 @@
   <div class="card-footer"><button class="button{% if paired %} outline{% endif %}" type="submit" form="pair-tv"{% if not cfg.tv.ip %} disabled{% endif %}>{{ _('Pair again') if paired else _('Pair TV') }}</button>{% if not cfg.tv.ip %}<span class="small">{{ _("Save the TV's address first. Add it under Address below.") }}</span>{% endif %}<a class="button ghost" href="{{ url_for('tv_setup') }}">{{ _('Guided setup') }}</a></div>
 </section>
 {% include '_sensor_card.html' %}
-<p class="small settings-moved">{{ _('The schedule and turn-on time are on <a href="%(url)s">Schedule</a>.', url=url_for('tv_schedule')) }} {{ _('Mats and brightness are on <a href="%(url)s">Display settings</a>.', url=url_for('tv_picture')) }} {{ _('The sensor has its own page: <a href="%(url)s">Sensor</a>.', url=url_for('sensors.sensor_page')) }} {{ _('The timezone and daily artwork are in <a href="%(url)s">Household settings</a>.', url=url_for('household')) }}</p>
+<p class="small settings-moved">{{ _('The schedule and turn-on time are on <a href="%(url)s">Schedule</a>.', url=url_for('tv_schedule')) }} {{ _('Mats and brightness are on <a href="%(url)s">Display settings</a>.', url=url_for('tv_picture')) }} {{ _('The sensor has its own page: <a href="%(url)s">Sensor</a>.', url=url_for('sensors.sensor_page')) }} {{ _('The timezone and artwork rhythm are in <a href="%(url)s">Household settings</a>.', url=url_for('household')) }}</p>
 
 {# The Address fold: under Advanced once the TV has an address, above it while the address is missing. #}
 {% macro address_fold() %}

@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, page_header, now_banner, tv_select with context %}
+{% block title %}{{ _('Playing') }}{% endblock %}
+{% set crumbs = [(_('Artwork'), url_for('playing_page')), (_('Playing'), none)] %}
+{% block content %}
+{{ page_header(_('Artwork'), _('In Art Mode, your TVs pick at random among what is switched on here.')) }}
+<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('playing_page') }}" aria-current="page">{{ _('Playing') }}</a><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a></nav>
+{{ now_banner(now, screen_id) }}
+{% if watch_job and watch_job.lane.startswith('first-works:') %}<div class="card import-progress" role="status"><p>{{ watch_job.label }}</p></div>{% endif %}
+<p class="small playing-rhythm">{{ rhythm }} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Change it in Household settings › Artwork rhythm and filters') }}</a></p>
+<ul class="playing-list" id="playing-list">
+{% for row in rows %}
+  <li class="playing-row card{% if row.state == 'stopped' %} stopped{% endif %}" id="playing-{{ row.id }}">
+    <form class="playing-switch" method="post" action="{{ row.action }}" data-playing-switch>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="playing">
+      {% if row.state == 'stopped' %}<button class="switch-button" type="submit" name="on" value="1" role="switch" aria-checked="false"><span class="sr-only">{{ _('Switch on %(name)s', name=row.name) }}</span></button>
+      {% else %}<button class="switch-button" type="submit" name="on" value="" role="switch" aria-checked="true"><span class="sr-only">{{ _('Switch off %(name)s', name=row.name) }}</span></button>{% endif %}
+    </form>
+    <div class="playing-text">
+      <h2>{{ row.name }}</h2>
+      <p class="small">{{ row.words }} · {{ ngettext('%(num)s work', '%(num)s works', row.count) }}</p>
+      {% if row.keywords %}<p class="small">{{ _('Keywords: %(words)s', words=row.keywords | join(', ')) }}</p>{% endif %}
+    </div>
+    {% if row.thumbs %}<ul class="playing-thumbs">{% for art in row.thumbs %}<li><img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"></li>{% endfor %}</ul>{% endif %}
+  </li>
+{% endfor %}
+  <li class="playing-row card playing-new" id="playing-new">
+    <form method="post" action="{{ url_for('create_playlist') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="playing"><input type="hidden" name="fill" value="on">
+      <label>{{ _('New playlist') }}<input name="keywords" required maxlength="200" placeholder="{{ _('fir, snow, nativity scene') }}"></label>
+      <p class="small">{{ _('Separate keywords with commas, up to %(num)s. The first one names the playlist.', num=max_keywords) }}</p>
+      <button class="button sm" type="submit">{{ _('Create playlist') }}</button>
+    </form>
+  </li>
+</ul>
+{% if choices | length > 1 %}
+<details class="card playing-exceptions" id="tv-exceptions"{% if request.args.get('exceptions') %} open{% endif %}>
+  <summary>{{ _('One TV plays something else') }}</summary>
+  {% for tv in choices %}
+  <form method="post" action="{{ url_for('save_tv_playing', tv=tv.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>{{ tv.name }}</legend>
+      <label class="check"><input type="radio" name="mode" value="household"{% if not tv.own %} checked{% endif %}>{{ _('Like the whole household') }}</label>
+      <label class="check"><input type="radio" name="mode" value="own"{% if tv.own %} checked{% endif %}>{{ _('Only what is checked below') }}</label>
+      <div class="playing-own">{% for row in rows %}<label class="check"><input type="checkbox" name="source" value="{{ row.id }}"{% if row.id in tv.own %} checked{% endif %}>{{ row.name }}</label>{% endfor %}</div>
+    </fieldset>
+    <button class="button sm" type="submit">{{ _('Save') }}<span class="sr-only"> {{ tv.name }}</span></button>
+  </form>
+  {% endfor %}
+</details>
+{% endif %}
+<p class="small">{{ _('To give a playlist dates, or choose its works, open Playlists.') }}</p>
+{% endblock %}

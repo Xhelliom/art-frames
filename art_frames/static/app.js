@@ -1548,7 +1548,13 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     boxes().forEach((box) => box.closest("article").classList.toggle("checked", box.checked));
   };
   form.addEventListener("change", update);
-  clear.addEventListener("click", () => { boxes().forEach((box) => { box.checked = false; }); update(); });
+  clear.addEventListener("click", () => {
+    boxes().forEach((box) => { box.checked = false; });
+    // The address keeps the checked works through a bulk action: drop them so a reload checks nothing.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("work")) { url.searchParams.delete("work"); history.replaceState(null, "", url); }
+    update();
+  });
   window.addEventListener("pageshow", update);  // the browser may restore the boxes on "back"
   update();
 
@@ -1653,3 +1659,25 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     all.disabled = false;
   });
 })();
+
+// Artwork > Playing: a switch saves without leaving the page. Without JavaScript, it is a plain form.
+document.addEventListener("submit", async (event) => {
+  const form = event.target.closest("[data-playing-switch]");
+  if (!form) return;
+  event.preventDefault();
+  const data = new FormData(form);
+  if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
+  try {
+    const response = await fetch(form.action, {method: 'POST', body: data});
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const fresh = page.getElementById('playing-list');
+    if (!response.ok || !fresh) throw new Error('Save failed');
+    document.getElementById('playing-list').replaceWith(fresh);
+  } catch {
+    if (event.submitter && event.submitter.name) {
+      const field = Object.assign(document.createElement('input'), {type: 'hidden', name: event.submitter.name, value: event.submitter.value});
+      form.append(field);
+    }
+    form.submit();
+  }
+});

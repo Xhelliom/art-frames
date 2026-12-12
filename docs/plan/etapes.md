@@ -1165,7 +1165,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] après « Ajouter à Ma sélection », les mêmes œuvres restent cochées et on peut les ajouter à une playlist sans les recocher
   - [x] une confirmation dit combien d’œuvres ont été ajoutées
   - [x] un bouton « Tout décocher » vide la sélection
-- **Écrire la même règle partout : bandeau, Planning, documentation** — backlog
+- **Écrire la même règle partout : bandeau, Planning, documentation** — done
   - after: Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer
 
   La règle « qui décide » n’est écrite nulle part en entier, et les mots changent d’une page à l’autre (« œuvre du jour », « programme », « planning », « période »). Une fois « Ce qui tourne » en place, aligner les textes.
@@ -1181,12 +1181,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
 
-  - [ ] La page de la télé, le Planning et « Ce qui tourne » nomment la même chose avec les mêmes mots
-  - [ ] Le Planning dit en une ligne l’ordre : choix à la main, planning, ce qui tourne
-  - [ ] Le bandeau donne la raison exacte de l’œuvre à l’écran, playlist et dates comprises
-  - [ ] docs/using.md décrit les trois niveaux tels qu’ils fonctionnent
-  - [ ] Aucun texte ne parle plus de cocher une source dans les réglages du foyer
-- **Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer** — working
+  - [x] La page de la télé, le Planning et « Ce qui tourne » nomment la même chose avec les mêmes mots
+  - [x] Le Planning dit en une ligne l’ordre : choix à la main, planning, ce qui tourne
+  - [x] Le bandeau donne la raison exacte de l’œuvre à l’écran, playlist et dates comprises
+  - [x] docs/using.md décrit les trois niveaux tels qu’ils fonctionnent
+  - [x] Aucun texte ne parle plus de cocher une source dans les réglages du foyer
+- **Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer** — done
   - after: Une playlist qui se remplit seule a des œuvres dès sa création
 
   Ce qui tourne vaut pour tout le foyer (cfg.art.daily_sources), alors que le planning et « Afficher maintenant » sont par télé. Avec deux télés, on ne peut pas dire durablement « la chambre joue Marines ». Ajouter une exception facultative par télé, invisible quand il n’y a qu’une télé.
@@ -1202,12 +1202,12 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   
   Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
 
-  - [ ] Avec une seule télé, rien de nouveau n’apparaît et l’affichage ne change pas
-  - [ ] Avec deux télés, on peut régler qu’une télé joue une playlist donnée pendant que l’autre suit le foyer
-  - [ ] Le planning de la télé continue de montrer ses vues à leurs heures : l’exception n’est pas une pause
-  - [ ] La page de la télé dit que l’œuvre vient du réglage de cette télé
-  - [ ] Remettre « comme tout le foyer » rend à la télé ce qui tourne dans le foyer
-  - [ ] Des réglages écrits avant la mise à jour se relisent sans erreur
+  - [x] Avec une seule télé, rien de nouveau n’apparaît et l’affichage ne change pas
+  - [x] Avec deux télés, on peut régler qu’une télé joue une playlist donnée pendant que l’autre suit le foyer
+  - [x] Le planning de la télé continue de montrer ses vues à leurs heures : l’exception n’est pas une pause
+  - [x] La page de la télé dit que l’œuvre vient du réglage de cette télé
+  - [x] Remettre « comme tout le foyer » rend à la télé ce qui tourne dans le foyer
+  - [x] Des réglages écrits avant la mise à jour se relisent sans erreur
 - **Une playlist qui se remplit seule a des œuvres dès sa création** — done
   - after: Page Playlists : nom, mots-clés, interrupteur ; les dates en option repliée
 

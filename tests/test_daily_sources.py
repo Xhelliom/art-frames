@@ -254,8 +254,9 @@ def save(client, daily):
     client.get("/", headers=AUTH)
     with client.session_transaction() as session:
         token = session["csrf"]
-    data = {"csrf": token, "enabled": "on", "order": "shuffle", "change_at": "00:00", "daily_shown": "1",
-            "daily": daily}
+    data = {"csrf": token, "enabled": "on", "order": "shuffle", "change_at": "00:00"}
+    if daily is not None:  # the card no longer posts its sources
+        data.update(daily_shown="1", daily=daily)
     return client.post("/household/artwork", headers=AUTH, data=data)
 
 
@@ -269,22 +270,19 @@ def checked(text):
     return {value: bool(mark) for value, mark in boxes}
 
 
-def test_the_daily_artwork_card_checks_my_selection_and_searches(app):
+def test_the_daily_artwork_card_no_longer_checks_sources_and_keeps_them_saved(app):
     client, library = app.test_client(), app.extensions["library"]
-    first, second = search(library, "One <3"), search(library, "Two")
-    text = card(client)
-    assert checked(text) == {"selection": True, first: False, second: False}
-    assert "My selection" in text and "One <3" in text
+    first, second = search(library, "One <3"), library.add_playlist("Two")
+    assert checked(card(client)) == {}
     assert save(client, [first, second, "gone"]).status_code == 302
-    assert app.extensions["configs"].load().art.daily_sources == [first, second]
-    assert checked(card(client)) == {"selection": False, first: True, second: True}
+    assert app.extensions["configs"].load().art.daily_sources == [second]
+    assert save(client, None).status_code == 302
+    assert app.extensions["configs"].load().art.daily_sources == [second]  # the form no longer posts them
     response = save(client, [])
-    assert response.status_code == 400 and "Check My selection or at least one saved search." in html.unescape(response.text)
-    assert app.extensions["configs"].load().art.daily_sources == [first, second]
-    library.delete_search(first)
-    library.delete_search(second)
-    assert checked(card(client)) == {"selection": True}  # the checked searches are gone
-    assert "Ma sélection" in card(client, {"Accept-Language": "fr"})
+    assert response.status_code == 400 and "Switch on My selection or at least one playlist in Playing." in html.unescape(response.text)
+    assert app.extensions["configs"].load().art.daily_sources == [second]
+    library.delete_playlist(second)
+    assert app.extensions["configs"].load().art.daily_sources == [second]
 
 
 def test_the_scheduler_asks_find_arts_searcher(app):

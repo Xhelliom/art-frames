@@ -54,7 +54,7 @@ def test_the_sent_picture_shows_large_with_its_app_and_confirmation(site):
                                        "image_sha256": digest})
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(rf'<img src="/screen/sent.jpg\?v={digest}&amp;size=large&amp;tv=main" alt="The last picture Art Frames sent to Frame 1">', page)
-    assert "On screen: Morning · Automatic · schedule" in page and "redrawn every 15 min" in page
+    assert "On screen: Morning · on the schedule" in page and "redrawn every 15 min" in page
     assert "Confirmed by the TV." in page
     assert "On screen since " in page and "Sent 10 minutes ago" not in page
     assert "Nothing shown yet" not in page
