@@ -1306,7 +1306,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
                 "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
-                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com; "
+                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com https://iip.smk.dk https://iip-thumb.smk.dk https://www.biodiversitylibrary.org https://bhl-open-data.s3.us-east-2.amazonaws.com; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
         )
@@ -2681,6 +2681,47 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             )
 
         return operation(run)
+
+    IMPORT_STATUSES = ("imported", "small", "duplicate", "failed")
+
+    def import_summary(counts):
+        """The result of a bulk import in one line, leaving out what is zero."""
+        imported, small, duplicate, failed = (int(counts.get(name, 0)) for name in IMPORT_STATUSES)
+        parts = []
+        if imported:
+            parts.append(ngettext("%(num)s imported", "%(num)s imported", imported))
+        if small:
+            parts.append(ngettext("%(num)s skipped (too small)", "%(num)s skipped (too small)", small))
+        if duplicate:
+            parts.append(ngettext("%(num)s already in your artwork", "%(num)s already in your artwork", duplicate))
+        if failed:
+            parts.append(ngettext("%(num)s could not be read", "%(num)s could not be read", failed))
+        return ", ".join(parts) or _("Nothing to import")
+
+    @app.post("/gallery/import")
+    def import_images():
+        """Add many images at once. The page sends them one by one; without JavaScript, all in one request."""
+        force = "force" in request.form
+        results = []
+        for file in request.files.getlist("images"):
+            if not file.filename:  # an empty picker sends an empty part
+                continue
+            try:
+                status = library.import_image(file.read(), file.filename or "", force=force)
+            except Exception as error:
+                app.logger.warning("An imported image failed: %s", failure(error))
+                status = "failed"
+            results.append({"name": file.filename or "", "status": status})
+        if request.accept_mimetypes.best == "application/json":
+            return {"results": results}
+        counts = Counter(item["status"] for item in results)
+        flash(import_summary(counts), "success" if counts["imported"] else "info")
+        return redirect(url_for("gallery"))
+
+    @app.get("/gallery/import/summary")
+    def import_summary_text():
+        counts = {name: min(max(request.args.get(name, 0, type=int), 0), 100_000) for name in IMPORT_STATUSES}
+        return {"text": import_summary(counts)}
 
     @app.get("/artwork/<art_id>/<variant>.jpg")
     def artwork_image(art_id, variant):
@@ -4375,7 +4416,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                         "change_every": shared.art.change_every, "supply": "art" in shared.site.providers,
                         "daily": checked_sources(shared.art.daily_sources),
                         "exclude_painting": list(shared.art.exclude_painting),
-                        "exclude_photograph": list(shared.art.exclude_photograph)},
+                        "exclude_photograph": list(shared.art.exclude_photograph),
+                        "exclude_illustration": list(shared.art.exclude_illustration),
+                        "exclude_print": list(shared.art.exclude_print)},
             "framing": {"default_fit": displays.library.default_fit()},
             "museum-sources": {"sources": list(shared.art.sources)},
             "website": {"path": shared.site.path, "entry": shared.site.entry,
@@ -4438,7 +4481,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         saved = displays.configs.load().art
         # A page drawn before these settings existed posts no period and no filters: keep the saved ones.
         values["change_every"] = form.get("change_every", saved.change_every)
-        for key in ("exclude_painting", "exclude_photograph"):
+        for key in ("exclude_painting", "exclude_photograph", "exclude_illustration", "exclude_print"):
             values[key] = form.getlist(key) if "content_shown" in form else list(getattr(saved, key))
         if "daily_shown" in form:
             values["daily"] = [source for source in daily_choices() if source in form.getlist("daily")]
@@ -4448,7 +4491,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(raw):
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
                               change_every=values["change_every"], exclude_painting=values["exclude_painting"],
-                              exclude_photograph=values["exclude_photograph"], daily_sources=values["daily"])
+                              exclude_photograph=values["exclude_photograph"],
+                              exclude_illustration=values["exclude_illustration"],
+                              exclude_print=values["exclude_print"], daily_sources=values["daily"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():

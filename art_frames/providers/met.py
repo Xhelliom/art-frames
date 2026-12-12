@@ -9,18 +9,18 @@ from urllib.parse import urlencode
 from PIL import Image
 
 from ..network import fetch, get_json
-from .base import LIMIT, Criteria, photo_era, pixels, positive_id, resolve
+from .base import JAPANESE_PRINT, LIMIT, Criteria, photo_era, pixels, positive_id, resolve
 
 NAME = "The Metropolitan Museum of Art"
 COLLECTION_URL = "https://www.metmuseum.org/art/collection"
 API = "https://collectionapi.metmuseum.org/public/collection"
 HOSTS = {"collectionapi.metmuseum.org", "images.metmuseum.org"}
 FILTERS = frozenset({"artist", "period", "work_type"})
-OFFERS = ("painting", "photograph")
+OFFERS = ("painting", "photograph", "print")
 OFFERS_4K = True
 UNAVAILABLE = None
 HEADER_BYTES = 256 * 1024
-MEDIUM = {"painting": "Paintings", "photograph": "Photographs"}  # the search's `medium` values
+MEDIUM = {"painting": "Paintings", "photograph": "Photographs", "print": "Prints"}  # the search's `medium` values
 
 
 def _work_type(data):
@@ -29,6 +29,15 @@ def _work_type(data):
         if data.get("classification") == medium or data.get("objectName") == medium[:-1]:
             return work_type
     return None
+
+
+def _subjects(data, work_type):
+    """The tags; a Japanese woodblock print (culture Japan, woodblock in its name or medium) also gets its subject."""
+    subjects = [tag["term"] for tag in data.get("tags") or [] if tag.get("term")]
+    woodblock = "woodblock" in f"{data.get('objectName', '')} {data.get('medium', '')}".casefold()
+    if work_type == "print" and str(data.get("culture", "")).startswith("Japan") and woodblock:
+        subjects.insert(0, JAPANESE_PRINT)
+    return subjects
 
 
 def artwork(object_id):
@@ -45,7 +54,7 @@ def artwork(object_id):
         "year": data.get("objectDate", ""),
         "work_type": work_type,
         "era": photo_era(work_type, data.get("objectBeginDate"), data.get("objectEndDate")),
-        "subjects": [tag["term"] for tag in data.get("tags") or [] if tag.get("term")],
+        "subjects": _subjects(data, work_type),
         "image": data["primaryImage"],
         "thumb": data.get("primaryImageSmall") or data["primaryImage"],
         "source_url": f"https://www.metmuseum.org/art/collection/search/{object_id}",

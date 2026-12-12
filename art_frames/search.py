@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from itertools import zip_longest
 
 from .filters import SearchFilters
-from .providers import ADAPTERS, ContentFilter, Criteria, covers_4k, keys
+from .providers import ADAPTERS, WORK_TYPES, ContentFilter, Criteria, covers_4k, keys
 from .providers.content import screen, triggers
 from .query_terms import dutch
 from .query_terms import terms as translations
@@ -142,6 +142,11 @@ class Searcher:
         self._cache = {}  # (source, criteria, position) -> (future, expiry; None while running)
         self._lock = threading.Lock()
 
+    def _offers(self, source, criteria):
+        """Whether the source has works of the type asked (any type, when none is asked). A source never gets
+        a type it does not offer: its API has no word for it."""
+        return criteria.work_type is None or criteria.work_type in getattr(self.adapters[source], "OFFERS", WORK_TYPES)
+
     def _ask(self, source, criteria, position) -> Future:
         """The cached or running request for this page, else a new one in its own thread."""
         key = (source, criteria, position)
@@ -209,6 +214,8 @@ class Searcher:
             if source in DUTCH:
                 words += tuple(word for word in in_dutch if word not in words)
             for ask in asks:
+                if not self._offers(source, ask):
+                    continue
                 for word in words:
                     name = source + (f"/{ask.work_type}" if len(asks) > 1 else "") + (f"/{word}" if len(words) > 1 else "")
                     legs[name] = (source, replace(ask, query=word))

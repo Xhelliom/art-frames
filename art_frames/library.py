@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
@@ -20,6 +21,7 @@ from .config import private_write
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
+IMPORT_MIN_SIDE = 3840  # a bulk import skips a smaller image unless told otherwise
 MAX_SIDE = 7680  # a stored original is reduced to this on its long side
 TILE_SIZE = (480, 270)  # the small picture of the JSON API (api_web.py)
 VARIANTS = ("original", "display", "thumb", "plain", "tile")  # every image file of one artwork
@@ -244,6 +246,29 @@ class Library:
                 self.path_for(art_id, variant).unlink(missing_ok=True)
             raise
         return art_id
+
+    def import_image(self, data: bytes, filename: str, *, force=False) -> str:
+        """Add one file of a bulk import. Says "imported", "duplicate", "small" or "failed"."""
+        digest = hashlib.sha256(data).hexdigest()
+        with self.connection() as db:
+            if db.execute("SELECT 1 FROM artwork WHERE source='import' AND source_id=?", (digest,)).fetchone():
+                return "duplicate"
+        try:
+            with Image.open(io.BytesIO(data)) as raw:
+                if raw.format not in {"JPEG", "PNG", "WEBP"}:
+                    return "failed"
+                long_side = max(raw.size)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return "failed"
+        if long_side < IMPORT_MIN_SIDE and not force:
+            return "small"
+        stem = re.sub(r"\s+", " ", re.sub(r"[_-]+", " ", Path(filename.replace("\\", "/")).stem)).strip()
+        try:
+            self.add(data, title=stem[:300] or "Untitled", source="import", source_id=digest,
+                     rights="Personal import")
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return "failed"
+        return "imported"
 
     def default_fit(self):
         """The household's default framing: "whole" (the whole artwork), "fill" or "fill_little"."""

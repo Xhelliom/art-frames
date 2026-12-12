@@ -1,4 +1,5 @@
-# French translations for Art Frames: Household settings, layout pages and Artwork (docs/translating.md).
+# French translations for Art Frames: Household settings, layout pages and Artwork
+# (docs/translating.md).
 msgid ""
 msgstr ""
 "Project-Id-Version: art-frames VERSION\n"
@@ -312,6 +313,42 @@ msgid "Choose an image"
 msgstr "Choisissez une image"
 
 #: art_frames/web.py
+#, python-format
+msgid "%(num)s imported"
+msgid_plural "%(num)s imported"
+msgstr[0] "%(num)s importée"
+msgstr[1] "%(num)s importées"
+msgstr[2] "%(num)s importées"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s skipped (too small)"
+msgid_plural "%(num)s skipped (too small)"
+msgstr[0] "%(num)s écartée (trop petite)"
+msgstr[1] "%(num)s écartées (trop petites)"
+msgstr[2] "%(num)s écartées (trop petites)"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s already in your artwork"
+msgid_plural "%(num)s already in your artwork"
+msgstr[0] "%(num)s déjà présente"
+msgstr[1] "%(num)s déjà présentes"
+msgstr[2] "%(num)s déjà présentes"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s could not be read"
+msgid_plural "%(num)s could not be read"
+msgstr[0] "%(num)s illisible"
+msgstr[1] "%(num)s illisibles"
+msgstr[2] "%(num)s illisibles"
+
+#: art_frames/web.py
+msgid "Nothing to import"
+msgstr "Rien à importer"
+
+#: art_frames/web.py
 msgid "Your changes could not be saved. Try again."
 msgstr "Vos changements n’ont pas pu être enregistrés. Réessayez."
 
@@ -461,6 +498,14 @@ msgstr "Les données de la page doivent être un objet JSON, tel que {\"city\": 
 msgid "This TV no longer exists."
 msgstr "Ce téléviseur n’existe plus."
 
+#: art_frames/providers/bhl.py
+msgid "Paste the API key that BHL sent you by email"
+msgstr "Collez la clé API que BHL vous a envoyée par e-mail"
+
+#: art_frames/providers/bhl.py
+msgid "the API key BHL sent you"
+msgstr "la clé API envoyée par BHL"
+
 #: art_frames/providers/pexels.py
 msgid "Paste the API key of your Pexels account"
 msgstr "Collez la clé API de votre compte Pexels"
@@ -489,6 +534,10 @@ msgstr "Licence Unsplash"
 #: art_frames/templates/_credit.html
 msgid "Pexels License"
 msgstr "Licence Pexels"
+
+#: art_frames/templates/_ui.html art_frames/templates/gallery.html art_frames/templates/household.html
+msgid "My selection"
+msgstr "Ma sélection"
 
 #: art_frames/templates/apps.html art_frames/templates/site-settings.html
 msgctxt "layouts page"
@@ -587,10 +636,6 @@ msgstr "Les changements s’enregistrent automatiquement."
 msgid "Selection or discoveries"
 msgstr "Sélection ou découvertes"
 
-#: art_frames/templates/gallery.html art_frames/templates/household.html
-msgid "My selection"
-msgstr "Ma sélection"
-
 #: art_frames/templates/gallery.html
 msgid "Discoveries"
 msgstr "Découvertes"
@@ -631,6 +676,36 @@ msgstr "JPEG, PNG ou WebP · jusqu’à 25 Mo et 40 mégapixels"
 msgctxt "button"
 msgid "Upload"
 msgstr "Envoyer"
+
+#: art_frames/templates/gallery.html
+msgid "Import images"
+msgstr "Importer des images"
+
+#: art_frames/templates/gallery.html
+msgid "Several images"
+msgstr "Plusieurs images"
+
+#: art_frames/templates/gallery.html
+msgid "Choose several images, or drop them here. The title comes from the file name."
+msgstr "Choisissez plusieurs images, ou déposez-les ici. Le titre vient du nom du fichier."
+
+#: art_frames/templates/gallery.html
+msgid "Or a whole folder"
+msgstr "Ou un dossier entier"
+
+#: art_frames/templates/gallery.html
+msgid "Import even the images under 3840 px"
+msgstr "Importer aussi les images de moins de 3840 px"
+
+#: art_frames/templates/gallery.html
+msgid "Smaller images are skipped by default: they look soft on a 4K TV. These are your files, so you decide."
+msgstr ""
+"Les images plus petites sont écartées par défaut : elles paraissent floues sur un téléviseur 4K. Ce sont "
+"vos fichiers, c’est vous qui décidez."
+
+#: art_frames/templates/gallery.html
+msgid "Without JavaScript, the images are sent together: keep the batch under 25 MB."
+msgstr "Sans JavaScript, les images partent ensemble : gardez le lot sous 25 Mo."
 
 #: art_frames/templates/gallery.html
 msgid "Keep"
@@ -726,6 +801,10 @@ msgid "User supplied"
 msgstr "Fournie par vous"
 
 #: art_frames/templates/gallery.html
+msgid "Personal import"
+msgstr "Import personnel"
+
+#: art_frames/templates/gallery.html
 msgid "View original"
 msgstr "Voir l’original"
 
@@ -814,7 +893,9 @@ msgstr "Cadrage par défaut"
 msgid ""
 "How an artwork fills the screen when you have not set its framing yourself. An artwork framed by hand in "
 "Your artwork is never changed, and no picture is ever stretched."
-msgstr "Comment une œuvre remplit l’écran quand vous n’avez pas réglé son cadrage vous-même. Une œuvre cadrée à la main dans Vos œuvres n’est jamais modifiée, et aucune image n’est jamais étirée."
+msgstr ""
+"Comment une œuvre remplit l’écran quand vous n’avez pas réglé son cadrage vous-même. Une œuvre cadrée à la "
+"main dans Vos œuvres n’est jamais modifiée, et aucune image n’est jamais étirée."
 
 #: art_frames/templates/household.html
 msgid "The two framings, side by side"
@@ -849,7 +930,9 @@ msgstr "Remplir si peu de rognage"
 msgid ""
 "Fills the screen when at most 15%% of the picture is cut, and shows the whole artwork otherwise. A portrait"
 " is never cut in two."
-msgstr "Remplit l’écran quand on rogne au plus 15 %% de l’image, sinon montre l’œuvre entière. Un portrait n’est jamais coupé en deux."
+msgstr ""
+"Remplit l’écran quand on rogne au plus 15 %% de l’image, sinon montre l’œuvre entière. Un portrait n’est "
+"jamais coupé en deux."
 
 #: art_frames/templates/household.html
 msgid "Museums and image banks shown in Find art"
@@ -1168,6 +1251,28 @@ msgstr "Liste vide : {item}."
 msgctxt "js"
 msgid "No matching timezone. Try a city, an abbreviation such as EST, or an IANA name."
 msgstr "Aucun fuseau ne correspond. Essayez une ville, une abréviation comme EST ou un nom IANA."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "{count} images ready."
+msgstr "{count} images prêtes."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Importing {done} of {total}…"
+msgstr "Import de {done} sur {total}…"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Import finished. Reload the page to see the new artwork."
+msgstr "Import terminé. Rechargez la page pour voir les nouvelles œuvres."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Show the new artwork"
+msgstr "Voir les nouvelles œuvres"
 
 #: art-frames-layouts/layouts/morning/layout.json
 msgctxt "layout:morning"

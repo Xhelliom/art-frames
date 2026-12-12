@@ -48,10 +48,10 @@
 {%- endmacro %}
 
 {% macro search_filters(filters, museums, remove=none, clear=none, focus='') -%}
-{% set type_names = {'painting': pgettext('type of work', 'Painting'), 'photograph': pgettext('type of work', 'Photo')} %}
-{% set summary_types = {'painting': pgettext('filter summary', 'painting'), 'photograph': pgettext('filter summary', 'photo')} %}
+{% set type_names = {'painting': pgettext('type of work', 'Painting'), 'photograph': pgettext('type of work', 'Photo'), 'illustration': pgettext('type of work', 'Illustration'), 'print': pgettext('type of work', 'Print')} %}
+{% set summary_types = {'painting': pgettext('filter summary', 'painting'), 'photograph': pgettext('filter summary', 'photo'), 'illustration': pgettext('filter summary', 'illustration'), 'print': pgettext('filter summary', 'print')} %}
 {% set category_names = {'nudity': _('Nudes'), 'violence': _('Violence and macabre')} %}
-{% set kind_names = {'painting': _('Paintings'), 'photograph': _('Photographs')} %}
+{% set kind_names = {'painting': _('Paintings'), 'photograph': _('Photographs'), 'illustration': _('Illustrations'), 'print': _('Prints')} %}
 {% set era_names = {'old': _('Old (before 1950)'), 'modern': _('Modern (1950 and later)')} %}
 {% set orientation_names = {'landscape': pgettext('orientation', 'Landscape'), 'portrait': pgettext('orientation', 'Portrait'), 'any': pgettext('orientation', 'Any')} %}
 {% set chosen = museums | selectattr('key', 'in', filters.museums) | list %}
@@ -72,7 +72,7 @@
 <input type="hidden" name="uhd" value="{{ '1' if filters.uhd else '0' }}">
 <input type="hidden" name="orientation" value="{{ filters.orientation or 'any' }}">
 <input type="hidden" name="filtered" value="1">
-{% for kind in ('painting', 'photograph') %}{% for category in ('nudity', 'violence') if category in filters.content[kind] %}<input type="hidden" name="hide_{{ kind }}" value="{{ category }}">{% endfor %}{% endfor %}
+{% for kind in ('painting', 'photograph', 'illustration', 'print') %}{% for category in ('nudity', 'violence') if category in filters.content[kind] %}<input type="hidden" name="hide_{{ kind }}" value="{{ category }}">{% endfor %}{% endfor %}
 
 <details class="filters" open data-filters>
   <summary class="filters-summary">{{ icon('settings') }}<strong>{{ _('Filters') }}</strong> <span class="filter-summary-text">{{ summary | join(' · ') }}</span></summary>
@@ -85,7 +85,7 @@
     {% endcall %}
 
     <span class="chip-group segmented{% if filters.types %} active{% endif %}" role="group" aria-label="{{ _('Type of work') }}">
-      {% for kind in ('painting', 'photograph') %}{% call toggle_button('type:' ~ kind, kind in filters.types, focus) %}{{ type_names[kind] }}{% endcall %}{% endfor %}{% if filters.types %}{{ cross(remove, 'types', _('Type of work')) }}{% endif %}
+      {% for kind in ('painting', 'photograph', 'illustration', 'print') %}{% call toggle_button('type:' ~ kind, kind in filters.types, focus) %}{{ type_names[kind] }}{% endcall %}{% endfor %}{% if filters.types %}{{ cross(remove, 'types', _('Type of work')) }}{% endif %}
     </span>
 
     {% if 'photograph' in filters.types %}
@@ -115,8 +115,8 @@
         <summary class="chip">{{ content_label }}{{ icon('down') }}</summary>
         <div class="filter-panel" role="group" aria-label="{{ _('Content filters') }}">
           <p class="filter-panel-title">{{ _('Content filters') }}</p>
-          <table class="content-table"><thead><tr><td></td>{% for kind in ('painting', 'photograph') %}<th scope="col">{{ kind_names[kind] }}</th>{% endfor %}</tr></thead>
-            <tbody>{% for category in ('nudity', 'violence') %}<tr><th scope="row">{{ category_names[category] }}</th>{% for kind in ('painting', 'photograph') %}{% set hidden = category in filters.content[kind] %}<td>{% call toggle_button('hide:' ~ kind ~ ':' ~ category, hidden, focus, 'chip eye-chip') %}<span class="sr-only">{{ category_names[category] }}, {{ kind_names[kind] }} : </span>{{ icon('eye-off' if hidden else 'eye') }}{{ pgettext('content', 'Hidden') if hidden else pgettext('content', 'Shown') }}{% endcall %}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+          <table class="content-table"><thead><tr><td></td>{% for kind in ('painting', 'photograph', 'illustration', 'print') %}<th scope="col">{{ kind_names[kind] }}</th>{% endfor %}</tr></thead>
+            <tbody>{% for category in ('nudity', 'violence') %}<tr><th scope="row">{{ category_names[category] }}</th>{% for kind in ('painting', 'photograph', 'illustration', 'print') %}{% set hidden = category in filters.content[kind] %}<td>{% call toggle_button('hide:' ~ kind ~ ':' ~ category, hidden, focus, 'chip eye-chip') %}<span class="sr-only">{{ category_names[category] }}, {{ kind_names[kind] }} : </span>{{ icon('eye-off' if hidden else 'eye') }}{{ pgettext('content', 'Hidden') if hidden else pgettext('content', 'Shown') }}{% endcall %}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
           <p class="small">{{ _('By default, we hide what could shock. Works with uncertain content are always hidden.') }}</p>
         </div>
       </details>{% if remove %}{{ cross(remove, 'content', _('Content filters')) }}{% endif %}

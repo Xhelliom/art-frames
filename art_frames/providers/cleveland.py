@@ -5,17 +5,23 @@ from __future__ import annotations
 from urllib.parse import quote, urlencode, urlsplit
 
 from ..network import get_json
-from .base import LIMIT, Criteria, photo_era, pixels, positive_id
+from .base import JAPANESE_PRINT, LIMIT, Criteria, photo_era, pixels, positive_id
 
 NAME = "Cleveland Museum of Art"
 COLLECTION_URL = "https://www.clevelandart.org/art/collection"
 API = "https://openaccess-api.clevelandart.org/api/artworks"
 HOSTS = {"openaccess-api.clevelandart.org", "openaccess-cdn.clevelandart.org"}
 FILTERS = frozenset({"artist", "period", "work_type"})
-OFFERS = ("painting", "photograph")
+OFFERS = ("painting", "photograph", "print")
 OFFERS_4K = False
 UNAVAILABLE = None
-TYPES = {"painting": "Painting", "photograph": "Photograph"}
+TYPES = {"painting": "Painting", "photograph": "Photograph", "print": "Print"}
+
+
+def _japanese(work_type, data):
+    """A print of the Japanese Art department or of a Japanese culture, its woodblock technique stated."""
+    japan = data.get("department") == "Japanese Art" or any(str(c).startswith("Japan") for c in data.get("culture") or [])
+    return work_type == "print" and japan and "woodblock" in str(data.get("technique", "")).casefold()
 
 
 def _candidate(data):
@@ -44,7 +50,7 @@ def _candidate(data):
         "year": data.get("creation_date", ""),
         "work_type": work_type,
         "era": photo_era(work_type, data.get("creation_date_earliest"), data.get("creation_date_latest")),
-        "subjects": [],  # the records have no subject field
+        "subjects": [JAPANESE_PRINT] if _japanese(work_type, data) else [],  # no subject field: only this one is deduced
         "image": image,
         "thumb": thumb,
         "source_url": "https://www.clevelandart.org/art/" + quote(str(data["accession_number"]), safe=""),
@@ -69,7 +75,7 @@ def search(criteria: Criteria, cursor: int | None = None):
         "limit": LIMIT,
         "skip": (page - 1) * LIMIT,
         "fields": "id,accession_number,title,type,creators,creation_date,creation_date_earliest,"
-        "creation_date_latest,share_license_status,images",
+        "creation_date_latest,share_license_status,images,culture,department,technique",
     }
     begin, end = criteria.period()
     if begin is not None:
