@@ -1,23 +1,17 @@
 Issue : codé
 
-Fait : l'onglet « Explorer » de la page Œuvres, lu uniquement dans le catalogue local.
-- Par musée, Par catégorie, Collections : tuiles avec image et nombre d'œuvres, puis grille des œuvres.
-- Filtres secondaires « Département du musée » et « Époque », dans les trois vues.
-- Défilement progressif par 48 œuvres ; sans JavaScript, un lien « Plus d'œuvres ».
-- Sur chaque œuvre : Ajouter à Ma sélection, Ajouter à une playlist, Afficher maintenant. Les routes de « Trouver des œuvres » sont réutilisées. La page reste en place et le résultat s'affiche en haut.
-- Seuls les musées activés dans le foyer apparaissent, avec ses filtres de contenu. Les textes sont traduits (groupe « explorer »).
+Fait : `POST /api/v1/artworks` ajoute une image à « Vos œuvres » (onglet Ma sélection), avec le jeton d'accès existant et `Library.add`. Envoi en formulaire `multipart/form-data` : `image`, `title`, `artist` (facultatif), `external_id`.
+- Nouvelle image : 201 `added`, avec l'œuvre créée.
+- Même `external_id` renvoyé : 200 `exists`, avec l'œuvre déjà là. Deux envois simultanés ne font pas non plus de doublon.
+- Refus avec `status` et `message` (en français si la maison est en français) : jeton absent ou faux (401), plus de 25 Mo ou de 40 mégapixels (413), fichier qui n'est pas une image JPEG, PNG ou WebP entière (415), champ vide ou trop long (400).
+- `docs/api.md` décrit la route. `docs/hosting.md` renvoie à cette page au lieu de ne citer que `ping`.
+- Aucun appel à un service d'IA.
 
-Correction après l'échec de la CI (PR du lot, #40) : le test « aucun réseau » comptait les connexions d'une recherche de télé laissée en arrière-plan par un autre test. Reproduit, puis corrigé : seuls les appels des pages comptent. Le test détecte toujours une page qui appellerait le réseau.
+Vérifié : nouveaux tests `tests/test_api_add.py` (23), et les tests jetons, bibliothèque, traductions et lecture de l'API. Essai aussi avec `curl` sur un vrai serveur local. La suite complète est laissée à la CI. Rien n'a été essayé depuis frame-art-catalog ni sur une télé.
 
-Vérifié :
-- tests ciblés et ruff ; la suite complète reste à la CI ;
-- dans Chromium, ordinateur et téléphone, avec 450 œuvres d'essai : défilement sans doublon, ajout, playlist, échec d'import. Aucune requête extérieure. Cet essai a révélé un bug, corrigé : les boutons restaient bloqués après la première action.
+À savoir pour frame-art-catalog :
+- Un renvoi ne change ni l'image, ni le titre, ni l'artiste : on peut réessayer sans risque. Une image refaite s'envoie sous un autre `external_id`, et donne une deuxième œuvre.
+- Les identifiants sont communs à tous les jetons : les préfixer, par exemple `frame-art-catalog:…`.
+- Une image déjà ajoutée à la main n'est pas reconnue : elle serait en double.
 
-Pas vérifié :
-- avec le vrai catalogue, qui n'est pas sur cette machine : les images des captures sont des dessins d'essai ;
-- « Afficher maintenant » sur une vraie télé : l'essai va jusqu'au message « Associez votre téléviseur ».
-
-Limites :
-- L'onglet reste vide tant que la première nuit de remplissage n'est pas passée ; la page le dit.
-- Une collection n'apparaît qu'à partir de 40 œuvres. Les œuvres « à classer » ne sont visibles que par musée ou collection.
-- La liste des départements garde les 30 plus grands de chaque musée.
+Pas fait : le champ `collection`. Les collections n'existent pas encore dans le code, seulement dans la proposition `docs/collections.md`. Envoyé aujourd'hui, ce champ est ignoré, et la doc le dit. À ajouter après la carte « Socle » de cette proposition.

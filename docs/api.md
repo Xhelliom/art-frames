@@ -1,6 +1,6 @@
 # JSON API
 
-Devices and scripts on your home network can read Art Frames and choose what a TV shows through a small JSON API under `/api/v1`. No route changes a setting. Two routes act on a TV's schedule: [`show`](#post-apiv1show) and [`resume`](#post-apiv1resume).
+Devices and scripts on your home network can read Art Frames, add an image and choose what a TV shows through a small JSON API under `/api/v1`. No route changes a setting. One route adds to Your artwork: [`POST /artworks`](#post-apiv1artworks). Two routes act on a TV's schedule: [`show`](#post-apiv1show) and [`resume`](#post-apiv1resume).
 
 ## Authentication
 
@@ -17,7 +17,7 @@ curl -H "Authorization: Bearer $TOKEN" http://192.0.2.10:8765/api/v1/ping
 - The tiles need the header too: a plain `<img src>` cannot send it.
 - Art Frames serves plain HTTP. Do not forward its port from your router. For HTTPS, see [Access and networking](hosting.md#access-and-networking).
 
-A refused request gets a JSON body with a `status`:
+A refused request gets a JSON body with a `status`. `signed-out` also has a `message` in the household's language:
 
 | Code | `status` | Why |
 | --- | --- | --- |
@@ -85,6 +85,44 @@ The selected artworks, newest first, 24 per page.
 ```
 
 For the next page, send `next_cursor` as `cursor`. It is `null` on the last page. An unknown cursor gets 400 `{"status": "bad-cursor"}`. `artist` can be empty. `tile_url` is relative to the address of Art Frames.
+
+### `POST /api/v1/artworks`
+
+Adds one image to **Your artwork**, in My selection, with its title and artist. Send a `multipart/form-data` form, not JSON:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" \
+  -F "image=@harbour.jpg" -F "title=The harbour" -F "artist=Claude Monet" \
+  -F "external_id=frame-art-catalog:harbour-01" \
+  http://192.0.2.10:8765/api/v1/artworks
+```
+
+| Field | Meaning |
+| --- | --- |
+| `image` | The file: JPEG, PNG or WebP, up to 40 megapixels. The whole request is at most 25 MB |
+| `title` | 1 to 300 characters |
+| `artist` | Optional, up to 300 characters |
+| `external_id` | Your own name for this image, 1 to 300 characters. All tokens share these names, so start yours with the name of your application |
+
+A new image gets 201:
+
+```json
+{"status": "added", "artwork": {"id": "…", "title": "The harbour", "artist": "Claude Monet", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0"}}
+```
+
+**Sending the same `external_id` again makes no duplicate.** It gets 200 with `"status": "exists"` and the artwork already there. Art Frames ignores the new image, title and artist, so a retry is safe. To add a new version of an image, send it with another `external_id`.
+
+Use the artwork's `id` with [`show`](#post-apiv1show) to put it on a TV. Adding an image sends nothing to a TV by itself. Art Frames ignores other fields; there is no `collection` field yet.
+
+A refused image gets a `status`, and a `message` in the household's language:
+
+| Code | `status` | Why |
+| --- | --- | --- |
+| 400 | `bad-title`, `bad-artist`, `bad-external-id` | The field is too long, or a required one is empty |
+| 400 | `no-image` | No file in `image` |
+| 413 | `too-large` | The request is over 25 MB |
+| 413 | `too-many-pixels` | The image is over 40 megapixels |
+| 415 | `bad-image` | The file is not a JPEG, PNG or WebP image, or it is damaged |
 
 ### `GET /api/v1/artworks/<id>/tile.jpg`
 

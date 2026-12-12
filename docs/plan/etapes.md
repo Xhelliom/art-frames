@@ -1439,3 +1439,28 @@ Flâner dans les œuvres par musée, catégorie ou collection, depuis un catalog
 
   Pour l’onglet Explorer (parcourir par musée, catégorie, collection sans recherche). Pour chaque fournisseur d’art_frames/providers/ (met, artic, cleveland, nga, rijks, getty, commons) : comment lister TOUT le fonds parcourable (départements, classifications, types, pagination, dumps ouverts comme les CSV du Met ou de la NGA), combien d’œuvres passent nos filtres actuels (4K, licence, contenu), quelles métadonnées utiles (titre, artiste, date, département, classification, vignette). Propose : 1) une dizaine de CATÉGORIES COMMUNES (décision : catégories communes à tous les musées, départements d’origine en filtre secondaire) avec la table de correspondance par musée ; 2) des époques ; 3) 6 à 10 collections toutes faites ; 4) le plan du cache : index en SQLite, vignettes sur disque (taille cible, ex. 400 px), volume total estimé sur le volume /data du cluster, rafraîchissement de nuit, quotas d’API. Livrable : docs/explorer.md. Aucun code de production.
 
+
+## Phase 6 — Collections
+
+Ranger les œuvres en collections (dont « Ma galerie » de frame-art-catalog) et les importer par l'API
+
+### Lot — O. Collections (launched, one at a time)
+
+- **Étude : des collections, entre les musées et les playlists** — done
+
+  Idée de l'opérateur, à concevoir avant de coder. Trois notions : musée = où l'on cherche ; collection = où l'œuvre est rangée (ex. « Ma galerie », alimentée par frame-art-catalog) ; playlist = ce qui tourne, composée librement d'un musée, d'une collection, d'œuvres choisies, de mots-clés ou d'ajouts manuels. État actuel : playlists et recherches enregistrées dans art_frames/library.py (playlist_artworks, playlist_searches) ; docs/translating.md réserve le mot « collection » à celle d'un musée. Produire une proposition, sans code.
+
+  - [x] La proposition dit si une œuvre peut être dans plusieurs collections, et ce que deviennent les œuvres existantes
+  - [x] Elle montre comment une playlist suit une collection quand une œuvre y arrive
+  - [x] Elle règle le conflit de vocabulaire avec les collections de musée
+  - [x] Elle propose un découpage en petites cartes
+- **API : importer une image dans « Vos œuvres »** — done
+  - after: Étude : des collections, entre les musées et les playlists
+
+  Besoin venu du projet frame-art-catalog, qui prépare des images finies et doit les déposer dans art-frames. Aujourd'hui seul le formulaire web POST /upload (art_frames/web.py) le permet ; l'API v1 (art_frames/api_web.py) n'a aucune route d'ajout. Ajouter une route POST /api/v1/artworks : image, titre, artiste et identifiant externe, avec l'authentification par jeton existante et Library.add. Prévoir un champ collection facultatif si les collections existent à ce moment-là. Mettre à jour docs/api.md.
+
+  - [x] Une image envoyée avec un jeton valide apparaît dans « Vos œuvres » avec son titre et son artiste
+  - [x] Renvoyer le même identifiant externe ne crée pas de doublon
+  - [x] Un jeton absent ou invalide, un fichier trop gros ou qui n'est pas une image sont refusés avec un message clair
+  - [x] Aucun appel à un service d'IA n'est ajouté
+  - [x] docs/api.md décrit la route

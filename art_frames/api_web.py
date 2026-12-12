@@ -7,18 +7,24 @@ sign-in cookie, so its requests need no CSRF token. It sends no CORS headers.
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, Response, current_app, g, request, url_for
 from flask_babel import gettext as _
 from flask_babel import lazy_gettext
+from PIL import Image
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from . import apps, artwork, rotation
 from .jobs import QueueFull
+from .library import TooManyPixels
 
 PREFIX = "/api/v1"
 PAGE_SIZE = 24
+SOURCE = "api"  # the source of the artworks that POST /artworks adds
+TEXT_MAX = 300  # characters of a title, an artist or an external ID, as Library.add
 HOLDS = ("next-change", "hour", "resumed")
 # The delivery results after which the TV shows what was asked.
 SHOWN = {"published", "same-image", "selected"}
@@ -33,8 +39,8 @@ def covers(path):
     return path == PREFIX or path.startswith(PREFIX + "/")
 
 
-def _refusal(status, code, headers=None):
-    return {"status": status}, code, headers or {}
+def _refusal(status, code, headers=None, message=None):
+    return {"status": status, **({"message": message} if message else {})}, code, headers or {}
 
 
 def access(signin, client, *, demo=False):
@@ -47,7 +53,8 @@ def access(signin, client, *, demo=False):
             return _refusal("setup", 401, {"WWW-Authenticate": "Bearer"})
     credentials = request.authorization
     if not credentials or credentials.type != "bearer":
-        return _refusal("signed-out", 401, {"WWW-Authenticate": "Bearer"})
+        return _refusal("signed-out", 401, {"WWW-Authenticate": "Bearer"},
+                        _("Send an API access token. Create one on the Server page."))
     throttle = signin.devices.throttle
     wait = throttle.wait(client)
     if wait:
@@ -55,7 +62,8 @@ def access(signin, client, *, demo=False):
     if not signin.devices.check(credentials.token):
         throttle.failed(client)
         current_app.logger.warning("A request with a wrong device token came from %s", client)
-        return _refusal("signed-out", 401, {"WWW-Authenticate": 'Bearer error="invalid_token"'})
+        return _refusal("signed-out", 401, {"WWW-Authenticate": 'Bearer error="invalid_token"'},
+                        _("This API access token is wrong or was revoked."))
     throttle.passed(client)
     return None
 
@@ -139,6 +147,44 @@ def artworks():
     page = found[:PAGE_SIZE]
     return {"artworks": [_piece(art) for art in page],
             "next_cursor": page[-1]["id"] if len(found) > PAGE_SIZE else None}
+
+
+@pages.post("/artworks")
+def add_artwork():
+    """Add one image to Your artwork: a multipart form with image, title, artist and external_id. An
+    external_id sent before gives the artwork it made then, unchanged: no duplicate, no new image."""
+    try:
+        image, form = request.files.get("image"), request.form
+    except RequestEntityTooLarge:  # MAX_CONTENT_LENGTH (web.py)
+        return _refusal("too-large", 413, message=_("Upload an image smaller than 25 MB."))
+    title, artist, external_id = (form.get(key, "").strip() for key in ("title", "artist", "external_id"))
+    if not title or len(title) > TEXT_MAX:
+        return _refusal("bad-title", 400, message=_("Give the artwork a title up to 300 characters"))
+    if len(artist) > TEXT_MAX:
+        return _refusal("bad-artist", 400, message=_("Give the artist a name up to 300 characters"))
+    if not external_id or len(external_id) > TEXT_MAX:
+        return _refusal("bad-external-id", 400,
+                        message=_("Give the image an external_id up to 300 characters"))
+    if image is None:
+        return _refusal("no-image", 400, message=_("Choose an image"))
+    library = current_app.extensions["library"]
+    known = library.find(SOURCE, external_id)
+    if known is None:
+        try:
+            art_id = library.add(image.read(), title=title, artist=artist, source=SOURCE, source_id=external_id)
+        except sqlite3.IntegrityError:  # the same external_id, sent twice at once: the other request added it
+            known = library.find(SOURCE, external_id)
+            if known is None:
+                raise
+        except (TooManyPixels, Image.DecompressionBombError):
+            return _refusal("too-many-pixels", 413, message=_("Image exceeds the 40 megapixel limit"))
+        except (ValueError, SyntaxError, OSError) as error:  # what Pillow raises for a file it cannot read
+            if getattr(error, "errno", None) is not None:
+                raise  # the disk, not the image
+            return _refusal("bad-image", 415, message=_("Upload a JPEG, PNG, or WebP image"))
+    if known is not None:
+        return {"status": "exists", "artwork": _piece(library.get(known))}
+    return {"status": "added", "artwork": _piece(library.get(art_id))}, 201
 
 
 @pages.get("/artworks/<art_id>/tile.jpg")

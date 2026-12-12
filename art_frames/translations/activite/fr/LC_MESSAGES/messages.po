@@ -71,6 +71,22 @@ msgctxt "activity badge"
 msgid "Scheduled"
 msgstr "Planifiée"
 
+#: art_frames/api_web.py
+msgid "Send an API access token. Create one on the Server page."
+msgstr "Envoyez un jeton d’accès (API). Créez-le sur la page Serveur."
+
+#: art_frames/api_web.py
+msgid "This API access token is wrong or was revoked."
+msgstr "Ce jeton d’accès (API) est faux ou a été révoqué."
+
+#: art_frames/api_web.py
+msgid "Give the artist a name up to 300 characters"
+msgstr "Donnez à l’artiste un nom de 300 caractères au plus"
+
+#: art_frames/api_web.py
+msgid "Give the image an external_id up to 300 characters"
+msgstr "Donnez à l’image un external_id de 300 caractères au plus"
+
 #: art_frames/auth.py
 msgid "Art Frames cannot read devices.json in the data folder. Repair or delete that file."
 msgstr "Art Frames ne peut pas lire devices.json dans le dossier de données. Réparez ou supprimez ce fichier."
@@ -155,6 +171,10 @@ msgstr "Lecture de l’état du téléviseur"
 #: art_frames/jobs.py
 msgid "Waking the TV"
 msgstr "Allumage du téléviseur"
+
+#: art_frames/jobs.py
+msgid "Making the picture"
+msgstr "Préparation de l’image"
 
 #: art_frames/jobs.py
 msgid "Sending the image to the TV"
@@ -651,6 +671,10 @@ msgid "Sign out everywhere"
 msgstr "Se déconnecter partout"
 
 #: art_frames/templates/server.html
+msgid "API access tokens"
+msgstr "Jetons d’accès (API)"
+
+#: art_frames/templates/server.html
 msgid "A token lets a TV app or a script use the Art Frames API. It opens no page and no setting."
 msgstr ""
 "Un jeton permet à une app TV ou à un script d’utiliser l’API d’Art Frames. Il n’ouvre aucune page ni aucun "
@@ -875,12 +899,4 @@ msgstr "Copié"
 msgctxt "js"
 msgid "Select and copy it"
 msgstr "Sélectionnez-le et copiez-le"
-
-#: art_frames/jobs.py
-msgid "Making the picture"
-msgstr "Préparation de l’image"
-
-#: art_frames/templates/server.html
-msgid "API access tokens"
-msgstr "Jetons d’accès (API)"
 
