@@ -1,0 +1,245 @@
+# French translations for art-frames.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the art-frames project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: art-frames VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-12 12:55+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: fr\n"
+"Language-Team: fr <LL@li.org>\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: art_frames/web.py
+msgid "By museum"
+msgstr "Par musée"
+
+#: art_frames/web.py
+msgid "By category"
+msgstr "Par catégorie"
+
+#: art_frames/web.py
+msgid "Collections"
+msgstr "Collections"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Portraits"
+msgstr "Portraits"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Flowers and still lifes"
+msgstr "Fleurs et natures mortes"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Myths, religion and history"
+msgstr "Mythes, religion et histoire"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Sea and boats"
+msgstr "Mer et bateaux"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Cities and monuments"
+msgstr "Villes et monuments"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Landscapes"
+msgstr "Paysages"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Animals"
+msgstr "Animaux"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Daily life"
+msgstr "Scènes de vie"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Photographs"
+msgstr "Photographies"
+
+#: art_frames/explorer/labels.py
+msgctxt "category of works"
+msgid "Arts of Asia"
+msgstr "Arts d’Asie"
+
+#: art_frames/explorer/labels.py
+msgid "Before 1400"
+msgstr "Avant 1400"
+
+#: art_frames/explorer/labels.py
+msgid "Antiquity and Middle Ages"
+msgstr "Antiquité et Moyen Âge"
+
+#: art_frames/explorer/labels.py
+msgid "Renaissance"
+msgstr "Renaissance"
+
+#: art_frames/explorer/labels.py
+msgid "Golden Age and Baroque"
+msgstr "Siècle d’or et baroque"
+
+#: art_frames/explorer/labels.py
+msgid "Enlightenment"
+msgstr "Lumières"
+
+#: art_frames/explorer/labels.py
+msgid "Romanticism and Realism"
+msgstr "Romantisme et réalisme"
+
+#: art_frames/explorer/labels.py
+msgid "Impressionism and Belle Époque"
+msgstr "Impressionnisme et Belle Époque"
+
+#: art_frames/explorer/labels.py
+msgid "Since 1915"
+msgstr "Depuis 1915"
+
+#: art_frames/explorer/labels.py
+msgid "Modern art"
+msgstr "Art moderne"
+
+#: art_frames/explorer/labels.py
+msgid "The Impressionists"
+msgstr "Les impressionnistes"
+
+#: art_frames/explorer/labels.py
+msgid "The Dutch Golden Age"
+msgstr "Le Siècle d’or néerlandais"
+
+#: art_frames/explorer/labels.py
+msgid "Museum masterpieces"
+msgstr "Chefs-d’œuvre des musées"
+
+#: art_frames/explorer/labels.py
+msgid "By the sea"
+msgstr "Au bord de la mer"
+
+#: art_frames/explorer/labels.py
+msgid "Bouquets and still lifes"
+msgstr "Bouquets et natures mortes"
+
+#: art_frames/explorer/labels.py
+msgid "Snow and winter"
+msgstr "Neige et hiver"
+
+#: art_frames/explorer/labels.py
+msgid "The American wilderness"
+msgstr "Grands espaces américains"
+
+#: art_frames/explorer/labels.py
+msgid "Venice"
+msgstr "Venise"
+
+#: art_frames/explorer/labels.py
+msgid "Scrolls and screens of Asia"
+msgstr "Rouleaux et paravents d’Asie"
+
+#: art_frames/explorer/labels.py
+msgid "The beginnings of photography"
+msgstr "Les débuts de la photographie"
+
+#: art_frames/templates/_explorer_works.html
+msgid "In My selection"
+msgstr "Dans Ma sélection"
+
+#: art_frames/templates/_explorer_works.html art_frames/templates/explorer.html
+msgid "Add to My selection"
+msgstr "Ajouter à Ma sélection"
+
+#: art_frames/templates/_explorer_works.html
+msgid "Add to a playlist"
+msgstr "Ajouter à une playlist"
+
+#: art_frames/templates/_explorer_works.html
+msgid "More works"
+msgstr "Plus d’œuvres"
+
+#: art_frames/templates/_ui.html art_frames/templates/explorer.html
+msgctxt "tab"
+msgid "Explore"
+msgstr "Explorer"
+
+#: art_frames/templates/explorer.html
+msgid "Browse free works from the museums, all large enough for a 4K screen."
+msgstr "Parcourez les œuvres libres des musées, toutes assez grandes pour un écran 4K."
+
+#: art_frames/templates/explorer.html
+msgid "Browse"
+msgstr "Parcourir"
+
+#: art_frames/templates/explorer.html
+msgid "Explore cannot be read right now"
+msgstr "Explorer ne peut pas être lu pour le moment"
+
+#: art_frames/templates/explorer.html
+msgid "Try again in a moment."
+msgstr "Réessayez dans un instant."
+
+#: art_frames/templates/explorer.html
+msgid "Nothing to explore yet"
+msgstr "Rien à explorer pour l’instant"
+
+#: art_frames/templates/explorer.html
+msgid "Art Frames gathers the museums’ works at night, between 1:00 and 6:00. The first ones show after one night."
+msgstr ""
+"Art Frames rassemble les œuvres des musées la nuit, entre 1 h et 6 h. Les premières apparaissent après une "
+"nuit."
+
+#: art_frames/templates/explorer.html
+msgid "← All the museums"
+msgstr "← Tous les musées"
+
+#: art_frames/templates/explorer.html
+msgid "← All the categories"
+msgstr "← Toutes les catégories"
+
+#: art_frames/templates/explorer.html
+msgid "← All the collections"
+msgstr "← Toutes les collections"
+
+#: art_frames/templates/explorer.html
+msgid "Museum department"
+msgstr "Département du musée"
+
+#: art_frames/templates/explorer.html
+msgid "All departments"
+msgstr "Tous les départements"
+
+#: art_frames/templates/explorer.html
+msgid "All periods"
+msgstr "Toutes les époques"
+
+#: art_frames/templates/explorer.html
+msgid "Adding… the picture is being downloaded."
+msgstr "En cours… l’image se télécharge."
+
+#: art_frames/templates/explorer.html
+msgid "That did not work. Try again."
+msgstr "Cela n’a pas marché. Réessayez."
+
+#: art_frames/templates/explorer.html
+msgid "No work here"
+msgstr "Aucune œuvre ici"
+
+#: art_frames/templates/explorer.html
+msgid "Choose another department or another period."
+msgstr "Choisissez un autre département ou une autre époque."
+

@@ -1,0 +1,13 @@
+{# What Find art and Explorer share: the bar of the checked works (app.js [data-selection]). #}
+{% from '_ui.html' import icon, tv_select with context %}
+{% from '_playlists.html' import playlist_choice with context %}
+
+{% macro selection_bar(playlists, show_url, playlist_url) %}
+{# Without JavaScript the bar always shows; with it, once a work is checked. #}
+<div class="card selection-bar" data-selection-bar role="region" aria-label="{{ _('Checked works') }}">
+  <button class="button sm" type="submit" data-selection-add data-one="{{ _('Add 1 work to your artwork') }}" data-many="{{ _('Add {count} works to your artwork') }}">{{ icon('plus') }}<span data-selection-label>{{ _('Add the checked works to your artwork') }}</span></button>
+  <span class="show-on-tv-target" data-selection-show>{{ tv_select() }}<button class="button outline sm" type="submit" formaction="{{ show_url }}">{{ icon('play') }}{{ _('Show on TV') }}</button></span>
+  {{ playlist_choice(playlists, playlist_url) }}
+  <button class="button ghost sm" type="button" data-selection-clear hidden>{{ _('Uncheck all') }}</button>
+</div>
+{% endmacro %}

@@ -10,6 +10,7 @@ import json
 import re
 import secrets
 import socket
+import sqlite3
 import unicodedata
 from collections import Counter
 from dataclasses import replace
@@ -92,6 +93,9 @@ from .controller import ERRORS, Busy, Controller, app_copy, shown_error, shown_w
 from .displays import Displays
 from .env import env
 from .explorer import Catalogue, Filler
+from .explorer import labels as explorer_labels
+from .explorer.catalogue import PAGE as EXPLORER_PAGE
+from .explorer.listings import LISTINGS as EXPLORER_MUSEUMS
 from .filters import SearchFilters
 from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
@@ -159,7 +163,10 @@ NOTE_PLACES = {**PANELS, "recovery": "address-recovery"}
 # The pages of one TV. Their URLs carry the TV in the path: /tv/<tv>, /tv/<tv>/schedule, ...
 TV_PAGES = ("tv_overview", "tv_schedule", "tv_picture", "tv_health", "tv_settings", "sensors.sensor_page", "tv_setup")
 # Pages outside one TV that still keep the chosen TV in ?tv=, so switching TVs stays on them.
-TV_AWARE_PAGES = ("gallery", "discover", "playlists_page", "app_page", "apps_index", "activity", "household")
+TV_AWARE_PAGES = ("gallery", "explorer", "discover", "playlists_page", "app_page", "apps_index", "activity", "household")
+EXPLORER_FILTERS = ("by", "museum", "category", "collection", "department", "epoch")  # in its address
+FOUND_PAGES = ("discover", "explorer")  # their forms name works that are not in Your artwork yet
+MAX_DEPARTMENTS = 30  # of one museum, in Explorer's filter: the largest
 RESULT_VIEWS = ("grid", "mosaic", "list")  # how Find art shows its results; the first is the default
 MAX_IMPORT = 250  # works checked at once: more than one page of results can hold
 # Why an Art Mode action did nothing, after "Not done: ". The TV or Art Frames refused it,
@@ -1336,7 +1343,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         cfg = configs.load()
         job = jobs.get(request.args.get("job", "")) if "job" in request.args else None
         # Home shows every TV, and the Artwork pages send to any TV, so they watch a job of any TV.
-        every_tv = request.endpoint in ("dashboard", "gallery", "discover", "playlists_page")
+        every_tv = request.endpoint in ("dashboard", "gallery", "explorer", "discover", "playlists_page")
         job = job if job and (job.tv == g.screen.id or every_tv) and job.source == "you" else None
         finished = bool(job) and job.finished  # read once, so the page shows the note or the watcher
         tvs = [{**item, "state": tv_state(displays.get(item["id"]).library.state("tv_status", {}), demo)}
@@ -3100,10 +3107,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.post("/playlists/works")
     def add_to_playlist():
-        """Put the works checked in My selection ("artwork") or in Find art ("work") in a new playlist
+        """Put the works checked in My selection ("artwork") or in Find art and Explorer ("work") in a new playlist
         ("do" = "create", "playlist_name") or in one that exists ("playlist"). Search results are imported
         first."""
-        found = request.form.get("back") == "discover"
+        found = request.form.get("back") in FOUND_PAGES
         works = checked_works() if found else request.form.getlist("artwork")
         endpoint, values = back_page() if found else ("gallery", {})
 
@@ -3225,8 +3232,103 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
         )
 
+    @app.get("/explorer")
+    def explorer():
+        """Browse the local catalogue by museum, category or collection. Nothing here asks a museum: a page that
+        is not filled yet says so. ?part=works gives one page of works alone, for the scroll (app.js)."""
+        cfg = configs.load()
+        catalogue = app.extensions["explorer"].catalogue
+        enabled = [key for key in EXPLORER_MUSEUMS if key in cfg.art.sources]
+        by = request.args.get("by", "museum")
+        names = {"museum": {key: providers.PROVIDERS[key] for key in enabled},
+                 "category": explorer_labels.CATEGORIES, "collection": explorer_labels.COLLECTIONS}
+        if by not in names:
+            abort(400)
+        chosen, epoch = request.args.get(by, ""), request.args.get("epoch", "")
+        source, _colon, department = request.args.get("department", "").partition(":")
+        try:
+            page = max(1, int(request.args.get("page", "1")))
+        except ValueError:
+            abort(400)
+        if (chosen and chosen not in names[by] or epoch and epoch not in explorer_labels.EPOCHS
+                or source and source not in enabled or page > 10_000):
+            abort(400)
+        content = household_content(cfg)
+        shared = {"by": by, "chosen": chosen, "tabs": [("museum", _("By museum")), ("category", _("By category")),
+                                                       ("collection", _("Collections"))],
+                  "more_museums": any(key not in enabled for key in EXPLORER_MUSEUMS)}
+        try:
+            if not chosen:
+                return render_template("explorer.html", **shared, holds=artwork_holds(),
+                                       tiles=explorer_tiles(catalogue, by, names[by], content, enabled))
+            scope = {"content": content, "category": chosen if by == "category" else None,
+                     "collection": chosen if by == "collection" else None,
+                     "sources": [chosen] if by == "museum" else enabled}
+            narrow = {"epoch": epoch or None, "department": department or None}
+            within = {**scope, "sources": [source]} if source and by != "museum" else scope
+            if source and by == "museum" and source != chosen:
+                abort(400)
+            works = catalogue.browse(**within, **narrow, offset=(page - 1) * EXPLORER_PAGE)
+            total = catalogue.count(**within, **narrow)
+            part = request.args.get("part") == "works"
+            # The epochs of one museum's department, the departments of every museum.
+            epochs = departments = {}
+            if not part:
+                epochs = catalogue.narrowing(**within, **narrow)[0]
+                departments = catalogue.narrowing(**scope, **narrow)[1]
+        except sqlite3.Error as error:
+            app.logger.warning("The Explorer catalogue could not be read: %s", failure(error))
+            return render_template("explorer.html", **{**shared, "chosen": ""}, holds=artwork_holds(), tiles=[],
+                                   unreadable=True), 503
+        values = {key: request.args[key] for key in EXPLORER_FILTERS if request.args.get(key)}
+        owned = {(art["source"], art["source_id"]) for art in library.all() if art["kind"] == "selection"}
+        shown = {"works": works, "values": values, "page": page, "owned": owned,
+                 "kept": set(request.args.getlist("work")), "has_more": page * EXPLORER_PAGE < total}
+        if part:
+            return render_template("_explorer_works.html", **shown)
+        groups = []
+        for key, found in departments.items():
+            largest = list(found.items())[:MAX_DEPARTMENTS]
+            if key == source and department in found and department not in dict(largest):
+                largest.append((department, found[department]))
+            groups.append((providers.PROVIDERS[key], [(f"{key}:{name}", name, count) for name, count in largest]))
+        return render_template(
+            "explorer.html", **shared, **shown, total=total, name=names[by][chosen], holds=artwork_holds(),
+            playlists=library.playlists(), departments=groups,
+            epochs=[(key, explorer_labels.epoch(key, chosen), count) for key, count in epochs.items()],
+        )
+
+    def explorer_tiles(catalogue, by, names, content, enabled):
+        """The museums, categories or collections that have works, each with its count and a picture no other
+        tile shows."""
+        facet = {"museum": "sources", "category": "categories", "collection": "collections"}[by]
+        counts = catalogue.facets(content=content, sources=enabled)[facet]
+        tiles, used = [], set()
+        for key, name in names.items():
+            if key not in counts:
+                continue
+            scope = {"sources": [key]} if by == "museum" else {"sources": enabled, by: key}
+            covers = catalogue.covers(len(names) + 1, content=content, **scope)
+            cover = next((work for work in covers if work["id"] not in used), covers[0] if covers else None)
+            if cover:
+                used.add(cover["id"])
+                tiles.append({"key": key, "name": name, "count": counts[key], "cover": cover})
+        return tiles
+
+    @app.get("/explorer/thumb/<source>/<source_id>.webp")
+    def explorer_thumb(source, source_id):
+        """A thumbnail of the local catalogue. One that is missing is never fetched here."""
+        try:
+            path = app.extensions["explorer"].catalogue.thumb_path(source, source_id)
+        except ValueError:
+            abort(404)
+        if not path.is_file():
+            abort(404)
+        g.cache_control = "private, max-age=86400"
+        return send_file(path, mimetype="image/webp")
+
     def checked_works():
-        """The works a form of Find art names, as (source, source_id): the one of a card's button ("only"),
+        """The works a form of Find art or Explorer names, as (source, source_id): the one of a card's button ("only"),
         else every checked one ("work", each "source:id"). 400 for a name that is not one."""
         names = request.form.getlist("only") or request.form.getlist("work")
         works = list(dict.fromkeys(tuple(name.partition(":")[::2]) for name in names))
@@ -3271,7 +3373,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if not job.finished:
             said = _("Queued: %(label)s", label=job.label) if added else _("Already queued: %(label)s", label=job.label)
             flash(said, "info queued")
-        return redirect(url_for(endpoint, job=job.id, **values, **(kept_checks(works) if endpoint == "discover" else {})))
+        return redirect(url_for(endpoint, job=job.id, **values, **(kept_checks(works) if endpoint in FOUND_PAGES else {})))
 
     @app.post("/screen/show-playlist")
     def show_playlist():
@@ -3306,7 +3408,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         endpoint, values = back_page()
         found = {"id": request.form.get("artwork", "")}
         works = checked_works()
-        if len(works) > 1 or not works and request.form.get("back") == "discover" and "source" not in request.form:
+        if len(works) > 1 or not works and request.form.get("back") in FOUND_PAGES and "source" not in request.form:
             flash(_("Check one work to show it on a TV."), "error")
             return redirect(url_for(endpoint, **values))
         if works or "source" in request.form:
@@ -3714,14 +3816,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     def back_page():
         """Where a form of a TV command returns, as (endpoint, URL values): Home, Schedule, Health, Your artwork,
-        Playlists, Find art (with the search in the address), a layout's page ("app:<id>", an installed layout) or, by
+        Playlists, Explorer and Find art (with their filters in the address), a layout's page ("app:<id>", an installed layout) or, by
         default, the TV's Now page."""
         back = request.form.get("back", "")
-        if back in ("gallery", "discover", "playlists"):
+        if back in ("gallery", "explorer", "discover", "playlists"):
             # Find art keeps its search and filters (museum, type and hide_* are lists).
             kept = (("q", "museum", "source", "page", "artist", "type", "era", "from", "to", "orientation", "uhd",
                      "filtered", "reveal", "view", *(f"hide_{kind}" for kind in providers.WORK_TYPES))
-                    if back == "discover" else ())
+                    if back == "discover" else (*EXPLORER_FILTERS, "page") if back == "explorer" else ())
             values = {key: request.args.getlist(key) for key in kept if key in request.args}
             # Resume on another TV's banner names the page's TV in "current", so the page stays on it.
             if "current" in request.args:

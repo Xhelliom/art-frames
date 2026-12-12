@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
 {% from '_credit.html' import rights as credit_rights with context %}
-{% from '_ui.html' import icon, page_header, hold_banner, tv_select with context %}
+{% from '_ui.html' import icon, page_header, artwork_tabs, hold_banner with context %}
 {% from '_content.html' import flag_badges %}
-{% from '_playlists.html' import playlist_choice with context %}
+{% from '_works.html' import selection_bar with context %}
 {% from '_filters.html' import search_filters %}
 {% block title %}{{ _('Find art') }}{% endblock %}
 {% set crumbs = [(_('Artwork'), url_for('gallery')), (_('Find art'), none)] %}
 {% block content %}
 {{ page_header(_('Artwork'), _('Search public-domain museum collections. Works you add go to Your artwork.')) }}
-<nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('playing_page') }}">{{ _('Playing') }}</a><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}" aria-current="page">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a></nav>
+{{ artwork_tabs('discover') }}
 <form method="get" class="search-form">
   <input type="hidden" name="tv" value="{{ screen_id }}">
   {% if view != 'grid' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
@@ -56,13 +56,7 @@
       </article>
     {% endfor %}
     </div>
-    {# Without JavaScript the bar always shows; with it, once a work is checked. #}
-    <div class="card selection-bar" data-selection-bar role="region" aria-label="{{ _('Checked works') }}">
-      <button class="button sm" type="submit" data-selection-add data-one="{{ _('Add 1 work to your artwork') }}" data-many="{{ _('Add {count} works to your artwork') }}">{{ icon('plus') }}<span data-selection-label>{{ _('Add the checked works to your artwork') }}</span></button>
-      <span class="show-on-tv-target" data-selection-show>{{ tv_select() }}<button class="button outline sm" type="submit" formaction="{{ url_for('show_artwork', page=page, **values) }}">{{ icon('play') }}{{ _('Show on TV') }}</button></span>
-      {{ playlist_choice(playlists, url_for('add_to_playlist', page=page, **values)) }}
-      <button class="button ghost sm" type="button" data-selection-clear hidden>{{ _('Uncheck all') }}</button>
-    </div>
+    {{ selection_bar(playlists, url_for('show_artwork', page=page, **values), url_for('add_to_playlist', page=page, **values)) }}
   </form>
   <dialog class="work-dialog" data-preview-work aria-labelledby="work-dialog-title">
     <img alt="" referrerpolicy="no-referrer">

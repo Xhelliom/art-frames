@@ -85,7 +85,7 @@ The Met adapter uses its paginated v1.1 search endpoint, with the v1 object-deta
 
 ## Explorer's local catalogue
 
-`explorer/` keeps every painting and photograph of the NGA, the Met, the Rijksmuseum (paintings only) and Wikimedia Commons that the adapters accept. The study is in [explorer.md](explorer.md). No page shows it yet.
+`explorer/` keeps every painting and photograph of the NGA, the Met, the Rijksmuseum (paintings only) and Wikimedia Commons that the adapters accept. The study is in [explorer.md](explorer.md). The **Explore** tab of Artwork (`/explorer`, `explorer.html`) reads it, and never asks a museum: only adding, putting in a playlist or showing a work does, with the routes of Find art.
 
 - **Files.** `explorer/index.sqlite3` and `explorer/thumbs/<museum>/<last two digits>/<id>.webp` (400 px). They are apart from `catalog.sqlite3` and are not in a backup: delete the folder and it fills again. An index with another schema number, or a damaged one, is deleted and filled again.
 - **Filters.** The same code as the search: `covers_4k()` and `screen()`. A work that fails the 4K, type, licence or subject check stays in the index with its reason, and is never shown. The household's content filter is applied when the catalogue is browsed, so a changed setting needs no new listing.
