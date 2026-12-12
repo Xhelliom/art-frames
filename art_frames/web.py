@@ -2764,6 +2764,24 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return change_collections(lambda: library.rename_collection(collection_id, request.form.get("name", "")),
                                   _("Collection renamed."), collection=collection_id)
 
+    @app.post("/collections/<collection_id>/playlist")
+    def play_collection(collection_id):
+        """Make a playlist of a collection: it has the same name, follows it and is switched on. Asked twice, the
+        first one is switched on again: no second playlist."""
+        name = next((item["name"] for item in library.collections() if item["id"] == collection_id), None)
+        if name is None:  # deleted meanwhile
+            flash(_("Collection was not found"), "error")
+            return redirect(url_for("gallery"))
+        playlist_id = next((item["id"] for item in library.playlists() if collection_id in item["collections"]
+                            and item["name"].casefold() == name.casefold()), None)
+        made = playlist_id is None
+        if made:
+            playlist_id = library.add_playlist(name)
+            library.follow_collections(playlist_id, [collection_id])
+        playlists.switch(displays.configs, library, playlist_id, True)
+        flash(_("Playlist created.") if made else _("This playlist already exists: it is switched on."), "success")
+        return redirect(url_for("playlists_page", _anchor="playlist-" + playlist_id))
+
     @app.post("/collections/<collection_id>/delete")
     def delete_collection(collection_id):
         return change_collections(lambda: library.delete_collection(collection_id),
@@ -3066,9 +3084,31 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         now = datetime.now(ZoneInfo(cfg.timezone))
         states = household_states(cfg, now)
         checked = set(cfg.art.daily_sources)
+        shelves = library.collections()
+        filed = {shelf["id"]: {art["id"] for art in library.collection_works(shelf["id"])} for shelf in shelves}
+
+        def made_of(item):
+            """What the playlist is made of: the collections it follows, where each work comes from, and how many
+            come from each part. A work can come from several."""
+            followed = [shelf for shelf in shelves if shelf["id"] in item["collections"]]
+            origins, counts = {}, Counter()
+            for art in (works[art_id] for art_id in item["works"] if art_id in works):
+                inside = [shelf for shelf in followed if art["id"] in filed[shelf["id"]]]
+                origin = {"collections": inside, "search": None, "lost": False, "chosen": False}
+                if art["id"] in item["added"]:
+                    if art["search_id"] in item["searches"]:
+                        origin["search"] = searches.get(art["search_id"])
+                    # A discovery is never added by hand: its search was removed since.
+                    origin["lost"] = not origin["search"] and art["kind"] == "discovery"
+                    origin["chosen"] = not origin["search"] and not origin["lost"]
+                counts.update(collections=bool(inside), chosen=origin["chosen"],
+                              searches=bool(origin["search"] or origin["lost"]))
+                origins[art["id"]] = origin
+            return {"followed": followed, "origins": origins, "counts": counts}
+
         listed = []
         for item in library.playlists():
-            listed.append({**item, "period": period_words(item), "state": states[item["id"]],
+            listed.append({**item, **made_of(item), "period": period_words(item), "state": states[item["id"]],
                            "words": state_words(item, states[item["id"]]),
                            "mode": playlists.dates_mode(item, checked),
                            "keywords": [found["name"] for found in keyword_searches(item, searches.values())],
@@ -3077,7 +3117,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                            "feeds": [searches[key] for key in item["searches"] if key in searches]})
         months = get_month_names("wide", context="stand-alone", locale=current_locale())
         return render_template("playlists.html", holds=playlist_holds(), playlists=listed, max_keywords=MAX_KEYWORDS, searches=list(searches.values()),
-                               months=[(number, months[number]) for number in range(1, 13)])
+                               collections=shelves, months=[(number, months[number]) for number in range(1, 13)])
 
     def posted_keywords(raw):
         """The keywords typed, comma separated: trimmed, without doubles, at most MAX_KEYWORDS."""
@@ -3198,6 +3238,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 playlists.set_dates_mode(displays.configs, library, playlist_id, mode)
 
         return change_playlists(save, _("Playlist saved."), "playlist-" + playlist_id)
+
+    @app.post("/playlists/<playlist_id>/collections")
+    def follow_collections(playlist_id):
+        """Set the collections a playlist follows: those checked ("collection"), none when none is."""
+        return change_playlists(
+            lambda: library.follow_collections(playlist_id, request.form.getlist("collection")),
+            _("Playlist saved."), "playlist-" + playlist_id)
 
     def play_switch(source):
         """Switch My selection or a playlist on or off for the household, then return to where "back" says."""
