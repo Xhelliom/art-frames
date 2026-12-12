@@ -38,6 +38,10 @@ msgstr "Donnez à la période deux dates qui existent, ou aucune"
 msgid "Playlist was not found"
 msgstr "Playlist introuvable"
 
+#: art_frames/templates/_ui.html art_frames/templates/playing.html art_frames/web.py
+msgid "Playing"
+msgstr "Ce qui tourne"
+
 #: art_frames/web.py
 msgid "every hour"
 msgstr "toutes les heures"
@@ -64,6 +68,14 @@ msgstr "Du %(start)s au %(end)s, chaque année"
 #: art_frames/templates/_ui.html art_frames/web.py
 msgid "This TV’s setting"
 msgstr "réglage de cette télé"
+
+#: art_frames/web.py
+msgid "Playlist created."
+msgstr "Playlist créée."
+
+#: art_frames/web.py
+msgid "This playlist already exists: it is switched on."
+msgstr "Cette playlist existe déjà : elle est allumée."
 
 #: art_frames/web.py
 msgctxt "date format"
@@ -129,10 +141,6 @@ msgid "Give at most %(num)s keywords"
 msgstr "Donnez au plus %(num)s mots-clés"
 
 #: art_frames/web.py
-msgid "Playlist created."
-msgstr "Playlist créée."
-
-#: art_frames/web.py
 msgid "Give its first and last day"
 msgstr "Donnez son premier et son dernier jour"
 
@@ -196,23 +204,25 @@ msgstr "Mois"
 msgid "No playlist yet"
 msgstr "Aucune playlist"
 
+#: art_frames/templates/_ui.html art_frames/templates/playlists.html
+msgid "Playlists"
+msgstr "Playlists"
+
 #: art_frames/templates/_ui.html
 msgid "Nothing is ready in it yet, so My selection shows."
 msgstr "Rien n’y est encore prêt : Ma sélection s’affiche."
 
-#: art_frames/templates/_ui.html art_frames/templates/discover.html art_frames/templates/gallery.html
-#: art_frames/templates/playing.html art_frames/templates/playlists.html
-msgid "Playlists"
-msgstr "Playlists"
-
-#: art_frames/templates/discover.html art_frames/templates/gallery.html art_frames/templates/playing.html
-#: art_frames/templates/playlists.html
-msgid "Playing"
-msgstr "Ce qui tourne"
+#: art_frames/templates/gallery.html
+msgid "Make it a playlist"
+msgstr "En faire une playlist"
 
 #: art_frames/templates/gallery.html
-msgid "Check for a playlist"
-msgstr "Cocher pour une playlist"
+#, python-format
+msgid "Followed by the playlist %(names)s."
+msgid_plural "Followed by the playlists %(names)s."
+msgstr[0] "Suivie par la playlist %(names)s."
+msgstr[1] "Suivie par les playlists %(names)s."
+msgstr[2] "Suivie par les playlists %(names)s."
 
 #: art_frames/templates/playing.html
 msgid "In Art Mode, your TVs pick at random among what is switched on here."
@@ -316,6 +326,38 @@ msgid "Plays in Art Mode"
 msgstr "Tourne en mode Art"
 
 #: art_frames/templates/playlists.html
+msgid "What it is made of"
+msgstr "De quoi elle est faite"
+
+#: art_frames/templates/playlists.html
+msgid "Followed collections"
+msgstr "Collections suivies"
+
+#: art_frames/templates/playlists.html
+msgid "Choose collections"
+msgstr "Choisir les collections"
+
+#: art_frames/templates/playlists.html
+msgid "The playlist plays all their works, and those you file in them later."
+msgstr "La playlist joue toutes leurs œuvres, et celles que vous y rangerez plus tard."
+
+#: art_frames/templates/playlists.html
+msgid "No collection yet."
+msgstr "Aucune collection pour l’instant."
+
+#: art_frames/templates/playlists.html
+msgid "Make one in Your artwork"
+msgstr "En créer une dans Vos œuvres"
+
+#: art_frames/templates/playlists.html
+msgid "Chosen works"
+msgstr "Œuvres choisies"
+
+#: art_frames/templates/playlists.html
+msgid "Keywords"
+msgstr "Mots-clés"
+
+#: art_frames/templates/playlists.html
 #, python-format
 msgid "Fed by the saved search %(name)s, which asks the museums for “%(query)s”."
 msgstr "Alimentée par la recherche enregistrée %(name)s, qui demande « %(query)s » aux musées."
@@ -331,6 +373,23 @@ msgstr "Découverte : la garder ou ne plus la montrer"
 #: art_frames/templates/playlists.html
 msgid "Does not play on the TV"
 msgstr "Ne tourne pas sur la télé"
+
+#: art_frames/templates/playlists.html
+msgid "Comes from"
+msgstr "Vient de"
+
+#: art_frames/templates/playlists.html
+#, python-format
+msgid "Found for “%(name)s”"
+msgstr "Trouvée pour « %(name)s »"
+
+#: art_frames/templates/playlists.html
+msgid "Found by a search you removed"
+msgstr "Trouvée par une recherche retirée depuis"
+
+#: art_frames/templates/playlists.html
+msgid "Chosen by hand"
+msgstr "Choisie à la main"
 
 #: art_frames/templates/playlists.html
 msgid "Dates (option)"
@@ -351,10 +410,6 @@ msgstr "Seulement pendant ses dates"
 #: art_frames/templates/playlists.html
 msgid "All year, and alone during its dates"
 msgstr "Toute l’année, et seule pendant ses dates"
-
-#: art_frames/templates/playlists.html
-msgid "Keywords"
-msgstr "Mots-clés"
 
 #: art_frames/templates/playlists.html
 #, python-format

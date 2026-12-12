@@ -17,7 +17,7 @@
   {% else %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('collection') }}</span><h2>{{ _('Nothing to explore yet') }}</h2><p>{{ _('Art Frames gathers the museums’ works at night, between 1:00 and 6:00. The first ones show after one night.') }}</p></section>{% endif %}
   {% if more_museums %}<p class="result-note">{{ pgettext('before a link', 'More museums are available:') }} <a href="{{ url_for('household', _anchor='museum-sources') }}">{{ _('turn them on') }}</a></p>{% endif %}
 {% else %}
-  <div class="explorer-head"><a class="button ghost sm" href="{{ url_for('explorer', by=by) }}">{{ {'museum': _('← All the museums'), 'category': _('← All the categories'), 'collection': _('← All the collections')}[by] }}</a>
+  <div class="explorer-head"><a class="button ghost sm" href="{{ url_for('explorer', by=by) }}">{{ {'museum': _('← All the museums'), 'category': _('← All the categories'), 'collection': _('← All the themes')}[by] }}</a>
     <h2>{{ name }}</h2><span class="small">{{ ngettext('%(num)s work', '%(num)s works', total) }}</span></div>
   {% if epochs or departments or values.epoch or values.department %}<form class="explorer-filters" method="get" action="{{ url_for('explorer') }}" data-auto-submit>
     <input type="hidden" name="tv" value="{{ screen_id }}"><input type="hidden" name="by" value="{{ by }}"><input type="hidden" name="{{ by }}" value="{{ chosen }}">

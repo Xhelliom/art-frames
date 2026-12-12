@@ -19,7 +19,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from . import apps, artwork, rotation
 from .jobs import QueueFull
-from .library import TooManyPixels
+from .library import COLLECTION_NAME_MAX, TooManyPixels
 
 PREFIX = "/api/v1"
 PAGE_SIZE = 24
@@ -152,7 +152,8 @@ def artworks():
 @pages.post("/artworks")
 def add_artwork():
     """Add one image to Your artwork: a multipart form with image, title, artist and external_id. An
-    external_id sent before gives the artwork it made then, unchanged: no duplicate, no new image."""
+    external_id sent before gives the artwork it made then, unchanged: no duplicate, no new image.
+    With `collection`, a name, the artwork is also filed there, whether it is new or not."""
     try:
         image, form = request.files.get("image"), request.form
     except RequestEntityTooLarge:  # MAX_CONTENT_LENGTH (web.py)
@@ -165,6 +166,9 @@ def add_artwork():
     if not external_id or len(external_id) > TEXT_MAX:
         return _refusal("bad-external-id", 400,
                         message=_("Give the image an external_id up to 300 characters"))
+    collection = " ".join(form.get("collection", "").split())
+    if len(collection) > COLLECTION_NAME_MAX:
+        return _refusal("bad-collection", 400, message=_("Give the collection a name up to 80 characters"))
     if image is None:
         return _refusal("no-image", 400, message=_("Choose an image"))
     library = current_app.extensions["library"]
@@ -182,6 +186,8 @@ def add_artwork():
             if getattr(error, "errno", None) is not None:
                 raise  # the disk, not the image
             return _refusal("bad-image", 415, message=_("Upload a JPEG, PNG, or WebP image"))
+    if collection:  # only now: a refused image creates no collection
+        library.add_to_collection(library.collection_for(collection), [known or art_id])
     if known is not None:
         return {"status": "exists", "artwork": _piece(library.get(known))}
     return {"status": "added", "artwork": _piece(library.get(art_id))}, 201

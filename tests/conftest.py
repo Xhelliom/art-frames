@@ -68,7 +68,7 @@ def no_key_check(monkeypatch):
 
     def down(*args, **kwargs):
         raise FetchError("offline")
-    for name in ("unsplash", "pexels"):
+    for name in ("bhl", "unsplash", "pexels"):
         monkeypatch.setattr(f"art_frames.providers.{name}.get_json", down)
 
 

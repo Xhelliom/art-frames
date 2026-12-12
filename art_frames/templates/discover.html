@@ -7,7 +7,7 @@
 {% block title %}{{ _('Find art') }}{% endblock %}
 {% set crumbs = [(_('Artwork'), url_for('gallery')), (_('Find art'), none)] %}
 {% block content %}
-{{ page_header(_('Artwork'), _('Search public-domain museum collections. Works you add go to Your artwork.')) }}
+{{ page_header(_('Artwork'), _('Search the museums’ public-domain works. Works you add go to Your artwork.')) }}
 {{ artwork_tabs('discover') }}
 <form method="get" class="search-form">
   <input type="hidden" name="tv" value="{{ screen_id }}">
@@ -31,7 +31,7 @@
 {% for key, reason in failed.items() %}<p class="result-note">{{ providers[key] }} : {{ reason }}</p>{% endfor %}
 {% if slow %}<p class="result-note">{{ _('Still waiting for %(museums)s: their works come on the next page, or when you reload this one.', museums=slow | join(', ')) }}</p>{% endif %}
 {% if unavailable %}
-  <section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('Collection temporarily unavailable.') }}</h2><p>{{ unavailable }} {{ _('Your saved artwork is still available.') }}</p>{% if collection_url %}<p>{{ _('Try another enabled collection, or <a href="%(museum)s" target="_blank" rel="noopener noreferrer">browse this museum directly ↗</a> and upload a downloaded image in <a href="%(gallery)s">Your artwork</a>.', museum=collection_url, gallery=url_for('gallery')) }}</p>{% endif %}</section>
+  <section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('Museum temporarily unavailable.') }}</h2><p>{{ unavailable }} {{ _('Your saved artwork is still available.') }}</p>{% if collection_url %}<p>{{ _('Try another enabled museum, or <a href="%(museum)s" target="_blank" rel="noopener noreferrer">browse this museum directly ↗</a> and upload a downloaded image in <a href="%(gallery)s">Your artwork</a>.', museum=collection_url, gallery=url_for('gallery')) }}</p>{% endif %}</section>
 {% elif results %}
   <div class="result-bar">
     <p class="result-note">{{ _('page %(number)s', number=page) }} · {{ _('public-domain images') }} · {{ _('Tap a picture to check it.') }}</p>
@@ -73,7 +73,7 @@
 {% elif filters.query and not hidden and not slow %}
   <section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('No free images on this page.') }}</h2><p>{{ _('Try the next page, other filters, or another search.') }}</p></section>
 {% elif not filters.query %}
-  <section class="discovery-intro"><h2>{{ _('Search by artist or title') }}</h2><div class="suggestions">{# The term is sent to the museum in English; only its label is translated. #}{% for term, label in [('Monet', 'Monet'), ('landscape', _('landscape')), ('Hokusai', 'Hokusai'), ('flowers', _('flowers'))] %}<a class="button outline sm" href="{{ url_for('discover', **dict(values, q=term, artist='1' if term in ['Monet','Hokusai'] else none)) }}">{{ label }}</a>{% endfor %}</div><p class="small">{{ _('Selected works are downloaded to Your artwork. Source and public-domain information stay with every piece.') }}</p></section>
+  <section class="discovery-intro"><h2>{{ _('Search by artist or title') }}</h2><div class="suggestions">{# The term is sent to the museum in English; only its label is translated. #}{% for term, label, kind in [('Monet', 'Monet', none), ('landscape', _('landscape'), none), ('Hokusai', 'Hokusai', none), ('ukiyo-e', _('Japanese prints'), 'print'), ('flowers', _('flowers'), none)] %}<a class="button outline sm" href="{{ url_for('discover', **dict(values, q=term, type=kind or values.get('type'), artist='1' if term in ['Monet','Hokusai'] else none)) }}">{{ label }}</a>{% endfor %}</div><p class="small">{{ _('Selected works are downloaded to Your artwork. Source and public-domain information stay with every piece.') }}</p></section>
 {% endif %}
 {% if hidden and not unavailable %}<p class="result-note">{{ ngettext('%(num)s work hidden', '%(num)s works hidden', hidden) }} · <a href="{{ url_for('discover', page=page, **dict(values, reveal='1')) }}">{{ pgettext('hidden works', 'show') }}</a></p>{% elif reveal and results %}<p class="result-note">{{ _('Filtered works are shown') }} · <a href="{{ url_for('discover', page=page, **dict(values, reveal=none)) }}">{{ pgettext('hidden works', 'hide') }}</a></p>{% endif %}
 {% if filters.query and not unavailable %}<nav class="pagination" aria-label="{{ _('Search pages') }}">{% if page > 1 %}<a class="button outline" href="{{ url_for('discover', page=page-1, **values) }}">{{ _('← Previous') }}</a>{% endif %}{% if has_more %}<a class="button outline" href="{{ url_for('discover', page=page+1, **values) }}">{{ _('Next page →') }}</a>{% endif %}</nav>{% endif %}

@@ -68,7 +68,7 @@ def todays(cfg, library, now, playlist_id=None):
 def prepare(cfg, library, searcher, now):
     """From LEAD before the next change, give that change its source, the sources taking turns
     (playlists.sources), and for a saved search make one new work ready: imported and framed as a discovery.
-    A playlist's own works and its saved searches take turns too. A change gets at most one new work.
+    A playlist's own works (those of its collections too) and its saved searches take turns too. A change gets at most one new work.
     Until it is ready, and when it cannot be, Library.choose takes a work already there.
     """
     if not (cfg.art.enabled and cfg.tv.ip):

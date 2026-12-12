@@ -29,13 +29,28 @@
     <span>{{ _('Plays in Art Mode') }} · <strong>{{ item.words }}</strong></span>
   </form>
   <p class="small">{{ item.period }} · {{ ngettext('%(num)s work', '%(num)s works', item.artworks | length) }}</p>
-  {% for feed in item.feeds %}<p class="small">{{ _('Fed by the saved search %(name)s, which asks the museums for “%(query)s”.', name=feed.name, query=feed.criteria.get('query', '')) }}</p>{% endfor %}
+  <div class="playlist-parts"><h3>{{ _('What it is made of') }}</h3>
+    <div class="playlist-part"><h4>{{ _('Followed collections') }}</h4><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.counts.collections) }}</span>
+      {% if item.followed %}<p class="collection-badges">{% for shelf in item.followed %}<a class="badge secondary" href="{{ url_for('gallery', collection=shelf.id) }}">{{ shelf.name }}</a>{% endfor %}</p>{% endif %}
+      {% if collections %}<details><summary class="button outline sm">{{ _('Choose collections') }}<span class="sr-only"> {{ item.name }}</span></summary>
+        <form method="post" action="{{ url_for('follow_collections', playlist_id=item.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <fieldset><legend class="sr-only">{{ _('Followed collections') }}</legend>{% for shelf in collections %}<label class="check"><input type="checkbox" name="collection" value="{{ shelf.id }}"{% if shelf.id in item.collections %} checked{% endif %}><span>{{ shelf.name }} <span class="small">{{ shelf.count }}</span></span></label>{% endfor %}</fieldset>
+          <p class="small">{{ _('The playlist plays all their works, and those you file in them later.') }}</p>
+          <button class="button sm" type="submit">{{ _('Save') }}</button></form></details>
+      {% else %}<p class="small">{{ _('No collection yet.') }} <a href="{{ url_for('gallery') }}">{{ _('Make one in Your artwork') }}</a></p>{% endif %}</div>
+    <div class="playlist-part"><h4>{{ _('Chosen works') }}</h4><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.counts.chosen) }}</span></div>
+    <div class="playlist-part"><h4>{{ _('Keywords') }}</h4><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.counts.searches) }}</span>
+      {% for feed in item.feeds %}<p class="small">{{ _('Fed by the saved search %(name)s, which asks the museums for “%(query)s”.', name=feed.name, query=feed.criteria.get('query', '')) }}</p>{% endfor %}</div>
+  </div>
   {% if item.artworks %}<form class="show-on-tv" method="post" action="{{ url_for('show_playlist') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="playlist" value="{{ item.id }}"><input type="hidden" name="back" value="playlists">{{ tv_select() }}<button class="button sm" type="submit">{{ icon('play') }}{{ _('Play on TV') }}<span class="sr-only"> {{ item.name }}</span></button></form>{% endif %}
   {% if item.artworks %}<ul class="playlist-works">{% for art in item.artworks %}<li>
     <img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"><p>{{ art.title }}</p>
     {% if art.kind == 'discovery' %}<p><a href="{{ url_for('gallery', view='discoveries') }}">{{ _('Discovery: keep it or never show it again') }}</a></p>{% endif %}
     {% if not art.selected %}<p>{{ _('Does not play on the TV') }}</p>{% endif %}
-    <form method="post" action="{{ url_for('remove_from_playlist', playlist_id=item.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button ghost sm" type="submit" name="artwork" value="{{ art.id }}">{{ _('Remove') }}<span class="sr-only"> {{ art.title }}</span></button></form>
+    {% set origin = item.origins[art.id] %}{% if origin.collections %}<p class="small">{{ _('Comes from') }} {% for shelf in origin.collections %}<a href="{{ url_for('gallery', collection=shelf.id) }}">{{ shelf.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    {% if origin.search %}<p class="small">{{ _('Found for “%(name)s”', name=origin.search.name) }}</p>{% elif origin.lost %}<p class="small">{{ _('Found by a search you removed') }}</p>{% elif origin.chosen %}<p class="small">{{ _('Chosen by hand') }}</p>{% endif %}
+    {# A work of a followed collection is taken out there: removed here, it would still play. #}
+    {% if not origin.collections %}<form method="post" action="{{ url_for('remove_from_playlist', playlist_id=item.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button ghost sm" type="submit" name="artwork" value="{{ art.id }}">{{ _('Remove') }}<span class="sr-only"> {{ art.title }}</span></button></form>{% endif %}
   </li>{% endfor %}</ul>{% endif %}
   <details><summary class="button outline sm">{{ _('Edit') }}<span class="sr-only"> {{ item.name }}</span></summary>
     <form class="playlist-new" method="post" action="{{ url_for('save_playlist', playlist_id=item.id) }}">

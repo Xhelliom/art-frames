@@ -49,7 +49,10 @@ class DisplayLibrary:
                         "add_search", "delete_search", "get_search", "rename_search", "searches",
                         "set_search_cursor",
                         "add_playlist", "add_to_playlist", "delete_playlist", "get_playlist", "playlist_ready", "playlists",
-                        "remove_from_playlist", "update_playlist"})
+                        "remove_from_playlist", "update_playlist", "has_playlist", "set_playlist_stopped",
+                        "follow_collections", "discard_unshown", "import_image",
+                        "add_collection", "add_to_collection", "collection_works", "collections",
+                        "delete_collection", "remove_from_collection", "rename_collection"})
 
     def __init__(self, library, display_id):
         self.library, self.display_id = library, display_id

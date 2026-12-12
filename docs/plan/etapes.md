@@ -8,6 +8,8 @@
 
 - **Météo et infos en France** — validated 2026-12-05, 5 steps
 - **Interface en français** — validated 2026-12-05, 8 steps
+- **Explorer les collections** — validated 2026-12-12, 3 steps
+- **Collections** — validated 2026-12-12, 2 steps
 
 ## Phase 3 — Œuvres automatiques
 
@@ -62,15 +64,7 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Durée CI de l’étape pytest divisée par 2 au moins
   - [x] Aucun test supprimé ni affaibli : ce qu’il prouve est inchangé
 
-### Lot — F2. Paris Musées et Yale (planned, one at a time)
-
-- **Ajouter Yale (Center for British Art et Art Gallery)** — backlog
-
-  Yale Center for British Art et Yale University Art Gallery : œuvres du domaine public, IIIF (collections.britishart.yale.edu, artgallery.yale.edu ; API LUX lux.collections.yale.edu si plus simple). Un seul adaptateur ou deux selon l'API.
-  
-  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+### Lot — F2. Paris Musées et Yale (launched, one at a time)
 
 - **Ajouter Paris Musées (clé API)** — backlog
 
@@ -1419,48 +1413,102 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - Garder / Ne plus montrer : V1.1.
 
 
-## Phase 5 — Explorer les collections
+## Phase 7 — Ranger en collections
 
-Flâner dans les œuvres par musée, catégorie ou collection, depuis un catalogue local en cache, comme l’Art Store
+Créer des collections, y ranger ses œuvres, et qu’une playlist suive « Ma galerie » sur la télé.
 
-### Lot — N. Explorer les collections (launched, one at a time)
+### Lot — P. Ma galerie sur la télé (launched, one at a time)
 
-- **Onglet Explorer dans Œuvres : par musée, par catégorie, par collection** — done
-  - after: Construire le catalogue local et le cache des vignettes
+- **Page Playlists : choisir les collections suivies** — done
+  - after: Moteur : une playlist suit une collection
 
-  Dans la page Œuvres (art_frames/web.py, art_frames/templates/), un onglet « Explorer » lu uniquement depuis le catalogue local (aucun appel d’API pendant la navigation) : « Par musée » (grille des musées → leurs œuvres), « Par catégorie » (catégories communes, puis filtre secondaire département et époque), « Collections » (sélections toutes faites). Grille de vignettes avec défilement progressif ; sur chaque œuvre : Ajouter à Ma sélection, Ajouter à une playlist, Afficher maintenant (réutiliser ce qui existe). Textes en français via les traductions existantes. Tests ciblés seulement.
+  Carte 6 de docs/collections.md §3 et §5. Une partie « De quoi elle est faite » : collections suivies (à cocher), œuvres choisies, mots-clés. Une œuvre venue d’une collection porte son nom et n’a pas de bouton « Retirer ». Sur une collection ouverte (Vos œuvres) : « En faire une playlist » crée une playlist du même nom qui la suit, allumée. Fichiers : templates playlists.html, gallery.html, art_frames/web.py.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
-- **Construire le catalogue local et le cache des vignettes** — done
-  - after: Étude Explorer : ce que chaque musée permet de parcourir, et le poids du cache
+  - [x] on coche ou décoche une collection suivie dans une playlist
+  - [x] chaque œuvre montre d’où elle vient
+  - [x] « En faire une playlist » crée une playlist allumée qui suit la collection
+- **Moteur : une playlist suit une collection** — done
+  - after: Vos œuvres : filtrer par collection et ranger les œuvres cochées
 
-  Selon docs/explorer.md : un catalogue local (table SQLite, cf. art_frames/library.py) des œuvres parcourables de chaque musée, avec catégorie commune, département d’origine, époque, musée, taille, licence, URL source ; les vignettes téléchargées sur disque sous le répertoire de données ; une tâche de fond (art_frames/jobs.py) qui le remplit puis le rafraîchit la nuit, en respectant les quotas, reprenable, sans jamais bloquer l’app. Mêmes filtres que la recherche (4K, licence, contenu). Tests ciblés seulement ; la suite complète, c’est la CI.
+  Carte 5 de docs/collections.md §3. Table playlist_collections (playlist, collection suivie). Les œuvres d’une playlist se calculent à chaque tirage : choisies à la main + œuvres des collections suivies + mots-clés, sans doublon. Une œuvre arrivée dans la collection en fait partie aussitôt, sans couper ce qui est affiché ; si la playlist n’avait rien à montrer et que Ma sélection dépannait, elle la remplace tout de suite. Tous les cas du tableau « Les autres cas » du §3 passent en tests. Le compteur, « Afficher maintenant » et le bandeau comptent les œuvres suivies. Fichiers : art_frames/library.py, art_frames/artwork.py, art_frames/web.py.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
-- **Étude Explorer : ce que chaque musée permet de parcourir, et le poids du cache** — done
+  - [x] le tableau du §3 de l’étude est couvert par des tests
+  - [x] une œuvre ajoutée à une collection suivie peut passer dès le changement suivant
+  - [x] le compteur et le bandeau comptent les œuvres suivies
+- **Vos œuvres : filtrer par collection et ranger les œuvres cochées** — done
+  - after: API d’import : ranger l’image dans une collection
 
-  Pour l’onglet Explorer (parcourir par musée, catégorie, collection sans recherche). Pour chaque fournisseur d’art_frames/providers/ (met, artic, cleveland, nga, rijks, getty, commons) : comment lister TOUT le fonds parcourable (départements, classifications, types, pagination, dumps ouverts comme les CSV du Met ou de la NGA), combien d’œuvres passent nos filtres actuels (4K, licence, contenu), quelles métadonnées utiles (titre, artiste, date, département, classification, vignette). Propose : 1) une dizaine de CATÉGORIES COMMUNES (décision : catégories communes à tous les musées, départements d’origine en filtre secondaire) avec la table de correspondance par musée ; 2) des époques ; 3) 6 à 10 collections toutes faites ; 4) le plan du cache : index en SQLite, vignettes sur disque (taille cible, ex. 400 px), volume total estimé sur le volume /data du cluster, rafraîchissement de nuit, quotas d’API. Livrable : docs/explorer.md. Aucun code de production.
+  Carte 4 de docs/collections.md §5. Onglet Ma sélection : rangée de filtres « Toutes · <collection> N · Sans collection N · + Nouvelle ». Barre des œuvres cochées : « Ranger dans… » à côté de la playlist (les œuvres restent cochées). Une collection ouverte : ses œuvres, Renommer, Supprimer avec une confirmation qui dit qu’aucune œuvre n’est supprimée, « Retirer de <collection> ». Le menu principal ne gagne pas d’onglet. Fichiers : templates gallery.html, art_frames/web.py.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
+  - [x] les filtres affichent les compteurs et « Sans collection »
+  - [x] « Ranger dans… » range les œuvres cochées sans les décocher
+  - [x] renommer et supprimer marchent, avec une confirmation claire
+  - [x] « Retirer de … » laisse l’œuvre dans Vos œuvres
+- **API d’import : ranger l’image dans une collection** — done
+  - after: Socle : créer une collection et y ranger des œuvres
 
-## Phase 6 — Collections
+  Carte 3 de docs/collections.md §8. La route POST /api/v1/artworks (art_frames/api_web.py, lot O) gagne un champ facultatif collection : il crée la collection ou retrouve l’existante par sa clé stable, même renommée, et y range l’œuvre. Un renvoi avec le même identifiant externe ne duplique ni l’œuvre ni le rangement. Mettre à jour docs/api.md. Fichiers : art_frames/api_web.py, docs/api.md.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
-Ranger les œuvres en collections (dont « Ma galerie » de frame-art-catalog) et les importer par l'API
+  - [x] avec collection, l’image est rangée dans la collection, créée au besoin
+  - [x] une collection renommée est retrouvée par sa clé
+  - [x] un renvoi ne duplique ni l’œuvre ni le rangement
+  - [x] docs/api.md documente le champ
+- **Socle : créer une collection et y ranger des œuvres** — done
+  - after: Réserver le mot « collection » aux rangements
 
-### Lot — O. Collections (launched, one at a time)
+  Carte 2 de docs/collections.md §2 et §6, sans écran. Dans art_frames/library.py : tables collections (id, nom ≤ 80 caractères unique sans tenir compte de la casse, clé stable, date) et collection_artworks (collection, œuvre, date), ajoutées à vide (un catalogue existant s’ouvre sans perte, une version plus ancienne les ignore). Opérations : créer, renommer, supprimer (aucune œuvre supprimée), ranger, retirer (l’œuvre reste dans Vos œuvres), lister avec compteurs, œuvres sans collection. Une œuvre peut être dans zéro, une ou plusieurs collections. Ranger une découverte la garde (comme « Garder »). Aucune collection créée d’office, rien deviné d’après le musée. Fichier : art_frames/library.py et ses tests.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
-- **Étude : des collections, entre les musées et les playlists** — done
+  - [x] créer, renommer, supprimer, ranger, retirer sont couverts par des tests
+  - [x] une œuvre peut être dans deux collections
+  - [x] supprimer une collection ou retirer une œuvre ne supprime aucune œuvre
+  - [x] ranger une découverte la garde
+  - [x] un catalogue existant s’ouvre sans perte
+- **Réserver le mot « collection » aux rangements** — done
 
-  Idée de l'opérateur, à concevoir avant de coder. Trois notions : musée = où l'on cherche ; collection = où l'œuvre est rangée (ex. « Ma galerie », alimentée par frame-art-catalog) ; playlist = ce qui tourne, composée librement d'un musée, d'une collection, d'œuvres choisies, de mots-clés ou d'ajouts manuels. État actuel : playlists et recherches enregistrées dans art_frames/library.py (playlist_artworks, playlist_searches) ; docs/translating.md réserve le mot « collection » à celle d'un musée. Produire une proposition, sans code.
+  Carte 1 de docs/collections.md §4 et §8. Explorer : l’onglet « Collections » devient « Thèmes » (« ← Tous les thèmes »), « Collection momentanément indisponible » devient « Musée momentanément indisponible », et le texte d’accueil de Trouver des œuvres ne parle plus de « collections de musées ». Mettre à jour le glossaire de docs/translating.md (musée, collection, thème, playlist) et docs/using.md. Ne pas renommer le code d’Explorer (work_collection, rules.COLLECTIONS, ?by=collection) : un commentaire dans explorer/rules.py suffit. Fichiers : art_frames/web.py, templates explorer.html, discover.html, traductions, docs/translating.md, docs/using.md.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
-  - [x] La proposition dit si une œuvre peut être dans plusieurs collections, et ce que deviennent les œuvres existantes
-  - [x] Elle montre comment une playlist suit une collection quand une œuvre y arrive
-  - [x] Elle règle le conflit de vocabulaire avec les collections de musée
-  - [x] Elle propose un découpage en petites cartes
-- **API : importer une image dans « Vos œuvres »** — done
-  - after: Étude : des collections, entre les musées et les playlists
+  - [x] aucune page n’appelle « collection » le fonds d’un musée ou un thème d’Explorer
+  - [x] l’onglet d’Explorer s’appelle « Thèmes » en français et « Themes » en anglais
+  - [x] le glossaire de translating.md suit le §4 de l’étude
 
-  Besoin venu du projet frame-art-catalog, qui prépare des images finies et doit les déposer dans art-frames. Aujourd'hui seul le formulaire web POST /upload (art_frames/web.py) le permet ; l'API v1 (art_frames/api_web.py) n'a aucune route d'ajout. Ajouter une route POST /api/v1/artworks : image, titre, artiste et identifiant externe, avec l'authentification par jeton existante et Library.add. Prévoir un champ collection facultatif si les collections existent à ce moment-là. Mettre à jour docs/api.md.
+### Lot — Q. Confort des collections (planned, one at a time)
 
-  - [x] Une image envoyée avec un jeton valide apparaît dans « Vos œuvres » avec son titre et son artiste
-  - [x] Renvoyer le même identifiant externe ne crée pas de doublon
-  - [x] Un jeton absent ou invalide, un fichier trop gros ou qui n'est pas une image sont refusés avec un message clair
-  - [x] Aucun appel à un service d'IA n'est ajouté
-  - [x] docs/api.md décrit la route
+- **Une playlist à partir d’un musée ou d’un thème** — backlog
+  - after: Ranger dès l’ajout
+
+  Carte 8 de docs/collections.md §3 et §8. « Rijksmuseum » ou « Venise » alimente une playlist sans mot-clé, une œuvre nouvelle par tour, en piochant dans le catalogue local d’Explorer (NGA, Met, Rijksmuseum, Wikimedia Commons). Fichiers : art_frames/explorer/catalogue.py, art_frames/artwork.py, templates playlists.html.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
+
+  - [ ] une playlist peut suivre un musée ou un thème d’Explorer
+  - [ ] elle apporte une œuvre nouvelle par tour, sans mot-clé
+- **Ranger dès l’ajout** — backlog
+  - after: Supprimer une œuvre de Vos œuvres
+
+  Carte 7 de docs/collections.md §8. Choisir une collection au moment d’ajouter : import en masse, Trouver des œuvres, Explorer. Fichiers : templates gallery.html, _works.html, art_frames/web.py, static app.js.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
+
+  - [ ] l’import en masse, Trouver des œuvres et Explorer proposent une collection à l’ajout
+  - [ ] les œuvres ajoutées y sont rangées
+- **Supprimer une œuvre de Vos œuvres** — backlog
+
+  Hors découpage de docs/collections.md (§8, dernier paragraphe). Library.delete existe mais aucune page ne l’appelle : on ne peut pas supprimer une œuvre gardée. Ajouter « Supprimer » sur une œuvre de Vos œuvres et pour les œuvres cochées, avec confirmation qui nomme les playlists et collections touchées ; le fichier image est effacé. Fichiers : art_frames/web.py, templates gallery.html, art_frames/library.py.
+  
+  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
+
+  - [ ] on supprime une œuvre gardée, seule ou cochée, après confirmation
+  - [ ] l’œuvre disparaît de ses playlists et collections
+  - [ ] le fichier image est effacé

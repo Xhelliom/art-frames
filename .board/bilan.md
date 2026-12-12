@@ -1,17 +1,19 @@
 Issue : codé
 
-Fait : `POST /api/v1/artworks` ajoute une image à « Vos œuvres » (onglet Ma sélection), avec le jeton d'accès existant et `Library.add`. Envoi en formulaire `multipart/form-data` : `image`, `title`, `artist` (facultatif), `external_id`.
-- Nouvelle image : 201 `added`, avec l'œuvre créée.
-- Même `external_id` renvoyé : 200 `exists`, avec l'œuvre déjà là. Deux envois simultanés ne font pas non plus de doublon.
-- Refus avec `status` et `message` (en français si la maison est en français) : jeton absent ou faux (401), plus de 25 Mo ou de 40 mégapixels (413), fichier qui n'est pas une image JPEG, PNG ou WebP entière (415), champ vide ou trop long (400).
-- `docs/api.md` décrit la route. `docs/hosting.md` renvoie à cette page au lieu de ne citer que `ping`.
-- Aucun appel à un service d'IA.
+**Fait** (`web.py`, `playlists.html`, `gallery.html`, `style.css`, traductions, `docs/using.md`)
+- Page Playlists, « De quoi elle est faite » : collections suivies, œuvres choisies, mots-clés, chacune avec son nombre d’œuvres. « Choisir les collections » ouvre les cases à cocher, avec leur propre bouton « Enregistrer » : « Modifier » n’y touche pas.
+- Chaque œuvre dit d’où elle vient : « Vient de Ma galerie », « Choisie à la main », « Trouvée pour « marine » », ou « Trouvée par une recherche retirée depuis ».
+- Une collection ouverte : « En faire une playlist » crée la playlist du même nom, qui la suit, allumée. La ligne « Suivie par… » nomme ses playlists.
 
-Vérifié : nouveaux tests `tests/test_api_add.py` (23), et les tests jetons, bibliothèque, traductions et lecture de l'API. Essai aussi avec `curl` sur un vrai serveur local. La suite complète est laissée à la CI. Rien n'a été essayé depuis frame-art-catalog ni sur une télé.
+**Choix faits**
+- Une œuvre choisie à la main **et** présente dans une collection suivie n’a plus de bouton « Retirer » : elle continuerait de passer. Elle affiche ses deux origines. Le bouton revient dès qu’elle quitte la collection. La carte précédente le gardait ; son test est ajusté.
+- Appuyer deux fois sur « En faire une playlist » n’en crée pas une deuxième : la première est rallumée.
+- Les nombres des trois parties peuvent dépasser le total : une œuvre à deux origines compte dans les deux.
 
-À savoir pour frame-art-catalog :
-- Un renvoi ne change ni l'image, ni le titre, ni l'artiste : on peut réessayer sans risque. Une image refaite s'envoie sous un autre `external_id`, et donne une deuxième œuvre.
-- Les identifiants sont communs à tous les jetons : les préfixer, par exemple `frame-art-catalog:…`.
-- Une image déjà ajoutée à la main n'est pas reconnue : elle serait en double.
+**Limite**
+- Une œuvre trouvée par mot-clé, puis gardée, dont la recherche a été retirée, s’affiche « Choisie à la main ».
 
-Pas fait : le champ `collection`. Les collections n'existent pas encore dans le code, seulement dans la proposition `docs/collections.md`. Envoyé aujourd'hui, ce champ est ignoré, et la doc le dit. À ajouter après la carte « Socle » de cette proposition.
+**Vérifié**
+- 5 tests ajoutés dans `tests/test_playlist_collections.py`. Les tests de ce fichier, de la page des collections, des playlists, du vocabulaire et des traductions passent, ainsi que `ruff` et `translations.py check`.
+- Parcours réel dans un navigateur, à 1280 et 390 px de large, avec des images d’essai : captures sur la carte.
+- Pas fait : la suite complète (CI de la PR) et l’essai sur une vraie télé.

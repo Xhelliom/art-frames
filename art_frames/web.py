@@ -168,6 +168,8 @@ EXPLORER_FILTERS = ("by", "museum", "category", "collection", "department", "epo
 FOUND_PAGES = ("discover", "explorer")  # their forms name works that are not in Your artwork yet
 MAX_DEPARTMENTS = 30  # of one museum, in Explorer's filter: the largest
 RESULT_VIEWS = ("grid", "mosaic", "list")  # how Find art shows its results; the first is the default
+UNFILED = "none"  # /gallery?collection=none: the artworks in no collection (a collection's ID is a UUID)
+CHECKED_LENGTH = 8  # characters of an artwork's ID that /gallery?checked= keeps
 MAX_IMPORT = 250  # works checked at once: more than one page of results can hold
 # Why an Art Mode action did nothing, after "Not done: ". The TV or Art Frames refused it,
 # so the job shows "Not done", not "Failed".
@@ -1324,7 +1326,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
                 "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
-                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com; "
+                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com https://iip.smk.dk https://iip-thumb.smk.dk https://www.biodiversitylibrary.org https://bhl-open-data.s3.us-east-2.amazonaws.com; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
         )
@@ -2681,12 +2683,115 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/gallery")
     def gallery():
+        """Your artwork. "collection" narrows My selection to one collection, or to the artworks in none (UNFILED);
+        "checked" keeps artworks checked after they were filed (checked_values)."""
         view = "discovery" if request.args.get("view") == "discoveries" else "selection"
         everything = library.all()
-        return render_template("gallery.html", view=view, holds=artwork_holds(),
-                               playlists=library.playlists(),
-                               artworks=[shown_framing(art) for art in everything if art["kind"] == view],
+        listed, filed, chosen = [], {}, None  # filed: {artwork ID: its collections}
+        artworks = [art for art in everything if art["kind"] == view]
+        checked = set()
+        if view == "selection":
+            listed, asked = library.collections(), request.args.get("collection", "")
+            for item in listed:
+                for art in library.collection_works(item["id"]):
+                    filed.setdefault(art["id"], []).append(item)
+            short = set(request.args.get("checked", "").split(","))
+            checked = {art["id"] for art in artworks if art["id"][:CHECKED_LENGTH] in short}
+            unfiled = [art for art in artworks if art["id"] not in filed]
+            if asked == UNFILED:
+                chosen = {"id": UNFILED}
+                # The artworks just filed from here stay in sight, still checked, until the next visit.
+                artworks = [art for art in artworks if art["id"] not in filed or art["id"] in checked]
+            elif asked:
+                chosen = next((item for item in listed if item["id"] == asked), None)
+                if chosen is None:  # deleted meanwhile
+                    return redirect(url_for("gallery"))
+                artworks = [art for art in artworks if chosen in filed.get(art["id"], ())]
+        lists = library.playlists()
+        followers = [item["name"] for item in lists if chosen and chosen["id"] in item["collections"]]
+        return render_template("gallery.html", view=view, holds=artwork_holds(), playlists=lists,
+                               followers=len(followers), follower_names=names_text(followers), collections=listed, filed=filed, chosen=chosen,
+                               opened=chosen if chosen and chosen["id"] != UNFILED else None, unfiled_key=UNFILED,
+                               unfiled=len(unfiled) if view == "selection" else 0, checked=checked,
+                               artworks=[shown_framing(art) for art in artworks],
                                counts=Counter(art["kind"] for art in everything))
+
+    def checked_values(art_ids):
+        """The address value that keeps these artworks checked in My selection. Only the start of each ID, so that
+        hundreds of them still fit in an address."""
+        return {"checked": ",".join(art_id[:CHECKED_LENGTH] for art_id in art_ids)} if art_ids else {}
+
+    def change_collections(change, done, **values):
+        """Run a change to the collections, say how it went and return to My selection, at ``values``. The change
+        may return other address values, for when it went well."""
+        try:
+            values = change() or values
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            flash(done, "success")
+        return redirect(url_for("gallery", **values))
+
+    @app.post("/collections")
+    def create_collection():
+        return change_collections(lambda: {"collection": library.add_collection(request.form.get("name", ""))},
+                                  _("Collection created."))
+
+    @app.post("/collections/works")
+    def file_artworks():
+        """File the artworks checked in My selection ("artwork") in a collection ("collection"), or in a new one
+        ("do" = "create", "collection_name"). They stay checked: a playlist can follow."""
+        works = request.form.getlist("artwork")
+        _endpoint, values = back_page()
+        values.update(checked_values(works))
+        if not works:
+            flash(_("Check at least one work."), "error")
+            return redirect(url_for("gallery", **values))
+        try:
+            collection_id = (library.add_collection(request.form.get("collection_name", ""))
+                             if request.form.get("do") == "create" else request.form.get("collection", ""))
+            added = library.add_to_collection(collection_id, works)
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            name = next(item["name"] for item in library.collections() if item["id"] == collection_id)
+            flash(ngettext("%(num)s work filed in %(name)s.", "%(num)s works filed in %(name)s.", added, name=name)
+                  if added else _("Already in %(name)s.", name=name), "success")
+        return redirect(url_for("gallery", **values))
+
+    @app.post("/collections/<collection_id>/rename")
+    def rename_collection(collection_id):
+        return change_collections(lambda: library.rename_collection(collection_id, request.form.get("name", "")),
+                                  _("Collection renamed."), collection=collection_id)
+
+    @app.post("/collections/<collection_id>/playlist")
+    def play_collection(collection_id):
+        """Make a playlist of a collection: it has the same name, follows it and is switched on. Asked twice, the
+        first one is switched on again: no second playlist."""
+        name = next((item["name"] for item in library.collections() if item["id"] == collection_id), None)
+        if name is None:  # deleted meanwhile
+            flash(_("Collection was not found"), "error")
+            return redirect(url_for("gallery"))
+        playlist_id = next((item["id"] for item in library.playlists() if collection_id in item["collections"]
+                            and item["name"].casefold() == name.casefold()), None)
+        made = playlist_id is None
+        if made:
+            playlist_id = library.add_playlist(name)
+            library.follow_collections(playlist_id, [collection_id])
+        playlists.switch(displays.configs, library, playlist_id, True)
+        flash(_("Playlist created.") if made else _("This playlist already exists: it is switched on."), "success")
+        return redirect(url_for("playlists_page", _anchor="playlist-" + playlist_id))
+
+    @app.post("/collections/<collection_id>/delete")
+    def delete_collection(collection_id):
+        return change_collections(lambda: library.delete_collection(collection_id),
+                                  _("Collection deleted. Its works are still in Your artwork."))
+
+    @app.post("/collections/<collection_id>/remove")
+    def remove_from_collection(collection_id):
+        return change_collections(
+            lambda: library.remove_from_collection(collection_id, request.form.get("artwork", "")),
+            _("Removed. The work is still in Your artwork."), collection=collection_id)
 
     @app.post("/upload")
     def upload():
@@ -2699,6 +2804,47 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             )
 
         return operation(run)
+
+    IMPORT_STATUSES = ("imported", "small", "duplicate", "failed")
+
+    def import_summary(counts):
+        """The result of a bulk import in one line, leaving out what is zero."""
+        imported, small, duplicate, failed = (int(counts.get(name, 0)) for name in IMPORT_STATUSES)
+        parts = []
+        if imported:
+            parts.append(ngettext("%(num)s imported", "%(num)s imported", imported))
+        if small:
+            parts.append(ngettext("%(num)s skipped (too small)", "%(num)s skipped (too small)", small))
+        if duplicate:
+            parts.append(ngettext("%(num)s already in your artwork", "%(num)s already in your artwork", duplicate))
+        if failed:
+            parts.append(ngettext("%(num)s could not be read", "%(num)s could not be read", failed))
+        return ", ".join(parts) or _("Nothing to import")
+
+    @app.post("/gallery/import")
+    def import_images():
+        """Add many images at once. The page sends them one by one; without JavaScript, all in one request."""
+        force = "force" in request.form
+        results = []
+        for file in request.files.getlist("images"):
+            if not file.filename:  # an empty picker sends an empty part
+                continue
+            try:
+                status = library.import_image(file.read(), file.filename or "", force=force)
+            except Exception as error:
+                app.logger.warning("An imported image failed: %s", failure(error))
+                status = "failed"
+            results.append({"name": file.filename or "", "status": status})
+        if request.accept_mimetypes.best == "application/json":
+            return {"results": results}
+        counts = Counter(item["status"] for item in results)
+        flash(import_summary(counts), "success" if counts["imported"] else "info")
+        return redirect(url_for("gallery"))
+
+    @app.get("/gallery/import/summary")
+    def import_summary_text():
+        counts = {name: min(max(request.args.get(name, 0, type=int), 0), 100_000) for name in IMPORT_STATUSES}
+        return {"text": import_summary(counts)}
 
     @app.get("/artwork/<art_id>/<variant>.jpg")
     def artwork_image(art_id, variant):
@@ -2938,9 +3084,31 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         now = datetime.now(ZoneInfo(cfg.timezone))
         states = household_states(cfg, now)
         checked = set(cfg.art.daily_sources)
+        shelves = library.collections()
+        filed = {shelf["id"]: {art["id"] for art in library.collection_works(shelf["id"])} for shelf in shelves}
+
+        def made_of(item):
+            """What the playlist is made of: the collections it follows, where each work comes from, and how many
+            come from each part. A work can come from several."""
+            followed = [shelf for shelf in shelves if shelf["id"] in item["collections"]]
+            origins, counts = {}, Counter()
+            for art in (works[art_id] for art_id in item["works"] if art_id in works):
+                inside = [shelf for shelf in followed if art["id"] in filed[shelf["id"]]]
+                origin = {"collections": inside, "search": None, "lost": False, "chosen": False}
+                if art["id"] in item["added"]:
+                    if art["search_id"] in item["searches"]:
+                        origin["search"] = searches.get(art["search_id"])
+                    # A discovery is never added by hand: its search was removed since.
+                    origin["lost"] = not origin["search"] and art["kind"] == "discovery"
+                    origin["chosen"] = not origin["search"] and not origin["lost"]
+                counts.update(collections=bool(inside), chosen=origin["chosen"],
+                              searches=bool(origin["search"] or origin["lost"]))
+                origins[art["id"]] = origin
+            return {"followed": followed, "origins": origins, "counts": counts}
+
         listed = []
         for item in library.playlists():
-            listed.append({**item, "period": period_words(item), "state": states[item["id"]],
+            listed.append({**item, **made_of(item), "period": period_words(item), "state": states[item["id"]],
                            "words": state_words(item, states[item["id"]]),
                            "mode": playlists.dates_mode(item, checked),
                            "keywords": [found["name"] for found in keyword_searches(item, searches.values())],
@@ -2949,7 +3117,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                            "feeds": [searches[key] for key in item["searches"] if key in searches]})
         months = get_month_names("wide", context="stand-alone", locale=current_locale())
         return render_template("playlists.html", holds=playlist_holds(), playlists=listed, max_keywords=MAX_KEYWORDS, searches=list(searches.values()),
-                               months=[(number, months[number]) for number in range(1, 13)])
+                               collections=shelves, months=[(number, months[number]) for number in range(1, 13)])
 
     def posted_keywords(raw):
         """The keywords typed, comma separated: trimmed, without doubles, at most MAX_KEYWORDS."""
@@ -3071,6 +3239,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         return change_playlists(save, _("Playlist saved."), "playlist-" + playlist_id)
 
+    @app.post("/playlists/<playlist_id>/collections")
+    def follow_collections(playlist_id):
+        """Set the collections a playlist follows: those checked ("collection"), none when none is."""
+        return change_playlists(
+            lambda: library.follow_collections(playlist_id, request.form.getlist("collection")),
+            _("Playlist saved."), "playlist-" + playlist_id)
+
     def play_switch(source):
         """Switch My selection or a playlist on or off for the household, then return to where "back" says."""
         on = bool(request.form.get("on"))
@@ -3112,10 +3287,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         first."""
         found = request.form.get("back") in FOUND_PAGES
         works = checked_works() if found else request.form.getlist("artwork")
-        endpoint, values = back_page() if found else ("gallery", {})
+        endpoint, values = back_page() if found else ("gallery", back_page()[1])
 
         def back(**more):
-            return redirect(url_for(endpoint, **values, **(kept_checks(works) if found else {}), **more))
+            kept = kept_checks(works) if found else checked_values(works)
+            return redirect(url_for(endpoint, **values, **kept, **more))
 
         if not works:
             flash(_("Check at least one work."), "error")
@@ -3234,7 +3410,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/explorer")
     def explorer():
-        """Browse the local catalogue by museum, category or collection. Nothing here asks a museum: a page that
+        """Browse the local catalogue by museum, category or theme ("collection" in the code). Nothing here asks a museum: a page that
         is not filled yet says so. ?part=works gives one page of works alone, for the scroll (app.js)."""
         cfg = configs.load()
         catalogue = app.extensions["explorer"].catalogue
@@ -3255,7 +3431,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             abort(400)
         content = household_content(cfg)
         shared = {"by": by, "chosen": chosen, "tabs": [("museum", _("By museum")), ("category", _("By category")),
-                                                       ("collection", _("Collections"))],
+                                                       ("collection", _("Themes"))],
                   "more_museums": any(key not in enabled for key in EXPLORER_MUSEUMS)}
         try:
             if not chosen:
@@ -3823,7 +3999,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             # Find art keeps its search and filters (museum, type and hide_* are lists).
             kept = (("q", "museum", "source", "page", "artist", "type", "era", "from", "to", "orientation", "uhd",
                      "filtered", "reveal", "view", *(f"hide_{kind}" for kind in providers.WORK_TYPES))
-                    if back == "discover" else (*EXPLORER_FILTERS, "page") if back == "explorer" else ())
+                    if back == "discover" else (*EXPLORER_FILTERS, "page") if back == "explorer"
+                    else ("collection",) if back == "gallery" else ())  # the collection that is open
             values = {key: request.args.getlist(key) for key in kept if key in request.args}
             # Resume on another TV's banner names the page's TV in "current", so the page stays on it.
             if "current" in request.args:
@@ -4484,7 +4661,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                         "change_every": shared.art.change_every, "supply": "art" in shared.site.providers,
                         "daily": checked_sources(shared.art.daily_sources),
                         "exclude_painting": list(shared.art.exclude_painting),
-                        "exclude_photograph": list(shared.art.exclude_photograph)},
+                        "exclude_photograph": list(shared.art.exclude_photograph),
+                        "exclude_illustration": list(shared.art.exclude_illustration),
+                        "exclude_print": list(shared.art.exclude_print)},
             "framing": {"default_fit": displays.library.default_fit()},
             "museum-sources": {"sources": list(shared.art.sources)},
             "website": {"path": shared.site.path, "entry": shared.site.entry,
@@ -4547,7 +4726,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         saved = displays.configs.load().art
         # A page drawn before these settings existed posts no period and no filters: keep the saved ones.
         values["change_every"] = form.get("change_every", saved.change_every)
-        for key in ("exclude_painting", "exclude_photograph"):
+        for key in ("exclude_painting", "exclude_photograph", "exclude_illustration", "exclude_print"):
             values[key] = form.getlist(key) if "content_shown" in form else list(getattr(saved, key))
         if "daily_shown" in form:
             values["daily"] = [source for source in daily_choices() if source in form.getlist("daily")]
@@ -4557,7 +4736,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def change(raw):
             raw["art"].update(enabled=values["enabled"], order=values["order"], change_at=values["change_at"],
                               change_every=values["change_every"], exclude_painting=values["exclude_painting"],
-                              exclude_photograph=values["exclude_photograph"], daily_sources=values["daily"])
+                              exclude_photograph=values["exclude_photograph"],
+                              exclude_illustration=values["exclude_illustration"],
+                              exclude_print=values["exclude_print"], daily_sources=values["daily"])
             if "supply_shown" in form:  # only a website without installed layouts asks for artwork itself
                 raw["site"]["providers"] = ["art"] if values["supply"] else []
         def message():

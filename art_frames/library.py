@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
 import secrets
 import sqlite3
 import threading
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -20,12 +22,14 @@ from .config import private_write
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
+IMPORT_MIN_SIDE = 3840  # a bulk import skips a smaller image unless told otherwise
 MAX_SIDE = 7680  # a stored original is reduced to this on its long side
 TILE_SIZE = (480, 270)  # the small picture of the JSON API (api_web.py)
 VARIANTS = ("original", "display", "thumb", "plain", "tile")  # every image file of one artwork
 KEEP_DISCOVERY = timedelta(days=30)  # a discovery not kept is removed this long after it was shown
 SHOWN_FORMAT = "%Y-%m-%d %H:%M:%S"  # UTC, as SQLite writes CURRENT_TIMESTAMP
 SEARCH_NAME_MAX = 80
+COLLECTION_NAME_MAX = 80
 DEFAULT_FITS = ("whole", "fill", "fill_little")  # the household's default framing: see Library.framing
 LITTLE_CUT = 0.15  # "fill_little" fills the screen when it cuts at most this share of the picture
 
@@ -132,6 +136,21 @@ class Library:
                     playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
                     search_id TEXT NOT NULL REFERENCES searches(id) ON DELETE CASCADE,
                     PRIMARY KEY(playlist_id, search_id)
+                );
+                CREATE TABLE IF NOT EXISTS collections(
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT UNIQUE,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS collection_artworks(
+                    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                    artwork_id TEXT NOT NULL REFERENCES artwork(id) ON DELETE CASCADE,
+                    added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY(collection_id, artwork_id)
+                );
+                CREATE TABLE IF NOT EXISTS playlist_collections(
+                    playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                    PRIMARY KEY(playlist_id, collection_id)
                 );
                 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
@@ -254,6 +273,29 @@ class Library:
                 self.path_for(art_id, variant).unlink(missing_ok=True)
             raise
         return art_id
+
+    def import_image(self, data: bytes, filename: str, *, force=False) -> str:
+        """Add one file of a bulk import. Says "imported", "duplicate", "small" or "failed"."""
+        digest = hashlib.sha256(data).hexdigest()
+        with self.connection() as db:
+            if db.execute("SELECT 1 FROM artwork WHERE source='import' AND source_id=?", (digest,)).fetchone():
+                return "duplicate"
+        try:
+            with Image.open(io.BytesIO(data)) as raw:
+                if raw.format not in {"JPEG", "PNG", "WEBP"}:
+                    return "failed"
+                long_side = max(raw.size)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return "failed"
+        if long_side < IMPORT_MIN_SIDE and not force:
+            return "small"
+        stem = re.sub(r"\s+", " ", re.sub(r"[_-]+", " ", Path(filename.replace("\\", "/")).stem)).strip()
+        try:
+            self.add(data, title=stem[:300] or "Untitled", source="import", source_id=digest,
+                     rights="Personal import")
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return "failed"
+        return "imported"
 
     def default_fit(self):
         """The household's default framing: "whole" (the whole artwork), "fill" or "fill_little"."""
@@ -514,7 +556,10 @@ class Library:
         return playlist_id
 
     def playlists(self):
-        """Every playlist, oldest first, with the IDs of its works and of its saved searches, oldest first."""
+        """Every playlist, oldest first, with IDs, oldest first: all its "works", each once, those "added" to it
+        one by one (by hand or by its searches), the "collections" it follows and its saved "searches".
+
+        "works" is read from the collections each time: filing an artwork changes it at once."""
         def day(value):
             return tuple(int(part) for part in value.split("-")) if value else None
 
@@ -522,10 +567,13 @@ class Library:
             found = [dict(row) for row in db.execute("SELECT * FROM playlists ORDER BY created_at, rowid")]
             for item in found:
                 item.update(starts=day(item["starts"]), ends=day(item["ends"]), stopped=bool(item["stopped"]))
-                for key, table, column in (("works", "playlist_artworks", "artwork_id"),
+                for key, table, column in (("added", "playlist_artworks", "artwork_id"),
+                                           ("collections", "playlist_collections", "collection_id"),
                                            ("searches", "playlist_searches", "search_id")):
                     query = f"SELECT {column} FROM {table} WHERE playlist_id=? ORDER BY rowid"
                     item[key] = [row[0] for row in db.execute(query, (item["id"],))]
+                followed = [row[0] for row in db.execute(self.FOLLOWED + " ORDER BY m.rowid", (item["id"],))]
+                item["works"] = list(dict.fromkeys(item["added"] + followed))
         return found
 
     def get_playlist(self, playlist_id):
@@ -546,6 +594,17 @@ class Library:
             db.executemany("INSERT OR IGNORE INTO playlist_searches SELECT ?, id FROM searches WHERE id=?",
                            [(playlist_id, search_id) for search_id in searches])
 
+    def follow_collections(self, playlist_id, collection_ids):
+        """Set the collections a playlist follows: it plays their works, whatever comes in or goes out later."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM playlists WHERE id=?", (playlist_id,)).fetchone():
+                raise ValueError(_("Playlist was not found"))
+            db.execute("DELETE FROM playlist_collections WHERE playlist_id=?", (playlist_id,))
+            # A collection deleted meanwhile is left out.
+            db.executemany("INSERT OR IGNORE INTO playlist_collections SELECT ?, id FROM collections WHERE id=?",
+                           [(playlist_id, collection_id) for collection_id in collection_ids])
+
     def set_playlist_stopped(self, playlist_id, stopped):
         """Switch a playlist off (it plays in no case, even during its dates) or back on."""
         with self.connection() as db:
@@ -553,7 +612,7 @@ class Library:
                 raise ValueError(_("Playlist was not found"))
 
     def delete_playlist(self, playlist_id):
-        """Forget a playlist. Its works and its saved searches stay."""
+        """Forget a playlist. Its works, its collections and its saved searches stay."""
         with self.connection() as db:
             if not db.execute("DELETE FROM playlists WHERE id=?", (playlist_id,)).rowcount:
                 raise ValueError(_("Playlist was not found"))
@@ -574,6 +633,122 @@ class Library:
         with self.connection() as db:
             query = "DELETE FROM playlist_artworks WHERE playlist_id=? AND artwork_id=?"
             db.execute(query, (playlist_id, art_id))
+
+    # Collections: where the household files its kept artworks. An artwork is in none, one or several of them.
+    # A collection never plays by itself: a playlist follows it (follow_collections). Neither emptying nor deleting
+    # one deletes an artwork.
+
+    @staticmethod
+    def _collection_name(name):
+        name = " ".join(name.split())
+        if not name or len(name) > COLLECTION_NAME_MAX:
+            raise ValueError(_("Give the collection a name up to 80 characters"))
+        return name
+
+    @staticmethod
+    def _fold(name):
+        """What two spellings of one name share. SQLite's NOCASE knows only ASCII: « É » and « é » would differ."""
+        return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
+
+    def _named_collection(self, db, name):
+        """The ID of the collection that has this name now, whatever its case, or None."""
+        wanted = self._fold(name)
+        return next((row["id"] for row in db.execute("SELECT id, name FROM collections")
+                     if self._fold(row["name"]) == wanted), None)
+
+    def add_collection(self, name):
+        """Create an empty collection. A name already taken, whatever its case, raises ValueError. Returns its ID."""
+        name, collection_id = self._collection_name(name), str(uuid.uuid4())
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")  # no other name can come between the check and the insert
+            if self._named_collection(db, name):
+                raise ValueError(_("Another collection already has this name"))
+            db.execute("INSERT INTO collections(id,name) VALUES (?,?)", (collection_id, name))
+        return collection_id
+
+    def collection_for(self, name):
+        """The ID of the collection an application calls ``name``, created when there is none.
+
+        The first such name becomes the collection's key and never changes: after someone renames the
+        collection, the application still finds it. The key wins over the name of another collection.
+        """
+        name = self._collection_name(name)
+        key = self._fold(name)
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT id FROM collections WHERE key=?", (key,)).fetchone()
+            if row:
+                return row["id"]
+            collection_id = self._named_collection(db, name)
+            if collection_id:
+                db.execute("UPDATE collections SET key=? WHERE id=? AND key IS NULL", (key, collection_id))
+                return collection_id
+            collection_id = str(uuid.uuid4())
+            db.execute("INSERT INTO collections(id,name,key) VALUES (?,?,?)", (collection_id, name, key))
+            return collection_id
+
+    def collections(self):
+        """Every collection, oldest first, with how many artworks it holds (``count``)."""
+        with self.connection() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT c.*, (SELECT COUNT(*) FROM collection_artworks m WHERE m.collection_id=c.id) AS count "
+                "FROM collections c ORDER BY c.created_at, c.rowid")]
+
+    def collection_works(self, collection_id):
+        """The artworks of a collection, newest first, as all() lists them."""
+        with self.connection() as db:
+            self._require_collection(db, collection_id)
+            return [dict(row) for row in db.execute(
+                "SELECT a.* FROM collection_artworks m JOIN artwork a ON a.id=m.artwork_id WHERE m.collection_id=? "
+                "ORDER BY a.created_at DESC, a.id", (collection_id,))]
+
+    def works_without_collection(self):
+        """The kept artworks that are in no collection, newest first. Discoveries are not kept, so not listed."""
+        with self.connection() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT * FROM artwork WHERE kind='selection' "
+                "AND id NOT IN (SELECT artwork_id FROM collection_artworks) ORDER BY created_at DESC, id")]
+
+    @staticmethod
+    def _require_collection(db, collection_id):
+        if not db.execute("SELECT 1 FROM collections WHERE id=?", (collection_id,)).fetchone():
+            raise ValueError(_("Collection was not found"))
+
+    def rename_collection(self, collection_id, name):
+        """Change a collection's name, not its key. A name another collection has raises ValueError."""
+        name = self._collection_name(name)
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._require_collection(db, collection_id)
+            if self._named_collection(db, name) not in (None, collection_id):
+                raise ValueError(_("Another collection already has this name"))
+            db.execute("UPDATE collections SET name=? WHERE id=?", (name, collection_id))
+
+    def delete_collection(self, collection_id):
+        """Forget a collection. Its artworks stay, in their other collections too. No playlist follows it any more."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._require_collection(db, collection_id)
+            db.execute("DELETE FROM collections WHERE id=?", (collection_id,))
+
+    def add_to_collection(self, collection_id, art_ids):
+        """File artworks in a collection; their other collections keep them. A discovery is kept, as keep() does,
+        or purge() would delete a filed artwork. An artwork removed meanwhile is left out. Returns how many
+        were added."""
+        art_ids = list(art_ids)
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._require_collection(db, collection_id)
+            db.executemany("UPDATE artwork SET kind='selection' WHERE id=?", [(art_id,) for art_id in art_ids])
+            return db.executemany("INSERT OR IGNORE INTO collection_artworks(collection_id,artwork_id) "
+                                  "SELECT ?, id FROM artwork WHERE id=?",
+                                  [(collection_id, art_id) for art_id in art_ids]).rowcount
+
+    def remove_from_collection(self, collection_id, art_id):
+        """Take an artwork out of a collection. It stays in Your artwork and in its other collections."""
+        with self.connection() as db:
+            db.execute("DELETE FROM collection_artworks WHERE collection_id=? AND artwork_id=?",
+                       (collection_id, art_id))
 
     def revision(self, art_id):
         """How many times the framing was saved. It changes whenever the artwork's pictures can change."""
@@ -808,14 +983,19 @@ class Library:
             self._record_choice(db, table, day, display_id, picked)
             return dict(picked)
 
-    @staticmethod
-    def _playlist_rows(db, playlist_id):
-        """The playlist's works that can show: its own, its discoveries a TV already showed and those added
-        ready to play."""
+    # The artworks of the collections a playlist follows. An artwork in two of these collections comes twice.
+    FOLLOWED = ("SELECT m.artwork_id FROM playlist_collections f "
+                "JOIN collection_artworks m ON m.collection_id=f.collection_id WHERE f.playlist_id=?")
+
+    def _playlist_rows(self, db, playlist_id):
+        """The playlist's works that can show, each once: its own, those of the collections it follows, its
+        discoveries a TV already showed and those added ready to play."""
         return db.execute(
-            "SELECT a.* FROM playlist_artworks p JOIN artwork a ON a.id=p.artwork_id WHERE p.playlist_id=? "
-            "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NOT NULL OR p.ready) ORDER BY a.created_at, a.id",
-            (playlist_id,),
+            "SELECT a.* FROM artwork a LEFT JOIN playlist_artworks p ON p.artwork_id=a.id AND p.playlist_id=? "
+            "WHERE a.selected=1 AND (p.artwork_id IS NOT NULL AND "
+            "(a.kind='selection' OR a.shown_at IS NOT NULL OR p.ready) "
+            f"OR a.id IN ({self.FOLLOWED})) ORDER BY a.created_at, a.id",
+            (playlist_id, playlist_id),
         ).fetchall()
 
     def _record_choice(self, db, table, day, display_id, art):
