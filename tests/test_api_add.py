@@ -75,6 +75,46 @@ def test_the_same_external_id_sent_twice_at_once_makes_no_duplicate(app, api, mo
     assert len(works(app)) == 1
 
 
+def filed(app):
+    """{collection name: [artwork IDs]}"""
+    library = app.extensions["library"]
+    return {row["name"]: [art["id"] for art in library.collection_works(row["id"])] for row in library.collections()}
+
+
+def test_the_collection_is_created_then_reused(app, api):
+    first = send(api, collection="  Ma   galerie ")
+    second = send(api, collection="MA GALERIE", external_id="catalog:2")
+    assert first.status_code == second.status_code == 201
+    assert list(filed(app)) == ["Ma galerie"]
+    assert set(filed(app)["Ma galerie"]) == {first.json["artwork"]["id"], second.json["artwork"]["id"]}
+
+
+def test_a_renamed_collection_is_found_by_its_key(app, api):
+    library = app.extensions["library"]
+    send(api, collection="Ma galerie")
+    library.rename_collection(library.collections()[0]["id"], "Mes trouvailles")
+    send(api, collection="Ma galerie", external_id="catalog:2")
+    assert {name: len(ids) for name, ids in filed(app).items()} == {"Mes trouvailles": 2}
+
+
+def test_sending_again_files_once_and_keeps_the_other_collections(app, api):
+    art_id = send(api).json["artwork"]["id"]  # known before it has a collection
+    assert filed(app) == {}
+    for name in ("Ma galerie", "Ma galerie", "Bord de mer", None, " "):
+        again = send(api, collection=name)
+        assert again.status_code == 200 and again.json["artwork"]["id"] == art_id
+    assert filed(app) == {"Ma galerie": [art_id], "Bord de mer": [art_id]}
+    assert len(works(app)) == 1
+
+
+def test_a_refused_image_creates_no_collection(app, api):
+    assert send(api, b"nope", collection="Ma galerie").status_code == 415
+    response = send(api, collection="x" * 81)
+    assert response.status_code == 400 and response.json["status"] == "bad-collection"
+    assert response.json["message"] == "Give the collection a name up to 80 characters"
+    assert filed(app) == {} and not works(app)
+
+
 def test_a_missing_or_wrong_token_is_refused_with_a_message(app):
     client = app.test_client()
     for headers in ({}, {"Authorization": "Bearer wrong"}):
