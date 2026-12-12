@@ -65,6 +65,10 @@ def _mat_edge(display, bounds, border, color):
         draw.line((left+offset, top+offset+1, left+offset, bottom-1), fill=(0, 0, 0, round(alpha*.65)))
 
 
+class TooManyPixels(ValueError):
+    """The picture is larger than Image.MAX_IMAGE_PIXELS."""
+
+
 class Library:
     def __init__(self, root: Path):
         self.root = root
@@ -186,6 +190,12 @@ class Library:
                 raise ValueError(_("Artwork was not found"))
             return dict(row)
 
+    def find(self, source, source_id):
+        """The ID of the artwork that came from there, or None."""
+        with self.connection() as db:
+            row = db.execute("SELECT id FROM artwork WHERE source=? AND source_id=?", (source, source_id)).fetchone()
+            return row[0] if row else None
+
     def path_for(self, art_id: str, variant="display") -> Path:
         # Never interpolate arbitrary browser paths into filesystem operations.
         normalized = str(uuid.UUID(art_id))
@@ -223,7 +233,7 @@ class Library:
             if raw.format not in {"JPEG", "PNG", "WEBP"}:
                 raise ValueError(_("Upload a JPEG, PNG, or WebP image"))
             if raw.width * raw.height > Image.MAX_IMAGE_PIXELS:
-                raise ValueError(_("Image exceeds the 40 megapixel limit"))
+                raise TooManyPixels(_("Image exceeds the 40 megapixel limit"))
             image = ImageOps.exif_transpose(raw).convert("RGB")
             image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
         art_id = str(uuid.uuid4())
