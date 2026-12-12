@@ -1,16 +1,17 @@
 Issue : codé
 
-**Fait** (`art_frames/api_web.py`, `docs/api.md`, `tests/test_api_add.py`)
-- L’envoi d’une image accepte un champ facultatif `collection` : le nom de la collection où la ranger, créée au besoin.
-- La collection est retrouvée par sa clé, même renommée dans Art Frames, et sans tenir compte des majuscules ni des espaces en trop.
-- Renvoyer le même `external_id` ne duplique ni l’œuvre ni le rangement. Si la collection demandée est nouvelle pour l’œuvre, elle y est ajoutée sans quitter les autres.
-- Nom de plus de 80 caractères : refus 400 `bad-collection`, avec un message déjà traduit. Une image refusée ne crée pas de collection.
-- `docs/api.md` documente le champ, le refus et les règles de renvoi.
+**Fait** (`gallery.html`, `_playlists.html`, `web.py`, `style.css`, traductions, `docs/using.md`)
+- Ma sélection : filtres « Toutes N · <collection> N · Sans collection N · + Nouvelle ». Le menu principal ne gagne pas d’onglet.
+- Barre des œuvres cochées : « Ranger dans… » à côté de la playlist, avec les collections existantes ou une nouvelle. Les œuvres restent cochées, même depuis « Sans collection » : celles qu’on vient de ranger y restent visibles jusqu’à la visite suivante.
+- Collection ouverte : ses œuvres, Renommer, Supprimer (la confirmation dit qu’aucune œuvre n’est supprimée) et « Retirer de <collection> » sur chaque œuvre.
+- Chaque œuvre affiche les collections où elle est rangée, comme sur la maquette.
 
 **À savoir**
-- Une œuvre sortie à la main d’une collection y revient si l’application la renvoie avec ce nom (§6 de l’étude). C’est écrit dans la documentation.
-- La réponse ne dit pas dans quelle collection l’œuvre est rangée : la carte ne le demandait pas.
-- Aucune page ne montre encore les collections : c’est la carte 4.
+- « Cocher pour une playlist » devient « Cocher pour ranger ou mettre en playlist ».
+- L’ajout et l’import d’images ne se montrent que sous « Toutes » : ils ne rangent pas encore dans une collection (carte 7).
+- Les œuvres cochées passent par l’adresse de la page (8 caractères par œuvre). Plusieurs centaines tiennent ; au-delà, un proxy placé devant Art Frames pourrait refuser l’adresse.
+- « En faire une playlist » et les playlists qui suivent une collection ne sont pas là : cartes 5 et 6.
 
 **Vérifié**
-- `tests/test_api_add.py` : 27 tests passent, dont 4 nouveaux. `ruff` et `translations.py check` passent. La suite complète revient à la CI de la PR.
+- 191 tests passent sur les modules touchés, dont 6 nouveaux (`tests/test_collections_page.py`). `ruff` et `translations.py check` passent. La suite complète revient à la CI de la PR.
+- Parcours essayé dans Chromium, en mode démo et en français : créer, ranger, retirer, et la confirmation de suppression ouverte. Aucune erreur de console, rien ne dépasse à 390 px. Renommer et supprimer sont vérifiés par les tests.

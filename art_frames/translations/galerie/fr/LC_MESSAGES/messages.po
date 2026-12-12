@@ -18,6 +18,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+#: art_frames/api_web.py art_frames/library.py
+msgid "Give the collection a name up to 80 characters"
+msgstr "Donnez un nom de 80 caractères au plus à cette collection"
+
 #: art_frames/jobs.py
 #, python-format
 msgid "%(done)s of %(total)s works processed"
@@ -52,16 +56,45 @@ msgid "Too many imports are waiting. Wait for one to finish, then try again."
 msgstr "Trop d’ajouts sont en attente. Attendez la fin de l’un d’eux, puis réessayez."
 
 #: art_frames/library.py
-msgid "Give the collection a name up to 80 characters"
-msgstr "Donnez un nom de 80 caractères au plus à cette collection"
-
-#: art_frames/library.py
 msgid "Another collection already has this name"
 msgstr "Une autre collection porte déjà ce nom"
 
 #: art_frames/library.py
 msgid "Collection was not found"
 msgstr "Collection introuvable"
+
+#: art_frames/web.py
+msgid "Collection created."
+msgstr "Collection créée."
+
+#: art_frames/web.py
+msgid "Check at least one work."
+msgstr "Cochez au moins une œuvre."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s work filed in %(name)s."
+msgid_plural "%(num)s works filed in %(name)s."
+msgstr[0] "%(num)s œuvre rangée dans %(name)s."
+msgstr[1] "%(num)s œuvres rangées dans %(name)s."
+msgstr[2] "%(num)s œuvres rangées dans %(name)s."
+
+#: art_frames/web.py
+#, python-format
+msgid "Already in %(name)s."
+msgstr "Déjà dans %(name)s."
+
+#: art_frames/web.py
+msgid "Collection renamed."
+msgstr "Collection renommée."
+
+#: art_frames/web.py
+msgid "Collection deleted. Its works are still in Your artwork."
+msgstr "Collection supprimée. Ses œuvres restent dans Vos œuvres."
+
+#: art_frames/web.py
+msgid "Removed. The work is still in Your artwork."
+msgstr "Œuvre retirée. Elle reste dans Vos œuvres."
 
 #: art_frames/web.py
 msgid "Grid"
@@ -76,24 +109,72 @@ msgid "List"
 msgstr "Liste"
 
 #: art_frames/web.py
-msgid "Check at least one work."
-msgstr "Cochez au moins une œuvre."
-
-#: art_frames/web.py
 msgid "Check one work to show it on a TV."
 msgstr "Cochez une seule œuvre pour l’afficher sur une TV."
 
-#: art_frames/templates/discover.html
-msgid "Answers of the museums"
-msgstr "Réponses des musées"
+#: art_frames/templates/_explorer_works.html art_frames/templates/discover.html
+#, python-format
+msgid "Check %(title)s"
+msgstr "Cocher %(title)s"
 
-#: art_frames/templates/discover.html
+#: art_frames/templates/_explorer_works.html art_frames/templates/discover.html
+#, python-format
+msgid "Larger view: %(title)s"
+msgstr "Voir en grand : %(title)s"
+
+#: art_frames/templates/_playlists.html
+msgid "File in…"
+msgstr "Ranger dans…"
+
+#: art_frames/templates/_playlists.html art_frames/templates/gallery.html
+msgid "Collections"
+msgstr "Collections"
+
+#: art_frames/templates/_playlists.html art_frames/templates/gallery.html
+msgid "Name of the new collection"
+msgstr "Nom de la nouvelle collection"
+
+#: art_frames/templates/_playlists.html art_frames/templates/gallery.html
+msgid "New collection: its name"
+msgstr "Nouvelle collection : son nom"
+
+#: art_frames/templates/_playlists.html
+msgid "Create and file"
+msgstr "Créer et ranger"
+
+#: art_frames/templates/_ui.html art_frames/templates/discover.html art_frames/templates/explorer.html
+#: art_frames/templates/playing.html art_frames/templates/playlists.html
 #, python-format
 msgid "%(num)s work"
 msgid_plural "%(num)s works"
 msgstr[0] "%(num)s œuvre"
 msgstr[1] "%(num)s œuvres"
 msgstr[2] "%(num)s œuvres"
+
+#: art_frames/templates/_works.html art_frames/templates/gallery.html
+msgid "Checked works"
+msgstr "Œuvres cochées"
+
+#: art_frames/templates/_works.html
+msgid "Add 1 work to your artwork"
+msgstr "Ajouter 1 œuvre à vos œuvres"
+
+#: art_frames/templates/_works.html
+#, python-brace-format
+msgid "Add {count} works to your artwork"
+msgstr "Ajouter {count} œuvres à vos œuvres"
+
+#: art_frames/templates/_works.html
+msgid "Add the checked works to your artwork"
+msgstr "Ajouter les œuvres cochées à vos œuvres"
+
+#: art_frames/templates/_works.html
+msgid "Uncheck all"
+msgstr "Tout décocher"
+
+#: art_frames/templates/discover.html
+msgid "Answers of the museums"
+msgstr "Réponses des musées"
 
 #: art_frames/templates/discover.html
 msgid "slow"
@@ -112,16 +193,6 @@ msgid "Display"
 msgstr "Affichage"
 
 #: art_frames/templates/discover.html
-#, python-format
-msgid "Check %(title)s"
-msgstr "Cocher %(title)s"
-
-#: art_frames/templates/discover.html
-#, python-format
-msgid "Larger view: %(title)s"
-msgstr "Voir en grand : %(title)s"
-
-#: art_frames/templates/discover.html
 msgid "Already in your artwork"
 msgstr "Déjà dans vos œuvres"
 
@@ -130,32 +201,59 @@ msgctxt "one work"
 msgid "Add"
 msgstr "Ajouter"
 
-#: art_frames/templates/discover.html
-msgid "Checked works"
-msgstr "Œuvres cochées"
-
-#: art_frames/templates/discover.html
-msgid "Add 1 work to your artwork"
-msgstr "Ajouter 1 œuvre à vos œuvres"
-
-#: art_frames/templates/discover.html
-#, python-brace-format
-msgid "Add {count} works to your artwork"
-msgstr "Ajouter {count} œuvres à vos œuvres"
-
-#: art_frames/templates/discover.html
-msgid "Add the checked works to your artwork"
-msgstr "Ajouter les œuvres cochées à vos œuvres"
-
-#: art_frames/templates/discover.html
-msgid "Uncheck all"
-msgstr "Tout décocher"
-
-#: art_frames/templates/discover.html
+#: art_frames/templates/discover.html art_frames/templates/explorer.html
 msgid "Check"
 msgstr "Cocher"
 
-#: art_frames/templates/discover.html
+#: art_frames/templates/discover.html art_frames/templates/explorer.html
 msgid "Uncheck"
 msgstr "Décocher"
+
+#: art_frames/templates/gallery.html
+msgctxt "works"
+msgid "All"
+msgstr "Toutes"
+
+#: art_frames/templates/gallery.html
+msgid "No collection"
+msgstr "Sans collection"
+
+#: art_frames/templates/gallery.html
+msgctxt "collection"
+msgid "+ New"
+msgstr "+ Nouvelle"
+
+#: art_frames/templates/gallery.html
+msgid "Create collection"
+msgstr "Créer"
+
+#: art_frames/templates/gallery.html
+#, python-format
+msgid "Delete “%(name)s”? No work is deleted: they all stay in Your artwork."
+msgstr "Supprimer « %(name)s » ? Aucune œuvre n’est supprimée : elles restent toutes dans Vos œuvres."
+
+#: art_frames/templates/gallery.html
+msgid "Check to file or add to a playlist"
+msgstr "Cocher pour ranger ou mettre en playlist"
+
+#: art_frames/templates/gallery.html
+#, python-format
+msgid "Remove from %(name)s"
+msgstr "Retirer de %(name)s"
+
+#: art_frames/templates/gallery.html
+msgid "Nothing filed here yet"
+msgstr "Rien n’est encore rangé ici"
+
+#: art_frames/templates/gallery.html
+msgid "Check works in My selection, then choose “File in…” at the bottom of the page."
+msgstr "Cochez des œuvres dans Ma sélection, puis choisissez « Ranger dans… » en bas de la page."
+
+#: art_frames/templates/gallery.html
+msgid "Choose works"
+msgstr "Choisir des œuvres"
+
+#: art_frames/templates/gallery.html
+msgid "Every work is in a collection"
+msgstr "Toutes les œuvres sont dans une collection"
 

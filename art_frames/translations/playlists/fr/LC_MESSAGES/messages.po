@@ -38,6 +38,10 @@ msgstr "Donnez à la période deux dates qui existent, ou aucune"
 msgid "Playlist was not found"
 msgstr "Playlist introuvable"
 
+#: art_frames/templates/_ui.html art_frames/templates/playing.html art_frames/web.py
+msgid "Playing"
+msgstr "Ce qui tourne"
+
 #: art_frames/web.py
 msgid "every hour"
 msgstr "toutes les heures"
@@ -196,23 +200,13 @@ msgstr "Mois"
 msgid "No playlist yet"
 msgstr "Aucune playlist"
 
-#: art_frames/templates/_ui.html
-msgid "Nothing is ready in it yet, so My selection shows."
-msgstr "Rien n’y est encore prêt : Ma sélection s’affiche."
-
-#: art_frames/templates/_ui.html art_frames/templates/discover.html art_frames/templates/gallery.html
-#: art_frames/templates/playing.html art_frames/templates/playlists.html
+#: art_frames/templates/_ui.html art_frames/templates/playlists.html
 msgid "Playlists"
 msgstr "Playlists"
 
-#: art_frames/templates/discover.html art_frames/templates/gallery.html art_frames/templates/playing.html
-#: art_frames/templates/playlists.html
-msgid "Playing"
-msgstr "Ce qui tourne"
-
-#: art_frames/templates/gallery.html
-msgid "Check for a playlist"
-msgstr "Cocher pour une playlist"
+#: art_frames/templates/_ui.html
+msgid "Nothing is ready in it yet, so My selection shows."
+msgstr "Rien n’y est encore prêt : Ma sélection s’affiche."
 
 #: art_frames/templates/playing.html
 msgid "In Art Mode, your TVs pick at random among what is switched on here."

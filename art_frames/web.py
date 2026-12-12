@@ -168,6 +168,8 @@ EXPLORER_FILTERS = ("by", "museum", "category", "collection", "department", "epo
 FOUND_PAGES = ("discover", "explorer")  # their forms name works that are not in Your artwork yet
 MAX_DEPARTMENTS = 30  # of one museum, in Explorer's filter: the largest
 RESULT_VIEWS = ("grid", "mosaic", "list")  # how Find art shows its results; the first is the default
+UNFILED = "none"  # /gallery?collection=none: the artworks in no collection (a collection's ID is a UUID)
+CHECKED_LENGTH = 8  # characters of an artwork's ID that /gallery?checked= keeps
 MAX_IMPORT = 250  # works checked at once: more than one page of results can hold
 # Why an Art Mode action did nothing, after "Not done: ". The TV or Art Frames refused it,
 # so the job shows "Not done", not "Failed".
@@ -2681,12 +2683,95 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/gallery")
     def gallery():
+        """Your artwork. "collection" narrows My selection to one collection, or to the artworks in none (UNFILED);
+        "checked" keeps artworks checked after they were filed (checked_values)."""
         view = "discovery" if request.args.get("view") == "discoveries" else "selection"
         everything = library.all()
+        listed, filed, chosen = [], {}, None  # filed: {artwork ID: its collections}
+        artworks = [art for art in everything if art["kind"] == view]
+        checked = set()
+        if view == "selection":
+            listed, asked = library.collections(), request.args.get("collection", "")
+            for item in listed:
+                for art in library.collection_works(item["id"]):
+                    filed.setdefault(art["id"], []).append(item)
+            short = set(request.args.get("checked", "").split(","))
+            checked = {art["id"] for art in artworks if art["id"][:CHECKED_LENGTH] in short}
+            unfiled = [art for art in artworks if art["id"] not in filed]
+            if asked == UNFILED:
+                chosen = {"id": UNFILED}
+                # The artworks just filed from here stay in sight, still checked, until the next visit.
+                artworks = [art for art in artworks if art["id"] not in filed or art["id"] in checked]
+            elif asked:
+                chosen = next((item for item in listed if item["id"] == asked), None)
+                if chosen is None:  # deleted meanwhile
+                    return redirect(url_for("gallery"))
+                artworks = [art for art in artworks if chosen in filed.get(art["id"], ())]
         return render_template("gallery.html", view=view, holds=artwork_holds(),
-                               playlists=library.playlists(),
-                               artworks=[shown_framing(art) for art in everything if art["kind"] == view],
+                               playlists=library.playlists(), collections=listed, filed=filed, chosen=chosen,
+                               opened=chosen if chosen and chosen["id"] != UNFILED else None, unfiled_key=UNFILED,
+                               unfiled=len(unfiled) if view == "selection" else 0, checked=checked,
+                               artworks=[shown_framing(art) for art in artworks],
                                counts=Counter(art["kind"] for art in everything))
+
+    def checked_values(art_ids):
+        """The address value that keeps these artworks checked in My selection. Only the start of each ID, so that
+        hundreds of them still fit in an address."""
+        return {"checked": ",".join(art_id[:CHECKED_LENGTH] for art_id in art_ids)} if art_ids else {}
+
+    def change_collections(change, done, **values):
+        """Run a change to the collections, say how it went and return to My selection, at ``values``. The change
+        may return other address values, for when it went well."""
+        try:
+            values = change() or values
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            flash(done, "success")
+        return redirect(url_for("gallery", **values))
+
+    @app.post("/collections")
+    def create_collection():
+        return change_collections(lambda: {"collection": library.add_collection(request.form.get("name", ""))},
+                                  _("Collection created."))
+
+    @app.post("/collections/works")
+    def file_artworks():
+        """File the artworks checked in My selection ("artwork") in a collection ("collection"), or in a new one
+        ("do" = "create", "collection_name"). They stay checked: a playlist can follow."""
+        works = request.form.getlist("artwork")
+        _endpoint, values = back_page()
+        values.update(checked_values(works))
+        if not works:
+            flash(_("Check at least one work."), "error")
+            return redirect(url_for("gallery", **values))
+        try:
+            collection_id = (library.add_collection(request.form.get("collection_name", ""))
+                             if request.form.get("do") == "create" else request.form.get("collection", ""))
+            added = library.add_to_collection(collection_id, works)
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            name = next(item["name"] for item in library.collections() if item["id"] == collection_id)
+            flash(ngettext("%(num)s work filed in %(name)s.", "%(num)s works filed in %(name)s.", added, name=name)
+                  if added else _("Already in %(name)s.", name=name), "success")
+        return redirect(url_for("gallery", **values))
+
+    @app.post("/collections/<collection_id>/rename")
+    def rename_collection(collection_id):
+        return change_collections(lambda: library.rename_collection(collection_id, request.form.get("name", "")),
+                                  _("Collection renamed."), collection=collection_id)
+
+    @app.post("/collections/<collection_id>/delete")
+    def delete_collection(collection_id):
+        return change_collections(lambda: library.delete_collection(collection_id),
+                                  _("Collection deleted. Its works are still in Your artwork."))
+
+    @app.post("/collections/<collection_id>/remove")
+    def remove_from_collection(collection_id):
+        return change_collections(
+            lambda: library.remove_from_collection(collection_id, request.form.get("artwork", "")),
+            _("Removed. The work is still in Your artwork."), collection=collection_id)
 
     @app.post("/upload")
     def upload():
@@ -3153,10 +3238,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         first."""
         found = request.form.get("back") in FOUND_PAGES
         works = checked_works() if found else request.form.getlist("artwork")
-        endpoint, values = back_page() if found else ("gallery", {})
+        endpoint, values = back_page() if found else ("gallery", back_page()[1])
 
         def back(**more):
-            return redirect(url_for(endpoint, **values, **(kept_checks(works) if found else {}), **more))
+            kept = kept_checks(works) if found else checked_values(works)
+            return redirect(url_for(endpoint, **values, **kept, **more))
 
         if not works:
             flash(_("Check at least one work."), "error")
@@ -3864,7 +3950,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             # Find art keeps its search and filters (museum, type and hide_* are lists).
             kept = (("q", "museum", "source", "page", "artist", "type", "era", "from", "to", "orientation", "uhd",
                      "filtered", "reveal", "view", *(f"hide_{kind}" for kind in providers.WORK_TYPES))
-                    if back == "discover" else (*EXPLORER_FILTERS, "page") if back == "explorer" else ())
+                    if back == "discover" else (*EXPLORER_FILTERS, "page") if back == "explorer"
+                    else ("collection",) if back == "gallery" else ())  # the collection that is open
             values = {key: request.args.getlist(key) for key in kept if key in request.args}
             # Resume on another TV's banner names the page's TV in "current", so the page stays on it.
             if "current" in request.args:
