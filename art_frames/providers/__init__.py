@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import io
+import time
 
 from PIL import Image
 
-from ..network import fetch
+from ..network import FetchError, fetch
 from . import artic, bhl, cleveland, commons, getty, keys, met, nasa, nga, pexels, rijks, smk, unsplash
 from .base import CATEGORIES, ERAS, LICENSES, STRICT, WORK_TYPES, ContentFilter, Criteria, covers_4k, pixels
 from .content import screen
@@ -26,6 +27,47 @@ class Filtered(ValueError):
 
 def needs_key(source: str) -> bool:
     return bool(getattr(ADAPTERS.get(source), "NEEDS_KEY", False))
+
+
+def check_key(source: str, key: str) -> str:
+    """Ask the provider once whether it accepts this key: "valid", "refused" (it said 401 or 403), or "unverified"
+    (no answer to rely on: the network, a limit, a server error). The key is never logged."""
+    try:
+        ADAPTERS[source].check_key(key)
+    except FetchError as error:
+        return "refused" if error.status in (401, 403) else "unverified"
+    except (OSError, ValueError):
+        return "unverified"
+    return "valid"
+
+
+SLOW_SECONDS = 6  # an answer later than this is called slow
+BLOCKING = (403, 429, 503)  # what an anti-bot shield or a rate limit answers to a plain request
+
+
+def test(source: str, *, clock=time.monotonic) -> dict:
+    """Try one provider as the searcher would: a small search for landscapes in 4K. The state is one of "ok",
+    "slow" (it answered, late), "key_needed", "refused" (the saved key was not accepted), "blocked" (an anti-bot
+    shield or a limit answered), "unreachable" and "no_4k" (it answered with no 4K image); "ms" is the time asked."""
+    adapter = _adapter(source)
+    if needs_key(source):
+        key = keys.get(source)
+        if not key:
+            return {"state": "key_needed", "ms": 0}
+        if check_key(source, key) == "refused":
+            return {"state": "refused", "ms": 0}
+    started = clock()
+    try:
+        found, _next = adapter.search(Criteria("landscape", orientation="landscape", sizes=True, uhd=True))
+    except FetchError as error:
+        state = "blocked" if error.status in BLOCKING else "refused" if error.status in (401, 403) else "unreachable"
+        return {"state": state, "ms": round((clock() - started) * 1000)}
+    except (OSError, ValueError):
+        return {"state": "unreachable", "ms": round((clock() - started) * 1000)}
+    seconds = clock() - started
+    state = "no_4k" if not any(covers_4k(item.get("width"), item.get("height")) for item in found) \
+        else "slow" if seconds > SLOW_SECONDS else "ok"
+    return {"state": state, "ms": round(seconds * 1000)}
 
 
 def usable(source: str) -> bool:
@@ -85,6 +127,6 @@ def import_discovery(library, source: str, object_id, content=STRICT, *, search_
 
 
 __all__ = [
-    "ADAPTERS", "keys", "needs_key", "usable", "CATEGORIES", "COLLECTIONS", "ERAS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
+    "ADAPTERS", "keys", "needs_key", "check_key", "test", "usable", "CATEGORIES", "COLLECTIONS", "ERAS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
     "Filtered", "covers_4k", "import_artwork", "import_discovery",
 ]

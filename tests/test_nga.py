@@ -379,7 +379,7 @@ def test_find_art_offers_the_gallery_once_enabled(tmp_path):
     app = create_app(tmp_path, demo=True, testing=True)
     configs = app.extensions["configs"]
     config = configs.load()
-    assert "nga" not in config.art.sources  # a weekly 175 MB download is not turned on by itself
+    assert "nga" in config.art.sources  # on by default since 2026-12-06 (it downloads about 175 MB a week)
     config.art.sources = ["nga"]
     configs.save(config)
     client = app.test_client()
@@ -447,3 +447,39 @@ def test_the_nga_index_gives_the_era(begin, end, expected):
     for era in providers.ERAS:
         found = Searcher({"nga": nga}).search(Criteria("water", era=era), ["nga"], reveal=True).items
         assert [item["era"] for item in found] == ([era] if era == expected else [])
+
+
+def subject_dataset():
+    objects = [artwork_row(1, "Morning at the Pond", "Claude Monet"), artwork_row(2, "Pond", "Claude Monet"),
+               artwork_row(3, "Calm Harbor", "Claude Monet")]
+    terms = [[1, 1, "Keyword", "water lily"], [2, 1, "Theme", "still life"], [3, 2, "Keyword", "flowers"],
+             [4, 3, "Keyword", "Boats"], [5, 3, "School", "flowers"]]  # a school is not a subject
+    return dataset(objects, [image_row(n) for n in (1, 2, 3)], terms)
+
+
+def test_the_query_also_searches_the_subjects():
+    nga.refresh(download=subject_dataset())
+    assert ids(Criteria("flowers")) == ["2"]  # not by its title: by its subject
+    assert ids(Criteria("still life")) == ["1"]
+    assert ids(Criteria("water lily")) == ["1"]
+    assert ids(Criteria("pond still")) == ["1"]  # a word of the title and a word of the subjects
+    assert ids(Criteria("boats")) == ["3"]
+
+
+def test_subjects_are_matched_as_whole_words_without_accents_or_case():
+    nga.refresh(download=subject_dataset())
+    assert ids(Criteria("flower")) == []
+    assert ids(Criteria("STILL  Life")) == ["1"]
+    assert ids(Criteria("lil")) == []
+
+
+def test_an_artist_search_does_not_look_in_the_subjects():
+    nga.refresh(download=subject_dataset())
+    assert ids(Criteria("flowers", artist=True)) == []
+
+
+def test_an_index_built_before_subjects_could_be_searched_is_rebuilt_at_once(index, location):
+    with closing(sqlite3.connect(location / "index.sqlite3")) as db:
+        db.execute("ALTER TABLE work DROP COLUMN subject_text")
+    assert nga.updated_at() == 0
+    assert ids(Criteria("water")) == ["1", "2", "3", "4"]  # still searched by title and artist until rebuilt

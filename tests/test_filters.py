@@ -49,9 +49,13 @@ class Museum:
 # Defaults
 
 
-def test_4k_landscape_and_the_content_filter_are_on_by_default():
+def test_4k_and_the_content_filter_are_on_by_default_and_any_orientation():
     filters = SearchFilters()
-    assert filters.uhd and filters.orientation == "landscape" and filters.content == STRICT
+    assert filters.uhd and filters.orientation is None and filters.content == STRICT
+    assert SearchFilters.from_args(args(), STRICT).orientation is None  # "Any": no landscape filter
+    assert SearchFilters.from_args(args(orientation="landscape"), STRICT).orientation == "landscape"
+    assert "orientation" not in SearchFilters().to_args(STRICT)
+    assert SearchFilters(orientation="landscape").to_args(STRICT)["orientation"] == "landscape"
     assert filters.museums == () and filters.sources(ENABLED) == ENABLED  # every museum the household enabled
     assert filters.types == () and filters.era is None and not filters.artist
     assert (filters.date_begin, filters.date_end) == (None, None)
@@ -145,7 +149,7 @@ def test_both_types_ask_each_for_its_own_and_the_era_is_only_the_photographs():
     assert (painting.work_type, painting.era) == ("painting", None)
     assert (photograph.work_type, photograph.era) == ("photograph", "old")
     (only,) = SearchFilters(query="x").criteria()
-    assert only.work_type is None and only.uhd and only.orientation == "landscape"
+    assert only.work_type is None and only.uhd and only.orientation is None
 
 
 # Each museum's results go through the filters it does not apply itself
@@ -167,7 +171,8 @@ def test_art_frames_applies_what_a_museum_cannot(source):
     bad = [work(source, f"{name}{n}", title=f"Bad {name} {n}", **change)
            for name, changes in WRONG.items() if name not in own for n, change in enumerate(changes)]
     museum = Museum([work(source, "good"), *bad], own)
-    filters = SearchFilters(query="Doe", artist=True, types=("painting",), date_begin=1850, date_end=1900)
+    filters = SearchFilters(query="Doe", artist=True, types=("painting",), date_begin=1850, date_end=1900,
+                            orientation="landscape")
     results = Searcher({source: museum}).find(filters, [source])
     assert [item["source_id"] for item in results.items] == ["good-1"]
     asked = museum.asked[0]

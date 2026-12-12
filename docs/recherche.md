@@ -16,7 +16,7 @@
 2. Chaque musée renvoie une page de 12 candidats au plus. Un musée qui met plus de 6 s est noté « lent » et ses œuvres arrivent à la page suivante.
 3. L'application retire ce que l'API n'a pas filtré (4K, orientation, type), puis les doublons.
 4. Le filtre de contenu masque les œuvres signalées **et les doutes** : sans sujets, ou d'un type autre que peinture ou photographie, ou de taille ou licence inconnue (`providers/content.py`).
-5. Les résultats sont **juxtaposés à tour de rôle** (un de chaque musée, dans l'ordre des réglages). Aucun classement par pertinence entre musées.
+5. Les résultats sont pris **à tour de rôle** (un de chaque musée, dans l'ordre des réglages), puis **classés** : mot principal dans le titre, puis un autre terme dans le titre, puis dans les sujets ; à égalité, NASA après les musées, peintures et photos avant le reste, 4K d'abord, sinon l'ordre des tours. Le classement ne porte que sur les réponses arrivées, sans attendre les sources lentes, et pas sur une recherche par artiste (voir « Mise en œuvre (recommandation 4 b : classement) »).
 
 Filtres d'origine : paysage, 4K, nus masqués dans les peintures, nus et violence dans les photos (`filters.py`, `config.py`). Musées d'origine : `["cleveland", "met", "artic"]` (`config.py:491`). Je n'ai pas lu la configuration de l'installation de l'opérateur : ses musées activés peuvent différer.
 
@@ -255,7 +255,7 @@ Le banc le justifie : deux tiers des œuvres 4K trouvées ne sont pas affichées
 
 ## 6. Constats hors carte
 
-- `network.py:26-30` (`public_address`) prend la première adresse par ordre alphabétique. Sur un serveur sans IPv6, une adresse IPv6 peut passer devant : c'est la cause des « Network is unreachable » vus avec la NASA. Dépend du DNS du moment.
+- ~~`network.py:26-30` (`public_address`) prenait la première adresse par ordre alphabétique~~ — **corrigé** : IPv4 est désormais préférée à IPv6 (cause des « Network is unreachable » vus avec la NASA sur un serveur sans IPv6).
 - Chicago, sans filtre 4K, ne dit jamais « aucun résultat » : après les œuvres proches viennent tous les autres tableaux.
 - Commons, comptage inexpliqué : « cat » annonce 63 676 fichiers contre 290 pour « dog », et « cat dog » 63 684 contre 225 pour « dog cat ».
 
@@ -301,3 +301,216 @@ Le banc le justifie : deux tiers des œuvres 4K trouvées ne sont pas affichées
 | nymphéas | water lilies | water lilies | waterlelies |
 
 Les scripts du banc, les réponses brutes (`raw.jsonl`) et les notes sont joints à la carte (`recherche-banc.zip`), hors du dépôt. Les vignettes notées ne sont pas jointes ; les sorties des sondes sont celles du tableau ci-dessus.
+
+## Mise en œuvre (recommandation 2, a + d)
+
+Le dictionnaire est `art_frames/query_terms.json` (clé en minuscules sans accents → termes anglais, le principal d'abord, trois au plus) ; `art_frames/query_terms.py` le lit. `Searcher.find()` demande chaque terme à chaque musée, Commons recevant aussi le texte tapé ; « chercher exactement » (`exact=1` dans l'adresse) envoie le texte tel quel. Un nom d'artiste ou un mot inconnu part inchangé. Pour enrichir : ajouter une ligne au fichier ; `tests/test_query_terms.py` vérifie sa forme.
+
+### Banc rejoué : mesuré avant / après
+
+Le banc de `recherche-banc.zip` (carte d'audit d2689d77) a été rejoué le 6 décembre 2026 avec le code de cette branche, en réel, sur les 13 requêtes françaises. Conditions de la simulation A2 de l'audit : 8 musées, 4K seul (aucun filtre de contenu ni d'orientation), première page, les 10 premiers résultats, chaque œuvre notée 0-2 avec les notes à l'œil de l'audit (`ratings.py`, `sheets.json`). Toutes les œuvres revenues, avant comme après, y avaient déjà une note : aucune n'a été notée de nouveau. Note d'une requête = somme des notes des 10 premiers ÷ 10, comme `analyse.py` (moins de 10 résultats pénalise la note).
+
+- **Avant** : `exact=1`, le texte tapé part tel quel (le comportement de la base).
+- **Après** : `Searcher.find()` traduit par le dictionnaire, Commons reçoit aussi le texte français.
+
+| | avant | après | simulation A2 de l'audit |
+|---|---|---|---|
+| note moyenne des 13 requêtes françaises | **0,38** | **1,52** | 0,34 → 1,35 |
+| requêtes sans résultat | **3 / 13** (fleurs, portrait de femme, Venise) | **0 / 13** | 4 → 0 |
+
+Avant, la mesure en direct trouve 3 requêtes sans résultat, non 4 : les réponses des musées ont changé depuis la collecte du banc d'origine (paysage d'automne, sans résultat alors, en a 5 aujourd'hui). L'après est à 0, comme prévu.
+
+Détail (note, œuvres vues sur 10) :
+
+| requête | avant | après |
+|---|---|---|
+| fleurs | 0,0 (0) | 1,5 (10) |
+| Noël | 0,0 (6) | 1,8 (10) |
+| mer | 0,2 (3) | 1,7 (10) |
+| chat | 0,1 (4) | 1,3 (10) |
+| montagne | 1,0 (7) | 1,9 (10) |
+| neige | 0,6 (3) | 1,9 (10) |
+| nuit | 0,4 (2) | 1,8 (10) |
+| portrait de femme | 0,0 (0) | 1,2 (8) |
+| estampe japonaise | 0,1 (1) | 0,1 (2) |
+| nature morte | 1,2 (6) | 2,0 (10) |
+| paysage d'automne | 0,7 (5) | 1,7 (10) |
+| Venise | 0,0 (0) | 1,9 (10) |
+| nymphéas | 0,6 (3) | 1,0 (5) |
+
+Ce que la mesure dit :
+- Le dictionnaire atteint la simulation, et un peu au-dessus (1,52 contre 1,35) : même ordre de grandeur, la différence tient aux résultats du jour et aux œuvres déjà notées.
+- Deux requêtes restent faibles : **estampe japonaise** (« japanese print » et « ukiyo-e » ne ramènent que 2 œuvres en 4K) et **nymphéas** (5 œuvres, une seule traduction, « water lilies »). Pistes hors de cette carte : « woodblock print » pour l'estampe.
+- Pour 3 requêtes (portrait de femme, estampe japonaise, nature morte), NASA n'a pas répondu après plusieurs essais (erreur réseau) ; elle ne ramène aucune œuvre sur ces sujets, la note n'en dépend pas.
+- Le premier rejeu en parallèle a été refusé par le Met, Commons et NASA (limites de débit) ; les chiffres viennent d'un second rejeu à la suite, avec reprise des requêtes incomplètes. Le banc a besoin du bundle de certificats du système (`SSL_CERT_FILE`) hors de l'environnement du dépôt.
+
+Coût : chaque musée reçoit un appel par terme (2 à 3 pour un mot du dictionnaire, Commons un de plus pour le texte tapé). Les appels de Commons et du Met n'ont pas été chronométrés.
+
+## Mise en œuvre (recommandations 3 et 5 : sujets de la NGA, néerlandais pour le Rijksmuseum)
+
+**Sujets de la NGA.** L'index garde une colonne `subject_text` (les sujets et thèmes, sans accents ni majuscules). La recherche par mots demande que chaque mot soit un mot entier du titre, de l'artiste **ou** des sujets ; la recherche « Artiste » reste sur l'artiste seul. Un index ancien, sans cette colonne, reste cherché par titre et artiste jusqu'à sa reconstruction, qui a lieu aussitôt (comme pour la colonne des sujets).
+
+**Néerlandais.** `art_frames/query_terms_nl.json` donne, pour les mêmes clés que le dictionnaire français, un ou deux termes néerlandais (Annexe B, étendue à tout le dictionnaire). `Searcher.search()` les demande **au Rijksmuseum seul**, après les termes anglais ; pas pour une recherche exacte, un nom d'artiste ou un mot inconnu du dictionnaire. La note « Recherché : … » ne les cite pas.
+
+### Mesuré avant / après (6 décembre 2026, réseau réel)
+
+**NGA**, index du jour reconstruit (21 062 œuvres, 15 576 avec sujets) ; peintures et photos en paysage ayant des sujets, avant filtre de contenu :
+
+| Requête | avant | après |
+|---|---|---|
+| still life | 39 | **108** |
+| flowers | 12 | **25** |
+| flower | 1 | 12 |
+| mountain | 13 | 35 |
+| snow | 9 | 15 |
+| night | 5 | 10 |
+
+Tous les chiffres de l'audit sont retrouvés à l'identique. `nga.search()` renvoie, toutes œuvres confondues, 148 résultats pour « still life » (45 avant) et 45 pour « flowers » (19 avant).
+
+**Rijksmuseum**, 12 sujets français du banc, 4K seul, première page de `Searcher.find()` sur ce musée, œuvres distinctes : **109 → 128 (+17 %)**, contre +19 % à l'audit (117 → 139) ; le jour et le mode de comptage diffèrent. Gains surtout pour montagne (4 → 11), mer (16 → 21), portrait de femme (6 → 8) ; nature morte, Noël, Venise, paysage d'automne, nymphéas : inchangés.
+
+**Banc de 13 requêtes françaises**, 8 musées, 4K seul, 10 premiers, mêmes notes 0-2 : note moyenne **1,52 → 1,53**, requêtes sans résultat 0 → 0. Autrement dit, **ces deux ajouts élargissent les candidats mais ne changent pas la première page du banc** (la note ne bouge que pour portrait de femme, 1,2 → 1,5, du fait du néerlandais, et un peu en baisse pour paysage d'automne, 1,7 → 1,5, œuvres du jour). Leur intérêt est dans la profondeur : plus d'œuvres au fil des pages et pour les recherches enregistrées. Une œuvre revenue, non notée, a compté pour 0.
+
+Coût : un appel de plus par terme néerlandais, pour le Rijksmuseum seulement.
+
+## Mise en œuvre (recommandation 4 b : classement)
+
+`Searcher.search()` prend toujours les résultats à tour de rôle, puis les **classe** (`_rank`, tri stable) : mot principal du dictionnaire dans le titre, puis un autre terme dans le titre, puis un terme dans les sujets ; à égalité, une œuvre de musée avant NASA, une peinture ou une photo avant le reste, une image 4K d'abord ; sinon l'ordre des tours. Le classement ne porte que sur les réponses **arrivées** : une source lente reste « partielle » et ses œuvres viennent à la page suivante, comme avant. Une recherche par artiste n'est pas classée. Aucun appel de plus.
+
+### Mesuré avant / après (6 décembre 2026, réseau réel)
+
+Même méthode que les sections précédentes : 13 requêtes françaises, 8 musées, **4K seul** (aucun filtre de contenu ni d'orientation), première page, 10 premiers résultats, notes 0-2 de l'audit (`ratings.py`, `sheets.json`), `SSL_CERT_FILE` positionné, requêtes à la suite. « Avant » : même code avec `_rank` neutralisé ; « après » : classement actif, rejoués l'un après l'autre le même jour. Seule la liste de départ des œuvres vues diffère.
+
+| 13 requêtes françaises, 8 musées, 4K seul | avant | après | audit (simulation A2) |
+|---|---|---|---|
+| note moyenne | **1,55** | **1,57** | 1,58 → 1,79 |
+| bons (note 2) sur 10, moyenne | **7,0** | **7,3** | 6,9 → 8,3 |
+| requêtes sans résultat | 0 / 13 | 0 / 13 | 0 / 13 |
+
+| requête | avant | après |
+|---|---|---|
+| fleurs | 1,5 (6 bons) | 1,6 (7) |
+| Noël | 1,8 (9) | 2,0 (10) |
+| mer | 1,7 (8) | 1,5 (7) |
+| chat | 1,4 (6) | 1,5 (7) |
+| montagne | 1,9 (9) | 1,9 (9) |
+| neige | 1,9 (9) | 1,7 (8) |
+| nuit | 1,7 (7) | 1,6 (6) |
+| portrait de femme | 1,5 (6) | 1,5 (6) |
+| estampe japonaise | 0,1 (0) | 0,1 (0) |
+| nature morte | 2,0 (10) | 2,0 (10) |
+| paysage d'automne | 1,7 (7) | 2,0 (10) |
+| Venise | 1,9 (9) | 2,0 (10) |
+| nymphéas | 1,0 (5) | 1,0 (5) |
+
+**Le gain de l'audit n'est pas retrouvé.** Le classement donne +0,02 (1,55 → 1,57), non +0,21 (1,58 → 1,79). Trois raisons probables, non vérifiées une à une :
+- le point de départ est déjà à 1,55 : le dictionnaire et le néerlandais, faits depuis, remontent déjà les bonnes œuvres, que l'audit n'avait pas ;
+- cinq requêtes montent (Noël, paysage d'automne, Venise, fleurs, chat), trois baissent (mer, neige, nuit) : la page reçue de chaque source ne change pas, et le classement ne fait que la réordonner ;
+- l'audit simulait sur les réponses du jour de la collecte ; ici les réponses sont celles d'aujourd'hui.
+
+Limites de la mesure : le **Met** a refusé de nombreux appels (`FetchError`, limites de débit : 17 fois avant, 30 fois après, avec reprises) et **NASA** a échoué à plusieurs reprises (`OSError`), **Getty** a dépassé le délai (12 fois, avant) ; les reprises sont limitées à 3 essais et ne comptent ni NASA ni Getty. Les 10 premiers ne sont donc pas strictement comparables d'un rejeu à l'autre. Trois œuvres de « après » (fleurs, mer, neige) ne figurent pas dans les notes du banc : elles comptent 0, ce qui sous-estime légèrement l'« après ». **Les termes classés.** Après relecture, `_rank` reçoit tous les termes réellement demandés (anglais, puis néerlandais pour le Rijksmuseum, puis le mot tapé pour Commons ; le terme principal reste en tête), non plus les seuls termes anglais. Les 13 requêtes ci-dessus et les 30 ci-dessous ont été rejouées avec ce code.
+
+### Banc complet de 30 requêtes (6 décembre 2026)
+
+Archive retrouvée : `recherche-banc.zip`, carte d'audit d2689d77. Les 30 requêtes de `run.py` (13 françaises, 15 anglaises ou mixtes, 2 noms d'artistes, ces derniers non classés) rejouées en réel avec `Searcher.find()`, 8 musées, 4K seul, première page, 10 premiers, notes 0-2 de `ratings.py`. « Avant » : `_rank` neutralisé ; « après » : classement actif, l'un après l'autre. Une œuvre revenue sans note compte 0.
+
+| | avant | après |
+|---|---|---|
+| 30 requêtes : note moyenne | **1,38** | **1,37** |
+| 30 requêtes : bons (note 2) sur 10 | 6,3 | 6,3 |
+| 13 françaises : note | 1,55 | 1,57 |
+| 15 anglaises ou mixtes : note | 1,29 | 1,25 |
+| 2 noms d'artistes : note | 0,90 | 0,90 |
+| requêtes sans résultat | 1 / 30 (Hokusai) | 1 / 30 (Hokusai) |
+| œuvres sans note | 1 / 238 | 8 / 239 |
+
+**Le gain de l'audit (1,58 → 1,79, 4K seul) n'est pas retrouvé sur le banc complet.** Le classement est neutre en moyenne (1,38 → 1,37) : il monte sur paysage d'automne (1,7 → 2,0), Noël (1,8 → 2,0), Venise (1,9 → 2,0), chat, Paris, fleurs ; il baisse sur mer et sea (1,7 → 1,5), neige et snow (1,9 → 1,7), Venice (1,9 → 1,5, dont 2 œuvres non notées comptées 0), nuit. Les requêtes anglaises (-0,04) n'y gagnent rien. Mêmes raisons probables que ci-dessus, non vérifiées une à une. Limites : réponses du jour, non celles de la collecte ; le Met et NASA ont refusé des appels (reprises limitées) ; les 8 œuvres non notées de « après » sous-estiment un peu cette colonne (au plus 0,1 sur la moyenne d'une requête).
+
+## Après le lot G
+
+*Banc de 30 requêtes rejoué une fois le 8 décembre 2026, en réel et hors CI, sur `homelab` (`4190d63`) : traduction et élargissement, sujets NGA et néerlandais pour le Rijksmuseum, classement, nouveaux défauts et correctif IPv6 ensemble.*
+
+**Réglages** : ceux d'origine d'aujourd'hui, soit 6 musées (Met, Cleveland, Chicago, NGA, Commons, Rijksmuseum), orientation « Toutes », 4K et filtre de contenu. **Mesures** : « note » = somme des notes 0-2 des 10 premiers ÷ 10 (une place vide vaut 0) ; « bons » = notes 2 parmi ces 10 ; « œuvres » = œuvres en page 1.
+
+### Avant / après
+
+« Avant » est recalculé depuis les réponses de l'audit (`raw.jsonl`, 6 décembre), sans nouvel appel. La première colonne est la situation que voyait l'utilisateur ; la deuxième retrouve les chiffres de l'audit avec 8 musées ; la troisième applique les réglages d'aujourd'hui aux réponses de l'audit, pour séparer l'effet des réglages de celui du code.
+
+| 30 requêtes | Avant : 3 musées, filtres d'origine | Avant : 8 musées, filtres d'origine | Avant : 6 musées, « Toutes » | **Après le lot G** |
+|---|---|---|---|---|
+| Note | 0,04 | 0,73 | 0,88 | **1,40** |
+| Bons sur 10 | 0,2 | 3,4 | 4,0 | **6,5** |
+| Œuvres en page 1 | 0,3 | 5,2 | 7,1 | **13,8** |
+| Requêtes à zéro | 23 | 6 | 3 | **0** |
+
+| Par groupe : note / bons / œuvres / requêtes à zéro | Avant : 3 musées | Avant : 6 musées, « Toutes » | Après |
+|---|---|---|---|
+| 13 françaises | 0,02 / 0,1 / 0,2 / 11 | 0,38 / 1,8 / 3,1 / 3 | **1,62 / 7,6 / 20,5 / 0** |
+| 15 anglaises ou mixtes | 0,05 / 0,3 / 0,3 / 11 | 1,28 / 5,7 / 10,4 / 0 | **1,25 / 5,7 / 8,7 / 0** |
+| 2 noms d'artistes | 0,10 / 0,5 / 0,5 / 1 | 1,10 / 5,5 / 8,0 / 0 | **1,05 / 5,0 / 8,0 / 0** |
+
+- **Le français est réglé en moyenne**, et fait mieux que l'anglais : il passe par le dictionnaire, l'anglais non.
+- **L'anglais ne gagne rien au code** (1,28 → 1,25 à réglages égaux) : son gain vient des réglages. Quelques requêtes montrent moins d'œuvres qu'à l'audit (Venice 14 → 8, still life 28 → 18, snow 12 → 9) ; les réponses sont d'un autre jour et la cause n'a pas été cherchée.
+- **Chicago et Cleveland ne rendent rien en 4K** : des 6 musées, 4 alimentent la page. Places des 10 premiers : Rijksmuseum 109, Commons 82, NGA 29, Met 15.
+
+Détail par requête (note / bons / œuvres) :
+
+| Requête | Avant : 3 musées | Avant : 6 musées, « Toutes » | Après |
+|---|---|---|---|
+| fleurs | 0,0 / 0 / 0 | 0,0 / 0 / 0 | 2,0 / 10 / 22 |
+| flowers | 0,0 / 0 / 0 | 1,4 / 5 / 20 | 2,0 / 10 / 16 |
+| flower | 0,0 / 0 / 0 | 1,1 / 4 / 8 | 1,1 / 4 / 8 |
+| bouquet | 0,0 / 0 / 0 | 0,2 / 1 / 1 | 0,2 / 1 / 1 |
+| Noël | 0,0 / 0 / 0 | 0,0 / 0 / 6 | 2,0 / 10 / 28 |
+| Christmas | 0,0 / 0 / 0 | 0,8 / 4 / 4 | 0,8 / 4 / 4 |
+| mer | 0,2 / 1 / 2 | 0,2 / 1 / 3 | 1,7 / 8 / 30 |
+| sea | 0,4 / 2 / 2 | 1,7 / 8 / 18 | 1,7 / 8 / 17 |
+| chat | 0,0 / 0 / 0 | 0,1 / 0 / 4 | 1,4 / 6 / 11 |
+| cat | 0,0 / 0 / 0 | 1,0 / 5 / 5 | 0,8 / 4 / 4 |
+| montagne | 0,0 / 0 / 1 | 1,0 / 5 / 7 | 1,9 / 9 / 26 |
+| mountain | 0,0 / 0 / 0 | 1,8 / 8 / 10 | 1,4 / 6 / 8 |
+| neige | 0,0 / 0 / 0 | 0,6 / 3 / 3 | 1,9 / 9 / 32 |
+| snow | 0,0 / 0 / 0 | 1,9 / 9 / 12 | 1,5 / 7 / 9 |
+| nuit | 0,0 / 0 / 0 | 0,4 / 2 / 2 | 1,6 / 6 / 38 |
+| night | 0,0 / 0 / 0 | 1,5 / 5 / 10 | 1,5 / 5 / 10 |
+| portrait de femme | 0,0 / 0 / 0 | 0,0 / 0 / 0 | 1,5 / 6 / 10 |
+| portrait of a woman | 0,0 / 0 / 0 | 0,9 / 4 / 5 | 0,9 / 4 / 5 |
+| estampe japonaise | 0,0 / 0 / 0 | 0,1 / 0 / 1 | 0,1 / 0 / 2 |
+| japanese print | 0,0 / 0 / 1 | 0,0 / 0 / 1 | 0,0 / 0 / 1 |
+| nature morte | 0,0 / 0 / 0 | 1,2 / 6 / 6 | 2,0 / 10 / 18 |
+| still life | 0,2 / 1 / 1 | 2,0 / 10 / 28 | 2,0 / 10 / 18 |
+| paysage d'automne | 0,0 / 0 / 0 | 0,7 / 3 / 5 | 2,0 / 10 / 23 |
+| autumn landscape | 0,2 / 1 / 1 | 1,6 / 8 / 8 | 1,8 / 9 / 9 |
+| Paris | 0,0 / 0 / 0 | 1,4 / 6 / 12 | 1,5 / 7 / 12 |
+| Venise | 0,0 / 0 / 0 | 0,0 / 0 / 0 | 2,0 / 10 / 22 |
+| Venice | 0,0 / 0 / 0 | 1,9 / 9 / 14 | 1,5 / 7 / 8 |
+| Hokusai | 0,2 / 1 / 1 | 0,2 / 1 / 1 | 0,2 / 1 / 1 |
+| Monet | 0,0 / 0 / 0 | 2,0 / 10 / 15 | 1,9 / 9 / 15 |
+| nymphéas | 0,0 / 0 / 0 | 0,6 / 3 / 3 | 1,0 / 5 / 5 |
+
+### Les 5 pires requêtes restantes
+
+Les motifs de masquage viennent d'une sonde faite après le rejeu (`reveal`, mêmes réglages) ; « type » désigne une œuvre qui n'est ni peinture ni photographie, « contenu » une fiche sans sujets ou un autre doute.
+
+| Requête | Note / bons / œuvres | Cause probable |
+|---|---|---|
+| japanese print | 0,0 / 0 / 1 | Les estampes ne sont ni peinture ni photo : masquées (2 sur 2 dans la sonde). La seule œuvre montrée est hors sujet (un tableau de Theodore Robinson, au Met). |
+| estampe japonaise | 0,1 / 0 / 2 | Même cause. La traduction (*japanese print*, *ukiyo-e*) fonctionne, mais 3 œuvres sont masquées pour le type et 3 pour le contenu ; les 2 montrées ne sont pas des estampes japonaises. |
+| bouquet | 0,2 / 1 / 1 | 13 masquées contre 1 montrée : surtout des estampes et dessins de la NGA (type), et des fiches Commons sans sujets. Le mot n'est pas dans le dictionnaire : ni synonymes ni néerlandais. |
+| Hokusai | 0,2 / 1 / 1 | 8 masquées : estampes du Met (type) et fiches Commons sans sujets. |
+| Christmas | 0,8 / 4 / 4 | **L'anglais n'est pas élargi** : le dictionnaire n'a que des clés françaises. « Noël » demande aussi *nativity* et *adoration of the shepherds* et montre 28 œuvres (note 2,0). Les 4 montrées sont bonnes. |
+
+*Cat* (0,8 / 4 / 4) est ex æquo avec *Christmas* et relève de la même cause (« chat » : 11 œuvres).
+
+**Pour la suite.** Dans ces 5 requêtes, hormis les deux sur l'estampe, ce qui s'affiche est juste : il manque surtout des œuvres.
+
+1. **Élargir aussi les requêtes anglaises** (des clés anglaises dans le dictionnaire) : petit, sans modèle. Vise *Christmas*, *cat*, *portrait of a woman*.
+2. **Décider du sort des estampes** (et des fiches sans sujets, masquées sur décision de l'opérateur) : c'est ce qui plafonne *japanese print*, *estampe japonaise*, *Hokusai* et *bouquet*.
+3. **Recherche par agent** : le banc ne la justifie pas. Sur ces 5 requêtes courtes, un agent pourrait élargir *Christmas*, ce que le dictionnaire fait aussi, mais ne démasquerait rien. Son apport propre, la phrase longue, n'est pas mesuré par ce banc.
+
+### Limites
+
+- **Le banc a attendu chaque source (jusqu'à 90 s) ; l'application n'attend que 6 s.** Pendant le rejeu, 14 appels réussis sur 31 au Met et 10 sur 50 au Rijksmuseum ont dépassé 6 s : leurs œuvres arriveraient à la page suivante. 66 des 235 places des 10 premiers viennent d'une source qui a eu, pour cette requête, un appel lent ou en échec (majorant). La page 1 à l'écran peut donc être plus pauvre que ce tableau.
+- Le Met a refusé 9 appels ; 5 requêtes ont été reprises (Christmas, mer, neige, estampe japonaise, Venice). À la fin, toutes les sources avaient répondu.
+- Notes : 233 des 235 places avaient une note de l'audit ; les 2 œuvres nouvelles ont été notées à l'œil par un agent (« View on the Hudson in Autumn », 2 pour l'automne ; « Alaeutian Chief and Two Warriors », 0 pour *snow*). Aucune n'est comptée 0 faute de note.
+- Une seule passe, un seul jour ; 30 requêtes choisies par un agent, pas l'historique de l'opérateur.

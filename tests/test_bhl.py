@@ -15,6 +15,7 @@ from test_web import PASSWORD, auth, csrf
 
 from art_frames import providers
 from art_frames.filters import SearchFilters
+from art_frames.network import FetchError
 from art_frames.providers import ContentFilter, Criteria, bhl, keys
 from art_frames.providers.content import screen
 from art_frames.search import Searcher
@@ -205,3 +206,18 @@ def test_the_household_saves_the_illustration_filter(tmp_path):
         "change_at": "00:00"})
     assert response.status_code == 200
     assert app.extensions["configs"].load().art.exclude_illustration == ["violence"]
+
+
+def test_the_household_settings_know_how_to_ask_for_its_key(monkeypatch):
+    assert providers.needs_key("bhl") and all(getattr(providers.ADAPTERS["bhl"], name)
+                                              for name in ("KEY_URL", "KEY_HELP", "KEY_KIND"))
+    monkeypatch.setattr(bhl, "get_json", lambda url, **_: {"Status": "ok", "Result": []})
+    assert providers.check_key("bhl", "a-key") == "valid"
+    monkeypatch.setattr(bhl, "get_json", lambda url, **_: {"Status": "error"})
+    assert providers.check_key("bhl", "a-key") == "unverified"
+
+    def refuse(url, **_):
+        raise FetchError("no", status=401)
+
+    monkeypatch.setattr(bhl, "get_json", refuse)
+    assert providers.check_key("bhl", "a-key") == "refused"

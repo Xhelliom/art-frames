@@ -75,7 +75,7 @@ def of_day(cfg, library, day: str):
 
 # The museums describe their works in English: the theme words a household is likely to type in French.
 THEMES = {
-    "noel": "christmas", "hiver": "winter", "printemps": "spring", "ete": "summer", "automne": "autumn",
+    "noel": "christmas", "sapin": "christmas tree", "creche": "nativity", "hiver": "winter", "printemps": "spring", "ete": "summer", "automne": "autumn",
     "paques": "easter", "neige": "snow", "marine": "seascape", "marines": "seascape", "mer": "sea",
     "plage": "beach", "port": "harbor", "ports": "harbor", "bateau": "boats", "bateaux": "boats",
     "paysage": "landscape", "paysages": "landscape", "montagne": "mountain", "montagnes": "mountain",

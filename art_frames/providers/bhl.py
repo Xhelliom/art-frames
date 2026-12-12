@@ -28,12 +28,14 @@ from urllib.parse import urlencode, urlsplit
 
 from ..network import get_json
 from . import keys
-from .base import LIMIT, Criteria, pixels, resolve
+from .base import LIMIT, N_, Criteria, pixels, resolve
 
 NAME = "Biodiversity Heritage Library"
 COLLECTION_URL = "https://www.biodiversitylibrary.org/"
 KEY_URL = "https://www.biodiversitylibrary.org/getapikey.aspx"
 NEEDS_KEY = True
+KEY_HELP = N_("Paste the API key that BHL sent you by email")  # under the field, in the household settings
+KEY_KIND = N_("the API key BHL sent you")  # what a refusal tells to check
 HOST = "www.biodiversitylibrary.org"
 API = f"https://{HOST}/api3"
 IMAGES = "bhl-open-data.s3.us-east-2.amazonaws.com"  # where /pageimage/ and /pagethumb/ redirect to
@@ -70,6 +72,14 @@ def _call(operation, **params):
     if str(answer.get("Status", "ok")).lower() != "ok":
         raise ValueError("BHL refused the request")
     return answer.get("Result")
+
+
+def check_key(key):
+    """Ask for one search with this key; FetchError (with its HTTP status) when the answer is not 200."""
+    query = urlencode({"op": "PublicationSearch", "searchterm": "lily", "searchtype": "F", "page": 1,
+                       "format": "json", "apikey": key})
+    if str(get_json(f"{API}?{query}", hosts=HOSTS).get("Status", "ok")).lower() != "ok":
+        raise ValueError("BHL refused the request")
 
 
 def _own(url, path_start):

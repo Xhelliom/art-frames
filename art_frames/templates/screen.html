@@ -1,17 +1,16 @@
 {% extends 'base.html' %}
-{% from '_ui.html' import icon, page_header, status_dot, show_now, hold_banner, health_line with context %}
+{% from '_ui.html' import icon, page_header, status_dot, show_block, now_banner, health_line with context %}
 {% block title %}{{ cfg.tv_name }}{% endblock %}
 {% set crumbs = [(cfg.tv_name, url_for('tv_overview')), (_('Now'), none)] %}
 {% set state = tv_state(status, demo) %}
 {% block content %}
-{# One status sentence: what the TV shows, or what the sensor did to the screen (sensor_web.now_status). #}
+{# The TV's own state, or what the sensor did to the screen (sensor_web.now_status). The banner says what plays. #}
 {% set said = screen_status.sentence %}
 {% if said and (screen_status.overlay or said[:1].isupper()) %}{% set headline = said %}
-{% else %}{% set headline = (_('Showing the daily artwork') if now.on_tv and now.on_tv.artwork else _('Showing %(app)s', app=now.on_tv.title) if now.on_tv and now.on_tv.title else _('Art Mode')) ~ ((' · ' ~ said) if said else '') %}{% endif %}
+{% else %}{% set headline = _('Art Mode') ~ ((' · ' ~ said) if said else '') %}{% endif %}
 {% set headline = ((_('Demo') ~ ' · ') if demo else '') ~ headline %}
 {% call page_header(cfg.tv_name, headline ~ ' · ' ~ (_('checked %(when)s', when=now.checked) if now.checked else _('not checked yet'))) %}
   <form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline" type="submit" title="{{ _('Checking never wakes the TV. Only the turn-on time or the sensor turns it on.') }}">{{ icon('search') }}{{ pgettext('button', 'Check') }}</button></form>
-  {{ show_now(now.show, preview=url_for('tv_overview', preview=1)) }}
   <details class="dropdown more-menu" data-menu>
     <summary class="button outline icon" title="{{ _('More') }}">{{ icon('more') }}<span class="sr-only">{{ _('More actions') }}</span></summary>
     <div class="dropdown-content">
@@ -22,7 +21,7 @@
     </div>
   </details>
 {% endcall %}
-{{ hold_banner(now.hold, screen_id) }}
+{{ now_banner(now, screen_id, _("The schedule's layouts are not installed, so %(name)s shows %(what)s.", name=cfg.tv_name, what=schedule.text) if schedule.fallback and not now.hold else '') }}
 {% if not demo and not status.get('paired') %}<div class="alert banner" role="status">{{ icon('tv') }}<span class="banner-text">{{ _('Pair %(name)s to show pictures on it.', name=cfg.tv_name) }}</span><a class="button sm" href="{{ url_for('tv_settings', _anchor='pairing') }}">{{ _('Pair TV') }}</a></div>{% endif %}
 <div class="wall-layout now-layout">
   <section class="now-picture" aria-label="{{ _('On the TV') }}">
@@ -31,14 +30,8 @@
       {% if now.on_tv and now.on_tv.state == 'switched' and now.on_tv.app_revision %}<img src="{{ url_for('sent_image', app=now.on_tv.app_id, v=now.on_tv.app_revision, size='large') }}" alt="{{ _('The picture of %(app)s that %(name)s shows', app=now.on_tv.app, name=cfg.tv_name) }}"><div class="empty-frame" data-tv-artwork-error hidden role="status"><p>{{ _('This picture changed or could not load.') }}</p><a href="{{ url_for('tv_overview') }}">{{ _('Reload') }}</a></div>
       {% elif now.on_tv and now.on_tv.state == 'switched' %}<div class="empty-frame"><p>{{ _('%(app)s is on the TV', app=now.on_tv.app or _('Another layout')) }}</p><span>{{ _('Art Frames has no copy of this picture yet.') }}</span></div>
       {% elif now.on_tv %}<img src="{{ url_for('sent_image', v=now.on_tv.revision, size='large') }}" alt="{{ _('The last picture Art Frames sent to %(name)s', name=cfg.tv_name) }}"><div class="empty-frame" data-tv-artwork-error hidden role="status"><p>{{ _('This picture changed or could not load.') }}</p><a href="{{ url_for('tv_overview') }}">{{ _('Reload') }}</a></div>
-      {% else %}<div class="empty-frame"><p>{{ _('Nothing shown yet') }}</p>{% if now.show and now.plan.app and now.plan.app.id in now.show.setup %}<a class="button" href="{{ url_for('app_page', app_id=now.plan.app.id, _anchor='field-' ~ now.show.setup[now.plan.app.id]) }}">{{ _('Set up %(name)s', name=now.plan.app.name) }}</a>{% elif now.show and now.plan.app %}<form method="post" action="{{ url_for('show_app', tv=screen_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="hold" value="next-change"><button class="button" type="submit" name="app" value="{{ now.plan.app.id }}">{{ icon('play') }}{{ _('Show %(app)s now', app=now.plan.app.name) }}</button></form>{% else %}<span>{{ _('Art Frames sends a picture when %(name)s is on in Art Mode.', name=cfg.tv_name) }}</span>{% endif %}</div>{% endif %}
+      {% else %}<div class="empty-frame"><p>{{ _('Nothing shown yet') }}</p>{% if now.show and now.plan.app and now.plan.app.id in now.show.setup %}<a class="button" href="{{ url_for('app_page', app_id=now.plan.app.id, _anchor='field-' ~ now.show.setup[now.plan.app.id]) }}">{{ _('Set up %(name)s', name=layout_text(now.plan.app.id, source_name(now.plan.app))) }}</a>{% elif now.show and now.plan.app %}<form method="post" action="{{ url_for('show_app', tv=screen_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="hold" value="next-change"><button class="button" type="submit" name="app" value="{{ now.plan.app.id }}">{{ icon('play') }}{{ _('Show %(app)s now', app=layout_text(now.plan.app.id, source_name(now.plan.app))) }}</button></form>{% else %}<span>{{ _('Art Frames sends a picture when %(name)s is on in Art Mode.', name=cfg.tv_name) }}</span>{% endif %}</div>{% endif %}
     </div>
-    <p class="now-caption">
-      {% if now.on_tv %}<strong>{{ now.on_tv.title or pgettext('shown image', 'Picture') }}</strong>{% endif %}
-      {% if now.switch and now.switch.paused %}<span class="small">{{ now.switch.paused }}</span>
-      {% elif now.switch and now.switch.soon %}<span class="small">{{ _('Switching soon') }}</span>
-      {% elif now.switch %}<span class="small" data-countdown="{{ now.switch.at }}" data-countdown-text="{{ _('Switches to %(app)s in {left}', app=now.switch.app) }}" data-countdown-done="{{ _('Switching to %(app)s', app=now.switch.app) }}">{{ _('Switches to %(app)s at %(time)s', app=now.switch.app, time=now.switch.time) }}</span>{% endif %}
-    </p>
     {% if now.on_tv and now.on_tv.state == 'changed' %}
     <div class="card now-changed">
       {% if artwork and now.on_tv.tv_revision %}<img src="{{ url_for('tv_artwork_image', v=now.on_tv.tv_revision) }}" alt="{{ _('What %(name)s showed at the last check', name=cfg.tv_name) }}">{% endif %}
@@ -46,51 +39,35 @@
     </div>
     {% endif %}
   </section>
-  <aside class="screen-sidebar">
-    <section class="card now-panel" aria-label="{{ _('What %(name)s shows', name=cfg.tv_name) }}">
-      <div class="now-item">
-        <p class="now-label">{{ _('On the TV') }}</p>
-        {% if now.on_tv %}<p class="now-value">{{ now.on_tv.label or _('A picture from Art Frames') }}</p><p class="small">{% if now.on_tv.state == 'switched' %}{{ _('Taking turns') }}{% if now.on_tv.switched %} · {{ _('switched %(when)s', when=now.on_tv.switched) }}{% endif %}{% else %}{{ _('On screen since %(time)s', time=now.on_tv.since) if now.on_tv.since else _('Sent %(when)s', when=now.on_tv.sent) }} · {{ now.on_tv.note }}{% endif %}</p>
-        {% else %}<p class="now-value muted">{{ _('Nothing sent yet') }}</p>{% endif %}
-      </div>
-      {# Room: the sensor and the TV's brightness, from stored state only (sensor_web.room_view). live.json updates it. #}
-      {% if room.sensor or room.brightness %}<div class="now-item now-room"{% if room.sensor %} data-sensor-live data-url="{{ url_for('sensors.live_json') }}"{% endif %}>
-        <p class="now-label">{{ _('Room') }}</p>
-        {% if room.sensor %}
-        <p class="now-value" data-room-row{% if not room.word %} hidden{% endif %} data-sensor-field="word">{{ room.word }}</p>
-        <p class="small"><span data-sensor-field="presence">{{ room.presence }}</span>{% if room.light %} · <span data-sensor-field="light">{{ room.light }}</span>{% endif %}</p>
-        {% endif %}
-        <p class="small" data-room-row{% if not room.brightness %} hidden{% endif %} data-sensor-field="brightness">{{ room.brightness }}</p>
-        {% if room.resume %}<p class="small">{{ room.why }}</p>
-        <form method="post" action="{{ url_for('sensors.resume') }}" class="room-actions"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="now"><button class="button outline sm" type="submit">{{ _('Resume now') }}</button>{% if room.offer %}<a class="small" href="{{ url_for('sensors.sensor_page', _anchor='sensor-offer') }}">{{ _('Keep this level') }}</a>{% elif room.held %}<a class="small" href="{{ url_for('tv_health') }}">{{ _('Health') }}</a>{% endif %}</form>{% endif %}
-        {% if room.sensor %}<p class="small"><a href="{{ url_for('sensors.sensor_page') }}">{{ _('Sensor settings') }}</a></p>{% endif %}
-      </div>{% endif %}
-      {% if now.why %}<div class="now-item">
-        <p class="now-label">{{ _('Why') }}</p>
-        <p class="now-value">{% if now.hold %}{{ _('Show now: holding %(app)s', app=now.hold.app) }}{% else %}{{ now.why }}{% endif %}</p>
-        {% if now.hold %}<p class="small">{{ _('The schedule waits %(until)s.', until=now.hold.until) }}</p>
-        {% elif schedule.text %}<p class="small">{% if schedule.rotate or schedule.apps[0].builtin %}{{ schedule.text }}{% else %}<a href="{{ url_for('app_page', app_id=schedule.apps[0].id) }}">{{ schedule.text }}</a>{% endif %}</p>{% endif %}
-        {% if now.artwork_hint and not now.hold %}<p class="small">{{ now.artwork_hint }}. {% if now.artwork == 'empty' %}<a href="{{ url_for('gallery') }}">{{ _('Add artwork') }}</a>{% else %}<a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>{% endif %}</p>{% endif %}
-        {% if schedule.fallback %}<p class="small">{{ _("The schedule's layouts are not installed, so %(name)s shows %(what)s.", name=cfg.tv_name, what=schedule.text) }}</p>{% endif %}
-      </div>{% endif %}
-      {% if now.playlist %}<div class="now-item" id="now-playlist">
-        <p class="now-label">{{ _('Playlist') }}</p>
-        <p class="now-value"><a href="{{ url_for('playlists_page') }}">{{ now.playlist.name }}</a></p>
-        <p class="small">{{ now.playlist.until }}{% if now.playlist.waiting %} · {{ _('Nothing is ready in it yet, so My selection shows.') }}{% endif %}</p></div>{% endif %}
-      {% if schedule.next %}<div class="now-item">
-        <p class="now-label">{{ pgettext('upcoming', 'Next') }}</p>
-        <p class="now-value"><a href="{{ url_for('tv_schedule') }}">{{ schedule.next }}</a></p>
-      </div>{% endif %}
-      <div class="now-item">
-        <p class="now-label">{{ _('Health') }}</p>
-        {{ health_line(now.headline, now.problems) }}
-      </div>
-      <div class="now-item">
-        <p class="now-label">{{ _('Turn-on time') }}</p>
-        <p class="now-value"><a href="{{ url_for('tv_schedule', _anchor='wake-form') }}">{{ now.wake or pgettext('switch', 'Off') }}</a></p>
-      </div>
-    </section>
-  </aside>
+  {{ show_block(now.show, cfg.tv_name, pick, query, matches, now.playlist_id) }}
+  {# Short lines under the picture. In one column they come after the block: nothing here helps to choose. #}
+  <section class="now-facts" aria-label="{{ _('What %(name)s shows', name=cfg.tv_name) }}">
+    <div class="now-item">
+      <p class="now-label">{{ _('On the TV') }}</p>
+      {% if now.on_tv %}<p class="now-value">{% if now.on_tv.state == 'switched' %}{{ _('Taking turns') }}{% if now.on_tv.switched %} · {{ _('switched %(when)s', when=now.on_tv.switched) }}{% endif %}{% else %}{{ _('On screen since %(time)s', time=now.on_tv.since) if now.on_tv.since else _('Sent %(when)s', when=now.on_tv.sent) }}{% endif %}</p>{% if now.on_tv.state in ('confirmed', 'unconfirmed') %}<p class="small">{{ now.on_tv.note }}</p>{% endif %}
+      {% else %}<p class="now-value muted">{{ _('Nothing sent yet') }}</p>{% endif %}
+    </div>
+    {# Room: the sensor and the TV's brightness, from stored state only (sensor_web.room_view). live.json updates it. #}
+    {% if room.sensor or room.brightness %}<div class="now-item now-room"{% if room.sensor %} data-sensor-live data-url="{{ url_for('sensors.live_json') }}"{% endif %}>
+      <p class="now-label">{{ _('Room') }}</p>
+      {% if room.sensor %}
+      <p class="now-value" data-room-row{% if not room.word %} hidden{% endif %} data-sensor-field="word">{{ room.word }}</p>
+      <p class="small"><span data-sensor-field="presence">{{ room.presence }}</span>{% if room.light %} · <span data-sensor-field="light">{{ room.light }}</span>{% endif %}</p>
+      {% endif %}
+      <p class="small" data-room-row{% if not room.brightness %} hidden{% endif %} data-sensor-field="brightness">{{ room.brightness }}</p>
+      {% if room.resume %}<p class="small">{{ room.why }}</p>
+      <form method="post" action="{{ url_for('sensors.resume') }}" class="room-actions"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="now"><button class="button outline sm" type="submit">{{ _('Resume now') }}</button>{% if room.offer %}<a class="small" href="{{ url_for('sensors.sensor_page', _anchor='sensor-offer') }}">{{ _('Keep this level') }}</a>{% elif room.held %}<a class="small" href="{{ url_for('tv_health') }}">{{ _('Health') }}</a>{% endif %}</form>{% endif %}
+      {% if room.sensor %}<p class="small"><a href="{{ url_for('sensors.sensor_page') }}">{{ _('Sensor settings') }}</a></p>{% endif %}
+    </div>{% endif %}
+    <div class="now-item">
+      <p class="now-label">{{ _('Health') }}</p>
+      {{ health_line(now.headline, now.problems) }}
+    </div>
+    <div class="now-item">
+      <p class="now-label">{{ _('Turn-on time') }}</p>
+      <p class="now-value"><a href="{{ url_for('tv_schedule', _anchor='wake-form') }}">{{ now.wake or pgettext('switch', 'Off') }}</a></p>
+    </div>
+  </section>
 </div>
 <dialog class="dialog preview-dialog" id="preview-dialog" aria-labelledby="preview-title" {% if preview_open %}open{% endif %} data-dialog>
   <div class="dialog-header">

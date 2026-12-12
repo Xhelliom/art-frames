@@ -28,6 +28,8 @@ VARIANTS = ("original", "display", "thumb", "plain", "tile")  # every image file
 KEEP_DISCOVERY = timedelta(days=30)  # a discovery not kept is removed this long after it was shown
 SHOWN_FORMAT = "%Y-%m-%d %H:%M:%S"  # UTC, as SQLite writes CURRENT_TIMESTAMP
 SEARCH_NAME_MAX = 80
+DEFAULT_FITS = ("whole", "fill", "fill_little")  # the household's default framing: see Library.framing
+LITTLE_CUT = 0.15  # "fill_little" fills the screen when it cuts at most this share of the picture
 
 
 def _art_geometry(size, fit, zoom, border):
@@ -35,6 +37,13 @@ def _art_geometry(size, fit, zoom, border):
     scale = (max if fit == "crop" else min)(inner[0] / size[0], inner[1] / size[1]) * zoom
     fitted = (max(1, min(inner[0], round(size[0] * scale))), max(1, min(inner[1], round(size[1] * scale))))
     return scale, fitted
+
+
+def _cut(size, border):
+    """The share of the picture that filling the screen cuts away (0 when it is the screen's own shape)."""
+    inner = (SIZE[0] - 2 * border, SIZE[1] - 2 * border)
+    ratio = (size[0] / size[1]) / (inner[0] / inner[1])
+    return 1 - min(ratio, 1 / ratio)
 
 
 def _mat_edge(display, bounds, border, color):
@@ -132,6 +141,12 @@ class Library:
                 db.execute("ALTER TABLE artwork ADD COLUMN credit_url TEXT NOT NULL DEFAULT ''")
             if "zoom" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN zoom REAL NOT NULL DEFAULT 1.0")
+            if "fit_manual" not in columns:
+                # 1 once someone set this artwork's framing by hand: the household default never changes it.
+                # An artwork framed before this setting existed counts as set by hand when it is not the plain default.
+                db.execute("ALTER TABLE artwork ADD COLUMN fit_manual INTEGER NOT NULL DEFAULT 0")
+                db.execute("UPDATE artwork SET fit_manual=1 WHERE fit!='contain' OR zoom!=1.0 "
+                           "OR focal_x!=0.5 OR focal_y!=0.5")
             if "mat_width" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN mat_width REAL NOT NULL DEFAULT 0.0")
             if "mat_color" not in columns:
@@ -210,7 +225,7 @@ class Library:
         output = io.BytesIO()
         image.save(output, "JPEG", quality=95)  # drops EXIF and other embedded metadata
         private_write(self.path_for(art_id, "original"), output.getvalue())
-        self._render(art_id, image, "contain", 0.5, 0.5)
+        self._render(art_id, image, *self._default_framing(image.size, 0))
         try:
             with self.connection() as db:
                 db.execute(
@@ -248,8 +263,58 @@ class Library:
             return "failed"
         return "imported"
 
+    def default_fit(self):
+        """The household's default framing: "whole" (the whole artwork), "fill" or "fill_little"."""
+        value = self.state("default_fit", "whole")
+        return value if value in DEFAULT_FITS else "whole"
+
+    def set_default_fit(self, value):
+        if value not in DEFAULT_FITS:
+            raise ValueError(_("Invalid fitting options"))
+        self.set_state("default_fit", value)
+
+    def _default_framing(self, size, border):
+        """(fit, x, y, zoom) the household default gives a picture of this size. It crops, never stretches."""
+        default = self.default_fit()
+        if default == "fill" or default == "fill_little" and _cut(size, border) <= LITTLE_CUT:
+            return "crop", 0.5, 0.5, 1.0
+        return "contain", 0.5, 0.5, 1.0
+
+    def framing(self, art):
+        """(fit, x, y, zoom) this artwork is shown with: its own when set by hand, else the household default's.
+
+        The default cuts around the artwork's focal point.
+        """
+        if art["fit_manual"]:
+            return art["fit"], art["focal_x"], art["focal_y"], art["zoom"]
+        with Image.open(self.path_for(art["id"], "original")) as original:
+            size = original.size
+        fit, _x, _y, zoom = self._default_framing(size, round(SIZE[1] * art["mat_width"]))
+        return fit, art["focal_x"], art["focal_y"], zoom
+
+    def ensure_framing(self, art_id):
+        """Draw the stored pictures again when the household default changed what this artwork shows.
+
+        This is how a changed default reaches the artworks one at a time, when someone looks at each.
+        Without the original it does nothing.
+        """
+        with self.presentation_lock:
+            art = self.get(art_id)
+            try:
+                wanted = list(self.framing(art))
+            except OSError:
+                return art
+            # Before this was recorded, the pictures showed what the row says.
+            drawn = self.state("rendered:" + art_id, [art["fit"], art["focal_x"], art["focal_y"], art["zoom"]])
+            if drawn != wanted:
+                with Image.open(self.path_for(art_id, "original")) as original:
+                    self._render(art_id, original.convert("RGB"), *wanted, art["mat_width"], art["mat_color"])
+                self.path_for(art_id, "plain").unlink(missing_ok=True)
+            return art
+
     def _render(self, art_id, image, fit, x, y, zoom=1.0, mat_width=0.0, mat_color="#e9e2d7"):
         display = self._compose(image, fit, x, y, zoom, mat_width, mat_color)
+        self.set_state("rendered:" + art_id, [fit, x, y, zoom])  # what the stored pictures show: see ensure_framing
         self.path_for(art_id, "tile").unlink(missing_ok=True)  # stale framing; tile() makes it again
         for variant, size in (("display", SIZE), ("thumb", (800, 450))):
             output = io.BytesIO()
@@ -283,7 +348,7 @@ class Library:
         path = self.path_for(art["id"], "plain")
         if not path.exists():
             with Image.open(self.path_for(art["id"], "original")) as image:
-                display = self._compose(image, art["fit"], art["focal_x"], art["focal_y"], art["zoom"], 0.0, art["mat_color"])
+                display = self._compose(image, *self.framing(art), 0.0, art["mat_color"])
             output = io.BytesIO()
             display.save(output, "JPEG", quality=90)
             private_write(path, output.getvalue())
@@ -337,7 +402,7 @@ class Library:
                 db.execute(f"DELETE FROM {table} WHERE artwork_id=?", (art_id,))
             # The turn stays done: its change gets no second new work.
             db.execute("UPDATE art_turns SET artwork_id=NULL WHERE artwork_id=?", (art_id,))
-            db.execute("DELETE FROM state WHERE key=?", ("art_revision:" + art_id,))
+            db.execute("DELETE FROM state WHERE key IN (?,?)", ("art_revision:" + art_id, "rendered:" + art_id))
             cycle = db.execute("SELECT value FROM state WHERE key='art_cycle'").fetchone()
             if cycle:
                 left = [item for item in json.loads(cycle[0]) if item != art_id]
@@ -422,6 +487,12 @@ class Library:
 
     # Themed playlists (playlists.py). A period is None or ((month, day), (month, day)), repeated each year.
 
+    def playlist_ready(self, playlist_id):
+        """Whether the playlist exists and has a work that can show now (its own, or a discovery already shown)."""
+        with self.connection() as db:
+            return bool(db.execute("SELECT 1 FROM playlists WHERE id=?", (playlist_id,)).fetchone()
+                        and self._playlist_rows(db, playlist_id))
+
     @staticmethod
     def _playlist_fields(name, period):
         name = name.strip()
@@ -504,7 +575,7 @@ class Library:
         Raises ValueError for an unknown artwork, and OSError without any picture to make it from.
         """
         with self.presentation_lock:
-            art = self.get(art_id)
+            art = self.ensure_framing(art_id)
             path = self.path_for(art_id, "tile")
             if not path.exists():
                 data = self._display(art)  # may rebuild the display, which removes the tile
@@ -532,7 +603,7 @@ class Library:
 
     def _update(self, art_id, *, selected, fit, x, y, zoom, mat_width, mat_color):
         current = self.get(art_id)
-        zoom = current["zoom"] if zoom is None else zoom
+        zoom = self.framing(current)[3] if zoom is None else zoom
         mat_width = current["mat_width"] if mat_width is None else mat_width
         mat_color = current["mat_color"] if mat_color is None else mat_color
         if fit not in {"contain", "crop"} or not 0 <= x <= 1 or not 0 <= y <= 1 or not 1 <= zoom <= 1.5:
@@ -540,13 +611,15 @@ class Library:
         if not 0 <= mat_width <= 0.1 or not isinstance(mat_color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", mat_color):
             raise ValueError(_("Choose a mat from 0–10% and a six-digit hex color"))
         mat_color = mat_color.lower()
+        # Framing the artwork shows today is not a choice: only a different one is set by hand.
+        manual = current["fit_manual"] or (fit, x, y, zoom) != self.framing(current)
         with Image.open(self.path_for(art_id, "original")) as image:
             self._render(art_id, image, fit, x, y, zoom, mat_width, mat_color)
         self.path_for(art_id, "plain").unlink(missing_ok=True)  # stale framing
         with self.connection() as db:
             db.execute(
-                "UPDATE artwork SET selected=?,fit=?,focal_x=?,focal_y=?,zoom=?,mat_width=?,mat_color=? WHERE id=?",
-                (selected, fit, x, y, zoom, mat_width, mat_color, art_id),
+                "UPDATE artwork SET selected=?,fit=?,focal_x=?,focal_y=?,zoom=?,mat_width=?,mat_color=?,fit_manual=? WHERE id=?",
+                (selected, fit, x, y, zoom, mat_width, mat_color, int(bool(manual)), art_id),
             )
             key = "art_revision:" + art_id
             row = db.execute("SELECT value FROM state WHERE key=?", (key,)).fetchone()
@@ -560,14 +633,15 @@ class Library:
     def presentation(self, art_id, *, mat=True):
         # Autosave and capture must agree on both the image and its opening.
         with self.presentation_lock:
-            art = self.get(art_id)
+            art = self.ensure_framing(art_id)
             viewport = None
             border = round(SIZE[1] * art["mat_width"])
             if border and not mat:
                 return art, self._plain(art), None
             if border:
+                framing = self.framing(art)
                 with Image.open(self.path_for(art_id, "original")) as original:
-                    _scale, (width, height) = _art_geometry(original.size, art["fit"], art["zoom"], border)
+                    _scale, (width, height) = _art_geometry(original.size, framing[0], framing[3], border)
                 viewport = {"x": (SIZE[0]-width)//2, "y": (SIZE[1]-height)//2, "width": width, "height": height}
             return art, self._display(art), viewport
 
@@ -585,8 +659,7 @@ class Library:
         except (OSError, ValueError, Image.DecompressionBombError):
             pass
         with Image.open(self.path_for(art["id"], "original")) as original:
-            self._render(art["id"], original.convert("RGB"), art["fit"], art["focal_x"], art["focal_y"], art["zoom"],
-                         art["mat_width"], art["mat_color"])
+            self._render(art["id"], original.convert("RGB"), *self.framing(art), art["mat_width"], art["mat_color"])
         return path.read_bytes()
 
     # The turns of the daily artwork: which source each day has, and the discovery made ready for it.

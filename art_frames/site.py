@@ -123,7 +123,7 @@ def revision(cfg, library, now, app=None):
     if app is not None and app.builtin:
         from . import artwork  # artwork.py imports this module
 
-        return artwork.revision(cfg, library, now, app.art_id)
+        return artwork.revision(cfg, library, now, app.art_id, app.playlist_id)
     # The config dump includes this TV's mats and stored layout values; the resolved
     # values below also cover a changed manifest default.
     # Leave out the other TVs so a change on one TV does not re-render the rest,
@@ -138,6 +138,8 @@ def revision(cfg, library, now, app=None):
         if art:
             digest.update(art["id"].encode())
             digest.update(str(library.state("art_revision:" + art["id"], 0)).encode())
+            if not art["fit_manual"] and library.default_fit() != "whole":
+                digest.update(library.default_fit().encode())
     digest.update(str(int(now.timestamp()) // (cfg.site.refresh_minutes * 60)).encode())
     if app is not None:
         digest.update(("app:" + app.id).encode())

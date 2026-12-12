@@ -55,6 +55,11 @@ msgid "No period"
 msgstr "Sans période"
 
 #: art_frames/web.py
+#, python-format
+msgid "Give at most %(num)s keywords"
+msgstr "Donnez au plus %(num)s mots-clés"
+
+#: art_frames/web.py
 msgid "Playlist created."
 msgstr "Playlist créée."
 
@@ -125,11 +130,11 @@ msgstr "Pendant sa période, une playlist remplace toutes les autres sources, co
 
 #: art_frames/templates/playlists.html
 msgid ""
-"Themes for your TVs, shared by all of them. Check a playlist under Daily artwork to play it; during its "
-"period it replaces everything else."
+"Themes for your TVs, shared by all of them. Play one on a TV now, or check it under Daily artwork to play "
+"it day after day; during its period it replaces everything else."
 msgstr ""
-"Des thèmes pour vos TV, communs à toutes. Cochez une playlist dans l’œuvre du jour pour la jouer ; pendant "
-"sa période, elle remplace tout le reste."
+"Des thèmes pour vos TV, communs à toutes. Jouez-en une sur une télé maintenant, ou cochez-la dans l’œuvre "
+"du jour pour la jouer au quotidien ; pendant sa période, elle remplace tout le reste."
 
 #: art_frames/templates/playlists.html
 msgid "New playlist"
@@ -142,6 +147,21 @@ msgstr "Noël, hiver, marines…"
 #: art_frames/templates/playlists.html
 msgid "Fill it by itself with new works found for this name"
 msgstr "La remplir toute seule avec de nouvelles œuvres trouvées sur ce nom"
+
+#: art_frames/templates/playlists.html
+msgid "Keywords (optional)"
+msgstr "Mots-clés (facultatif)"
+
+#: art_frames/templates/playlists.html
+msgid "fir, snow, nativity scene"
+msgstr "sapin, neige, crèche"
+
+#: art_frames/templates/playlists.html
+#, python-format
+msgid ""
+"Separate keywords with commas, up to %(num)s. Each one searches by itself and the playlist takes the works "
+"of all of them. Without keywords, the name is searched."
+msgstr "Séparez les mots-clés par des virgules, %(num)s au plus. Chacun cherche de son côté et la playlist reprend les œuvres de tous. Sans mot-clé, on cherche le nom."
 
 #: art_frames/templates/playlists.html
 msgid "Period, every year (optional)"
@@ -173,6 +193,15 @@ msgid "Left out of daily artwork"
 msgstr "Écartée de l’œuvre du jour"
 
 #: art_frames/templates/playlists.html
+msgid "Keywords"
+msgstr "Mots-clés"
+
+#: art_frames/templates/playlists.html
+#, python-format
+msgid "Separate keywords with commas, up to %(num)s. Removing a keyword removes its search."
+msgstr "Séparez les mots-clés par des virgules, %(num)s au plus. Retirer un mot-clé retire sa recherche."
+
+#: art_frames/templates/playlists.html
 msgid "Saved searches that feed it"
 msgstr "Recherches enregistrées qui l’alimentent"
 
@@ -188,3 +217,16 @@ msgstr "Aucune playlist"
 msgid "Nothing is ready in it yet, so My selection shows."
 msgstr "Rien n’y est encore prêt : Ma sélection s’affiche."
 
+#: art_frames/templates/playlists.html
+msgid "Play on TV"
+msgstr "Jouer sur la télé"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s plays on %(tv)s until you resume"
+msgstr "%(name)s joue sur %(tv)s jusqu’à ce que vous repreniez"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s plays on %(tv)s until %(time)s"
+msgstr "%(name)s joue sur %(tv)s jusqu’à %(time)s"

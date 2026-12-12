@@ -72,11 +72,21 @@ msgstr "Renommer"
 msgid "New name of %(name)s"
 msgstr "Nouveau nom de %(name)s"
 
-#: art_frames/templates/discover.html
+#: art_frames/templates/discover.html art_frames/templates/playlists.html
 msgid "Delete"
 msgstr "Supprimer"
 
 #: art_frames/templates/discover.html
 msgid "Delete this saved search?"
 msgstr "Supprimer cette recherche enregistrée ?"
+
+#: art_frames/templates/discover.html
+#, python-format
+msgid "Searched: %(terms)s"
+msgstr "Recherché : %(terms)s"
+
+#: art_frames/templates/discover.html
+#, python-format
+msgid "search exactly “%(query)s”"
+msgstr "chercher exactement « %(query)s »"
 
