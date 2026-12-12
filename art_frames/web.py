@@ -201,6 +201,7 @@ PAGE_OF = {
                     "sensors.sensor_page"),
     **dict.fromkeys(("server.change_password", "server.save_updates", "server.check_updates", "server.import_settings"),
                     "server.server_page"),
+    "delete_artworks": "gallery",
 }
 
 
@@ -2692,9 +2693,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         checked = set()
         if view == "selection":
             listed, asked = library.collections(), request.args.get("collection", "")
-            for item in listed:
-                for art in library.collection_works(item["id"]):
-                    filed.setdefault(art["id"], []).append(item)
+            filed = filed_in(listed)
             short = set(request.args.get("checked", "").split(","))
             checked = {art["id"] for art in artworks if art["id"][:CHECKED_LENGTH] in short}
             unfiled = [art for art in artworks if art["id"] not in filed]
@@ -2709,12 +2708,67 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 artworks = [art for art in artworks if chosen in filed.get(art["id"], ())]
         lists = library.playlists()
         followers = [item["name"] for item in lists if chosen and chosen["id"] in item["collections"]]
+        touched = {art["id"]: deletion_places([art["id"]], lists, filed) for art in artworks} if view == "selection" else {}
         return render_template("gallery.html", view=view, holds=artwork_holds(), playlists=lists,
                                followers=len(followers), follower_names=names_text(followers), collections=listed, filed=filed, chosen=chosen,
                                opened=chosen if chosen and chosen["id"] != UNFILED else None, unfiled_key=UNFILED,
                                unfiled=len(unfiled) if view == "selection" else 0, checked=checked,
                                artworks=[shown_framing(art) for art in artworks],
-                               counts=Counter(art["kind"] for art in everything))
+                               counts=Counter(art["kind"] for art in everything), touched=touched)
+
+    def filed_in(collections):
+        """{artwork ID: the collections it is in}."""
+        filed = {}
+        for item in collections:
+            for art in library.collection_works(item["id"]):
+                filed.setdefault(art["id"], []).append(item)
+        return filed
+
+    def deletion_places(art_ids, lists, filed):
+        """What deleting these artworks changes: the names of the playlists that play them, also through a
+        collection, and of their collections. ``lists``: library.playlists(); ``filed``: {artwork ID: collections}."""
+        art_ids = set(art_ids)
+        playing = [item["name"] for item in lists if not art_ids.isdisjoint(item["works"])]
+        shelves = {item["id"]: item["name"] for art_id in art_ids for item in filed.get(art_id, ())}
+        return {"playlists": len(playing), "playlist_names": names_text(playing),
+                "collections": len(shelves), "collection_names": names_text(sorted(shelves.values(), key=str.casefold))}
+
+    @app.post("/gallery/delete")
+    def delete_artworks():
+        """Delete kept artworks ("artwork") and their image files. Without "confirmed", the page that asks first."""
+        works = list(dict.fromkeys(request.form.getlist("artwork")))
+        _endpoint, values = back_page()
+        if "confirmed" not in request.form:
+            chosen = set(works)
+            artworks = [art for art in library.all() if art["id"] in chosen and art["kind"] == "selection"]
+            if not artworks:
+                flash(_("Check at least one work."), "error")
+                return redirect(url_for("gallery", **values))
+            ids = [art["id"] for art in artworks]
+            return render_template("delete-artworks.html", artworks=artworks, back=values,
+                                   cancel={**values, **checked_values(ids)},
+                                   places=deletion_places(ids, library.playlists(), filed_in(library.collections())))
+        deleted, failed = 0, []
+        for art_id in works:
+            try:
+                if library.get(art_id)["kind"] != "selection":
+                    continue  # a discovery has its own "Never show again"
+                library.delete(art_id)
+            except ValueError:
+                continue  # deleted meanwhile
+            except OSError as error:
+                app.logger.warning("An artwork could not be deleted: %s", failure(error))
+                failed.append(art_id)
+            else:
+                deleted += 1
+        if deleted:
+            flash(ngettext("%(num)s work deleted.", "%(num)s works deleted.", deleted), "success")
+        if failed:
+            flash(ngettext("%(num)s work could not be deleted. Try again.",
+                           "%(num)s works could not be deleted. Try again.", len(failed)), "error")
+        if not deleted and not failed:
+            flash(_("Artwork was not found"), "error")
+        return redirect(url_for("gallery", **values, **checked_values(failed)))
 
     def checked_values(art_ids):
         """The address value that keeps these artworks checked in My selection. Only the start of each ID, so that

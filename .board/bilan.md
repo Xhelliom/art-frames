@@ -1,19 +1,21 @@
 Issue : codé
 
-**Fait** (`web.py`, `playlists.html`, `gallery.html`, `style.css`, traductions, `docs/using.md`)
-- Page Playlists, « De quoi elle est faite » : collections suivies, œuvres choisies, mots-clés, chacune avec son nombre d’œuvres. « Choisir les collections » ouvre les cases à cocher, avec leur propre bouton « Enregistrer » : « Modifier » n’y touche pas.
-- Chaque œuvre dit d’où elle vient : « Vient de Ma galerie », « Choisie à la main », « Trouvée pour « marine » », ou « Trouvée par une recherche retirée depuis ».
-- Une collection ouverte : « En faire une playlist » crée la playlist du même nom, qui la suit, allumée. La ligne « Suivie par… » nomme ses playlists.
+**Fait** (`web.py`, `library.py`, `gallery.html`, `delete-artworks.html`, `_playlists.html`, `style.css`, traductions, `docs/using.md`)
+- Une œuvre de Ma sélection : « Supprimer » au pied de sa carte. La question s’ouvre sur place et nomme les playlists et les collections touchées.
+- Les œuvres cochées : « Supprimer… » dans la barre du bas ouvre une page de confirmation avec les vignettes, les playlists et les collections. « Annuler » revient avec les œuvres toujours cochées.
+- L’œuvre quitte ses playlists et ses collections, et tous ses fichiers image sont effacés (original, rendu, vignettes).
+- `Library.delete` retire aussi l’œuvre du cycle de chaque playlist ; avant, seul celui de Ma sélection était nettoyé.
 
 **Choix faits**
-- Une œuvre choisie à la main **et** présente dans une collection suivie n’a plus de bouton « Retirer » : elle continuerait de passer. Elle affiche ses deux origines. Le bouton revient dès qu’elle quitte la collection. La carte précédente le gardait ; son test est ajusté.
-- Appuyer deux fois sur « En faire une playlist » n’en crée pas une deuxième : la première est rallumée.
-- Les nombres des trois parties peuvent dépasser le total : une œuvre à deux origines compte dans les deux.
+- Une playlist qui joue l’œuvre par une collection suivie est nommée aussi.
+- Si un fichier ne peut pas être effacé, l’œuvre reste, cochée, et la page le dit.
+- Une découverte ne se supprime pas ici : elle garde « Ne plus montrer ».
 
-**Limite**
-- Une œuvre trouvée par mot-clé, puis gardée, dont la recherche a été retirée, s’affiche « Choisie à la main ».
+**À savoir**
+- Une œuvre supprimée n’est plus retrouvée par les recherches automatiques. On peut la rajouter à la main, et une application qui la renvoie par l’API la recrée (déjà le cas avant).
+- L’image déjà envoyée à la télé y reste jusqu’au prochain changement.
 
 **Vérifié**
-- 5 tests ajoutés dans `tests/test_playlist_collections.py`. Les tests de ce fichier, de la page des collections, des playlists, du vocabulaire et des traductions passent, ainsi que `ruff` et `translations.py check`.
-- Parcours réel dans un navigateur, à 1280 et 390 px de large, avec des images d’essai : captures sur la carte.
+- 6 tests ajoutés dans `tests/test_delete_artworks.py`. Passent aussi les tests de la bibliothèque, des collections, des playlists suivies, des découvertes, des recherches, du web, du vocabulaire, du foyer et des traductions, ainsi que `ruff` et `translations.py check`.
+- Parcours réel dans un navigateur, en français, à 1280 et 390 px, avec des images d’essai : captures sur la carte.
 - Pas fait : la suite complète (CI de la PR) et l’essai sur une vraie télé.
