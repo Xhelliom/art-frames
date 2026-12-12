@@ -599,3 +599,14 @@ def test_the_index_is_private_and_has_its_schema_number(catalogue):
     assert catalogue.path.stat().st_mode & 0o777 == 0o600
     with closing(sqlite3.connect(catalogue.path)) as db:
         assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+
+
+def test_the_met_leaves_prints_out_of_explorer(catalogue, monkeypatch, tmp_path):
+    """A search offers the Met's prints; Explorer holds paintings and photographs only."""
+    path = tmp_path / "met.csv"
+    met_list(path, [[1, "True", "Paintings", ""], [2, "True", "Prints", "Print"]])
+    assert listings.Met()._listed(path) == ["1"]
+    monkeypatch.setattr(met, "record", lambda number: {
+        "isPublicDomain": True, "primaryImage": "https://images.metmuseum.org/a.jpg", "title": "Wave",
+        "classification": "Prints", "objectName": "Print"})
+    assert listings.Met()._object("2") is None

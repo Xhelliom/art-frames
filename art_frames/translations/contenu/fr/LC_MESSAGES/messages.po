@@ -27,6 +27,10 @@ msgid "Photographs"
 msgstr "Photographies"
 
 #: art_frames/templates/_content.html art_frames/templates/_filters.html
+msgid "Illustrations"
+msgstr "Illustrations"
+
+#: art_frames/templates/_content.html art_frames/templates/_filters.html
 msgid "Nudes"
 msgstr "Nus"
 
@@ -55,6 +59,16 @@ msgstr "Licence incertaine"
 msgid "Trigger word: %(word)s"
 msgstr "Mot déclencheur : %(word)s"
 
+#: art_frames/templates/_filters.html
+msgctxt "type of work"
+msgid "Illustration"
+msgstr "Illustration"
+
+#: art_frames/templates/_filters.html
+msgctxt "filter summary"
+msgid "illustration"
+msgstr "illustration"
+
 #: art_frames/templates/_filters.html art_frames/templates/household.html
 msgid "Content filters"
 msgstr "Filtres de contenu"
@@ -67,3 +81,21 @@ msgstr ""
 "Les catégories cochées sont écartées des recherches. Les œuvres dont le contenu, le type, la taille ou la "
 "licence est incertain le sont toujours."
 
+
+#: art_frames/templates/_content.html art_frames/templates/_filters.html
+msgid "Prints"
+msgstr "Estampes"
+
+#: art_frames/templates/_filters.html
+msgctxt "type of work"
+msgid "Print"
+msgstr "Estampe"
+
+#: art_frames/templates/_filters.html
+msgctxt "filter summary"
+msgid "print"
+msgstr "estampe"
+
+#: art_frames/templates/discover.html
+msgid "Japanese prints"
+msgstr "Estampes japonaises"

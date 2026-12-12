@@ -235,6 +235,7 @@ class Met(Listing):
     """Its list of all objects tells which to read (a CSV file of 340 MB); each is then one request, and the start
     of its image another."""
 
+    TYPES = ("painting", "photograph")  # Explorer holds no print (docs/explorer.md), though a search offers them
     KEY, HOSTS, WORKERS = "met", met.HOSTS, 3
     LIST = "https://media.githubusercontent.com/media/metmuseum/openaccess/master/MetObjects.csv"
     LIST_HOSTS = {"media.githubusercontent.com"}
@@ -265,7 +266,8 @@ class Met(Listing):
                     queue=[key for key in listed if key not in known])
 
     def _listed(self, path):
-        names = {*met.MEDIUM.values(), *(medium[:-1] for medium in met.MEDIUM.values())}
+        media = [met.MEDIUM[kind] for kind in self.TYPES]
+        names = {*media, *(medium[:-1] for medium in media)}
         with open(path, encoding="utf-8-sig", newline="") as stream:
             rows = csv.DictReader(stream)
             if not self.COLUMNS <= set(rows.fieldnames or ()):
@@ -316,7 +318,7 @@ class Met(Listing):
         try:
             data = met.record(object_id)
             item = met.candidate(object_id, data)
-            if not item["work_type"]:
+            if item["work_type"] not in self.TYPES:
                 return None
             item |= met.image_size(item["image"])
         except FetchError as error:

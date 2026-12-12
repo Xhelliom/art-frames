@@ -109,7 +109,8 @@ def test_work_type_is_filtered_by_every_museum_api(monkeypatch, work_type, sent)
         (met, {"classification": "Photographs", "objectName": "Daguerreotype"}, "photograph"),
         (met, {"classification": "", "objectName": "Photograph"}, "photograph"),
         (met, {"classification": "Paintings", "objectName": "Hanging scrolls"}, "painting"),
-        (met, {"classification": "Prints", "objectName": "Print"}, None),
+        (met, {"classification": "Prints", "objectName": "Print"}, "print"),
+        (met, {"classification": "Sculpture", "objectName": "Statue"}, None),
         (cleveland, {"type": "Photograph"}, "photograph"),
         (cleveland, {"type": "Sculpture"}, None),
         (artic, {"artwork_type_id": 2}, "photograph"),
@@ -405,7 +406,7 @@ def test_artic_artist_and_period_use_the_form_the_api_obeys(monkeypatch):
 def test_the_facade_names_the_museums_and_refuses_an_unknown_one():
     with pytest.raises(ValueError):
         providers.import_artwork(None, "nowhere", 1)
-    assert list(providers.PROVIDERS) == ["cleveland", "met", "artic", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels"]
+    assert list(providers.PROVIDERS) == ["cleveland", "met", "artic", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels", "smk", "bhl"]
     assert providers.COLLECTIONS["artic"] == "https://www.artic.edu/collection"
 
 

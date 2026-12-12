@@ -29,7 +29,7 @@ TERMS = {
     "nudity": _words(
         r"nudes?|nudity|naked|undressed|topless|breasts?|erotic\w*|sexual\w*|sex|prostitut\w*|brothels?",
         r"courtesans?|bathers?|bathing|odalisques?|bacchanal\w*|nymphs?|orgy|orgies|phall\w+|genitals?",
-        r"susannah? and the elders|leda",
+        r"susannah? and the elders|leda|shunga",
         r"nue?s?|nudite|denude\w*|baigneu(r|se)s?|erotisme|erotiques?|seins?|sexes?|nymphes?|maisons? closes?",
         r"suzanne et les vieillards",
     ),
