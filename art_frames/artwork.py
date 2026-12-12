@@ -107,14 +107,14 @@ def prepare(cfg, library, searcher, now):
         search_id = via
     # A work made ready for a day that never showed it serves first: no other is imported meanwhile.
     art_id = (library.unshown_discovery(search_id, art_period(cfg, now))
-              or _discover(cfg, library, searcher, search_id, playlist=bool(playlist)))
+              or discover(cfg, library, searcher, search_id, playlist=bool(playlist)))
     if playlist and art_id:
         library.add_to_playlist(source, [art_id])
     library.set_art_turn(day, source, via=via, artwork_id=art_id, done=art_id is not None,
                          tried_at=now.isoformat())
 
 
-def _discover(cfg, library, searcher, search_id, *, playlist=False):
+def discover(cfg, library, searcher, search_id, *, playlist=False):
     """Import the saved search's next work as a discovery. Returns its ID, or None for now.
     For a playlist, it is a 4K work picked at random among the new results."""
     item = None

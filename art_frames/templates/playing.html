@@ -6,6 +6,7 @@
 {{ page_header(_('Artwork'), _('In Art Mode, your TVs pick at random among what is switched on here.')) }}
 <nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('playing_page') }}" aria-current="page">{{ _('Playing') }}</a><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a></nav>
 {{ now_banner(now, screen_id) }}
+{% if watch_job and watch_job.lane.startswith('first-works:') %}<div class="card import-progress" role="status"><p>{{ watch_job.label }}</p></div>{% endif %}
 <p class="small playing-rhythm">{{ rhythm }} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Change it in Household settings › Daily artwork') }}</a></p>
 <ul class="playing-list" id="playing-list">
 {% for row in rows %}

@@ -94,7 +94,7 @@ from .env import env
 from .filters import SearchFilters
 from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
-from .jobs import Job, Jobs, QueueFull, import_job
+from .jobs import Job, Jobs, QueueFull, first_works_job, import_job
 from .layouts import REFRESH_CHOICES, apply_presets, choice_words, display_values, layout_text, preset_choice
 from .library import SEARCH_NAME_MAX, Library
 from .network import FetchError
@@ -2824,16 +2824,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return tuple(numbers[:2]), tuple(numbers[2:])
 
     def change_playlists(change, done, anchor=None):
-        """Run a change to the playlists, say how it went and return to their page."""
+        """Run a change to the playlists, say how it went and return to their page. A change may return a
+        job: the page then follows it."""
+        job = None
         try:
-            change()
+            job = change()
         except ValueError as error:
             flash(str(error), "error")
         else:
             flash(done, "success")
+        watch = {"job": job.id} if job else {}
         if request.form.get("back") == "playing":
-            return redirect(url_for("playing_page"))
-        return redirect(url_for("playlists_page", _anchor=anchor))
+            return redirect(url_for("playing_page", **watch))
+        return redirect(url_for("playlists_page", _anchor=anchor, **watch))
 
     def state_words(item, state):
         """What a source does, in words, with its dates when it has some. item is None for My selection."""
@@ -2926,11 +2929,35 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def keyword_search(cfg, word):
         return library.add_search(word, [], keyword_criteria(word, household_content(cfg)))
 
+    def queue_first_works(cfg, playlist_id, searches):
+        """Import a new playlist's first works now, under the guards of a turn (artwork.discover). They play
+        in it at once. Returns the job, or None when the queue is full."""
+        # Read here: the job runs after the request.
+        shelf, searcher = g.screen.library, app.extensions["searcher"]
+
+        def add_one(search_id):
+            if not shelf.has_playlist(playlist_id):  # deleted meanwhile: nothing more to look for
+                return False
+            art_id = artwork.discover(cfg, shelf, searcher, search_id, playlist=True)
+            if not art_id:
+                return False
+            if not shelf.add_to_playlist(playlist_id, [art_id], ready=True):  # deleted during the download
+                shelf.discard_unshown(art_id)  # never shown, so purge() would keep it for ever
+                return False
+            return True
+
+        try:
+            job, _added = jobs.submit(first_works_job(g.screen.id, cfg.tv_name, playlist_id, searches, add_one))
+        except QueueFull as error:
+            flash(str(error), "error")
+            return None
+        return job
+
     @app.post("/playlists")
     def create_playlist():
         """A new playlist, switched on at once. "fill" gives it one saved search for each keyword ("keywords",
         the playlist's name when none), in every enabled museum. With dates it plays during them; without, it
-        takes its turns with the rest."""
+        takes its turns with the rest. Its first works are then looked for at once."""
         cfg = configs.load()
         name = request.form.get("name", "").strip()
 
@@ -2939,9 +2966,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             words = (posted_keywords(request.form.get("keywords", "")) or [name]) if "fill" in request.form else []
             title = name or (words[0] if words else "")  # the playing page asks for keywords only
             playlist_id = library.add_playlist(title, period)
-            if words:
-                library.update_playlist(playlist_id, title, period, [keyword_search(cfg, word) for word in words])
+            searches = [keyword_search(cfg, word) for word in words]
+            if searches:
+                library.update_playlist(playlist_id, title, period, searches)
             playlists.switch(displays.configs, library, playlist_id, True)
+            return queue_first_works(cfg, playlist_id, searches) if searches else None
 
         return change_playlists(create, _("Playlist created."))
 

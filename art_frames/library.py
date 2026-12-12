@@ -121,6 +121,7 @@ class Library:
                 CREATE TABLE IF NOT EXISTS playlist_artworks(
                     playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
                     artwork_id TEXT NOT NULL REFERENCES artwork(id) ON DELETE CASCADE,
+                    ready INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY(playlist_id, artwork_id)
                 );
                 CREATE TABLE IF NOT EXISTS playlist_searches(
@@ -162,6 +163,9 @@ class Library:
             if "stopped" not in {row["name"] for row in db.execute("PRAGMA table_info(playlists)")}:
                 # 1 when someone switched the playlist off: it does not play, even during its dates.
                 db.execute("ALTER TABLE playlists ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0")
+            if "ready" not in {row["name"] for row in db.execute("PRAGMA table_info(playlist_artworks)")}:
+                # 1 for a discovery that plays in the playlist without having been shown first.
+                db.execute("ALTER TABLE playlist_artworks ADD COLUMN ready INTEGER NOT NULL DEFAULT 0")
         self.path.chmod(0o600)
 
     @contextmanager
@@ -358,10 +362,17 @@ class Library:
         if not self._delete(art_id, "kind='discovery'", blacklist=True):
             raise ValueError(_("Artwork was not found"))
 
+    def discard_unshown(self, art_id):
+        """Delete a discovery that no TV showed and no playlist holds; any other artwork stays."""
+        self._delete(art_id, "kind='discovery' AND shown_at IS NULL "
+                             "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)")
+
     def purge(self, now=None):
-        """Delete the discoveries last shown more than KEEP_DISCOVERY ago. Returns their IDs."""
+        """Delete the discoveries last shown more than KEEP_DISCOVERY ago, except those in a playlist.
+        Returns their IDs."""
         cutoff = ((now or datetime.now(UTC)) - KEEP_DISCOVERY).astimezone(UTC).strftime(SHOWN_FORMAT)
-        expired = "kind='discovery' AND shown_at<?"
+        expired = ("kind='discovery' AND shown_at<? "
+                   "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)")
         with self.connection() as db:
             found = [row[0] for row in db.execute(f"SELECT id FROM artwork WHERE {expired} ORDER BY shown_at,id", (cutoff,))]
         # _delete checks again: the owner can keep a discovery meanwhile.
@@ -466,7 +477,7 @@ class Library:
     # Themed playlists (playlists.py). A period is None or ((month, day), (month, day)), repeated each year.
 
     def playlist_ready(self, playlist_id):
-        """Whether the playlist exists and has a work that can show now (its own, or a discovery already shown)."""
+        """Whether the playlist exists and has a work that can show now (see _playlist_rows)."""
         with self.connection() as db:
             return bool(db.execute("SELECT 1 FROM playlists WHERE id=?", (playlist_id,)).fetchone()
                         and self._playlist_rows(db, playlist_id))
@@ -537,12 +548,17 @@ class Library:
             if not db.execute("DELETE FROM playlists WHERE id=?", (playlist_id,)).rowcount:
                 raise ValueError(_("Playlist was not found"))
 
-    def add_to_playlist(self, playlist_id, art_ids):
-        """Put artworks in a playlist. An artwork or a playlist removed meanwhile is left out."""
+    def has_playlist(self, playlist_id):
         with self.connection() as db:
-            db.executemany("INSERT OR IGNORE INTO playlist_artworks "
-                           "SELECT p.id, a.id FROM playlists p, artwork a WHERE p.id=? AND a.id=?",
-                           [(playlist_id, art_id) for art_id in art_ids])
+            return bool(db.execute("SELECT 1 FROM playlists WHERE id=?", (playlist_id,)).fetchone())
+
+    def add_to_playlist(self, playlist_id, art_ids, *, ready=False):
+        """Put artworks in a playlist. An artwork or a playlist removed meanwhile is left out. With ``ready``,
+        a discovery plays in it without having been shown first. Returns how many were added."""
+        with self.connection() as db:
+            return db.executemany("INSERT OR IGNORE INTO playlist_artworks(playlist_id,artwork_id,ready) "
+                           "SELECT p.id, a.id, ? FROM playlists p, artwork a WHERE p.id=? AND a.id=?",
+                           [(int(ready), playlist_id, art_id) for art_id in art_ids]).rowcount
 
     def remove_from_playlist(self, playlist_id, art_id):
         with self.connection() as db:
@@ -775,10 +791,11 @@ class Library:
 
     @staticmethod
     def _playlist_rows(db, playlist_id):
-        """The playlist's works that can show: its own, and its discoveries a TV already showed."""
+        """The playlist's works that can show: its own, its discoveries a TV already showed and those added
+        ready to play."""
         return db.execute(
             "SELECT a.* FROM playlist_artworks p JOIN artwork a ON a.id=p.artwork_id WHERE p.playlist_id=? "
-            "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NOT NULL) ORDER BY a.created_at, a.id",
+            "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NOT NULL OR p.ready) ORDER BY a.created_at, a.id",
             (playlist_id,),
         ).fetchall()
 
