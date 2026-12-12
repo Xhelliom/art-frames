@@ -33,5 +33,22 @@
     </form>
   </li>
 </ul>
+{% if choices | length > 1 %}
+<details class="card playing-exceptions" id="tv-exceptions"{% if request.args.get('exceptions') %} open{% endif %}>
+  <summary>{{ _('One TV plays something else') }}</summary>
+  {% for tv in choices %}
+  <form method="post" action="{{ url_for('save_tv_playing', tv=tv.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>{{ tv.name }}</legend>
+      <label class="check"><input type="radio" name="mode" value="household"{% if not tv.own %} checked{% endif %}>{{ _('Like the whole household') }}</label>
+      <label class="check"><input type="radio" name="mode" value="own"{% if tv.own %} checked{% endif %}>{{ _('Only what is checked below') }}</label>
+      <div class="playing-own">{% for row in rows %}<label class="check"><input type="checkbox" name="source" value="{{ row.id }}"{% if row.id in tv.own %} checked{% endif %}>{{ row.name }}</label>{% endfor %}</div>
+    </fieldset>
+    <button class="button sm" type="submit">{{ _('Save') }}<span class="sr-only"> {{ tv.name }}</span></button>
+  </form>
+  {% endfor %}
+</details>
+{% endif %}
 <p class="small">{{ _('To give a playlist dates, or choose its works, open Playlists.') }}</p>
 {% endblock %}

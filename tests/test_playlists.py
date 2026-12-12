@@ -1089,3 +1089,158 @@ def test_household_settings_no_longer_show_the_sources_and_point_to_the_new_page
     post(client, "/household/artwork", {"order": "shuffle", "change_at": "06:00", "enabled": "on"})
     assert plain in configs.load().art.daily_sources
 
+
+
+# A TV's own sources ("cette télé joue plutôt…"): they replace the household's on that TV only.
+
+
+def two_tvs(configs, library):
+    """The main TV and a bedroom TV, My selection playing for the household."""
+    configs.save(settings())
+    displays = Displays(configs, library, None)
+    return displays, displays.add("Bedroom", "192.168.1.51", "AA:BB:CC:DD:EE:00")
+
+
+def own_sources(configs, tv, *sources):
+    """Store the sources of one TV, as the playing page does."""
+    def change(raw):
+        where = raw if tv == "main" else next(item for item in raw["displays"] if item["id"] == tv)
+        where["daily_sources"] = list(sources)
+
+    configs.mutate(change)
+
+
+def played(displays, library, tv, day_key):
+    screen = displays.get(tv)
+    return playlists.sources(screen.configs.load(), screen.library, day_key)
+
+
+@pytest.mark.parametrize("which", ["main", "bedroom"])
+def test_a_tv_with_its_own_sources_plays_them_and_the_other_follows_the_household(configs, library, which):
+    marines, works = playlist(library, "Marines", None, works=2)
+    library.add(picture(), title="Mine")
+    displays, other = two_tvs(configs, library)
+    mine, rest = ("main", other) if which == "main" else (other, "main")
+    own_sources(configs, mine, marines)
+    assert played(displays, library, mine, IN_JULY) == ([marines], False)
+    assert played(displays, library, rest, IN_JULY) == (["selection"], False)
+    screen = displays.get(mine)
+    assert artwork.todays(screen.configs.load(), screen.library, DEC)["id"] in works
+    assert configs.load().art.daily_sources == ["selection"]  # the household's list is never touched
+
+
+def test_a_tv_with_its_own_sources_wins_over_a_season(configs, library):
+    noel, _ = playlist(library, works=1)
+    displays, other = two_tvs(configs, library)
+    own_sources(configs, other, "selection")
+    assert played(displays, library, "main", IN_DECEMBER) == ([noel], True)
+    assert played(displays, library, other, IN_DECEMBER) == (["selection"], False)
+
+
+def test_a_tv_plays_the_playlist_it_was_given_even_switched_off_for_the_household(configs, library):
+    noel, _ = playlist(library, works=1)
+    library.set_playlist_stopped(noel, True)
+    displays, other = two_tvs(configs, library)
+    own_sources(configs, other, noel)
+    assert played(displays, library, other, IN_JULY) == ([noel], False)
+
+
+def test_deleted_sources_leave_the_tv_following_the_household(configs, library):
+    marines, _ = playlist(library, "Marines", None)
+    displays, other = two_tvs(configs, library)
+    own_sources(configs, other, marines)
+    library.delete_playlist(marines)
+    assert played(displays, library, other, IN_JULY) == (["selection"], False)
+
+
+def test_with_one_tv_a_leftover_setting_changes_nothing(configs, library):
+    marines, _ = playlist(library, "Marines", None)
+    configs.save(settings())
+    own_sources(configs, "main", marines)
+    assert playlists.sources(configs.load(), library, IN_JULY) == (["selection"], False)
+    assert playlists.playing(configs.load(), library, IN_JULY)[marines] == playlists.STOPPED
+
+
+def test_playing_says_what_is_this_tvs_setting(configs, library):
+    marines, _ = playlist(library, "Marines", None)
+    noel, _ = playlist(library)
+    displays, other = two_tvs(configs, library)
+    own_sources(configs, other, marines)
+    screen = displays.get(other)
+    assert playlists.playing(screen.configs.load(), screen.library, IN_DECEMBER) == {
+        "selection": playlists.STOPPED, marines: playlists.THIS_TV, noel: playlists.STOPPED}
+
+
+BLOCK = "Une télé joue autre chose"
+
+
+def bedroom(app):
+    return app.extensions["displays"].add("Bedroom")
+
+
+def on_tv_now(app, tv):
+    screen = app.extensions["displays"].get(tv)
+    cfg = screen.configs.load()
+    return artwork.todays(cfg, screen.library, datetime.now(ZoneInfo(cfg.timezone)))["id"]
+
+
+def test_one_tv_shows_nothing_new(app):
+    client, library = app.test_client(), app.extensions["library"]
+    playlist(library, "Marines", None, works=1)
+    page = read(client, "/playing", FRENCH)
+    assert BLOCK not in page and "tv-exceptions" not in page
+
+
+def test_the_playing_page_gives_each_of_two_tvs_its_sources(app):
+    client, library, configs = app.test_client(), app.extensions["library"], app.extensions["configs"]
+    marines, _ = playlist(library, "Marines", None, works=1)
+    other = bedroom(app)
+    page = read(client, "/playing", FRENCH)
+    block = re.search(r'<details[^>]*id="tv-exceptions".*?</details>', page, re.S).group()
+    assert BLOCK in block and "Comme tout le foyer" in block and " open" not in block.split(">")[0]
+    assert f'action="/tv/{other}/playing"' in block and 'action="/tv/main/playing"' in block
+    response = post(client, f"/tv/{other}/playing", {"mode": "own", "source": [marines]})
+    assert response.status_code == 302 and "tv-exceptions" in response.headers["Location"]
+    assert app.extensions["displays"].get(other).configs.load().daily_sources == [marines]
+    assert configs.load().daily_sources is None and configs.load().art.daily_sources == ["selection"]
+    # The household's list reads the same from the bedroom: the setting is the TV's, not the home's.
+    household = read(client, f"/playing?tv={other}", FRENCH)
+    row = re.search(rf'id="playing-{marines}".*?</li>', household, re.S).group()
+    assert "Arrêtée" in row and f'value="{marines}" checked' in household
+
+
+@pytest.mark.parametrize("form", [{"mode": "household", "source": ["selection"]}, {"mode": "own"}])
+def test_like_the_whole_home_or_nothing_checked_drops_the_tvs_setting(app, form):
+    client, library, configs = app.test_client(), app.extensions["library"], app.extensions["configs"]
+    marines, _ = playlist(library, "Marines", None, works=1)
+    other = bedroom(app)
+    post(client, f"/tv/{other}/playing", {"mode": "own", "source": [marines]})
+    post(client, f"/tv/{other}/playing", form)
+    assert configs.load().displays[0].daily_sources is None
+
+
+def test_the_setting_shows_at_once_and_going_back_returns_the_households(app):
+    client, library = app.test_client(), app.extensions["library"]
+    mine = library.add(picture(), title="Mine")
+    marines, works = playlist(library, "Marines", None, works=1)
+    other = bedroom(app)
+    main_before = on_tv_now(app, "main")
+    on_tv_now(app, other)  # the bedroom's work of the period is already chosen
+    post(client, f"/tv/{other}/playing", {"mode": "own", "source": [marines]})
+    assert on_tv_now(app, other) in works
+    assert on_tv_now(app, "main") == main_before
+    post(client, f"/tv/{other}/playing", {"mode": "household"})
+    screen = app.extensions["displays"].get(other)
+    assert screen.library.art_turn(artwork.art_period(screen.configs.load(), datetime.now(UTC))) is None
+    assert on_tv_now(app, other) in {mine, *works}
+
+
+def test_a_deleted_playlist_leaves_the_tvs_setting(app):
+    client, library, configs = app.test_client(), app.extensions["library"], app.extensions["configs"]
+    marines, _ = playlist(library, "Marines", None)
+    other = bedroom(app)
+    post(client, f"/tv/{other}/playing", {"mode": "own", "source": ["selection", marines]})
+    post(client, "/tv/main/playing", {"mode": "own", "source": [marines]})
+    post(client, f"/playlists/{marines}/delete", {})
+    assert configs.load().displays[0].daily_sources == ["selection"]
+    assert configs.load().daily_sources is None  # emptied: like the whole household again

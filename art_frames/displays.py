@@ -74,6 +74,9 @@ class DisplayLibrary:
     def unshown_discovery(self, search_id, day):
         return self.library.unshown_discovery(search_id, day, display_id=self.display_id)
 
+    def forget_art(self, day):
+        self.library.forget_art(day, display_id=self.display_id)
+
     def is_chosen(self, day):
         return self.library.is_chosen(day, display_id=self.display_id)
 
@@ -109,6 +112,9 @@ class DisplayConfig:
         cfg.app_schedule = display.app_schedule.model_copy(deep=True)
         cfg.app_settings = {app: dict(values) for app, values in display.app_settings.items()}
         cfg.sensor = display.sensor.model_copy(deep=True)
+        # The main TV's own sources are the top-level ones. playlists.sources() puts them in place of
+        # art.daily_sources, which stays the household's here: pages of the whole home read it.
+        cfg.daily_sources = display.daily_sources and list(display.daily_sources)
         return cfg
 
     def mutate(self, change, *, inherit_site=None):
