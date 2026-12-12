@@ -445,7 +445,8 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     preview();
   });
 });
-document.querySelectorAll('form[method="post"]').forEach((form) => {
+// Explorer's forms stay on their page for the next action, and hold their own button.
+document.querySelectorAll('form[method="post"]:not([data-explorer-form])').forEach((form) => {
   form.addEventListener("submit", (event) => {
     // Keep submit values intact while preventing accidental duplicate network operations. A disabled
     // button is left out of the form data, so a named submit button (Show now's layout) leaves a copy.
@@ -1565,6 +1566,7 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     museum: dialog.querySelector("[data-preview-museum]"), artist: dialog.querySelector("[data-preview-artist]"),
     facts: dialog.querySelector("[data-preview-facts]"), record: dialog.querySelector("[data-preview-record]"),
     close: dialog.querySelector("[data-preview-close]"),
+    only: dialog.querySelector("[data-preview-only]"),
   };
   let shown = null;
   const label = () => {
@@ -1582,6 +1584,7 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
     part.record.href = card.querySelector("[data-work-record]").href;
     part.add.value = shown.value;
+    if (part.only) part.only.value = shown.value;  // Explorer's dialog has its own form
     part.add.hidden = shown.hasAttribute("data-owned");
     label();
     dialog.showModal();
@@ -1621,6 +1624,106 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     if (!icon) return;
     event.preventDefault();
     open(icon.closest("article"));
+  });
+});
+
+// Explorer: the next page of works loads when its link comes near the window (_explorer_works.html).
+// Without JavaScript, or when a page fails to load, the link works by hand.
+document.querySelectorAll("[data-explorer-works]").forEach((grid) => {
+  const near = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) load();
+  }, {rootMargin: "800px"});
+  let loading = false;
+  const watch = () => {
+    const next = grid.querySelector("[data-explorer-next]");
+    if (next) near.observe(next);
+  };
+  const load = async () => {
+    const next = grid.querySelector("[data-explorer-next]");
+    if (!next || loading) return;
+    loading = true;
+    near.unobserve(next);
+    const link = next.querySelector("[data-explorer-more]");
+    link.setAttribute("aria-busy", "true");
+    try {
+      const url = new URL(link.href);
+      url.searchParams.set("part", "works");
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("No page");
+      const part = new DOMParser().parseFromString(await response.text(), "text/html");
+      // The catalogue may have grown since the page before: a work already here does not come twice.
+      const here = new Set([...grid.querySelectorAll('input[name="work"]')].map((box) => box.value));
+      part.querySelectorAll("article").forEach((card) => {
+        if (here.has(card.querySelector('input[name="work"]').value)) card.remove();
+      });
+      part.querySelectorAll("[data-explorer-previous]").forEach((previous) => previous.remove());
+      next.replaceWith(...part.body.childNodes);
+      loading = false;
+      watch();
+    } catch {
+      link.removeAttribute("aria-busy");
+      loading = false;
+    }
+  };
+  grid.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-explorer-more]") || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    load();
+  });
+  watch();
+});
+
+// Explorer: an action keeps the page where it is. The form is sent as usual, and the messages of the page that
+// comes back, then the job's result, show at the top of the window. Without JavaScript, it is a plain form.
+document.querySelectorAll("[data-explorer-form]").forEach((form) => {
+  const status = document.querySelector("[data-explorer-status]");
+  let hide = null;
+  const say = (message, kind, done) => {
+    clearTimeout(hide);
+    status.replaceChildren(Object.assign(document.createElement("div"), {textContent: message, className: `alert notice ${kind}`}));
+    status.hidden = false;
+    if (done) hide = setTimeout(() => { status.hidden = true; }, 8000);
+  };
+  const own = (names) => document.querySelectorAll('[data-explorer-works] input[name="work"]').forEach((box) => {
+    if (!names.includes(box.value)) return;
+    const card = box.closest("article");
+    box.setAttribute("data-owned", "");
+    card.querySelector("[data-work-owned]").hidden = false;
+    card.querySelector("[data-work-add]").hidden = true;
+    box.dispatchEvent(new Event("change", {bubbles: true}));  // the bar counts the works to add
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.submitter;
+    const data = new FormData(form);
+    if (button && button.name) data.set(button.name, button.value);
+    const names = data.has("only") ? data.getAll("only") : data.getAll("work");
+    const dialog = form.closest("dialog");
+    if (dialog) dialog.close();
+    if (button) button.disabled = true;
+    say(status.dataset.working, "info");
+    try {
+      const target = button && button.hasAttribute("formaction") ? button.formAction : form.action;
+      const response = await fetch(target, {method: "POST", body: data});
+      if (!response.ok) throw new Error("Not done");
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const job = page.getElementById("main").dataset.job;
+      const note = page.querySelector("[data-job-notes] .notice") || page.querySelector("#main > .notice");
+      if (note) say(note.textContent.trim(), note.classList.contains("error") ? "error" : note.classList.contains("success") ? "success" : "info", !job);
+      else status.hidden = true;
+      let done = Boolean(note) && note.classList.contains("success");
+      if (job) {
+        const entry = await window.artFramesJob(job, Date.now() + 10 * 60000);
+        if (!entry) { status.hidden = true; return; }
+        say(entry.message, entry.state === "skipped" ? "neutral" : entry.category, true);
+        done = entry.category === "success";
+      }
+      if (done) own(names);
+    } catch {
+      say(status.dataset.failed, "error", true);
+    } finally {
+      if (button) button.disabled = false;
+    }
   });
 });
 

@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon, page_header, artwork_tabs, hold_banner, tv_select with context %}
+{% from '_playlists.html' import playlist_choice with context %}
+{% from '_works.html' import selection_bar with context %}
+{% block title %}{{ pgettext('tab', 'Explore') }}{% endblock %}
+{% set crumbs = [(_('Artwork'), url_for('gallery')), (pgettext('tab', 'Explore'), none)] %}
+{% block content %}
+{{ page_header(_('Artwork'), _('Browse free works from the museums, all large enough for a 4K screen.')) }}
+{{ artwork_tabs('explorer') }}
+<nav class="tabs library-tabs" aria-label="{{ _('Browse') }}">{% for key, label in tabs %}<a class="tab" href="{{ url_for('explorer', by=key) }}"{% if key == by %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% for tv, hold in holds %}{{ hold_banner(hold, tv, 'explorer', current=screen_id) }}{% endfor %}
+{% if not chosen %}
+  {% if tiles %}<ul class="explorer-tiles">{% for tile in tiles %}
+    <li><a class="card explorer-tile" href="{{ url_for('explorer', **{'by': by, by: tile.key}) }}"><img src="{{ url_for('explorer_thumb', source=tile.cover.source, source_id=tile.cover.source_id) }}" alt="" loading="lazy"><span class="explorer-tile-text"><strong>{{ tile.name }}</strong><span class="small">{{ ngettext('%(num)s work', '%(num)s works', tile.count) }}</span></span></a></li>{% endfor %}
+  </ul>
+  {% elif unreadable %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('collection') }}</span><h2>{{ _('Explore cannot be read right now') }}</h2><p>{{ _('Try again in a moment.') }}</p></section>
+  {% else %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('collection') }}</span><h2>{{ _('Nothing to explore yet') }}</h2><p>{{ _('Art Frames gathers the museums’ works at night, between 1:00 and 6:00. The first ones show after one night.') }}</p></section>{% endif %}
+  {% if more_museums %}<p class="result-note">{{ pgettext('before a link', 'More museums are available:') }} <a href="{{ url_for('household', _anchor='museum-sources') }}">{{ _('turn them on') }}</a></p>{% endif %}
+{% else %}
+  <div class="explorer-head"><a class="button ghost sm" href="{{ url_for('explorer', by=by) }}">{{ {'museum': _('← All the museums'), 'category': _('← All the categories'), 'collection': _('← All the collections')}[by] }}</a>
+    <h2>{{ name }}</h2><span class="small">{{ ngettext('%(num)s work', '%(num)s works', total) }}</span></div>
+  {% if epochs or departments or values.epoch or values.department %}<form class="explorer-filters" method="get" action="{{ url_for('explorer') }}" data-auto-submit>
+    <input type="hidden" name="tv" value="{{ screen_id }}"><input type="hidden" name="by" value="{{ by }}"><input type="hidden" name="{{ by }}" value="{{ chosen }}">
+    <label>{{ _('Museum department') }}<select name="department"><option value="">{{ _('All departments') }}</option>{% for museum, options in departments %}<optgroup label="{{ museum }}">{% for value, label, count in options %}<option value="{{ value }}"{% if value == values.department %} selected{% endif %}>{{ label }} ({{ count }})</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label>{{ _('Period') }}<select name="epoch"><option value="">{{ _('All periods') }}</option>{% for key, label, count in epochs %}<option value="{{ key }}"{% if key == values.epoch %} selected{% endif %}>{{ label }} ({{ count }})</option>{% endfor %}</select></label>
+    <button class="button sm" type="submit" data-auto-submit-go>{{ _('Apply') }}</button>
+  </form>{% endif %}
+  {% if works %}
+  <form id="found" method="post" action="{{ url_for('import_image', page=page, **values) }}" data-selection data-explorer-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="explorer">
+    {# The first submit button: Enter on a box adds the checked works, never one card's. #}
+    <button class="sr-only" type="submit" tabindex="-1" aria-hidden="true"></button>
+    <div class="gallery-grid results" data-explorer-works>{% include '_explorer_works.html' %}</div>
+    {{ selection_bar(playlists, url_for('show_artwork', page=page, **values), url_for('add_to_playlist', page=page, **values)) }}
+  </form>
+  {# One work: its picture, and the three actions with the TV and the playlist to choose. #}
+  <dialog class="work-dialog explorer-dialog" data-preview-work aria-labelledby="work-dialog-title">
+    <img alt="">
+    <p class="eyebrow" data-preview-museum></p><h2 id="work-dialog-title"></h2><p data-preview-artist></p>
+    <p class="small"><span data-preview-facts></span> · <a target="_blank" rel="noopener noreferrer" data-preview-record>{{ _('Museum record ↗') }}</a></p>
+    <form method="post" action="{{ url_for('import_image', page=page, **values) }}" data-explorer-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="explorer"><input type="hidden" name="only" data-preview-only>
+      <div class="work-dialog-actions"><button class="button sm" type="submit" data-preview-add>{{ icon('plus') }}{{ _('Add to My selection') }}</button></div>
+      <div class="work-dialog-actions">{{ playlist_choice(playlists, url_for('add_to_playlist', page=page, **values)) }}</div>
+      <div class="work-dialog-actions">{{ tv_select() }}<button class="button outline sm" type="submit" formaction="{{ url_for('show_artwork', page=page, **values) }}">{{ icon('play') }}{{ _('Show now') }}</button></div>
+    </form>
+    <div class="work-dialog-actions">
+      <button class="button ghost sm" type="button" data-preview-check data-check="{{ _('Check') }}" data-uncheck="{{ _('Uncheck') }}"></button>
+      <button class="button ghost sm" type="button" data-preview-close>{{ _('Close') }}</button>
+    </div>
+  </dialog>
+  <div class="explorer-status" role="status" aria-live="polite" data-explorer-status data-working="{{ _('Adding… the picture is being downloaded.') }}" data-failed="{{ _('That did not work. Try again.') }}" hidden></div>
+  {% else %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('No work here') }}</h2><p>{{ _('Choose another department or another period.') }}</p></section>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1423,19 +1423,19 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 Flâner dans les œuvres par musée, catégorie ou collection, depuis un catalogue local en cache, comme l’Art Store
 
-### Lot — N. Explorer les collections (planned, one at a time)
+### Lot — N. Explorer les collections (launched, one at a time)
 
-- **Onglet Explorer dans Œuvres : par musée, par catégorie, par collection** — backlog
+- **Onglet Explorer dans Œuvres : par musée, par catégorie, par collection** — done
   - after: Construire le catalogue local et le cache des vignettes
 
   Dans la page Œuvres (art_frames/web.py, art_frames/templates/), un onglet « Explorer » lu uniquement depuis le catalogue local (aucun appel d’API pendant la navigation) : « Par musée » (grille des musées → leurs œuvres), « Par catégorie » (catégories communes, puis filtre secondaire département et époque), « Collections » (sélections toutes faites). Grille de vignettes avec défilement progressif ; sur chaque œuvre : Ajouter à Ma sélection, Ajouter à une playlist, Afficher maintenant (réutiliser ce qui existe). Textes en français via les traductions existantes. Tests ciblés seulement.
 
-- **Construire le catalogue local et le cache des vignettes** — backlog
+- **Construire le catalogue local et le cache des vignettes** — done
   - after: Étude Explorer : ce que chaque musée permet de parcourir, et le poids du cache
 
   Selon docs/explorer.md : un catalogue local (table SQLite, cf. art_frames/library.py) des œuvres parcourables de chaque musée, avec catégorie commune, département d’origine, époque, musée, taille, licence, URL source ; les vignettes téléchargées sur disque sous le répertoire de données ; une tâche de fond (art_frames/jobs.py) qui le remplit puis le rafraîchit la nuit, en respectant les quotas, reprenable, sans jamais bloquer l’app. Mêmes filtres que la recherche (4K, licence, contenu). Tests ciblés seulement ; la suite complète, c’est la CI.
 
-- **Étude Explorer : ce que chaque musée permet de parcourir, et le poids du cache** — backlog
+- **Étude Explorer : ce que chaque musée permet de parcourir, et le poids du cache** — done
 
   Pour l’onglet Explorer (parcourir par musée, catégorie, collection sans recherche). Pour chaque fournisseur d’art_frames/providers/ (met, artic, cleveland, nga, rijks, getty, commons) : comment lister TOUT le fonds parcourable (départements, classifications, types, pagination, dumps ouverts comme les CSV du Met ou de la NGA), combien d’œuvres passent nos filtres actuels (4K, licence, contenu), quelles métadonnées utiles (titre, artiste, date, département, classification, vignette). Propose : 1) une dizaine de CATÉGORIES COMMUNES (décision : catégories communes à tous les musées, départements d’origine en filtre secondaire) avec la table de correspondance par musée ; 2) des époques ; 3) 6 à 10 collections toutes faites ; 4) le plan du cache : index en SQLite, vignettes sur disque (taille cible, ex. 400 px), volume total estimé sur le volume /data du cluster, rafraîchissement de nuit, quotas d’API. Livrable : docs/explorer.md. Aucun code de production.
 

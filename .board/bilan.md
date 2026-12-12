@@ -1,17 +1,23 @@
 Issue : codé
 
-Fait (cb44214 + commit docs, puis le commit de correction) :
-- Bandeau de la télé : « choisi à la main », « au planning », « Ma sélection », « playlist X », « playlist X, seule jusqu’au … », « réglage de cette télé ». « Automatique » ne reste que pour la page de départ sans vue ni œuvre. Une playlist éteinte en cours de période reste nommée tant que son œuvre est à l’écran.
-- Planning : ligne d’ordre (choix à la main, planning, ce qui tourne), renvoi à « Ce qui tourne », segment « Œuvre du jour » renommé « Ce qui tourne ».
-- « Œuvre du jour » retiré des pages : interrupteur « Tourne sur la télé », carte « Rythme et filtres des œuvres », messages Santé et cadre uni.
-- docs/using.md (« Who decides what the TV shows ») et docs/configuration.md (daily_sources par télé, colonne stopped). Traductions françaises.
-- Recettes reprises sur les cartes 494bd447, 334013d1 et 8c12e97e.
-- Restes relevés à la relecture : l’erreur daily_sources demande d’allumer une source dans « Ce qui tourne » (.po et .mo à jour) ; le segment « Ce qui tourne » de la bande du Planning mène à la page « Ce qui tourne » de la télé ; docs/api.md (`playlist` de POST /api/v1/show) ne parle plus des cases « Daily artwork ».
+Fait : l'onglet « Explorer » de la page Œuvres, lu uniquement dans le catalogue local.
+- Par musée, Par catégorie, Collections : tuiles avec image et nombre d'œuvres, puis grille des œuvres.
+- Filtres secondaires « Département du musée » et « Époque », dans les trois vues.
+- Défilement progressif par 48 œuvres ; sans JavaScript, un lien « Plus d'œuvres ».
+- Sur chaque œuvre : Ajouter à Ma sélection, Ajouter à une playlist, Afficher maintenant. Les routes de « Trouver des œuvres » sont réutilisées. La page reste en place et le résultat s'affiche en haut.
+- Seuls les musées activés dans le foyer apparaissent, avec ses filtres de contenu. Les textes sont traduits (groupe « explorer »).
 
-Pas fait :
-- « Vue » / « Écran » : aucune réponse sur la carte, rien renommé.
-- Les descriptions des vues (manifestes des layouts) disent encore « par-dessus l’œuvre du jour » : hors carte.
-- docs/api.md (`artwork_of_day`) dit encore « daily artwork is off » : ne parle pas de sources, laissé tel quel.
-- Aucune capture ni essai sur une vraie télé.
+Correction après l'échec de la CI (PR du lot, #40) : le test « aucun réseau » comptait les connexions d'une recherche de télé laissée en arrière-plan par un autre test. Reproduit, puis corrigé : seuls les appels des pages comptent. Le test détecte toujours une page qui appellerait le réseau.
 
-Vérifications : tests/test_tv_model.py, test_daily_sources.py, test_i18n*.py, test_schedule_page.py et test_api_show.py verts (247), ruff et translations check verts. Suite complète laissée à la CI. Pas de push ni de PR.
+Vérifié :
+- tests ciblés et ruff ; la suite complète reste à la CI ;
+- dans Chromium, ordinateur et téléphone, avec 450 œuvres d'essai : défilement sans doublon, ajout, playlist, échec d'import. Aucune requête extérieure. Cet essai a révélé un bug, corrigé : les boutons restaient bloqués après la première action.
+
+Pas vérifié :
+- avec le vrai catalogue, qui n'est pas sur cette machine : les images des captures sont des dessins d'essai ;
+- « Afficher maintenant » sur une vraie télé : l'essai va jusqu'au message « Associez votre téléviseur ».
+
+Limites :
+- L'onglet reste vide tant que la première nuit de remplissage n'est pas passée ; la page le dit.
+- Une collection n'apparaît qu'à partir de 40 œuvres. Les œuvres « à classer » ne sont visibles que par musée ou collection.
+- La liste des départements garde les 30 plus grands de chaque musée.

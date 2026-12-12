@@ -35,6 +35,7 @@ UNAVAILABLE = None
 WORK_TYPES = {"painting": "Painting", "photograph": "Photograph"}  # the dataset's classifications
 WIDTH, MAX_HEIGHT = 3840, 4096  # the width we ask for; the image server never sends a taller image
 MAX_FILE = 400_000_000
+RESUMES = 20  # how often a file cut short is continued
 DAY, WEEK = 86_400, 7 * 86_400
 TICK = 60
 # Title words of an image that does not show the whole front of a work.
@@ -73,7 +74,7 @@ def updated_at() -> float:
             columns = {row[1] for row in db.execute("PRAGMA table_info(work)")}
     except (OSError, IndexNotReady, sqlite3.Error):
         return 0
-    return built if {"subjects", "subject_text"} <= columns else 0  # an older index is rebuilt at once
+    return built if {"subjects", "subject_text", "school"} <= columns else 0  # an older index is rebuilt at once
 
 
 def _plain(text):
@@ -135,17 +136,19 @@ def _images(path):
 
 
 def _terms(path):
-    """What each work shows: {object ID: terms}."""
-    terms = {}
+    """What each work shows, {object ID: terms}, and the school each belongs to, {object ID: school}."""
+    terms, schools = {}, {}
     for row in _rows(path, "objectid", "termtype", "term"):
         term = " ".join((row["term"] or "").split())
         # Each type also has a root entry named after itself.
         if row["termtype"] in TERM_TYPES and term and term != row["termtype"] + "s":
             terms.setdefault(row["objectid"], {})[term] = None
-    return terms
+        elif row["termtype"] == "School" and term and term != "Schools":
+            schools.setdefault(row["objectid"], term)
+    return terms, schools
 
 
-def _works(path, images, terms):
+def _works(path, images, terms, schools):
     columns = ("objectid", "title", "displaydate", "beginyear", "endyear", "attribution", "classification",
                "subclassification")
     for row in _rows(path, *columns):
@@ -161,21 +164,22 @@ def _works(path, images, terms):
             object_id, title, artist, row["displaydate"] or "",
             _number(row["beginyear"]), _number(row["endyear"]), row["classification"] or "",
             *image, _fold(artist), _fold(f"{title} {artist}"), "\n".join(terms.get(row["objectid"], ())),
-            _fold(" ".join(terms.get(row["objectid"], ()))),
+            _fold(" ".join(terms.get(row["objectid"], ()))), schools.get(row["objectid"], ""),
         )
 
 
 def _build(target, objects, published, subjects):
-    images, terms = _images(published), _terms(subjects)
+    images, (terms, schools) = _images(published), _terms(subjects)
     with closing(sqlite3.connect(target)) as db:
         db.execute(
             """CREATE TABLE work (
                 id INTEGER PRIMARY KEY, title TEXT, artist TEXT, year TEXT, begin_year INTEGER, end_year INTEGER,
                 classification TEXT, uuid TEXT, width INTEGER, height INTEGER,
-                artist_text TEXT, all_text TEXT, subjects TEXT, subject_text TEXT
+                artist_text TEXT, all_text TEXT, subjects TEXT, subject_text TEXT, school TEXT
             )"""
         )
-        db.executemany(f"INSERT OR IGNORE INTO work VALUES ({','.join('?' * 14)})", _works(objects, images, terms))
+        db.executemany(f"INSERT OR IGNORE INTO work VALUES ({','.join('?' * 15)})",
+                       _works(objects, images, terms, schools))
         if not db.execute("SELECT COUNT(*) FROM work").fetchone()[0]:
             raise ValueError("The National Gallery of Art files hold no usable work")
         db.commit()
@@ -191,7 +195,7 @@ def refresh(*, download=download):
         for part in parts.values():
             part.unlink(missing_ok=True)  # left by a run that was stopped
         for name in files:
-            download(DATASET + name, parts[name], hosts=HOSTS, limit=MAX_FILE)
+            download(DATASET + name, parts[name], hosts=HOSTS, limit=MAX_FILE, resumes=RESUMES)
         _build(parts["index"], *(parts[name] for name in files))
         os.replace(parts["index"], index)
     finally:
@@ -277,6 +281,17 @@ def _candidate(row):
         "rights": "Public domain · National Gallery of Art (CC0)",
         **pixels(row["width"], row["height"]),
     }
+
+
+def browse(after, limit):
+    """Every painting and photograph of the index in turn, for the local catalogue: its ID, its candidate, and
+    what only the catalogue keeps."""
+    marks = ",".join("?" * len(WORK_TYPES))
+    rows = _select(f"id > ? AND classification IN ({marks}) ORDER BY id LIMIT ?", (after, *WORK_TYPES.values(), limit))
+    return [(row["id"], {
+        **_candidate(row), "begin_year": row["begin_year"], "end_year": row["end_year"],
+        "classification": row["classification"], "department": dict(row).get("school") or "",
+    }) for row in rows]
 
 
 def artwork(object_id):
