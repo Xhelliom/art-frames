@@ -46,7 +46,7 @@ def N_(text):
 
 
 EMPTY = N_("Add artwork in Art Frames to show it here.")
-OFF = N_("Turn on daily artwork in Art Frames to show it here.")
+OFF = N_("Turn on artwork in Art Frames to show it here.")
 
 
 def todays(cfg, library, now, playlist_id=None):

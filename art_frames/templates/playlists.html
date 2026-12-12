@@ -34,7 +34,7 @@
   {% if item.artworks %}<ul class="playlist-works">{% for art in item.artworks %}<li>
     <img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"><p>{{ art.title }}</p>
     {% if art.kind == 'discovery' %}<p><a href="{{ url_for('gallery', view='discoveries') }}">{{ _('Discovery: keep it or never show it again') }}</a></p>{% endif %}
-    {% if not art.selected %}<p>{{ _('Left out of daily artwork') }}</p>{% endif %}
+    {% if not art.selected %}<p>{{ _('Does not play on the TV') }}</p>{% endif %}
     <form method="post" action="{{ url_for('remove_from_playlist', playlist_id=item.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button ghost sm" type="submit" name="artwork" value="{{ art.id }}">{{ _('Remove') }}<span class="sr-only"> {{ art.title }}</span></button></form>
   </li>{% endfor %}</ul>{% endif %}
   <details><summary class="button outline sm">{{ _('Edit') }}<span class="sr-only"> {{ item.name }}</span></summary>

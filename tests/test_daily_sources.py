@@ -279,7 +279,7 @@ def test_the_daily_artwork_card_no_longer_checks_sources_and_keeps_them_saved(ap
     assert save(client, None).status_code == 302
     assert app.extensions["configs"].load().art.daily_sources == [second]  # the form no longer posts them
     response = save(client, [])
-    assert response.status_code == 400 and "Check My selection or at least one saved search." in html.unescape(response.text)
+    assert response.status_code == 400 and "Switch on My selection or at least one playlist in Playing." in html.unescape(response.text)
     assert app.extensions["configs"].load().art.daily_sources == [second]
     library.delete_playlist(second)
     assert app.extensions["configs"].load().art.daily_sources == [second]

@@ -103,7 +103,7 @@ msgstr "Actualisez à un intervalle de 1 minute à 24 heures."
 
 #: art_frames/web.py
 msgid "Pick a time for the new day of artwork."
-msgstr "Choisissez l’heure du changement d’œuvre du jour."
+msgstr "Choisissez l’heure du changement d’œuvre."
 
 #: art_frames/web.py
 msgid "Use a page inside the website folder, such as index.html."
@@ -881,3 +881,4 @@ msgstr "Affiché sur %(tv)s jusqu’à %(time)s"
 #: art_frames/web.py
 msgid "Resume the schedule now"
 msgstr "Reprendre le programme maintenant"
+

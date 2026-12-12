@@ -47,21 +47,23 @@ def test_the_schedule_shows_the_daily_artwork_in_the_free_hours_and_what_changes
     library.add(image_bytes, title="Piece")
     plan(app.extensions["configs"], [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
     page = english(client, "/tv/main/schedule")
-    assert [what for _, what in strip(page)][0] == "Daily artwork"
-    assert re.search(r'<a class="segment-text" href="/household[^"]*#artwork">Daily artwork</a>', page)
+    assert [what for _, what in strip(page)][0] == "Playing"
+    assert re.search(r'<a class="segment-text" href="/playing\?tv=main">Playing</a>', page)
     box = re.search(r'<section class="card what-changes".*?</section>', page, re.S).group(0)
-    has(box, "What changes, and when", "Outside scheduled layouts, the TV shows the daily artwork.",
-        "Each layout is redrawn every 15 min. This does not change the daily artwork.",
-        "they take turns every 5 min.", "The daily artwork changes at 12:00 AM.")
+    has(box, "What changes, and when", "Outside scheduled layouts, the TV shows what is switched on in",
+        "Each layout is redrawn every 15 min. This does not change the artwork.",
+        "they take turns every 5 min.", "The artwork changes at 12:00 AM.")
     assert re.search(r'href="/household[^"]*#refresh"', box) and 'href="#turns"' in box
     assert re.search(r'href="/household[^"]*#artwork"', box)
     page = french(client, "/tv/main/schedule")
-    assert [what for _, what in strip(page)][0] == "Œuvre du jour"
-    has(page, "Ce qui change, et quand", "Hors des vues prévues, la TV montre l’œuvre du jour.",
-        "Chaque vue est redessinée toutes les 15 min. Cela ne change pas l’œuvre du jour.",
-        "L’œuvre du jour change à 00:00.")
+    assert [what for _, what in strip(page)][0] == "Ce qui tourne"
+    has(page, "Ce qui change, et quand", "Hors des vues prévues, la TV montre ce qui est allumé dans",
+        "Chaque vue est redessinée toutes les 15 min. Cela ne change pas l’œuvre affichée.",
+        "L’œuvre change à 00:00.")
+    has(page, "D’abord le choix à la main, puis le planning, puis ce qui tourne.")
+    has(english(client, "/tv/main/schedule"), "First what you choose by hand, then the schedule, then what plays.")
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(change_every="3h"))
-    has(english(client, "/tv/main/schedule"), "The daily artwork changes every 3 hours, counted from 12:00 AM.")
+    has(english(client, "/tv/main/schedule"), "The artwork changes every 3 hours, counted from 12:00 AM.")
 
 
 def test_the_schedule_points_an_empty_library_to_find_art(site):  # noqa: F811
@@ -77,17 +79,17 @@ def test_now_and_home_name_the_daily_artwork_and_when_it_changes(site, image_byt
     library.add(image_bytes, title="Water Lilies", artist="Monet")
     plan(app.extensions["configs"])
     delivered(app, apps.ARTWORK.id)
-    line = "Daily artwork: Water Lilies, Monet · changes at 12:00 AM"
+    line = "Artwork: Water Lilies, Monet · changes at 12:00 AM"
     page = english(client, "/tv/main")
-    has(page, "On screen: « Water Lilies », Monet · Automatic · schedule", "next artwork", "On screen since ")
+    has(page, "On screen: « Water Lilies », Monet · My selection", "next artwork", "On screen since ")
     assert "Sent 10 minutes ago" not in page
     has(english(client, "/"), f"<dd>{line}")
-    has(french(client, "/"), "Œuvre du jour : Water Lilies, Monet · change à 00:00")
-    has(french(client, "/tv/main"), "Affiché depuis ", "À l’écran : « Water Lilies », Monet · Automatique · planning")
+    has(french(client, "/"), "Œuvre : Water Lilies, Monet · change à 00:00")
+    has(french(client, "/tv/main"), "Affiché depuis ", "À l’écran : « Water Lilies », Monet · Ma sélection")
     # A picture of an earlier period: no title that may not be on the TV.
     delivered(app, apps.ARTWORK.id, current=False)
     page = english(client, "/tv/main")
-    has(page, "Daily artwork · Automatic · schedule", "next artwork")
+    has(page, "Artwork · My selection", "next artwork")
     assert "Water Lilies" not in page.split('id="now-playing"')[1].split("</div>")[0]
 
 
@@ -95,7 +97,7 @@ def test_now_and_home_say_how_often_a_layout_is_redrawn(site):  # noqa: F811
     app, library, client = site
     paired(library)
     delivered(app, "morning")
-    has(english(client, "/tv/main"), "On screen: Morning · Automatic · schedule", "redrawn every 15 min", "On screen since ")
+    has(english(client, "/tv/main"), "On screen: Morning · on the schedule", "redrawn every 15 min", "On screen since ")
     has(english(client, "/"), "<dd>Morning (redrawn every 15 min) · on screen since ")
     has(french(client, "/"), "<dd>Morning (redessinée toutes les 15 min) · affiché depuis ")
     # A picture the TV did not confirm is only sent.
@@ -111,9 +113,9 @@ def test_household_explains_layout_updates_and_the_daily_artwork(site, image_byt
     app, library, client = site
     page = english(client, "/household")
     has(page, ">Layout updates</h2>",
-        "How often weather, news and other layouts are redrawn. It does not change the daily artwork.",
+        "How often weather, news and other layouts are redrawn. It does not change the artwork.",
         "Every hour. For dashboards that change slowly.",
-        "When no layout is scheduled, each TV shows one of your artworks (0 included in Your artwork)",
+        "How often the artwork on your TVs changes, in which order, and what searches leave out.",
         "<label>Artwork changes at<")
     assert "New day starts at" not in page
     assert re.search(r'Add artwork from <a href="/discover[^"]*">Find art</a>', page)
@@ -125,8 +127,8 @@ def test_household_explains_layout_updates_and_the_daily_artwork(site, image_byt
     library.add(image_bytes, title="Piece")
     page = french(client, "/household")
     has(page, ">Mise à jour des vues</h2>",
-        "À quelle fréquence la météo, les infos… sont redessinées. Ne change pas l’œuvre du jour.",
-        "chaque TV montre une de vos œuvres (1 incluse dans Vos œuvres), tirée pour chaque téléviseur",
+        "À quelle fréquence la météo, les infos… sont redessinées. Ne change pas l’œuvre affichée.",
+        "À quelle fréquence l’œuvre change sur vos téléviseurs",
         "<label>L’œuvre change à<", ">Musées et banques d’images affichés dans Trouver des œuvres</h2>")
     assert "Ajoutez des œuvres depuis" not in page
 

@@ -374,12 +374,12 @@ ARTWORK_CHECKS = {
     "empty": (lazy_gettext("No artwork is included yet"),
               lazy_gettext("Artwork shows when no layout is scheduled. Until you add artwork, the TV shows a plain frame."),
               "add-artwork"),
-    "off": (lazy_gettext("Daily artwork is off"),
+    "off": (lazy_gettext("Artwork is off"),
             lazy_gettext("Artwork shows when no layout is scheduled, so the TV shows a plain frame."), "artwork-on"),
 }
 # The short hint on Now and Home while the TV shows Artwork as a plain frame.
 ARTWORK_HINTS = {"empty": lazy_gettext("Plain frame: no artwork is included yet"),
-                 "off": lazy_gettext("Plain frame: daily artwork is off")}
+                 "off": lazy_gettext("Plain frame: artwork is off")}
 
 
 def percent(minute):
@@ -421,7 +421,7 @@ def day_timeline(day, available):
         if kind == "turns":
             text = _("%(names)s take turns", names=" + ".join(shown))
         else:
-            text = names_text(shown) if ids else _("Daily artwork")
+            text = names_text(shown) if ids else _("Playing")
         strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
                       "when": _("All day") if item["end"] - item["start"] == 1440 else
                       dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
@@ -487,7 +487,7 @@ def day_and_time(moment, day=True):
 
 # Plain sentences for TV and household settings errors, by the field that failed.
 FIELD_ERRORS = {
-    "daily_sources": lazy_gettext("Check My selection or at least one saved search."),
+    "daily_sources": lazy_gettext("Switch on My selection or at least one playlist in Playing."),
     "ip": lazy_gettext("Use the TV's local IP address, such as 192.168.1.50."),
     "mac": lazy_gettext("Use a MAC address such as AA:BB:CC:DD:EE:FF."),
     "broadcast": lazy_gettext("Use a private broadcast address, such as 192.168.1.255."),
@@ -1809,12 +1809,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if shown_app.id != apps.ARTWORK.id:
             minutes_between = cfg.site.refresh_minutes
             return name, _("%(name)s (redrawn %(every)s)", name=name, every=every(minutes_between * 60))
-        title = line = _("Daily artwork")
+        title = line = pgettext("tab", "Artwork")
         if artwork.todays(cfg, screen.library, now) is None:  # a plain frame: the page's artwork hint says why
             return title, line
         piece = delivered_piece(screen, cfg, now, status)
         if piece:
-            line = _("Daily artwork: %(piece)s", piece=", ".join(filter(None, (piece["title"], piece["artist"]))))
+            line = _("Artwork: %(piece)s", piece=", ".join(filter(None, (piece["title"], piece["artist"]))))
         return title, line + " · " + _("changes at %(time)s", time=clock(site.next_art_change(cfg, now)))
 
     def delivered_piece(screen, cfg, now, status):
@@ -1857,13 +1857,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             playlist_id = held
         else:
             playlist_id, season = playlists.of_day(cfg, library, day)
-            if playlist_id is None:
+        piece = artwork.todays(cfg, library, now, held)
+        if playlist_id is None:
+            # Switched off since: the work it gave this period stays until the next change.
+            turn = library.art_turn(day) if piece else None
+            if not turn or not any(item["id"] == turn["source"] and piece["id"] in item["works"]
+                                   for item in library.playlists()):
                 return None
+            playlist_id, season = turn["source"], False
         item = library.get_playlist(playlist_id)
         if not held and season:
             end = playlists.season_end(item, date.fromisoformat(day[:10]))
             last = month_day((end.month, end.day))
-        piece = artwork.todays(cfg, library, now, held)
         return {"id": playlist_id, "name": item["name"], "last": last, "waiting": piece is None or piece["id"] not in item["works"]}
 
     def playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen):
@@ -1895,7 +1900,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if art:
             piece = delivered_piece(screen, cfg, now, status)
             what = (", ".join(filter(None, (_("« %(title)s »", title=piece["title"]), piece["artist"]))) if piece
-                    else _("Daily artwork"))
+                    else pgettext("tab", "Artwork"))
             if cfg.art.enabled and artwork.todays(cfg, screen.library, now):
                 following = site.next_art_start(cfg, now).replace(tzinfo=now.tzinfo)  # the TV's clock
         elif not plan.apps:
@@ -1905,17 +1910,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             what = source_name(shown) if shown else line["text"]  # which layouts take turns, and how often
             if not plan.rotate:
                 details.append(_("redrawn %(every)s", every=every(cfg.site.refresh_minutes * 60)))
+        # Why it is on screen, in the words of the Playing page: the schedule's block, then where the work is from.
         own = bool(art and playlists.exception(cfg, screen.library))
-        if own:
-            origin = (_("This TV’s setting · playlist %(name)s", name=playlist["name"]) if playlist
-                      else _("This TV’s setting"))
+        source = ""
+        if playlist and playlist["last"]:
+            source = _("playlist %(name)s, alone until %(date)s", name=playlist["name"], date=playlist["last"])
         elif playlist:
-            origin = _("Automatic · playlist %(name)s", name=playlist["name"])
-        else:
-            origin = _("Automatic · schedule") if plan.apps else pgettext("origin", "Automatic")
-        if playlist:
-            if playlist["last"]:
-                details.append(_("until %(date)s", date=playlist["last"]))
+            source = _("playlist %(name)s", name=playlist["name"])
+        elif art and (artwork.todays(cfg, screen.library, now) or {}).get("kind") == "selection":
+            source = _("My selection")
+        reasons = (_("on the schedule") if plan.apps and plan.key != "default" else "",
+                   _("This TV’s setting") if own else "", source)
+        origin = " · ".join(filter(None, reasons)) or pgettext("origin", "Automatic")
         # A slot that starts first takes the artwork off the TV before it changes.
         if following and (plan.next_change is None or following <= plan.next_change):
             details.append(_("next artwork %(time)s", time=at(following, now)))
@@ -4154,7 +4160,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 line(_("%(name)s on every TV: %(setting)s", name=app_name(app_id, available), setting=setting),
                      shown_value(app_id, known[key], public.get(key, "")), shown_value(app_id, known[key], value))
         if plan.art:
-            line(_("Daily artwork on every TV"), switch_word(shared.art.enabled), switch_word(True))
+            line(_("Artwork on every TV"), switch_word(shared.art.enabled), switch_word(True))
         if plan.refresh and shared.site.refresh_minutes > plan.refresh:
             line(_("Refresh on every TV"), duration(shared.site.refresh_minutes * 60), duration(plan.refresh * 60))
         album = None
@@ -4320,7 +4326,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             shared = displays.configs.load()
             now = {"art": shared.art.enabled, "refresh": shared.site.refresh_minutes}
             back = {key: change["before"] for key, change in shared_undo.items() if now[key] == change["after"]}
-            kept += [{"art": _("Daily artwork"), "refresh": _("Refresh")}[key] for key, change in shared_undo.items()
+            kept += [{"art": _("Artwork"), "refresh": _("Refresh")}[key] for key, change in shared_undo.items()
                      if key not in back and now[key] != change["before"]]
             if back:
                 displays.configs.mutate(lambda raw: (

@@ -39,7 +39,7 @@ class Plan:
 
 MORNING_HOURS = ((MORNING, "06:00", "09:00"),)
 PLANS = (
-    Plan("art", N_("Art all day"), N_("The daily artwork, with no layouts."), (), art=True),
+    Plan("art", N_("Art all day"), N_("What plays, with no layouts."), (), art=True),
     Plan("morning", N_("Morning info, art the rest of the day"),
          N_("Your calendar and the weather from 6 to 9 AM. Art the rest of the day."), (MORNING,), MORNING_HOURS,
          wake="06:30", art=True),

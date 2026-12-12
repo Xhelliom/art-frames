@@ -6,7 +6,7 @@
 {# The Schedule page: a day timeline (web.schedule_page, web.day_timeline).
    - Tabs: Every day, then Mon to Sun. A day uses every day's plan until it is customized.
    - Lanes: one per layout, with its blocks. Where blocks overlap, the layouts take turns.
-   - The strip "On the TV": what the TV shows over the day. The daily artwork, the base layer, fills the gaps.
+   - The strip "On the TV": what the TV shows over the day. What plays (Playing page), the base layer, fills the gaps.
    - Editors: hidden forms that open by their #id (CSS :target), so they work without JS. app.js
      [data-timeline] drags chips, blocks, block edges and the turn-on pin, and submits the same forms. #}
 {% set day_url = url_for('tv_schedule', day=tab) %}
@@ -31,6 +31,7 @@
 {{ page_header(_('Schedule'), _('What %(name)s shows, and when. Times are in %(zone)s.', name=cfg.tv_name, zone=cfg.timezone)) }}
 {{ hold_banner(hold, screen_id, 'schedule') }}
 {% if now_line and now_line.text %}<p class="schedule-now"><span class="label-inline">{{ _('Then') if now_line.held else pgettext('tile', 'Now') }}</span> {% if now_line.held %}{{ now_line.held }}{% else %}{{ now_line.text }}.{% if now_line.next %}<span class="schedule-next"> {{ _('Next: %(next)s.', next=now_line.next) }}</span>{% endif %}{% endif %}</p>{% endif %}
+{% if not custom_site %}<p class="small play-order">{{ _('First what you choose by hand, then the schedule, then what plays.') }}</p>{% endif %}
 {% if custom_site %}
 <p class="alert neutral">{{ _('%(name)s shows your custom page all the time. Blocks on the timeline work only with layouts.', name=cfg.tv_name) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Change it in the advanced settings') }}</a></p>
 {% elif not installed_apps and not apps_supported %}
@@ -43,12 +44,12 @@
 {# What changes on this TV, and when: one line for each clock, with the setting that drives it. #}
 <section class="card what-changes" aria-labelledby="what-changes-title">
   <h2 class="card-title" id="what-changes-title">{{ _('What changes, and when') }}</h2>
-  {% if base_layer %}<p class="base-layer"><span class="segment-swatch artwork" aria-hidden="true"></span>{{ _('Outside scheduled layouts, the TV shows the daily artwork.') }}</p>{% endif %}
+  {% if base_layer %}<p class="base-layer"><span class="segment-swatch artwork" aria-hidden="true"></span>{{ _('Outside scheduled layouts, the TV shows what is switched on in %(link)sPlaying%(end)s.', link=('<a href="%s">' | safe) | format(url_for('playing_page')), end='</a>' | safe) }}</p>{% endif %}
   <ul class="plain-list">
-    <li>{% if own_site %}{{ _('%(name)s has its own refresh setting, so it is redrawn %(every)s. This does not change the daily artwork.', name=cfg.tv_name, every=every(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Use household settings') }}</a>{% else %}{{ _('Each layout is redrawn %(every)s. This does not change the daily artwork.', every=every(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='refresh') }}">{{ _('Change it in Household settings') }}</a>{% endif %}</li>
+    <li>{% if own_site %}{{ _('%(name)s has its own refresh setting, so it is redrawn %(every)s. This does not change the artwork.', name=cfg.tv_name, every=every(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Use household settings') }}</a>{% else %}{{ _('Each layout is redrawn %(every)s. This does not change the artwork.', every=every(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='refresh') }}">{{ _('Change it in Household settings') }}</a>{% endif %}</li>
     {% if base_layer and show_turns %}<li>{{ _('Where two or more layouts share a time, they take turns every %(duration)s.', duration=duration(swap_seconds)) }} <a href="#turns">{{ _('Change') }}</a></li>{% endif %}
-    {% if base_layer %}<li>{% if artwork == 'off' %}{{ _('Daily artwork is off, so the TV shows a plain frame.') }} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>
-    {% else %}{% if cfg.art.change_every == 'day' %}{{ _('The daily artwork changes at %(time)s.', time=clock(cfg.art.change_at)) }}{% else %}{{ _('The daily artwork changes %(every)s, counted from %(time)s.', every=every(art_seconds), time=clock(cfg.art.change_at)) }}{% endif %} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Change') }}</a>{% if artwork == 'empty' %} {{ _('No artwork is included yet.') }} {{ find_art_note() }}{% endif %}{% endif %}</li>{% endif %}
+    {% if base_layer %}<li>{% if artwork == 'off' %}{{ _('Artwork is off, so the TV shows a plain frame.') }} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>
+    {% else %}{% if cfg.art.change_every == 'day' %}{{ _('The artwork changes at %(time)s.', time=clock(cfg.art.change_at)) }}{% else %}{{ _('The artwork changes %(every)s, counted from %(time)s.', every=every(art_seconds), time=clock(cfg.art.change_at)) }}{% endif %} <a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Change') }}</a>{% if artwork == 'empty' %} {{ _('No artwork is included yet.') }} {{ find_art_note() }}{% endif %}{% endif %}</li>{% endif %}
   </ul>
 </section>
 {% endif %}
@@ -124,7 +125,7 @@
     <div class="lane lane-strip">
       <span class="lane-name">{{ _('On the TV') }}</span>
       <div class="track strip">
-        {% for item in timeline.strip %}<span class="segment {{ item.kind }}{% if item.kind == 'one' %} hue-{{ item.tones[0] }}{% endif %}" data-left="{{ item.left }}" data-width="{{ item.width }}"{% if item.kind == 'turns' %} data-a="{{ item.tones[0] }}" data-b="{{ item.tones[1] }}"{% endif %} title="{{ item.when }}: {{ item.text }}">{% if item.kind == 'artwork' %}<a class="segment-text" href="{{ url_for('household', _anchor='artwork') }}">{{ item.text }}</a>{% else %}<span class="segment-text">{{ item.text }}</span>{% endif %}</span>{% endfor %}
+        {% for item in timeline.strip %}<span class="segment {{ item.kind }}{% if item.kind == 'one' %} hue-{{ item.tones[0] }}{% endif %}" data-left="{{ item.left }}" data-width="{{ item.width }}"{% if item.kind == 'turns' %} data-a="{{ item.tones[0] }}" data-b="{{ item.tones[1] }}"{% endif %} title="{{ item.when }}: {{ item.text }}">{% if item.kind == 'artwork' %}<a class="segment-text" href="{{ url_for('playing_page') }}">{{ item.text }}</a>{% else %}<span class="segment-text">{{ item.text }}</span>{% endif %}</span>{% endfor %}
       </div>
     </div>
     {% endif %}
