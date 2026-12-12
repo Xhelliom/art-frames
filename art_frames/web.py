@@ -1905,12 +1905,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             what = source_name(shown) if shown else line["text"]  # which layouts take turns, and how often
             if not plan.rotate:
                 details.append(_("redrawn %(every)s", every=every(cfg.site.refresh_minutes * 60)))
-        if playlist:
+        own = bool(art and playlists.exception(cfg, screen.library))
+        if own:
+            origin = (_("This TV’s setting · playlist %(name)s", name=playlist["name"]) if playlist
+                      else _("This TV’s setting"))
+        elif playlist:
             origin = _("Automatic · playlist %(name)s", name=playlist["name"])
-            if playlist["last"]:
-                details.append(_("until %(date)s", date=playlist["last"]))
         else:
             origin = _("Automatic · schedule") if plan.apps else pgettext("origin", "Automatic")
+        if playlist:
+            if playlist["last"]:
+                details.append(_("until %(date)s", date=playlist["last"]))
         # A slot that starts first takes the artwork off the TV before it changes.
         if following and (plan.next_change is None or following <= plan.next_change):
             details.append(_("next artwork %(time)s", time=at(following, now)))
@@ -1918,7 +1923,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             details.append(_("then %(next)s", next=line["next"]))
         title = _("On screen: %(what)s", what=what) if sure else _("Planned: %(what)s", what=what)
         return {"title": title + " · " + origin, "manual": False, "details": details,
-                "waiting": bool(playlist and playlist["waiting"]), "playlist": bool(playlist)}
+                "waiting": bool(playlist and playlist["waiting"]), "playlist": bool(playlist), "own": own}
 
     def now_summary(screen, available=None):
         """What one TV shows, why, until when, what comes next, and whether it is healthy.
@@ -2849,12 +2854,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                  playlists.STOPPED: _("Stopped") + (f" ({dates})" if dates else "")}
         return words[state]
 
+    def household_states(cfg, now):
+        """What each source does for the whole home, whatever TV the page is opened from."""
+        home = cfg.model_copy(update={"daily_sources": None})
+        return playlists.playing(home, library, site.art_period(cfg, now))
+
     @app.get("/playing")
     def playing_page():
         """What plays in Art Mode: My selection and each playlist, with a switch, in plain words."""
         cfg = configs.load()
         now = datetime.now(ZoneInfo(cfg.timezone))
-        states = playlists.playing(cfg, library, site.art_period(cfg, now))
+        states = household_states(cfg, now)
         works = {art["id"]: art for art in library.all()}
         searches = list(library.searches())
         chosen = [art for art in works.values() if art["selected"]]
@@ -2872,8 +2882,33 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         rhythm = _("Order: %(order)s, the artwork changes %(every)s.",
                    order=_("in order") if art.order == "sequential" else _("shuffled"),
                    every=every.get(art.change_every, art.change_every))
+        home = displays.configs.load()
+        choices = [{"id": "main", "name": home.tv_name, "own": home.daily_sources},
+               *({"id": item.id, "name": item.name, "own": item.daily_sources} for item in home.displays)]
+        for choice in choices:
+            choice["own"] = [row["id"] for row in rows if row["id"] in (choice["own"] or [])]
         return render_template("playing.html", rows=rows, rhythm=rhythm, now=now_summary(g.screen),
-                               max_keywords=MAX_KEYWORDS)
+                               choices=choices, max_keywords=MAX_KEYWORDS)
+
+    @app.post("/tv/<tv>/playing")
+    def save_tv_playing(tv):
+        """Give one TV its own sources ("mode" = "own" with "source"), or the household's again."""
+        screen = g.screen
+
+        def turns():
+            cfg = screen.configs.load()
+            day = site.art_period(cfg, datetime.now(ZoneInfo(cfg.timezone)))
+            return day, playlists.sources(cfg, screen.library, day)
+
+        _day, before = turns()
+        chosen = request.form.getlist("source") if request.form.get("mode") == "own" else []
+        known = {playlists.SELECTION, *(item["id"] for item in library.playlists())}
+        playlists.set_exception(displays.configs, tv, [source for source in chosen if source in known])
+        day, after = turns()
+        if after != before:  # at once: what this TV was given for now no longer counts
+            screen.library.forget_art(day)
+        flash(_("Saved."), "success")
+        return redirect(url_for("playing_page", exceptions=1, _anchor="tv-exceptions"))
 
     @app.get("/playlists")
     def playlists_page():
@@ -2881,7 +2916,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         searches = {item["id"]: item for item in library.searches()}
         cfg = configs.load()
         now = datetime.now(ZoneInfo(cfg.timezone))
-        states = playlists.playing(cfg, library, site.art_period(cfg, now))
+        states = household_states(cfg, now)
         checked = set(cfg.art.daily_sources)
         listed = []
         for item in library.playlists():
@@ -3038,7 +3073,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.post("/playlists/<playlist_id>/delete")
     def delete_playlist(playlist_id):
-        return change_playlists(lambda: library.delete_playlist(playlist_id), _("Playlist deleted."))
+        def delete():
+            library.delete_playlist(playlist_id)
+            playlists.forget(displays.configs, playlist_id)
+
+        return change_playlists(delete, _("Playlist deleted."))
 
     @app.post("/playlists/<playlist_id>/remove")
     def remove_from_playlist(playlist_id):

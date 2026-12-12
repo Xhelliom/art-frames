@@ -1,7 +1,9 @@
 """What the TV shows, and when it changes: Schedule, Now, Home, Household settings and the first run."""
 
+import json
 import re
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from test_app_schedule import three_apps  # noqa: F401  (a fixture)
 from test_health_page import identity, paired
@@ -12,6 +14,7 @@ from test_schedule_page import block, plan, strip
 from test_web import PASSWORD, auth
 
 from art_frames import apps, artwork
+from art_frames.config import ConfigStore
 from art_frames.web import create_app
 
 
@@ -162,3 +165,63 @@ def test_the_first_run_asks_for_artwork_and_never_names_a_starter_website(tmp_pa
     assert "starter website" not in done and "Add artwork" in done
     app.extensions["library"].add(image_bytes, title="Piece")
     assert "Add your first artwork</a>" not in english(client, "/")
+
+
+# A TV's own sources
+
+def bedroom_on_marines(app, library, image_bytes):
+    """A second TV that plays the playlist Marines instead of what the household plays."""
+    work = library.add(image_bytes, title="Harbour")
+    marines = library.add_playlist("Marines", None)
+    library.add_to_playlist(marines, [work])
+    other = app.extensions["displays"].add("Bedroom")
+
+    def change(raw):
+        next(item for item in raw["displays"] if item["id"] == other)["daily_sources"] = [marines]
+
+    app.extensions["configs"].mutate(change)
+    return other
+
+
+def test_the_tv_page_says_the_work_comes_from_this_tvs_setting(site, image_bytes):  # noqa: F811
+    app, library, client = site
+    paired(library)
+    plan(app.extensions["configs"])
+    other = bedroom_on_marines(app, library, image_bytes)
+    page = english(client, f"/tv/{other}")
+    assert "This TV’s setting · playlist Marines" in page
+    assert re.search(rf'href="/playing\?[^"]*tv={other}[^"]*#tv-exceptions">This TV’s setting</a>', page)
+    assert "This TV’s setting" not in english(client, "/tv/main")
+    assert "réglage de cette télé · playlist Marines" in french(client, f"/tv/{other}")
+
+
+def test_a_tvs_own_sources_leave_its_scheduled_layouts_in_their_hours(site, image_bytes):  # noqa: F811
+    app, library, client = site
+    configs = app.extensions["configs"]
+    plan(configs, [block("news", "07:00", "10:00")])
+    before = english(client, "/tv/main/schedule")
+    bedroom_on_marines(app, library, image_bytes)
+
+    def change(raw):
+        raw["daily_sources"] = [library.playlists()[0]["id"]]
+
+    configs.mutate(change)
+    assert strip(english(client, "/tv/main/schedule")) == strip(before)
+    cfg = configs.load()
+    at_eight = datetime.now(ZoneInfo(cfg.timezone)).replace(hour=8, minute=0)
+    assert app.extensions["displays"].get("main").controller.plan(cfg, at_eight).app.id == "news"
+
+
+def test_settings_from_before_read_back_and_the_new_field_is_written_only_when_set(tmp_path):
+    store = ConfigStore(tmp_path)
+    old = {"displays": [{"id": "a" * 32, "name": "Bedroom"}]}
+    (tmp_path / "settings.json").write_text(json.dumps(old))
+    cfg = store.load()
+    assert cfg.daily_sources is None and cfg.displays[0].daily_sources is None
+    store.save(cfg)
+    assert '"daily_sources"' not in (tmp_path / "settings.json").read_text()
+    cfg.displays[0].daily_sources = ["selection"]
+    store.save(cfg)
+    saved = json.loads((tmp_path / "settings.json").read_text())
+    assert saved["displays"][0]["daily_sources"] == ["selection"] and "daily_sources" not in saved
+    assert store.load().displays[0].daily_sources == ["selection"]

@@ -1,9 +1,14 @@
 Issue : codé
 
-Fait : à la création d’une playlist qui se remplit seule, un travail (`jobs.first_works_job`, file à part) importe 5 œuvres, les mots-clés à tour de rôle (3 échecs d’affilée et un mot-clé cède sa part), avec les garde-fous d’un tour (`artwork.discover` : 4K, filtre de contenu, fournisseurs activés). Elles jouent sans avoir été montrées (`playlist_artworks.ready`, colonne ajoutée aux bases existantes) ; les découvertes préparées tour par tour ne changent pas. `purge` garde toute découverte d’une playlist tant qu’elle existe (étude § 8 n° 6, pas de réponse sur la carte). Effacement à 30 jours confirmé par le test existant avant modification. Pages Playlists et Ce qui tourne : « Recherche des premières œuvres… », puis le nombre arrivé. Traductions fr, docs/using.md.
-Correctifs demandés ensuite (53fedf8) : la page Découvertes dit « … sauf si vous la gardez ou si elle est dans une playlist » (.po/.mo fr) ; une playlist supprimée pendant l’import arrête la recherche, et l’œuvre en cours de téléchargement est supprimée (`Library.discard_unshown`). 2 tests ajoutés, vus en échec avant ; test_playlists et test_saved_searches relancés (111 verts), ruff et translations check verts.
-Tests (premier passage) : tests/test_playlists.py (11 ajoutés, 3 ajustés à la nouvelle règle) ; playlists, saved_searches, library, artwork, jobs, discoveries, displays, i18n, daily_sources, find_art_gallery, api_show verts ; ruff et translations check verts. Suite complète laissée à la CI.
-Essai réel (mots-clés « hiver, neige », dossier temporaire) : 5 œuvres en 51 s. National Gallery ignorée (index pas encore construit sur une installation neuve).
+Fait (cec46d6) : avec deux télés ou plus, « Ce qui tourne » montre un bloc replié « Une télé joue autre chose » ; chaque télé est « comme tout le foyer » ou joue ce qu’on coche (Ma sélection, playlists). `POST /tv/<tv>/playing`, champ facultatif `daily_sources` (télé principale au niveau haut des réglages), écrit seulement quand il est réglé. La page de la télé dit « réglage de cette télé » avec un lien. Playlist supprimée : retirée des réglages ; liste vide : retour au foyer. Le planning n’est pas touché.
 
-Limites : un redémarrage pendant l’import le perd (les travaux ne sont pas enregistrés) ; retirer un mot-clé ne retire pas les œuvres déjà arrivées ; playlist supprimée : les découvertes déjà rattachées et jamais montrées (arrivées avant la suppression, pendant l’import ou après) restent dans Découvertes jusqu’à « Garder » ou « Ne plus montrer » — à décider : faut-il les effacer avec la playlist, qui aujourd’hui garde ses œuvres ?
-Pas fait : aucune capture d’écran, pas de push ni de PR.
+Écart avec la carte : `DisplayConfig.load` ne remplace pas `cfg.art.daily_sources`, il porte la liste de la télé dans `cfg.daily_sources`, que `playlists.sources()` applique. Sinon, les pages du foyer ouvertes avec `?tv=` auraient lu et réécrit la liste d’une télé comme celle du foyer.
+
+Choix faits, à confirmer :
+- L’exception gagne sur les dates, et aussi sur l’interrupteur d’une playlist (une playlist éteinte pour le foyer peut jouer dans la chambre).
+- Elle s’applique tout de suite, dans les deux sens : l’œuvre déjà tirée pour la période est retirée au sort pour cette télé. L’interrupteur du foyer, lui, attend toujours le changement suivant.
+- Avec une seule télé, un réglage resté en place est ignoré.
+- Dans la liste du foyer, une playlist jouée par une seule télé reste marquée « Arrêtée ».
+
+Tests : 14 ajoutés (test_playlists, test_tv_model), vus en échec avant. Verts : ces deux fichiers, plus config, displays, library, daily_sources, now_banner, now_page, i18n, i18n_tv, saved_searches, static_hooks, web (226) ; ruff et translations check. Suite complète laissée à la CI.
+Captures publiées (données factices, aucune vraie télé essayée). Pas de push ni de PR.

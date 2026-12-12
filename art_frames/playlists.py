@@ -43,13 +43,46 @@ DATES_ONLY = "dates_only"  # it has dates and plays only during them
 ALL_YEAR = "all_year"  # checked all year, and alone during its dates
 ALONE = "alone"  # its dates are running: it replaces the others
 STOPPED = "stopped"  # it plays in no case
+THIS_TV = "this_tv"  # this TV's own setting gives it its turns
+
+
+def exception(cfg, library):
+    """The sources this TV plays instead of the household's, those that still exist; [] when it follows the
+    household. It wins over seasons and switches. With one TV there is no such thing."""
+    if not (cfg.displays and cfg.daily_sources):
+        return []
+    known = {SELECTION, *(item["id"] for item in library.playlists())}
+    return [source for source in cfg.daily_sources if source in known]
+
+
+def set_exception(configs, tv, chosen):
+    """Store the sources of one TV ("main" or a display's ID); none means like the whole household."""
+    def change(raw):
+        where = raw if tv == "main" else next(item for item in raw["displays"] if item["id"] == tv)
+        where["daily_sources"] = list(chosen) or None
+
+    configs.mutate(change)
+
+
+def forget(configs, source):
+    """Take a deleted source out of every TV's own sources."""
+    def change(raw):
+        for where in (raw, *raw["displays"]):
+            if source in (where.get("daily_sources") or []):
+                where["daily_sources"] = [item for item in where["daily_sources"] if item != source] or None
+
+    configs.mutate(change)
 
 
 def playing(cfg, library, day: str):
     """What each of My selection and the playlists does on the change ``day``, by ID: one of PLAYING,
-    DATES_ONLY, ALL_YEAR, ALONE or STOPPED. My selection, checked while another playlist is alone, still
+    DATES_ONLY, ALL_YEAR, ALONE or STOPPED; on a TV with its own sources, THIS_TV or STOPPED. My selection, checked while another playlist is alone, still
     reads PLAYING: it comes back when that one's dates end."""
     on = date.fromisoformat(day[:10])
+    own = exception(cfg, library)
+    if own:
+        return {source: THIS_TV if source in own else STOPPED
+                for source in (SELECTION, *(item["id"] for item in library.playlists()))}
     checked = set(cfg.art.daily_sources)
     states = {SELECTION: PLAYING if SELECTION in checked else STOPPED}
     for item in library.playlists():
@@ -128,7 +161,11 @@ def convert_searches(configs, library):
 
 def sources(cfg, library, day: str):
     """What the daily artwork takes turns from on the change ``day`` (an art period), and whether that is a
-    season: the playlists whose period it is in, else the checked sources that still exist."""
+    season: the playlists whose period it is in, else the checked sources that still exist. A TV with its
+    own sources takes turns from those, season or not."""
+    own = exception(cfg, library)
+    if own:
+        return own, False
     on = date.fromisoformat(day[:10])
     lists = library.playlists()
     season = [item["id"] for item in lists if in_season(item, on) and not item["stopped"]]

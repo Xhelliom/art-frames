@@ -699,6 +699,15 @@ class Library:
         with self.connection() as db:
             return db.execute(f"SELECT 1 FROM {table} d WHERE d.day=?{scope}", args).fetchone() is not None
 
+    def forget_art(self, day, *, display_id="main"):
+        """Forget what this TV was given for ``day`` and later, so it is chosen again. A held playlist's
+        own choices stay."""
+        table, scope, args = self._days(day, display_id)
+        with self.connection() as db:
+            db.execute(f"DELETE FROM {table} AS d WHERE d.day>=? AND d.day NOT LIKE 'hold:%'{scope}", args)
+            db.execute("DELETE FROM art_turns WHERE display_id=? AND day>=? AND day NOT LIKE 'hold:%'",
+                       (display_id, day))
+
     def set_art_turn(self, day, source, *, via=None, artwork_id=None, done=False, tried_at=None,
                      display_id="main"):
         with self.connection() as db:
