@@ -185,6 +185,31 @@ class Catalogue:
             "departments": departments,
         }
 
+    def narrowing(self, *, content=STRICT, sources=None, category=None, collection=None, epoch=None, department=None):
+        """What these works can be narrowed by: ({epoch: count}, {museum: {department: count}}). Each list
+        follows the other filter but not its own, so that another choice can be made in it."""
+        with self.connection() as db:
+            where, values = self._where(content, sources, category, None, collection, department)
+            epochs = {row[0]: row[1] for row in db.execute(
+                f"SELECT epoch, COUNT(*) FROM work w WHERE {where} GROUP BY epoch", values)}
+            where, values = self._where(content, sources, category, epoch, collection)
+            departments = {}
+            for row in db.execute(f"SELECT source, department, COUNT(*) FROM work w WHERE {where} AND department!='' "
+                                  "GROUP BY source, department ORDER BY source, COUNT(*) DESC, department", values):
+                departments.setdefault(row[0], {})[row[1]] = row[2]
+        return {key: epochs[key] for key, _, _ in rules.EPOCHS if key in epochs}, departments
+
+    def covers(self, limit, *, content=STRICT, sources=None, category=None, collection=None):
+        """A few works that can stand for a museum, a category or a collection: the best known first."""
+        where, values = self._where(content, sources, category, None, collection)
+        if category in rules.CATEGORIES:  # a work that only shows some of it says little
+            where, values = f"{where} ORDER BY w.category IS NOT ?, ", [*values, category]
+        else:
+            where += " ORDER BY "
+        with self.connection() as db:
+            return [self._work(row) for row in db.execute(
+                f"SELECT w.* FROM work w WHERE {where} highlight DESC, id LIMIT ?", (*values, limit))]
+
     @staticmethod
     def _where(content, sources=None, category=None, epoch=None, collection=None, department=None, work_type=None,
                orientation=None):
