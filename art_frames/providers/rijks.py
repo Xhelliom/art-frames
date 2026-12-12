@@ -136,18 +136,24 @@ def _work_type(data):
 
 
 def _subjects(visual):
-    """The Iconclass codes of what the image shows, each with its word when the table has one."""
+    """The Iconclass codes of what the image shows."""
+    return iconclass(
+        str(same.get("id", ""))
+        for entry in visual.get("represents_instance_of_type", []) for same in entry.get("equivalent", [])
+    )
+
+
+def iconclass(addresses):
+    """The subjects of these addresses that are Iconclass codes, each with its word when the table has one."""
     subjects = {}
-    for entry in visual.get("represents_instance_of_type", []):
-        for same in entry.get("equivalent", []):
-            address = str(same.get("id", ""))
-            if not address.startswith(ICONCLASS):
-                continue
-            code = unquote(address.removeprefix(ICONCLASS))
-            word = next((word for start, word in ICONCLASS_WORDS if code.startswith(start)), None)
-            if code == "31A":  # alone: longer codes under it are mostly postures and parts of the body
-                word = "nude"
-            subjects[f"Iconclass {code}" + (f": {word}" if word else "")] = None
+    for address in addresses:
+        if not address.startswith(ICONCLASS):
+            continue
+        code = unquote(address.removeprefix(ICONCLASS))
+        word = next((word for start, word in ICONCLASS_WORDS if code.startswith(start)), None)
+        if code == "31A":  # alone: longer codes under it are mostly postures and parts of the body
+            word = "nude"
+        subjects[f"Iconclass {code}" + (f": {word}" if word else "")] = None
     return list(subjects)
 
 

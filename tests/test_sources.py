@@ -251,7 +251,7 @@ def test_met_reads_image_sizes_only_when_asked(monkeypatch):
     items, _ = met.search(Criteria("wheat", sizes=True))
     assert [(item["width"], item["height"]) for item in items] == [(3900, 3000)] * 3
     assert {read[0] for read in reads} == {item["image"] for item in items}
-    assert all(read[1] == met.HOSTS and read[2] == 256 * 1024 for read in reads)
+    assert all(read[1] == met.HOSTS and read[2] == 64 * 1024 for read in reads)
 
 
 @pytest.mark.parametrize("failure", [FetchError("Source returned HTTP 403", status=403), OSError(), b"junk"])

@@ -47,7 +47,7 @@ def nga_files():
         "objects_terms.csv": [row for record in records for row in record["terms"]],
     }
 
-    def download(url, path, *, hosts, limit):
+    def download(url, path, *, hosts, limit, resumes):
         rows = tables[url.rsplit("/", 1)[1]]
         stream = io.StringIO()
         writer = csv.DictWriter(stream, rows[0])

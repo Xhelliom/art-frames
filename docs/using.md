@@ -14,7 +14,7 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
   - **TV settings:** the name, the address and pairing.
 - Household pages apply to every TV:
   - **Layouts:** see the installed layouts and change their settings.
-  - **Artwork:** **Playing** (what plays), your artwork, **Find art** and **Playlists**.
+  - **Artwork:** **Playing** (what plays), your artwork, **Explore**, **Find art** and **Playlists**.
   - **Household settings:** the timezone, the refresh speed, and the artwork rhythm and filters.
   - **Server:** how you reach Art Frames, your password, device tokens, updates and backups.
 
@@ -45,6 +45,7 @@ Each layout has its own page with the fields that the layout declares. After you
 
 - **Your artwork** lists your pieces. Use **Upload artwork** to add an image.
 - **Your artwork** has two tabs. **My selection** holds the pieces you added. **Discoveries** holds the pieces that Art Frames finds on its own. **Keep** moves a discovery to **My selection**. **Never show again** deletes it and remembers not to take it again. Art Frames deletes a discovery 30 days after a TV showed it, unless you keep it or a playlist holds it.
+- **Explore** browses works that Art Frames gathers from the museums at night: **By museum**, **By category** or by ready-made **Collections**. Inside one, choose a **Museum department** or a **Period**; more works load as you scroll. On each work: **Add to My selection**, **Add to a playlist** or **Show now**. It shows the museums turned on in Household settings, with your content filters, and stays empty until the first night has passed.
 - **Find art** imports public-domain images from museums.
 - **Find art** searches every museum turned on in Household settings. The filter chips above the results choose the **Museums**, the type (**Painting**, **Photo**), the **Period** (from and to a year), **Artist name**, **4K**, the **Orientation** and the **Content**. By default, only 4K landscape works show. A cross takes one filter off, **Clear all** goes back to the defaults, and the filters stay in the page address. A work whose size, date, type or artist is unknown is left out by a filter that needs it. Cleveland and Chicago have no 4K images. With no type chosen, the Rijksmuseum and Wikimedia Commons show paintings only: choose **Photo** to see their photographs. On a phone, **Filters** folds the chips into one line that says what is chosen.
 - **Find art** shows the results as a **Grid**, a **Mosaic** or a **List**. A line of badges says how each museum answered: how many works, **slow** or **unavailable**. Tap a picture to check it. The icon on the picture, or a long press, opens it larger with its facts. Once a work is checked, a bar at the bottom offers **Add … works to your artwork**, and **Show on TV** when only one is checked. The works are added in the background, one at a time, with their progress; one that fails does not stop the others. Each card also has its own **Add** button, or says **Already in your artwork**. Added works go to **My selection**. The checks stay on the page you see: add them before you change page, view or filter.

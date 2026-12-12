@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 import threading
+from contextlib import contextmanager
 from html.parser import HTMLParser
 from math import ceil
 from time import monotonic, sleep
@@ -149,6 +150,7 @@ OLD_PICTURE = re.compile(
 _cache: dict = {}
 _lock = threading.Lock()
 _next_call = 0.0  # when the next API call may start
+_slow = threading.local()  # of the thread that fills the local catalogue: see slowly()
 
 
 class _Text(HTMLParser):
@@ -269,7 +271,7 @@ def _candidate(page):
     if info["mime"] not in MIMES or info["width"] < UHD[0] or info["height"] < UHD[1]:
         raise ValueError("This artwork has no 4K image available")
     rendering = _url(info["thumburl"], IMAGE_HOSTS)
-    thumb = rendering.replace(f"/{RENDERING}px-", f"/{THUMBNAIL}px-")
+    thumb = _small(rendering) if "/thumb/" in rendering else _small_of(rendering)
     return _item(
         page, meta, licence, label, "painting", _subjects(categories), _image(info, rendering), thumb,
         (info["width"], info["height"]),
@@ -310,6 +312,15 @@ def _small(rendering):
     return re.sub(rf"/((?:lossy-page1-)?){RENDERING}px-", rf"/\g<1>{THUMBNAIL}px-", rendering)
 
 
+def _small_of(original):
+    """The thumbnail's address from the original's, for a file no wider than the rendering: the API then gives
+    the original in its place."""
+    name = original.rsplit("/", 1)[1]
+    short = "thumbnail.jpg" if len(unquote(name).encode()) > THUMBNAIL_NAME_BYTES else name
+    thumb = original.replace("/wikipedia/commons/", "/wikipedia/commons/thumb/", 1)
+    return f"{thumb}/{THUMBNAIL}px-{short}"
+
+
 def _photo_image(info):
     """The image to import, its thumbnail and its size: the 3840 px rendering, or the original of a JPEG
     that is no wider or whose rendering is too low for 4K."""
@@ -325,10 +336,7 @@ def _photo_image(info):
         raise ValueError("This image is too large to import in 4K")
     if "/thumb/" in rendering:
         return original, _small(rendering), size
-    name = original.rsplit("/", 1)[1]
-    short = "thumbnail.jpg" if len(unquote(name).encode()) > THUMBNAIL_NAME_BYTES else name
-    thumb = original.replace("/wikipedia/commons/", "/wikipedia/commons/thumb/", 1)
-    return original, f"{thumb}/{THUMBNAIL}px-{short}", size
+    return original, _small_of(original), size
 
 
 def _photograph(page, depicted=()):
@@ -416,6 +424,17 @@ def _wait_turn():
         sleep(start - now)
 
 
+@contextmanager
+def slowly(wait):
+    """Call ``wait()`` before each API call this thread makes. A long listing spaces its calls there, so
+    that the searches of other threads never wait for it."""
+    _slow.wait = wait
+    try:
+        yield
+    finally:
+        del _slow.wait
+
+
 def _get(params, *, cached):
     """One API call. Only good answers are kept."""
     url = f"{API}?{urlencode(params)}"
@@ -424,6 +443,7 @@ def _get(params, *, cached):
             hit = _cache.get(url)
         if hit and hit[0] > monotonic():
             return hit[1]
+    getattr(_slow, "wait", lambda: None)()
     _wait_turn()
     raw = get_json(url, hosts=HOSTS)
     if "error" in raw:
@@ -499,6 +519,43 @@ def artwork(object_id):
         return _photograph(page, _depicted([item["source_id"]]).get(item["source_id"], []))
     except (KeyError, IndexError, TypeError):
         raise ValueError("This artwork has no public-domain image available") from None
+
+
+def _widths(kind, low, high):
+    return f"{PHOTO_SEARCH if kind == 'photograph' else SEARCH} filew:{low},{high}"
+
+
+def count(kind, low, high):
+    """How many files of this type are between two widths. The API never lists more than 10,000 of a search."""
+    raw = _get({
+        "action": "query", "format": "json", "formatversion": 2, "list": "search", "srnamespace": 6,
+        "srlimit": 1, "srinfo": "totalhits", "srprop": "", "srsearch": _widths(kind, low, high),
+    }, cached=False)
+    return int(raw["query"]["searchinfo"]["totalhits"])
+
+
+def browse(kind, low, high, offset, limit):
+    """Works of this type between two widths, oldest file first, for the local catalogue: (works, whether
+    there are more). Each work is a candidate with ``highlight`` and ``categories``, all those of the file."""
+    photographs = kind == "photograph"
+    raw = _query(
+        categories=photographs, generator="search", gsrnamespace=6, gsrsearch=_widths(kind, low, high),
+        gsrlimit=limit, gsroffset=offset, gsrsort="create_timestamp_asc",
+    )
+    read, found = _photograph if photographs else _candidate, []
+    for row in raw.get("query", {}).get("pages", []):
+        try:
+            found.append((row, read(row)))
+        except (ValueError, KeyError, IndexError, TypeError):
+            continue
+    if photographs:
+        depicted = _depicted([item["source_id"] for _, item in found])
+        found = [(row, _photograph(row, depicted.get(item["source_id"], []))) for row, item in found]
+    works = [
+        {**item, "highlight": _rank(row) == 0, "categories": _metadata(row).get("Categories", "").split("|")}
+        for row, item in found
+    ]
+    return works, "gsroffset" in raw.get("continue", {})
 
 
 def search(criteria: Criteria, cursor: int | None = None):
