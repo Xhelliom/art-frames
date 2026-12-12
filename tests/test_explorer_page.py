@@ -5,6 +5,7 @@ import html
 import io
 import re
 import socket
+import threading
 
 import pytest
 from PIL import Image
@@ -161,16 +162,23 @@ def test_a_thumbnail_is_served_from_the_disk_or_not_at_all(filled):
 
 
 def test_browsing_never_uses_the_network(filled, monkeypatch):
-    calls = []
+    calls, here = [], threading.get_ident()
 
-    def refuse(*args, **kwargs):
-        calls.append(args)
-        raise AssertionError("network")
+    def watch(owner, name):
+        real = getattr(owner, name)
+
+        def call(*args, **kwargs):
+            # Another test of this worker may have left a TV search running: only the pages' own calls count.
+            if threading.get_ident() != here:
+                return real(*args, **kwargs)
+            calls.append((name, args))
+            raise OSError("network")
+        monkeypatch.setattr(owner, name, call)
 
     for name in ("connect", "connect_ex"):
-        monkeypatch.setattr(socket.socket, name, refuse)
+        watch(socket.socket, name)
     for name in ("getaddrinfo", "create_connection"):
-        monkeypatch.setattr(socket, name, refuse)
+        watch(socket, name)
     for path in ("", "?by=category", "?by=collection", "?by=museum&museum=nga", "?by=museum&museum=nga&part=works",
                  "?by=category&category=landscapes&epoch=1800-1869&department=nga:French"):
         text = page(filled, "/explorer" + path)

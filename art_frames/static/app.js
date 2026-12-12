@@ -445,7 +445,8 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     preview();
   });
 });
-document.querySelectorAll('form[method="post"]').forEach((form) => {
+// Explorer's forms stay on their page for the next action, and hold their own button.
+document.querySelectorAll('form[method="post"]:not([data-explorer-form])').forEach((form) => {
   form.addEventListener("submit", (event) => {
     // Keep submit values intact while preventing accidental duplicate network operations. A disabled
     // button is left out of the form data, so a named submit button (Show now's layout) leaves a copy.
