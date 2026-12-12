@@ -9,6 +9,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -28,6 +29,7 @@ VARIANTS = ("original", "display", "thumb", "plain", "tile")  # every image file
 KEEP_DISCOVERY = timedelta(days=30)  # a discovery not kept is removed this long after it was shown
 SHOWN_FORMAT = "%Y-%m-%d %H:%M:%S"  # UTC, as SQLite writes CURRENT_TIMESTAMP
 SEARCH_NAME_MAX = 80
+COLLECTION_NAME_MAX = 80
 DEFAULT_FITS = ("whole", "fill", "fill_little")  # the household's default framing: see Library.framing
 LITTLE_CUT = 0.15  # "fill_little" fills the screen when it cuts at most this share of the picture
 
@@ -134,6 +136,16 @@ class Library:
                     playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
                     search_id TEXT NOT NULL REFERENCES searches(id) ON DELETE CASCADE,
                     PRIMARY KEY(playlist_id, search_id)
+                );
+                CREATE TABLE IF NOT EXISTS collections(
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT UNIQUE,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS collection_artworks(
+                    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                    artwork_id TEXT NOT NULL REFERENCES artwork(id) ON DELETE CASCADE,
+                    added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY(collection_id, artwork_id)
                 );
                 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
@@ -599,6 +611,121 @@ class Library:
         with self.connection() as db:
             query = "DELETE FROM playlist_artworks WHERE playlist_id=? AND artwork_id=?"
             db.execute(query, (playlist_id, art_id))
+
+    # Collections: where the household files its kept artworks. An artwork is in none, one or several of them.
+    # A collection never plays by itself, and neither emptying nor deleting one deletes an artwork.
+
+    @staticmethod
+    def _collection_name(name):
+        name = " ".join(name.split())
+        if not name or len(name) > COLLECTION_NAME_MAX:
+            raise ValueError(_("Give the collection a name up to 80 characters"))
+        return name
+
+    @staticmethod
+    def _fold(name):
+        """What two spellings of one name share. SQLite's NOCASE knows only ASCII: « É » and « é » would differ."""
+        return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
+
+    def _named_collection(self, db, name):
+        """The ID of the collection that has this name now, whatever its case, or None."""
+        wanted = self._fold(name)
+        return next((row["id"] for row in db.execute("SELECT id, name FROM collections")
+                     if self._fold(row["name"]) == wanted), None)
+
+    def add_collection(self, name):
+        """Create an empty collection. A name already taken, whatever its case, raises ValueError. Returns its ID."""
+        name, collection_id = self._collection_name(name), str(uuid.uuid4())
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")  # no other name can come between the check and the insert
+            if self._named_collection(db, name):
+                raise ValueError(_("Another collection already has this name"))
+            db.execute("INSERT INTO collections(id,name) VALUES (?,?)", (collection_id, name))
+        return collection_id
+
+    def collection_for(self, name):
+        """The ID of the collection an application calls ``name``, created when there is none.
+
+        The first such name becomes the collection's key and never changes: after someone renames the
+        collection, the application still finds it. The key wins over the name of another collection.
+        """
+        name = self._collection_name(name)
+        key = self._fold(name)
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT id FROM collections WHERE key=?", (key,)).fetchone()
+            if row:
+                return row["id"]
+            collection_id = self._named_collection(db, name)
+            if collection_id:
+                db.execute("UPDATE collections SET key=? WHERE id=? AND key IS NULL", (key, collection_id))
+                return collection_id
+            collection_id = str(uuid.uuid4())
+            db.execute("INSERT INTO collections(id,name,key) VALUES (?,?,?)", (collection_id, name, key))
+            return collection_id
+
+    def collections(self):
+        """Every collection, oldest first, with how many artworks it holds (``count``)."""
+        with self.connection() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT c.*, (SELECT COUNT(*) FROM collection_artworks m WHERE m.collection_id=c.id) AS count "
+                "FROM collections c ORDER BY c.created_at, c.rowid")]
+
+    def collection_works(self, collection_id):
+        """The artworks of a collection, newest first, as all() lists them."""
+        with self.connection() as db:
+            self._require_collection(db, collection_id)
+            return [dict(row) for row in db.execute(
+                "SELECT a.* FROM collection_artworks m JOIN artwork a ON a.id=m.artwork_id WHERE m.collection_id=? "
+                "ORDER BY a.created_at DESC, a.id", (collection_id,))]
+
+    def works_without_collection(self):
+        """The kept artworks that are in no collection, newest first. Discoveries are not kept, so not listed."""
+        with self.connection() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT * FROM artwork WHERE kind='selection' "
+                "AND id NOT IN (SELECT artwork_id FROM collection_artworks) ORDER BY created_at DESC, id")]
+
+    @staticmethod
+    def _require_collection(db, collection_id):
+        if not db.execute("SELECT 1 FROM collections WHERE id=?", (collection_id,)).fetchone():
+            raise ValueError(_("Collection was not found"))
+
+    def rename_collection(self, collection_id, name):
+        """Change a collection's name, not its key. A name another collection has raises ValueError."""
+        name = self._collection_name(name)
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._require_collection(db, collection_id)
+            if self._named_collection(db, name) not in (None, collection_id):
+                raise ValueError(_("Another collection already has this name"))
+            db.execute("UPDATE collections SET name=? WHERE id=?", (name, collection_id))
+
+    def delete_collection(self, collection_id):
+        """Forget a collection. Its artworks stay, in their other collections too."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._require_collection(db, collection_id)
+            db.execute("DELETE FROM collections WHERE id=?", (collection_id,))
+
+    def add_to_collection(self, collection_id, art_ids):
+        """File artworks in a collection; their other collections keep them. A discovery is kept, as keep() does,
+        or purge() would delete a filed artwork. An artwork removed meanwhile is left out. Returns how many
+        were added."""
+        art_ids = list(art_ids)
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._require_collection(db, collection_id)
+            db.executemany("UPDATE artwork SET kind='selection' WHERE id=?", [(art_id,) for art_id in art_ids])
+            return db.executemany("INSERT OR IGNORE INTO collection_artworks(collection_id,artwork_id) "
+                                  "SELECT ?, id FROM artwork WHERE id=?",
+                                  [(collection_id, art_id) for art_id in art_ids]).rowcount
+
+    def remove_from_collection(self, collection_id, art_id):
+        """Take an artwork out of a collection. It stays in Your artwork and in its other collections."""
+        with self.connection() as db:
+            db.execute("DELETE FROM collection_artworks WHERE collection_id=? AND artwork_id=?",
+                       (collection_id, art_id))
 
     def revision(self, art_id):
         """How many times the framing was saved. It changes whenever the artwork's pictures can change."""

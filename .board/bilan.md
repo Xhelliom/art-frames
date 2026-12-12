@@ -1,16 +1,20 @@
 Issue : codé
 
-**Fait**
-- Explorer : l’onglet s’appelle « Thèmes » (« Themes »), avec le retour « ← Tous les thèmes ».
-- Trouver des œuvres : « Cherchez parmi les œuvres du domaine public des musées », « Musée momentanément indisponible » et « Essayez un autre musée activé ».
-- Glossaire de `docs/translating.md` : musée, collection, thème et playlist, selon le §4. `docs/using.md` est à jour ; les playlists n’y sont plus décrites comme des « themes ».
-- Le code d’Explorer et ses adresses gardent leurs noms ; un commentaire l’explique dans `explorer/rules.py`.
-- Un test de vocabulaire empêche le retour des anciens textes.
+**Fait** (`art_frames/library.py`)
+- Deux tables, créées vides à l’ouverture : `collections` et `collection_artworks`. La version du schéma ne change pas : une version plus ancienne ouvre toujours le catalogue et les ignore.
+- Créer, renommer, supprimer, ranger, retirer, lister avec compteurs, œuvres d’une collection, œuvres sans collection.
+- Une œuvre peut être dans zéro, une ou plusieurs collections. Ranger une découverte la garde. Aucune opération ne supprime une œuvre.
+- Nom unique sans tenir compte des majuscules, accents compris (« Été » = « ÉTÉ »), et des espaces en trop.
+- Trois messages d’erreur traduits en français, et un mot dans `docs/architecture.md`.
+
+**À savoir pour les cartes suivantes**
+- La clé est vide tant qu’aucune application n’a désigné la collection. `Library.collection_for(nom)` la pose : elle cherche par clé, puis par nom, sinon crée la collection. C’est le §6 de l’étude, prêt pour le champ `collection` de l’API, que rien n’appelle encore.
+- Conséquence : une collection créée à la main puis renommée **avant** le premier envoi de l’application n’est pas reconnue sous son ancien nom ; l’application en crée une autre.
+- « Sans collection » ne liste que les œuvres gardées, pas les découvertes.
+- Ranger dans une collection supprimée est refusé ; une œuvre supprimée entre-temps est laissée de côté.
 
 **Vérifié**
-- Tests des fichiers touchés (Explorer, vocabulaire, traductions, web) : ils passent. `ruff` et `translations.py check` aussi.
-- Pas d’essai dans un navigateur, donc pas de capture. La suite complète revient à la CI de la PR.
+- `tests/test_collections.py` : 17 tests, un par critère au moins, dont l’ouverture d’un catalogue d’avant les collections.
+- `ruff` et `translations.py check` passent. La suite complète revient à la CI de la PR.
 
-**Laissé tel quel, hors de la carte**
-- La vue Matin, sans œuvre ni agenda, dit « Votre collection, à votre rythme. » : elle parle des œuvres du foyer, pas d’un musée. À revoir avec les cartes suivantes.
-- Le site public (`site/index.html`), le README et l’étude `docs/explorer.md` parlent encore des collections des musées ou d’Explorer.
+**Pas fait, hors de la carte** : aucun écran, aucune route, aucun lien avec les playlists. Donc ni capture ni recette.
