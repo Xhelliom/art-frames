@@ -51,6 +51,18 @@ msgstr[2] "Ajouter %(num)s œuvres"
 msgid "Too many imports are waiting. Wait for one to finish, then try again."
 msgstr "Trop d’ajouts sont en attente. Attendez la fin de l’un d’eux, puis réessayez."
 
+#: art_frames/library.py
+msgid "Give the collection a name up to 80 characters"
+msgstr "Donnez un nom de 80 caractères au plus à cette collection"
+
+#: art_frames/library.py
+msgid "Another collection already has this name"
+msgstr "Une autre collection porte déjà ce nom"
+
+#: art_frames/library.py
+msgid "Collection was not found"
+msgstr "Collection introuvable"
+
 #: art_frames/web.py
 msgid "Grid"
 msgstr "Grille"

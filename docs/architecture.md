@@ -5,7 +5,7 @@ Art Frames has a Python controller with a Flask management UI and one scheduler,
 | Module | Owns |
 | --- | --- |
 | `config.py` | Pydantic schema, TOML defaults, atomic JSON overrides, core settings |
-| `library.py` | Catalog schema, image normalization, framing, selection flags, daily rotation history, saved searches, seen and blacklisted works |
+| `library.py` | Catalog schema, image normalization, framing, selection flags, collections, daily rotation history, saved searches, seen and blacklisted works |
 | `providers/` | One adapter per museum or image library, same contract (`base.py`): search, metadata, image size, rights checks, approved image hosts |
 | `search.py` | One search over several providers: parallel requests with a time limit, paging, criteria checked afterwards, duplicates, cache |
 | `explorer/` | Explorer's local catalogue: an SQLite index and WebP thumbnails under `explorer/` in the data folder, filled and refreshed at night from each museum's whole collection (see below) |
