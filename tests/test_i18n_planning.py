@@ -26,7 +26,7 @@ def test_the_schedule_page_in_french_and_english(site):  # noqa: F811
     french = main(read(client, "/tv/main/schedule"))
     has(french, "<h1>Planning</h1>", "Ce que Frame 1 affiche, et quand. Les heures sont celles du fuseau ",
         'aria-label="Jours"', 'aria-label="Frise : tous les jours"',
-        "Hors des vues prévues, la TV montre l’œuvre du jour.", ">Sur le téléviseur</span>",
+        "Hors des vues prévues, la TV montre ce qui est allumé dans", ">Sur le téléviseur</span>",
         "Heure d’allumage : <strong>06:30</strong>", ">Modifier</a>", "elles alternent à intervalle de 5 min.",
         "Modifier le bloc News", "07:00 à 10:00, tous les jours.", "<label>Vue<select", "<label>De<input",
         "<label>À<input", "Choisissez 00:00 pour minuit.", ">Annuler</a>", "Retirer ce bloc ?", ">Retirer</summary>",
@@ -35,11 +35,11 @@ def test_the_schedule_page_in_french_and_english(site):  # noqa: F811
         "Retirer l’heure d’allumage ?", "Faites glisser une vue sur la journée",
         "Chaque vue est redessinée toutes les")
     french_strip = strip(read(client, "/tv/main/schedule"))
-    assert french_strip[:3] == [("00:00–07:00", "Œuvre du jour"), ("07:00–09:00", "News"),
+    assert french_strip[:3] == [("00:00–07:00", "Ce qui tourne"), ("07:00–09:00", "News"),
                                 ("09:00–10:00", "News + Photos en alternance")]
     english = main(read(client, "/tv/main/schedule", ENGLISH))
     has(english, "<h1>Schedule</h1>", "What Frame 1 shows, and when. Times are in ", 'aria-label="Timeline of every day"',
-        "Outside scheduled layouts, the TV shows the daily artwork.", "Turn-on time: <strong>6:30 AM</strong>", "Edit News block",
+        "Outside scheduled layouts, the TV shows what is switched on in", "Turn-on time: <strong>6:30 AM</strong>", "Edit News block",
         "7:00 to 10:00 AM, every day.", "Pick 12:00 AM for midnight.", "Remove this block?",
         "Show News at set times, every day.", "Art Frames turns Frame 1 on in Art Mode at this time, every day.",
         "Each layout is redrawn every", "News + Photos take turns")
@@ -112,7 +112,7 @@ def test_the_plans_pages_in_french_and_english(site):  # noqa: F811
     plan(configs, [block("news", "07:00", "10:00")])
     french = main(read(client, "/tv/main/plans"))
     has(french, "<h1>Choisir un modèle</h1>", "partez d’un modèle tout prêt pour tous les jours.",
-        "L’art toute la journée", "L’œuvre du jour, sans aucune vue.", "<span>0 h</span><span>12 h</span>",
+        "L’art toute la journée", "Ce qui tourne, sans aucune vue.", "<span>0 h</span><span>12 h</span>",
         "<strong>Personnalisé</strong>", "Composez la journée vous-même sur la frise.", "S’allume")
     english = main(read(client, "/tv/main/plans", ENGLISH))
     has(english, "<h1>Choose a template</h1>", "Start Frame 1 from a ready-made template for every day. You can change it after.",

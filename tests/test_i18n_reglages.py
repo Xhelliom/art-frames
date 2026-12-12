@@ -110,15 +110,15 @@ def test_household_settings_in_french_and_english(site):
     french = main(read(client, "/household"))
     has(french, "<h1>Réglages du foyer</h1>", "Les réglages communs à tous les téléviseurs.",
         ">Fuseau horaire</h2>", ">Mise à jour des vues</h2>", "Souvent", "Calme", "Toutes les 15 min.",
-        ">Œuvre du jour</h2>",
-        "Quand aucune vue n’est prévue, chaque TV montre une de vos œuvres", "Désactivé : un cadre uni.",
+        ">Rythme et filtres des œuvres</h2>",
+        "À quelle fréquence l’œuvre change sur vos téléviseurs", "Désactivé : un cadre uni.",
         "Musées et banques d’images affichés dans Trouver des œuvres</h2>",
         "Seules les sources cochées apparaissent dans la recherche.",
         "Réglages avancés", "Données de la page, en JSON", "Sélecteur « prêt »",
         'label="Heure de l’Est (EST/EDT), New York, UTC', 'label="Heure du Japon (JST), Tokyo, UTC+9"')
     english = main(read(client, "/household", ENGLISH))
-    has(english, "<h1>Household settings</h1>", "Settings that every TV shares.", ">Daily artwork</h2>",
-        "When no layout is scheduled, each TV shows one of your artworks",
+    has(english, "<h1>Household settings</h1>", "Settings that every TV shares.", ">Artwork rhythm and filters</h2>",
+        "How often the artwork on your TVs changes",
         "Museums and image banks shown in Find art</h2>",
         "Only the checked ones appear in the Find art search list.",
         "Often", "Every 15 min. Good for most layouts.", 'label="Eastern Time (EST/EDT), New York, UTC')
@@ -222,13 +222,13 @@ def test_the_artwork_page_in_french_and_english(site):
     Image.new("RGB", (160, 90), "navy").save(picture, "PNG")
     art_id = app.extensions["library"].add(picture.getvalue(), title="Blue")
     french = read(client, "/gallery")
-    has(main(french), "1 œuvre", "Vos œuvres", "Inclure dans l’œuvre du jour", "Cadrage",
+    has(main(french), "1 œuvre", "Vos œuvres", "Tourne sur la télé", "Cadrage",
         "Montrer l’œuvre entière", "Largeur du passe-partout", ">Aucun</output>",
         "Enregistrer la sélection et le cadrage →", "Fournie par vous", 'alt="Blue"')
     assert injected(french)["messages"]["Off"] == "Aucun"
     assert app.extensions["library"].get(art_id)["rights"] == "User supplied"  # stored text stays English
     english = main(read(client, "/gallery", ENGLISH))
-    has(english, "1 artwork", "Changes save automatically.", "Your artwork", "Include in daily artwork",
+    has(english, "1 artwork", "Changes save automatically.", "Your artwork", "Plays on the TV",
         "Show the entire artwork", ">Off</output>", "Save selection & framing →".replace("&", "&"), "User supplied")
 
 

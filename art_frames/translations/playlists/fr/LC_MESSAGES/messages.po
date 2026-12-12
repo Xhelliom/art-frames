@@ -61,11 +61,6 @@ msgstr "Sans période"
 msgid "From %(start)s to %(end)s, every year"
 msgstr "Du %(start)s au %(end)s, chaque année"
 
-#: art_frames/web.py
-#, python-format
-msgid "This TV’s setting · playlist %(name)s"
-msgstr "réglage de cette télé · playlist %(name)s"
-
 #: art_frames/templates/_ui.html art_frames/web.py
 msgid "This TV’s setting"
 msgstr "réglage de cette télé"
@@ -224,8 +219,8 @@ msgid "In Art Mode, your TVs pick at random among what is switched on here."
 msgstr "En mode Art, vos télés tirent au hasard parmi ce qui est allumé ici."
 
 #: art_frames/templates/playing.html
-msgid "Change it in Household settings › Daily artwork"
-msgstr "À régler dans Réglages du foyer › Œuvre du jour"
+msgid "Change it in Household settings › Artwork rhythm and filters"
+msgstr "À régler dans Réglages du foyer › Rythme et filtres des œuvres"
 
 #: art_frames/templates/playing.html art_frames/templates/playlists.html
 #, python-format
@@ -334,8 +329,8 @@ msgid "Discovery: keep it or never show it again"
 msgstr "Découverte : la garder ou ne plus la montrer"
 
 #: art_frames/templates/playlists.html
-msgid "Left out of daily artwork"
-msgstr "Écartée de l’œuvre du jour"
+msgid "Does not play on the TV"
+msgstr "Ne tourne pas sur la télé"
 
 #: art_frames/templates/playlists.html
 msgid "Dates (option)"

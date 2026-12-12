@@ -247,8 +247,8 @@ msgid "Plain frame: no artwork is included yet"
 msgstr "Cadre uni : aucune œuvre n’est encore incluse"
 
 #: art_frames/web.py
-msgid "Plain frame: daily artwork is off"
-msgstr "Cadre uni : l’œuvre du jour est désactivée"
+msgid "Plain frame: artwork is off"
+msgstr "Cadre uni : les œuvres sont désactivées"
 
 #: art_frames/web.py
 msgid "every minute"
@@ -1332,8 +1332,8 @@ msgstr "Le capteur a sa propre page : <a href=\"%(url)s\">Capteur</a>."
 
 #: art_frames/templates/configure.html
 #, python-format
-msgid "The timezone and daily artwork are in <a href=\"%(url)s\">Household settings</a>."
-msgstr "Le fuseau horaire et l’œuvre du jour sont dans les <a href=\"%(url)s\">réglages du foyer</a>."
+msgid "The timezone and artwork rhythm are in <a href=\"%(url)s\">Household settings</a>."
+msgstr "Le fuseau horaire et le rythme des œuvres sont dans les <a href=\"%(url)s\">réglages du foyer</a>."
 
 #: art_frames/templates/configure.html
 #, python-format
@@ -2176,8 +2176,8 @@ msgstr "%(name)s (redessinée %(every)s)"
 
 #: art_frames/web.py
 #, python-format
-msgid "Daily artwork: %(piece)s"
-msgstr "Œuvre du jour : %(piece)s"
+msgid "Artwork: %(piece)s"
+msgstr "Œuvre : %(piece)s"
 
 #: art_frames/web.py
 #, python-format
@@ -2324,13 +2324,13 @@ msgid "Automatic"
 msgstr "Automatique"
 
 #: art_frames/web.py
-msgid "Automatic · schedule"
-msgstr "Automatique · planning"
+msgid "on the schedule"
+msgstr "au planning"
 
 #: art_frames/web.py
 #, python-format
-msgid "Automatic · playlist %(name)s"
-msgstr "Automatique · playlist %(name)s"
+msgid "playlist %(name)s, alone until %(date)s"
+msgstr "playlist %(name)s, seule jusqu’au %(date)s"
 
 #: art_frames/web.py
 #, python-format
@@ -2346,11 +2346,6 @@ msgstr "« %(title)s »"
 #, python-format
 msgid "%(until)s, then the schedule resumes (%(what)s)"
 msgstr "%(until)s, puis le planning reprend (%(what)s)"
-
-#: art_frames/web.py
-#, python-format
-msgid "until %(date)s"
-msgstr "jusqu’au %(date)s"
 
 #: art_frames/web.py
 #, python-format
@@ -2426,3 +2421,4 @@ msgstr "Gérer les playlists"
 #: art_frames/templates/_ui.html
 msgid "No layout is installed."
 msgstr "Aucune vue n’est installée."
+
