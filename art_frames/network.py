@@ -111,18 +111,37 @@ def fetch(url: str, *, hosts: set[str] | None = None, limit: int = 25_000_000, f
         return data
 
 
-def download(url: str, path: Path, *, hosts: set[str], limit: int):
-    """Write a large resource to a file, piece by piece. Refuses a file that arrives incomplete."""
-    with _get(url, hosts, {}) as response, open(path, "wb") as stream:
-        length = _length(response, limit)
-        size = 0
-        while piece := response.read(1_000_000):
-            size += len(piece)
-            if size > limit:
-                raise FetchError("Source exceeds the download size limit")
-            stream.write(piece)
-        if length is not None and size != length:
-            raise FetchError("Source sent an incomplete file")
+def download(url: str, path: Path, *, hosts: set[str], limit: int, resumes: int = 0):
+    """Write a large resource to a file, piece by piece. Refuses a file that arrives incomplete.
+
+    A transfer cut short is continued from where it stopped, up to ``resumes`` times, as long as the server
+    says it is still the same file (its ETag)."""
+    size, length, etag = 0, None, None
+    with open(path, "wb") as stream:
+        while True:
+            error = None
+            try:
+                extra = {"Range": f"bytes={size}-", "If-Range": etag} if size else {}
+                with _get(url, hosts, extra) as response:
+                    if size and response.status == 206:
+                        if not (response.getheader("Content-Range") or "").startswith(f"bytes {size}-"):
+                            raise FetchError("Source sent another part of the file")
+                    else:  # the whole file: the first time, or because it changed
+                        size, length, etag = 0, _length(response, limit), response.getheader("ETag")
+                        stream.seek(0)
+                        stream.truncate()
+                    while piece := response.read(1_000_000):
+                        size += len(piece)
+                        if size > limit:
+                            raise FetchError("Source exceeds the download size limit")
+                        stream.write(piece)
+            except (OSError, http.client.HTTPException) as cut:
+                error = cut
+            if error is None and (length is None or size == length):
+                return
+            if not resumes or not size or length is None or not etag or etag.startswith("W/"):
+                raise error or FetchError("Source sent an incomplete file")
+            resumes -= 1
 
 
 def get_json(url: str, *, hosts: set[str], headers: dict | None = None) -> dict:
