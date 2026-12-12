@@ -280,7 +280,7 @@ def test_the_pages_count_the_followed_works(site):
     library.add_to_playlist(playlist_id, [a])
     library.add_to_collection(gallery, [add(library, "D")])
     card = re.search(r'id="playlist-.*?</section>', read(client, "/playlists"), re.S).group()
-    assert "3 works" in card and card.count("/remove") == 1
+    assert "3 works" in card and "/remove" not in card  # A was chosen too, but the collection brings it anyway
     row = re.search(r"Salon.*", read(client, "/playing"), re.S).group()
     assert re.search(r"\d+ works?", row).group() == "3 works"
 
@@ -354,3 +354,108 @@ def test_the_pages_work_the_same_on_another_tv(site):
     assert post(client, f"/gallery/import?tv={other}", files).status_code == 302
     assert "sea" in {art["title"] for art in library.all()}
     assert app.extensions["displays"].get(other).library.get_playlist(playlist_id)["works"]
+
+
+# The Playlists page: choosing the collections, and where each work comes from
+
+
+def card_of(client, playlist_id, language="en"):
+    page = read(client, "/playlists", language)
+    return re.search(rf'id="playlist-{playlist_id}".*?</section>', page, re.S).group()
+
+
+def origin(card, title):
+    """What the playlist's card says of one work, in words."""
+    item = next(item for item in re.findall(r"<li>.*?</li>", card, re.S) if f"<p>{title}</p>" in item)
+    return " ".join(re.sub(r"<[^>]+>", " ", item).split())
+
+
+def parts(card):
+    """The number of works that each part brings: collections, chosen by hand, keywords."""
+    return [int(num) for num in re.findall(r'</h4><span class="small">(\d+) ', card)]
+
+
+def test_collections_are_checked_and_unchecked_in_a_playlist(site):
+    _, client, library = site
+    playlist_id = library.add_playlist("Salon")
+    assert "No collection yet." in card_of(client, playlist_id)
+    gallery, sea = library.add_collection("Ma galerie"), library.add_collection("Bord de mer")
+    library.add_to_collection(gallery, [add(library, "A")])
+
+    def boxes():
+        found = re.findall(r'name="collection" value="([^"]+)"( checked)?', card_of(client, playlist_id))
+        return {key: bool(checked) for key, checked in found}
+
+    assert boxes() == {gallery: False, sea: False}
+    response = post(client, f"/playlists/{playlist_id}/collections", {"collection": [gallery, sea]})
+    assert response.headers["Location"].endswith(f"#playlist-{playlist_id}")
+    assert boxes() == {gallery: True, sea: True} and len(works_of(library, playlist_id)) == 1
+    post(client, f"/playlists/{playlist_id}", {"name": "Salon 2"})  # the other form leaves them alone
+    assert boxes() == {gallery: True, sea: True}
+    post(client, f"/playlists/{playlist_id}/collections", {"collection": [sea]})
+    assert boxes() == {gallery: False, sea: True} and works_of(library, playlist_id) == []
+    post(client, f"/playlists/{playlist_id}/collections", {})
+    assert boxes() == {gallery: False, sea: False}
+    post(client, "/playlists/gone/collections", {"collection": [sea]})
+    assert "Playlist was not found" in read(client, "/playlists")
+
+
+def test_each_work_says_where_it_comes_from(site):
+    _, client, library = site
+    playlist_id, gallery, (a, _b) = salon(library, "A", "B")
+    sea = library.add_collection("Bord de mer")
+    library.add_to_collection(sea, [a])
+    library.follow_collections(playlist_id, [gallery, sea])
+    marine, other = (library.add_search(name, [], {"query": name}) for name in ("marine", "neige"))
+    library.update_playlist(playlist_id, "Salon", None, [marine, other])
+    by_hand = add(library, "Mine")
+    found, lost = (add(library, title, kind="discovery", search_id=key, source="met", source_id=title)
+                   for title, key in (("Found", marine), ("Lost", other)))
+    library.add_to_playlist(playlist_id, [a, by_hand, found, lost])
+    library.delete_search(other)
+    card = card_of(client, playlist_id)
+    assert "Comes from Ma galerie , Bord de mer Chosen by hand" in origin(card, "A") and "Remove" not in origin(card, "A")
+    assert "Comes from Ma galerie" in origin(card, "B") and "Chosen" not in origin(card, "B")
+    assert "Remove" not in origin(card, "B")
+    assert "Chosen by hand Remove" in origin(card, "Mine") and "Comes from" not in origin(card, "Mine")
+    assert "Found for “marine” Remove" in origin(card, "Found")
+    assert "Found by a search you removed Remove" in origin(card, "Lost")
+    assert parts(card) == [2, 2, 2]
+    assert "Vient de Ma galerie" in origin(card_of(client, playlist_id, "fr"), "B")
+
+
+def test_a_collection_becomes_a_playlist_that_plays(site):
+    app, client, library = site
+    gallery = library.add_collection("Ma galerie")
+    library.add_to_collection(gallery, [add(library, "A")])
+    assert "Make it a playlist" in read(client, f"/gallery?collection={gallery}")
+    response = post(client, f"/collections/{gallery}/playlist", {})
+    (item,) = library.playlists()
+    assert response.headers["Location"].endswith(f"#playlist-{item['id']}")
+    assert (item["name"], item["collections"], len(item["works"])) == ("Ma galerie", [gallery], 1)
+    assert item["id"] in app.extensions["configs"].load().art.daily_sources
+    assert 'aria-checked="true"' in card_of(client, item["id"])
+    assert "Followed by the playlist Ma galerie." in read(client, f"/gallery?collection={gallery}")
+
+
+def test_making_the_same_playlist_twice_switches_the_first_one_on(site):
+    app, client, library = site
+    gallery = library.add_collection("Ma galerie")
+    post(client, f"/collections/{gallery}/playlist", {})
+    (item,) = library.playlists()
+    post(client, f"/playlists/{item['id']}/plays", {})
+    assert item["id"] not in app.extensions["configs"].load().art.daily_sources
+    post(client, f"/collections/{gallery}/playlist", {})
+    assert len(library.playlists()) == 1 and item["id"] in app.extensions["configs"].load().art.daily_sources
+    assert post(client, "/collections/gone/playlist", {}).status_code == 302
+    assert "Collection was not found" in read(client, "/gallery") and len(library.playlists()) == 1
+
+
+def test_a_collection_becomes_a_playlist_from_another_tv(site):
+    app, client, library = site
+    other = app.extensions["displays"].add("Bedroom", "192.168.1.51", "AA:BB:CC:DD:EE:00")
+    gallery = library.add_collection("Ma galerie")
+    assert post(client, f"/collections/{gallery}/playlist?tv={other}", {}).status_code == 302
+    (item,) = library.playlists()
+    assert post(client, f"/playlists/{item['id']}/collections?tv={other}", {}).status_code == 302
+    assert library.get_playlist(item["id"])["collections"] == []
