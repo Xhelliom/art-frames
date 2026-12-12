@@ -1,16 +1,17 @@
 Issue : codé
 
-Fait : la proposition, dans `docs/collections.md`, et une maquette publiée sur la carte. Aucun code de l'application n'est modifié.
-- Plusieurs collections : une œuvre peut être dans zéro, une ou plusieurs collections. Les œuvres existantes restent dans « Ma sélection », sans collection, et tournent comme avant (§ 2).
-- Playlist qui suit une collection : par un lien lu à chaque tirage, pas par une copie. Exemple suivi jour par jour et cas limites (§ 3).
-- Vocabulaire : « collection » désigne les rangements de l'opérateur ; l'onglet « Collections » d'Explorer devient « Thèmes » ; nouveau glossaire prêt à poser (§ 4).
-- Découpage : 8 cartes, dont celle de l'API qui existe déjà. Les 6 premières suffisent pour « Ma galerie » sur la télé (§ 8).
+Fait : `POST /api/v1/artworks` ajoute une image à « Vos œuvres » (onglet Ma sélection), avec le jeton d'accès existant et `Library.add`. Envoi en formulaire `multipart/form-data` : `image`, `title`, `artist` (facultatif), `external_id`.
+- Nouvelle image : 201 `added`, avec l'œuvre créée.
+- Même `external_id` renvoyé : 200 `exists`, avec l'œuvre déjà là. Deux envois simultanés ne font pas non plus de doublon.
+- Refus avec `status` et `message` (en français si la maison est en français) : jeton absent ou faux (401), plus de 25 Mo ou de 40 mégapixels (413), fichier qui n'est pas une image JPEG, PNG ou WebP entière (415), champ vide ou trop long (400).
+- `docs/api.md` décrit la route. `docs/hosting.md` renvoie à cette page au lieu de ne citer que `ping`.
+- Aucun appel à un service d'IA.
 
-Vérifié : le suivi d'une collection a été essayé avec le vrai tirage (`Library.choose`) et un script jetable, non conservé. L'arrivée d'une œuvre, les doublons et la suppression d'une collection donnent ce que dit le § 3.
+Vérifié : nouveaux tests `tests/test_api_add.py` (23), et les tests jetons, bibliothèque, traductions et lecture de l'API. Essai aussi avec `curl` sur un vrai serveur local. La suite complète est laissée à la CI. Rien n'a été essayé depuis frame-art-catalog ni sur une télé.
 
-Pas fait :
-- Les cartes ne sont pas déposées sur le board : elles attendent les réponses aux 4 questions du § 7.
-- `translating.md` n'est pas modifié : son glossaire changera avec la carte 1, en même temps que les écrans.
-- Rien n'a été essayé sur une télé. Pas de recette : rien ne change à l'écran.
+À savoir pour frame-art-catalog :
+- Un renvoi ne change ni l'image, ni le titre, ni l'artiste : on peut réessayer sans risque. Une image refaite s'envoie sous un autre `external_id`, et donne une deuxième œuvre.
+- Les identifiants sont communs à tous les jetons : les préfixer, par exemple `frame-art-catalog:…`.
+- Une image déjà ajoutée à la main n'est pas reconnue : elle serait en double.
 
-Trouvé en route : aucune page ne permet de supprimer une œuvre gardée (`Library.delete` n'est jamais appelé). Une carte à part est proposée.
+Pas fait : le champ `collection`. Les collections n'existent pas encore dans le code, seulement dans la proposition `docs/collections.md`. Envoyé aujourd'hui, ce champ est ignoré, et la doc le dit. À ajouter après la carte « Socle » de cette proposition.
