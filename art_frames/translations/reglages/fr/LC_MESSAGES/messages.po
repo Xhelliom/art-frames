@@ -596,8 +596,8 @@ msgid "Discoveries"
 msgstr "Découvertes"
 
 #: art_frames/templates/gallery.html
-msgid "Art Frames removes a discovery 30 days after a TV showed it, unless you keep it."
-msgstr "Art Frames efface une découverte 30 jours après son affichage sur un téléviseur, sauf si vous la gardez."
+msgid "Art Frames removes a discovery 30 days after a TV showed it, unless you keep it or it is in a playlist."
+msgstr "Art Frames efface une découverte 30 jours après son affichage sur un téléviseur, sauf si vous la gardez ou si elle est dans une playlist."
 
 #: art_frames/templates/gallery.html
 msgid "Upload artwork"

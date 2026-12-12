@@ -289,8 +289,11 @@ def test_keep_and_never_show_again_and_purge_work_on_a_playlist_discovery(librar
     kept, rejected, forgotten = library.get_playlist(playlist_id)["works"]
     library.keep(kept)
     library.reject(rejected)
-    assert library.purge(datetime.now(UTC) + timedelta(days=31)) == [forgotten]
-    assert library.get_playlist(playlist_id)["works"] == [kept]
+    later = datetime.now(UTC) + timedelta(days=31)
+    assert library.purge(later) == []  # it belongs to a playlist: it stays
+    assert library.get_playlist(playlist_id)["works"] == [kept, forgotten]
+    library.delete_playlist(playlist_id)
+    assert library.purge(later) == [forgotten]
 
 
 def test_deleting_keeps_the_works_and_searches(library):
@@ -347,9 +350,10 @@ def test_typing_a_word_makes_a_playlist_that_fills_itself(app, searcher):
     assert saved["criteria"]["orientation"] == "landscape"  # an import keeps its criterion, whatever the search default
     assert app.extensions["configs"].load().art.daily_sources == ["selection", item["id"]]
     cfg = settings("selection", item["id"])
+    first = len(library.get_playlist(item["id"])["works"])  # those looked for when it was made
     for offset in range(2):  # My selection and the playlist take turns
         artwork.prepare(cfg, library, searcher, evening(DEC + timedelta(days=offset)))
-    assert len(library.get_playlist(item["id"])["works"]) == 1
+    assert len(library.get_playlist(item["id"])["works"]) == first + 1
     assert "christmas" in read(client, "/playlists")
 
 
@@ -612,7 +616,9 @@ def test_a_too_long_keyword_creates_nothing(app):
 
 def fill_from_keywords(app, museum, searcher, keep=None):
     """A playlist fed by "sapin, neige": the tree gives works 1-3, the snow works 7-9. Returns the idents
-    it ends up with. With `keep`, only the saved search at that index is left."""
+    its turns bring it. With `keep`, only the saved search at that index is left. It starts empty, as one
+    that does not look for its first works."""
+    app.extensions["jobs"].mode = "manual"
     client, library = app.test_client(), app.extensions["library"]
     museum.by_query = {"christmas tree": ["1", "2", "3"], "snow": ["7", "8", "9"]}
     post(client, "/playlists", {"name": "Noël", "fill": "on", "keywords": "sapin, neige", **DATES})
@@ -644,6 +650,144 @@ def test_an_invalid_edit_leaves_no_orphan_search(app):
     assert library.searches() == before
     post(client, f"/playlists/{item['id']}", {"name": "", "keywords": "sapin, neige"})
     assert library.searches() == before
+
+
+# The first works, imported when the playlist is made
+
+
+def make(app, searcher, **data):
+    """Create a playlist on the page and return its client, the playlist and the text of the page it leads to."""
+    app.extensions["searcher"] = searcher
+    client = app.test_client()
+    made = post(client, "/playlists", {"name": "Noël", "fill": "on", **data})
+    assert made.status_code == 302
+    (item,) = app.extensions["library"].playlists()
+    return client, item, read(client, made.headers["Location"].split("#")[0])
+
+
+def idents(library, item):
+    return {library.get(art_id)["source_id"] for art_id in item["works"]}
+
+
+def test_a_new_playlist_gets_five_works_shared_between_its_keywords(app, museum, searcher):
+    museum.by_query = {"christmas tree": ["1", "2", "3", "4"], "snow": ["6", "7", "8", "9"]}
+    _, item, text = make(app, searcher, keywords="sapin, neige")
+    library = app.extensions["library"]
+    found = idents(library, library.get_playlist(item["id"]))
+    assert len(found) == 5
+    assert sorted((len(found & {"1", "2", "3", "4"}), len(found & {"6", "7", "8", "9"}))) == [2, 3]
+    assert {art["kind"] for art in library.all()} == {"discovery"}
+    assert "5 works added to your artwork." in text
+
+
+def test_a_keyword_with_nothing_leaves_its_share_to_the_others(app, museum, searcher):
+    museum.by_query = {"christmas tree": [], "snow": ["1", "2", "3", "4", "6", "7"]}
+    make(app, searcher, keywords="sapin, neige")
+    assert len(app.extensions["library"].all()) == 5
+
+
+def test_it_shows_one_of_its_new_works_from_its_first_turn(app, museum, searcher):
+    library = app.extensions["library"]
+    mine = library.add(picture(), title="Mine")
+    _, item, _ = make(app, searcher)
+    works = library.get_playlist(item["id"])["works"]
+    assert library.playlist_ready(item["id"])
+    cfg = settings(item["id"])
+    shown_id = artwork.todays(cfg, library, DEC)["id"]  # nothing prepared: the museums are not needed
+    assert shown_id in works and shown_id != mine
+
+
+def test_a_discovery_prepared_turn_by_turn_still_plays_only_once_shown(library, museum, searcher):
+    playlist_id, _ = playlist(library, searches=[search(library)])
+    artwork.prepare(settings(), library, searcher, evening(DEC))
+    assert library.get_playlist(playlist_id)["works"] and not library.playlist_ready(playlist_id)
+
+
+def test_a_playlist_deleted_during_the_import_leaves_no_orphan_discovery(app, museum, searcher, monkeypatch):
+    library = app.extensions["library"]
+
+    def fetch(url, **_):  # the owner deletes the playlist while its first work downloads
+        for item in library.playlists():
+            library.delete_playlist(item["id"])
+        return picture()
+
+    monkeypatch.setattr(providers, "fetch", fetch)
+    app.extensions["searcher"] = searcher
+    assert post(app.test_client(), "/playlists", {"name": "Noël", "fill": "on"}).status_code == 302
+    assert library.playlists() == [] and library.all() == []
+
+
+def test_the_discoveries_page_says_a_playlist_work_stays(app):
+    text = read(app.test_client(), "/gallery?view=discoveries")
+    assert "unless you keep it or it is in a playlist." in text
+    text = read(app.test_client(), "/gallery?view=discoveries", {"Accept-Language": "fr"})
+    assert "sauf si vous la gardez ou si elle est dans une playlist." in text
+
+
+def test_with_no_museum_answering_the_playlist_is_made_and_the_page_says_so(app, museum, searcher, monkeypatch):
+    def down(criteria, cursor=None):
+        raise OSError("unreachable")
+
+    monkeypatch.setattr(museum, "search", down)
+    _, item, text = make(app, searcher)
+    assert item["works"] == [] and app.extensions["configs"].load().art.daily_sources == ["selection", item["id"]]
+    assert "Playlist created." in text and "No work was found for it" in text
+
+
+def test_a_failed_download_does_not_stop_the_other_works(app, museum, searcher, monkeypatch):
+    def fetch(url, **_):
+        if url.endswith("/1.jpg"):
+            raise OSError("cut")
+        return picture()
+
+    monkeypatch.setattr(providers, "fetch", fetch)
+    make(app, searcher)
+    library = app.extensions["library"]
+    assert len(library.all()) == 5 and "1" not in {art["source_id"] for art in library.all()}
+
+
+def test_a_refused_or_too_small_work_never_enters_a_new_playlist(app, museum, searcher):
+    museum.works = {
+        "small": museum.work("small", width=900, height=600),
+        "doubt": museum.work("doubt", subjects=[]),
+        "nude": museum.work("nude", title="Nude"),
+        "licence": museum.work("licence", license=None),
+        "good": museum.work("good"),
+    }
+    make(app, searcher)
+    assert {art["source_id"] for art in app.extensions["library"].all()} == {"good"}
+
+
+def test_a_disabled_museum_is_not_asked(app, museum, searcher):
+    configs = app.extensions["configs"]
+    config = configs.load()
+    config.art.sources = []
+    configs.save(config)
+    _, item, _ = make(app, searcher)
+    assert museum.asked == [] and item["works"] == []
+
+
+def test_the_new_playlists_works_are_not_purged_while_it_exists(app, museum, searcher):
+    _, item, _ = make(app, searcher)
+    library = app.extensions["library"]
+    for art_id in library.get_playlist(item["id"])["works"]:
+        library.mark_shown(art_id)
+    assert library.purge(datetime.now(UTC) + timedelta(days=400)) == []
+
+
+def test_the_page_says_it_is_searching_while_the_import_runs(app, museum, searcher):
+    app.extensions["jobs"].mode = "manual"
+    client, item, text = make(app, searcher)
+    assert "Looking for the first works…" in text and item["works"] == []
+    app.extensions["jobs"].drain()
+    assert "Looking for the first works…" not in read(client, "/playlists")
+    assert len(app.extensions["library"].get_playlist(item["id"])["works"]) == 5
+
+
+def test_a_playlist_that_does_not_fill_itself_searches_nothing(app, museum, searcher):
+    app.extensions["searcher"] = searcher
+    post(app.test_client(), "/playlists", {"name": "Noël"})
+    assert museum.asked == [] and app.extensions["library"].all() == []
 
 
 # A playlist held on one TV (Controller.show_playlist)

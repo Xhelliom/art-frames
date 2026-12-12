@@ -6,6 +6,7 @@
 {% block content %}
 {{ page_header(_('Artwork'), _('A playlist plays in Art Mode as soon as it is switched on; with dates, it replaces everything else during them. See and switch everything in Playing.')) }}
 <nav class="tabs underline page-tabs" aria-label="{{ _('Artwork') }}"><a class="tab" href="{{ url_for('playing_page') }}">{{ _('Playing') }}</a><a class="tab" href="{{ url_for('gallery') }}">{{ _('Your artwork') }}</a><a class="tab" href="{{ url_for('discover') }}">{{ _('Find art') }}</a><a class="tab" href="{{ url_for('playlists_page') }}" aria-current="page">{{ _('Playlists') }}</a></nav>
+{% if watch_job and watch_job.lane.startswith('first-works:') %}<div class="card import-progress" role="status"><p>{{ watch_job.label }}</p></div>{% endif %}
 {% for tv, hold in holds %}{{ hold_banner(hold, tv, 'playlists', current=screen_id) }}{% endfor %}
 <form class="card playlist-new" method="post" action="{{ url_for('create_playlist') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">

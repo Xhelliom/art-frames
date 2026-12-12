@@ -355,3 +355,11 @@ msgstr "Toute l’année, et seule pendant ses dates"
 #: art_frames/web.py
 msgid "Give its first and last day"
 msgstr "Donnez son premier et son dernier jour"
+
+#: art_frames/jobs.py
+msgid "Looking for the first works…"
+msgstr "Recherche des premières œuvres…"
+
+#: art_frames/jobs.py
+msgid "No work was found for it: the museums did not answer, or had nothing that fits."
+msgstr "Aucune œuvre trouvée : les musées n’ont pas répondu, ou n’avaient rien qui convienne."
