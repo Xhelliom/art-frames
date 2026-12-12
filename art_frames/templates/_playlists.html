@@ -1,3 +1,9 @@
+{# What deleting artworks changes, named before the button that deletes them. `places`: web.py deletion_places. #}
+{% macro deletion_effects(places) %}
+{%- if places.playlists %} {{ ngettext('Playlist affected: %(names)s.', 'Playlists affected: %(names)s.', places.playlists, names=places.playlist_names) }}{% endif %}
+{%- if places.collections %} {{ ngettext('Collection affected: %(names)s.', 'Collections affected: %(names)s.', places.collections, names=places.collection_names) }}{% endif %}
+{%- endmacro %}
+
 {# The controls that put the checked works in a playlist, new or not. Their form holds the boxes
    ("work" or "artwork"); `action` sends them elsewhere than the form does. #}
 {% macro playlist_choice(playlists, action=none) %}

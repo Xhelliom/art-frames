@@ -405,7 +405,8 @@ class Library:
         db.execute("UPDATE artwork SET shown_at=? WHERE id=?", (shown, art_id))
 
     def delete(self, art_id):
-        """Remove an artwork: its row, its image files and the days it was chosen for."""
+        """Remove an artwork: its row, its image files and the days it was chosen for. It leaves its playlists and
+        its collections."""
         if not self._delete(art_id):
             raise ValueError(_("Artwork was not found"))
 
@@ -444,10 +445,11 @@ class Library:
             # The turn stays done: its change gets no second new work.
             db.execute("UPDATE art_turns SET artwork_id=NULL WHERE artwork_id=?", (art_id,))
             db.execute("DELETE FROM state WHERE key IN (?,?)", ("art_revision:" + art_id, "rendered:" + art_id))
-            cycle = db.execute("SELECT value FROM state WHERE key='art_cycle'").fetchone()
-            if cycle:
-                left = [item for item in json.loads(cycle[0]) if item != art_id]
-                db.execute("UPDATE state SET value=? WHERE key='art_cycle'", (json.dumps(left),))
+            # My selection's cycle, and each playlist's own (choose).
+            for key, cycle in db.execute("SELECT key, value FROM state WHERE key='art_cycle' "
+                                         "OR key LIKE 'art\\_cycle:%' ESCAPE '\\'").fetchall():
+                left = [item for item in json.loads(cycle) if item != art_id]
+                db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(left), key))
             db.execute("DELETE FROM artwork WHERE id=?", (art_id,))
             # Before the commit: a file that cannot be removed keeps the row, so a later call tries again.
             for variant in VARIANTS:

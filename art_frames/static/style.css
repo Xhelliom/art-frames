@@ -1157,6 +1157,12 @@ main a.app-chip { color: var(--foreground); }
 .fold-summary::-webkit-details-marker { display: none; }
 .fold-title { display: grid; gap: 2px; min-width: 0; }
 .fold-title strong { font-size: 15px; font-weight: 600; }
+/* Delete, at the foot of a kept work and on the page that asks for the checked ones. */
+.artwork-delete { margin: var(--space-3) 0 0; }
+.artwork-delete .confirm-delete { margin: 0; padding: 0; border: 0; }
+.artwork-delete .confirm-text { min-width: 0; overflow-wrap: anywhere; }
+.card.delete-artworks { display: grid; gap: var(--space-4); }
+.delete-artworks > p { margin: 0; overflow-wrap: anywhere; }
 .fold-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
 .fold-card[open] .fold-edit { display: none; }
 .card-title-row { display: flex; align-items: center; gap: var(--space-2); }
