@@ -1,24 +1,25 @@
 Issue : codé
 
-# David Revoy sur Commons, dans la liste blanche d'artistes
+Commit 0476583, sur la branche board/explorer-un-bouton-remplir-maintenant (non poussé, pas de PR).
 
-## Fait (commit 403ab85)
-- `commons_artists.json` : David Revoy, **15 fichiers choisis un à un** (les comptes qui les publient mêlent croquis, commandes et CC BY-SA), source `https://www.peppercarrot.com/`, CC BY 4.0 seulement.
-- `commons.py` : un fichier choisi doit rester en CC BY 4.0, signé David Revoy, issu de peppercarrot.com, paysage ≥ 3840 × 2160. La recherche lit la liste en un appel et la filtre par les mots cherchés.
-- Type *Illustration* : Commons l'annonce désormais. Une recherche « peintures » ne les montre pas.
-- Crédit : « David Revoy · CC BY 4.0 · Wikimedia Commons », la forme déjà en place.
-- `docs/fournisseurs-oeuvres.md` complété.
-- Tests : `tests/test_commons_revoy.py` avec une réponse réelle enregistrée ; une ligne de `test_commons_artists.py` ajustée (la recherche fait un appel de plus).
+Fait
+- « Remplir maintenant » sur l'onglet vide et en bas d'Explorer : une série de jour, 200 vignettes par musée.
+- Une seule série à la fois, sur le fil du remplissage ; progression affichée et rafraîchie toutes les 5 s.
+- Mêmes étapes et même débit que la nuit ; la nuit est inchangée.
+- Tests sans réseau ; traductions françaises ; docs/architecture.md.
 
-## Vérifié
-- 475 tests des fichiers touchés et voisins verts, `ruff check .` propre. Suite complète laissée à la CI.
-- Les 15 vignettes regardées : illustrations finies, aucun croquis ni commande.
-- Pas d'essai en direct de la recherche ni dans l'interface : Commons ne répondait plus depuis le serveur.
+Vérifications
+- test_explorer, test_explorer_page, test_i18n, test_playlist_explorer, test_static_hooks : 132 passent ; ruff propre.
+- PyPI ne répondait pas : environnement d'un autre worktree (même uv.lock), avec le code d'ici.
+- Rafraîchissement vérifié dans Chromium sur un serveur local. Aucun essai avec les vrais musées.
+- Suite complète : laissée à la CI.
 
-## Pas fait
-- 15 et non 17 : *Light-in-the-Darkness* (2024) et *Signing-session-in-Paris* (2025) ne sont pas sur Commons.
-- Explorer ne les liste pas (comme Heijnsbroek).
-
-## À savoir
-- *Magic system of Hereva* est dans les 17 de l'étude, mais c'est un schéma décoré (triangle et médaillons) : à retirer de `pages` si indésirable.
-- Commons a d'autres illustrations 4K de Revoy hors de l'étude, notamment de 2025 et 2026 : non ajoutées.
+À savoir
+- La série n'est pas enregistrée : un redémarrage l'arrête, la nuit reprend.
+- Elle peut finir sous 200 (musée épuisé, en pause après un refus, dossier plein).
+  Si tous les musées sont en pause, un clic s'arrête aussitôt, sans message.
+- Au premier remplissage, le Met télécharge d'abord sa liste (340 Mo) : la barre reste immobile un moment.
+- Pendant la nuit (1 h - 6 h), le bouton laisse place à « Le remplissage de nuit est en cours. »
+- Le texte de l'onglet vide dit toujours « Les premières apparaissent après une nuit » (non modifié).
+- En mode démo, pas de bouton.
+- Hors liste de la carte : app.js (rafraîchissement) et style.css (barre).

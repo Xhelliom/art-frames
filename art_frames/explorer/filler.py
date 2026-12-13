@@ -5,6 +5,9 @@ takes several nights. It wakes each minute and, between NIGHT's hours, makes one
 of each museum's listing, then a few thumbnails of each, so that every museum grows from the first night. All it
 knows is in the catalogue, so it can stop anywhere.
 
+By day, someone can ask for one "series" (fill_now): the same rounds, at once, until each museum has SERIES more
+thumbnails or has nothing left to do. It is not stored: a restart drops it, and the night goes on.
+
 A museum that does not answer is left alone for a while, longer each time; the others go on. The folder never takes
 more than CAP, and nothing is written when the disk has less than RESERVE left: settings and artwork share it.
 """
@@ -33,6 +36,7 @@ LIST_SPACE = 500_000_000  # for the largest list a museum publishes
 THUMB_SIDE, THUMB_QUALITY = 400, 75
 THUMB_BYTES = 1_000_000  # a "small" picture heavier than this is left out
 THUMBS = 3  # for each download a museum allows at once, in a round
+SERIES = 200  # works of each museum that "Fill now" adds
 PATIENCE = 4  # refusals in a row
 FIRST_PAUSE, REFUSED_PAUSE, LONGEST_PAUSE = 60, 300, 6 * 3600
 
@@ -40,7 +44,7 @@ log = logging.getLogger(__name__)
 
 
 class Stopped(Exception):
-    """The app is closing, or the night is over: the step under way is dropped and will be made again."""
+    """The app is closing, or the night is over with no series asked: the step under way is dropped and will be made again."""
 
 
 def thumbnail(data):
@@ -63,6 +67,9 @@ class Filler:
         self.catalogue, self.settings, self.listings = catalogue, settings, listings
         self.fetch, self.clock, self.delay, self.free = fetch, clock, delay, free
         self.stopping = threading.Event()
+        self.wake = threading.Event()  # a series was asked, or the app is closing
+        self.series = None  # of the series under way: {museum: thumbnails it stored}
+        self.asking = threading.Lock()
         self.thread = None
         self.full = False  # already said in the log
         self.paused = {}  # {museum: (failures in a row, when to ask its image server again)}
@@ -74,9 +81,28 @@ class Filler:
             zone = None
         return datetime.fromtimestamp(self.clock(), zone).hour in NIGHT
 
+    def _may_work(self):
+        return self.series is not None or self.night()
+
     def _wait(self, seconds):
-        if self.stopping.wait(seconds) or not self.night():
+        if self.stopping.wait(seconds) or not self._may_work():
             raise Stopped
+
+    # A series
+
+    def fill_now(self):
+        """Ask for a series. False at night, when the filling runs already, or when a series does."""
+        with self.asking:
+            if self.series is not None or self.night():
+                return False
+            self.series = dict.fromkeys((source for source in self.settings()[0] if source in self.listings), 0)
+        self.wake.set()
+        return True
+
+    def _served(self, source):
+        """Whether the series has nothing more to ask this museum. Never at night."""
+        series = self.series
+        return series is not None and not self.night() and series.get(source, SERIES) >= SERIES
 
     # One round
 
@@ -86,9 +112,9 @@ class Filler:
         worked = self.catalogue.file_again()
         for source in enabled:
             listing = self.listings.get(source)
-            if listing is None:
+            if listing is None or self._served(source):
                 continue
-            if self.stopping.is_set() or not self.night():
+            if self.stopping.is_set() or not self._may_work():
                 return False
             room = self._room()
             if room is None:
@@ -160,7 +186,10 @@ class Filler:
     def _thumbs(self, listing, content):
         if self.paused.get(listing.KEY, (0, 0))[1] > self.clock():
             return False
-        works = self.catalogue.missing_thumbs(listing.KEY, THUMBS * listing.WORKERS, content=content, now=self.clock())
+        limit = THUMBS * listing.WORKERS
+        if self.series is not None and not self.night():
+            limit = min(limit, SERIES - self.series.get(listing.KEY, SERIES))
+        works = self.catalogue.missing_thumbs(listing.KEY, limit, content=content, now=self.clock())
         if not works:
             return False
 
@@ -187,6 +216,8 @@ class Filler:
         for work, result in zip(works, results, strict=True):
             if not isinstance(result, Exception):
                 self.catalogue.put_thumb(work, result)
+                if self.series is not None and listing.KEY in self.series:
+                    self.series[listing.KEY] += 1
             elif not isinstance(result, Stopped) and (its_own or result not in refusals):
                 self.catalogue.miss_thumb(work, self.clock())
         if refusals:
@@ -198,15 +229,26 @@ class Filler:
 
     # Its thread
 
+    def tick(self):
+        """One look at what there is to do. Returns how long to wait before the next."""
+        try:
+            worked = self._may_work() and self.round()
+        except Exception as error:  # a locked or full disk: look again in a minute
+            log.warning("The Explorer catalogue was not filled (%s)", type(error).__name__)
+            return TICK
+        if self.series is not None and (not worked or all(count >= SERIES for count in self.series.values())):
+            log.info("Explorer: the series is over (%s)", self.series)
+            self.series = None
+        return 0.1 if worked else TICK
+
     def _loop(self):
         wait = self.delay
-        while not self.stopping.wait(wait):
-            wait = TICK
-            try:
-                if self.night() and self.round():
-                    wait = 0.1
-            except Exception as error:  # a locked or full disk: look again in a minute
-                log.warning("The Explorer catalogue was not filled (%s)", type(error).__name__)
+        while True:
+            self.wake.wait(wait)
+            self.wake.clear()
+            if self.stopping.is_set():
+                return
+            wait = self.tick()
 
     def start(self):
         self.thread = threading.Thread(target=self._loop, name="art-frames-explorer", daemon=True)
@@ -214,3 +256,4 @@ class Filler:
 
     def stop(self):
         self.stopping.set()
+        self.wake.set()

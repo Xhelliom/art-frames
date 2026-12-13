@@ -666,6 +666,9 @@ label.discovery-image { position: relative; width: 100%; height: 240px; margin: 
 .explorer-next { grid-column: 1 / -1; display: flex; justify-content: center; gap: var(--space-2); margin: var(--space-3) 0; }
 .explorer-status { position: fixed; top: 72px; right: 16px; left: 16px; z-index: var(--z-overlay); width: fit-content; max-width: 480px; margin: 0 auto; box-shadow: var(--shadow-lg); }
 .explorer-status[hidden] { display: none; }
+.explorer-fill { display: grid; justify-items: center; gap: var(--space-2); margin-top: var(--space-4); }
+.explorer-fill p { margin: 0; }
+.explorer-fill progress { width: min(100%, 360px); accent-color: var(--accent); }
 .explorer-status .notice { margin: 0; }
 .explorer-dialog img { width: auto; max-width: 100%; max-height: 46vh; margin-inline: auto; }  /* a thumbnail, at its own size */
 .tv-card { display: flex; flex-direction: column; }

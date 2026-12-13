@@ -6,6 +6,7 @@ import io
 import re
 import socket
 import threading
+from datetime import datetime
 
 import pytest
 from PIL import Image
@@ -13,6 +14,7 @@ from PIL import Image
 from art_frames import providers
 from art_frames.explorer import catalogue as catalogue_module
 from art_frames.explorer.listings import Step
+from art_frames.providers import STRICT
 from art_frames.web import EXPLORER_PAGE, create_app
 
 PASSWORD = "correct horse battery"
@@ -207,3 +209,50 @@ def test_each_work_is_added_put_in_a_playlist_or_shown(filled, imports):
     assert [(item["name"], len(item["works"])) for item in library.playlists()] == [("Fleuves", 1)]
     text = page(filled, "/explorer" + address)
     assert text.count("data-work-owned>") == 3  # all three now say "In My selection"
+
+
+def at(app, hour):
+    made = app.extensions["explorer"]
+    made.clock = datetime(2026, 12, 12, hour).astimezone().timestamp
+    made.settings = lambda: (["met", "nga"], STRICT, "")  # no zone: the computer's
+    return made
+
+
+def test_the_empty_tab_offers_to_fill_now_and_shows_the_series(app):
+    made = at(app, 12)
+    text = page(app, "/explorer")
+    assert "Rien à explorer pour l’instant" in text and ">Remplir maintenant</button>" in text
+    response = post(app, "/explorer/fill", {})
+    assert response.status_code == 302 and response.headers["Location"].startswith("/explorer")
+    assert made.series == {"met": 0, "nga": 0}
+    made.series["nga"] = 12
+    text = page(app, "/explorer")
+    assert "Remplissage en cours : 12 œuvres sur 400" in text and "data-running" in text
+    assert "Remplir maintenant" not in text
+    post(app, "/explorer/fill", {})  # a second click starts nothing
+    assert made.series == {"met": 0, "nga": 12}
+
+
+def test_the_foot_of_a_filled_tab_offers_to_fill_now(filled):
+    at(filled, 12)
+    for address in ("/explorer", "/explorer?by=museum&museum=nga"):
+        assert page(filled, address).count(">Remplir maintenant</button>") == 1
+    response = post(filled, "/explorer/fill?by=museum&museum=nga", {})
+    assert response.headers["Location"].startswith("/explorer?by=museum&museum=nga")
+
+
+def test_at_night_the_tab_says_the_filling_runs(app):
+    made = at(app, 2)
+    text = page(app, "/explorer")
+    assert "Remplir maintenant" not in text and "Le remplissage de nuit est en cours." in text
+    post(app, "/explorer/fill", {})
+    assert made.series is None
+
+
+def test_the_demo_never_asks_a_museum(tmp_path):
+    app = create_app(tmp_path, demo=True, testing=True)
+    client = app.test_client()
+    assert "Fill now" not in client.get("/explorer").text
+    with client.session_transaction() as session:
+        token = session["csrf"]
+    assert client.post("/explorer/fill", data={"csrf": token}).status_code == 404

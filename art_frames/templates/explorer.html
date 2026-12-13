@@ -5,6 +5,12 @@
 {% block title %}{{ pgettext('tab', 'Explore') }}{% endblock %}
 {% set crumbs = [(_('Artwork'), url_for('gallery')), (pgettext('tab', 'Explore'), none)] %}
 {% block content %}
+{# "Fill now": in the empty tab's card, else at the foot of the page. app.js refreshes it while a series runs. #}
+{% macro filling() %}{% if fill %}<div class="explorer-fill" data-explorer-fill{% if fill.running %} data-running{% endif %}>
+  {% if fill.running %}<p role="status">{{ _('Filling now: %(done)s works of %(total)s', done=fill.done, total=fill.total) }}</p><progress max="{{ fill.total }}" value="{{ fill.done }}"></progress>
+  {% elif fill.night %}<p class="small">{{ _('The night filling is running.') }}</p>
+  {% else %}<form method="post" action="{{ fill.action }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="explorer"><button class="button outline sm" type="submit">{{ _('Fill now') }}</button></form>{% endif %}
+</div>{% endif %}{% endmacro %}
 {{ page_header(_('Artwork'), _('Browse free works from the museums, all large enough for a 4K screen.')) }}
 {{ artwork_tabs('explorer') }}
 <nav class="tabs library-tabs" aria-label="{{ _('Browse') }}">{% for key, label in tabs %}<a class="tab" href="{{ url_for('explorer', by=key) }}"{% if key == by %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
@@ -14,7 +20,7 @@
     <li><a class="card explorer-tile" href="{{ url_for('explorer', **{'by': by, by: tile.key}) }}"><img src="{{ url_for('explorer_thumb', source=tile.cover.source, source_id=tile.cover.source_id) }}" alt="" loading="lazy"><span class="explorer-tile-text"><strong>{{ tile.name }}</strong><span class="small">{{ ngettext('%(num)s work', '%(num)s works', tile.count) }}</span></span></a></li>{% endfor %}
   </ul>
   {% elif unreadable %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('collection') }}</span><h2>{{ _('Explore cannot be read right now') }}</h2><p>{{ _('Try again in a moment.') }}</p></section>
-  {% else %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('collection') }}</span><h2>{{ _('Nothing to explore yet') }}</h2><p>{{ _('Art Frames gathers the museums’ works at night, between 1:00 and 6:00. The first ones show after one night.') }}</p></section>{% endif %}
+  {% else %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('collection') }}</span><h2>{{ _('Nothing to explore yet') }}</h2><p>{{ _('Art Frames gathers the museums’ works at night, between 1:00 and 6:00. The first ones show after one night.') }}</p>{{ filling() }}</section>{% endif %}
   {% if more_museums %}<p class="result-note">{{ pgettext('before a link', 'More museums are available:') }} <a href="{{ url_for('household', _anchor='museum-sources') }}">{{ _('turn them on') }}</a></p>{% endif %}
 {% else %}
   <div class="explorer-head"><a class="button ghost sm" href="{{ url_for('explorer', by=by) }}">{{ {'museum': _('← All the museums'), 'category': _('← All the categories'), 'collection': _('← All the themes')}[by] }}</a>
@@ -52,4 +58,5 @@
   <div class="explorer-status" role="status" aria-live="polite" data-explorer-status data-working="{{ _('Adding… the picture is being downloaded.') }}" data-failed="{{ _('That did not work. Try again.') }}" hidden></div>
   {% else %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('search') }}</span><h2>{{ _('No work here') }}</h2><p>{{ _('Choose another department or another period.') }}</p></section>{% endif %}
 {% endif %}
+{% if not unreadable and (chosen or tiles) %}{{ filling() }}{% endif %}
 {% endblock %}
