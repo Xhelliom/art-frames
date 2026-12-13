@@ -1,6 +1,6 @@
 """Themed playlists: their yearly period, which of them the daily artwork takes, and theme words in English.
 
-A playlist holds works added by hand and is fed by saved searches (Library.playlists()). Its period is a
+A playlist holds works added by hand and is fed by saved searches, museums and themes (Library.playlists()). Its period is a
 pair of (month, day), repeated each year, and may cross New Year. During its period a playlist replaces
 every other source of the daily artwork; out of it, it plays only when checked among them.
 """
@@ -13,7 +13,7 @@ from datetime import date
 
 # My selection among cfg.art.daily_sources; the others are saved searches and playlists.
 SELECTION = "selection"
-WORKS = "works"  # a playlist's turn that shows a work it already has; its other turns name a saved search
+WORKS = "works"  # a playlist's turn that shows a work it already has; its other turns name a saved search or a feed of Explorer
 
 
 def in_season(playlist, day: date):

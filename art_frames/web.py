@@ -69,6 +69,7 @@ from . import (
 )
 from .activity import view as activity_lines
 from .activity import when as activity_time
+from .artwork import household_content
 from .config import (
     DAY_FULL_LABELS,
     DAY_KEYS,
@@ -94,6 +95,7 @@ from .displays import Displays
 from .env import env
 from .explorer import Catalogue, Filler
 from .explorer import labels as explorer_labels
+from .explorer.catalogue import FEED_ORIENTATION, is_feed
 from .explorer.catalogue import PAGE as EXPLORER_PAGE
 from .explorer.listings import LISTINGS as EXPLORER_MUSEUMS
 from .filters import SearchFilters
@@ -996,11 +998,6 @@ def no_network():
     raise RuntimeError("Tests and the demo never call GitHub")
 
 
-def household_content(cfg):
-    return providers.ContentFilter(**{kind: frozenset(getattr(cfg.art, f"exclude_{kind}"))
-                                      for kind in providers.WORK_TYPES})
-
-
 def create_app(root: Path, *, config_path=None, password=None, demo=False, testing=False, reach=None, updates=None):
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     # A password file must be long. Without one, auth.json holds the password, or first-run setup makes it.
@@ -1073,6 +1070,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         cfg = app.extensions["configs"].load()  # not "configs", which below becomes the current request's
         return cfg.art.sources, household_content(cfg), cfg.timezone
     app.extensions["explorer"] = Filler(Catalogue(root / "explorer"), explorer_settings)  # __main__ starts it
+    displays.catalogue = app.extensions["explorer"].catalogue
     app.register_blueprint(sensor_pages)
     from .server_web import pages as server_pages
 
@@ -3119,7 +3117,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         now = datetime.now(ZoneInfo(cfg.timezone))
         states = household_states(cfg, now)
         works = {art["id"]: art for art in library.all()}
-        searches = list(library.searches())
+        searches, feeds = list(library.searches()), feed_names()
         chosen = [art for art in works.values() if art["selected"]]
         rows = [{"id": playlists.SELECTION, "name": _("My selection"), "state": states[playlists.SELECTION],
                  "words": state_words(None, states[playlists.SELECTION]), "keywords": [],
@@ -3129,6 +3127,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             rows.append({"id": item["id"], "name": item["name"], "state": states[item["id"]],
                          "words": state_words(item, states[item["id"]]),
                          "keywords": [found["name"] for found in keyword_searches(item, searches)],
+                         "explorer": [feeds[key] for key in item["explorer"] if key in feeds],
                          "count": len(own), "thumbs": own[:3], "action": url_for("switch_playlist", playlist_id=item["id"])})
         art = cfg.art
         every = {"1h": _("every hour"), "3h": _("every 3 hours"), "6h": _("every 6 hours"), "day": _("once a day")}
@@ -3173,25 +3172,33 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         checked = set(cfg.art.daily_sources)
         shelves = library.collections()
         filed = {shelf["id"]: {art["id"] for art in library.collection_works(shelf["id"])} for shelf in shelves}
+        feeds = explorer_feeds(cfg)
 
         def made_of(item):
-            """What the playlist is made of: the collections it follows, where each work comes from, and how many
-            come from each part. A work can come from several."""
+            """What the playlist is made of: the collections, museums and themes it follows, where each work comes
+            from, and how many come from each part. A work can come from several."""
             followed = [shelf for shelf in shelves if shelf["id"] in item["collections"]]
             origins, counts = {}, Counter()
             for art in (works[art_id] for art_id in item["works"] if art_id in works):
                 inside = [shelf for shelf in followed if art["id"] in filed[shelf["id"]]]
-                origin = {"collections": inside, "search": None, "lost": False, "chosen": False}
+                origin = {"collections": inside, "search": None, "feed": None, "lost": False,
+                          "lost_feed": False, "chosen": False}
                 if art["id"] in item["added"]:
                     if art["search_id"] in item["searches"]:
                         origin["search"] = searches.get(art["search_id"])
-                    # A discovery is never added by hand: its search was removed since.
-                    origin["lost"] = not origin["search"] and art["kind"] == "discovery"
-                    origin["chosen"] = not origin["search"] and not origin["lost"]
+                    elif art["search_id"] in item["explorer"]:
+                        origin["feed"] = feeds.get(art["search_id"])
+                    # A discovery is never added by hand: what found it was removed since.
+                    elif art["kind"] == "discovery":
+                        origin["lost_feed" if is_feed(art["search_id"]) else "lost"] = True
+                    else:
+                        origin["chosen"] = True
                 counts.update(collections=bool(inside), chosen=origin["chosen"],
-                              searches=bool(origin["search"] or origin["lost"]))
+                              searches=bool(origin["search"] or origin["lost"]),
+                              explorer=bool(origin["feed"] or origin["lost_feed"]))
                 origins[art["id"]] = origin
-            return {"followed": followed, "origins": origins, "counts": counts}
+            return {"followed": followed, "origins": origins, "counts": counts,
+                    "browsed": [feeds[key] for key in item["explorer"] if key in feeds]}
 
         listed = []
         for item in library.playlists():
@@ -3204,7 +3211,33 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                            "feeds": [searches[key] for key in item["searches"] if key in searches]})
         months = get_month_names("wide", context="stand-alone", locale=current_locale())
         return render_template("playlists.html", holds=playlist_holds(), playlists=listed, max_keywords=MAX_KEYWORDS, searches=list(searches.values()),
-                               collections=shelves, months=[(number, months[number]) for number in range(1, 13)])
+                               collections=shelves, explorer_feeds=list(feeds.values()), months=[(number, months[number]) for number in range(1, 13)])
+
+    def feed_names():
+        """What can feed a playlist in Explorer, by key (is_feed): each of its museums, then each theme."""
+        return {**{f"museum:{key}": providers.PROVIDERS[key] for key in EXPLORER_MUSEUMS},
+                **{f"collection:{key}": name for key, name in explorer_labels.COLLECTIONS.items()}}
+
+    def explorer_feeds(cfg):
+        """feed_names() with, for each, how many works a playlist can take there: none when the museum is turned
+        off, the theme too small or the catalogue not filled yet."""
+        enabled = [key for key in EXPLORER_MUSEUMS if key in cfg.art.sources]
+        try:
+            found = app.extensions["explorer"].catalogue.facets(
+                content=household_content(cfg), sources=enabled, orientation=FEED_ORIENTATION)
+        except sqlite3.Error as error:
+            app.logger.warning("The Explorer catalogue could not be read: %s", failure(error))
+            found = {"sources": {}, "collections": {}}
+        feeds = {}
+        for feed, name in feed_names().items():
+            by, _colon, key = feed.partition(":")
+            feeds[feed] = {"key": feed, "by": by, "name": name, "address": {"by": by, by: key},
+                           "count": found["sources" if by == "museum" else "collections"].get(key, 0)}
+        return feeds
+
+    def posted_feeds():
+        """The museums and themes a form checks ("feed"), without those that do not exist."""
+        return [key for key in feed_names() if key in request.form.getlist("feed")]
 
     def posted_keywords(raw):
         """The keywords typed, comma separated: trimmed, without doubles, at most MAX_KEYWORDS."""
@@ -3240,15 +3273,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return library.add_search(word, [], keyword_criteria(word, household_content(cfg)))
 
     def queue_first_works(cfg, playlist_id, searches):
-        """Import a new playlist's first works now, under the guards of a turn (artwork.discover). They play
-        in it at once. Returns the job, or None when the queue is full."""
+        """Import a playlist's first works now from what feeds it since this change, saved searches and feeds of
+        Explorer, under the guards of a turn (artwork.discover). They play in it at once. Returns the job, or None when the queue is full."""
         # Read here: the job runs after the request.
         shelf, searcher = g.screen.library, app.extensions["searcher"]
+        catalogue = app.extensions["explorer"].catalogue
 
         def add_one(search_id):
             if not shelf.has_playlist(playlist_id):  # deleted meanwhile: nothing more to look for
                 return False
-            art_id = artwork.discover(cfg, shelf, searcher, search_id, playlist=True)
+            art_id = artwork.discover(cfg, shelf, searcher, search_id, playlist=True, catalogue=catalogue)
             if not art_id:
                 return False
             if not shelf.add_to_playlist(playlist_id, [art_id], ready=True):  # deleted during the download
@@ -3266,21 +3300,25 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     @app.post("/playlists")
     def create_playlist():
         """A new playlist, switched on at once. "fill" gives it one saved search for each keyword ("keywords",
-        the playlist's name when none), in every enabled museum. With dates it plays during them; without, it
+        the playlist's name when none), in every enabled museum. "feed" is a museum or a theme of Explorer that
+        feeds it: the name alone is then not searched. With dates it plays during them; without, it
         takes its turns with the rest. Its first works are then looked for at once."""
         cfg = configs.load()
         name = request.form.get("name", "").strip()
 
         def create():
             period = posted_period()
-            words = (posted_keywords(request.form.get("keywords", "")) or [name]) if "fill" in request.form else []
+            feeds = posted_feeds()
+            words = (posted_keywords(request.form.get("keywords", "")) or ([] if feeds else [name])
+                     if "fill" in request.form else [])
             title = name or (words[0] if words else "")  # the playing page asks for keywords only
             playlist_id = library.add_playlist(title, period)
             searches = [keyword_search(cfg, word) for word in words]
             if searches:
                 library.update_playlist(playlist_id, title, period, searches)
+            library.follow_explorer(playlist_id, feeds)
             playlists.switch(displays.configs, library, playlist_id, True)
-            return queue_first_works(cfg, playlist_id, searches) if searches else None
+            return queue_first_works(cfg, playlist_id, searches + feeds) if searches or feeds else None
 
         return change_playlists(create, _("Playlist created."))
 
@@ -3332,6 +3370,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return change_playlists(
             lambda: library.follow_collections(playlist_id, request.form.getlist("collection")),
             _("Playlist saved."), "playlist-" + playlist_id)
+
+    @app.post("/playlists/<playlist_id>/explorer")
+    def follow_explorer(playlist_id):
+        """Set the museums and themes of Explorer that feed a playlist: those checked ("feed"), none when none is.
+        The first works of those that are new are looked for at once."""
+        def follow():
+            before, feeds = library.get_playlist(playlist_id)["explorer"], posted_feeds()
+            library.follow_explorer(playlist_id, feeds)
+            new = [feed for feed in feeds if feed not in before]
+            return queue_first_works(configs.load(), playlist_id, new) if new else None
+
+        return change_playlists(follow, _("Playlist saved."), "playlist-" + playlist_id)
 
     def play_switch(source):
         """Switch My selection or a playlist on or off for the household, then return to where "back" says."""

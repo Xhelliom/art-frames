@@ -152,6 +152,10 @@ class Library:
                     collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
                     PRIMARY KEY(playlist_id, collection_id)
                 );
+                CREATE TABLE IF NOT EXISTS playlist_explorer(  -- feed: see explorer/catalogue.py, is_feed
+                    playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                    feed TEXT NOT NULL, PRIMARY KEY(playlist_id, feed)
+                );
                 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
             version = db.execute("SELECT version FROM schema_version").fetchone()[0]
@@ -565,7 +569,8 @@ class Library:
 
     def playlists(self):
         """Every playlist, oldest first, with IDs, oldest first: all its "works", each once, those "added" to it
-        one by one (by hand or by its searches), the "collections" it follows and its saved "searches".
+        one by one (by hand, by its searches or from Explorer), the "collections" it follows, its saved "searches"
+        and the museums and themes of Explorer that feed it ("explorer": "museum:rijks", "collection:venice").
 
         "works" is read from the collections each time: filing an artwork changes it at once."""
         def day(value):
@@ -577,7 +582,8 @@ class Library:
                 item.update(starts=day(item["starts"]), ends=day(item["ends"]), stopped=bool(item["stopped"]))
                 for key, table, column in (("added", "playlist_artworks", "artwork_id"),
                                            ("collections", "playlist_collections", "collection_id"),
-                                           ("searches", "playlist_searches", "search_id")):
+                                           ("searches", "playlist_searches", "search_id"),
+                                           ("explorer", "playlist_explorer", "feed")):
                     query = f"SELECT {column} FROM {table} WHERE playlist_id=? ORDER BY rowid"
                     item[key] = [row[0] for row in db.execute(query, (item["id"],))]
                 followed = [row[0] for row in db.execute(self.FOLLOWED + " ORDER BY m.rowid", (item["id"],))]
@@ -612,6 +618,16 @@ class Library:
             # A collection deleted meanwhile is left out.
             db.executemany("INSERT OR IGNORE INTO playlist_collections SELECT ?, id FROM collections WHERE id=?",
                            [(playlist_id, collection_id) for collection_id in collection_ids])
+
+    def follow_explorer(self, playlist_id, feeds):
+        """Set the museums and themes of Explorer that feed a playlist. The works they brought stay in it."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM playlists WHERE id=?", (playlist_id,)).fetchone():
+                raise ValueError(_("Playlist was not found"))
+            db.execute("DELETE FROM playlist_explorer WHERE playlist_id=?", (playlist_id,))
+            db.executemany("INSERT OR IGNORE INTO playlist_explorer VALUES (?,?)",
+                           [(playlist_id, feed) for feed in feeds])
 
     def set_playlist_stopped(self, playlist_id, stopped):
         """Switch a playlist off (it plays in no case, even during its dates) or back on."""
@@ -873,7 +889,7 @@ class Library:
             return row[0] if row else None
 
     def previous_via(self, playlist_id, day, *, display_id="main"):
-        """What this playlist's last prepared turn before this day showed (playlists.WORKS or a search),
+        """What this playlist's last prepared turn before this day showed (playlists.WORKS, a search or a feed of Explorer),
         or None."""
         query = ("SELECT via FROM art_turns WHERE display_id=? AND source=? AND day<? AND via IS NOT NULL "
                  "ORDER BY day DESC LIMIT 1")

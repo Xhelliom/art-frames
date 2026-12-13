@@ -269,12 +269,13 @@ class Controller:
         finally:
             RENDER_LOCK.release()
 
-    def prepare_artwork(self, searcher, now=None):
-        """Hours before the next change, make this TV's artwork from a saved search ready (artwork.prepare).
-        It never talks to the TV, so it takes no TV lock."""
+    def prepare_artwork(self, searcher, now=None, *, catalogue=None):
+        """Hours before the next change, make this TV's artwork from a saved search or from Explorer ready
+        (artwork.prepare). It never talks to the TV, so it takes no TV lock."""
         cfg = self.configs.load()
         if not self.demo:
-            artwork.prepare(cfg, self.library, searcher, now or datetime.now(ZoneInfo(cfg.timezone)))
+            artwork.prepare(cfg, self.library, searcher, now or datetime.now(ZoneInfo(cfg.timezone)),
+                            catalogue=catalogue)
 
     def preview_site(self, *, app_id=None, test=False):
         """Render a preview of the layout this TV shows now, or of the installed layout `app_id`.
