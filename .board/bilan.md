@@ -1,26 +1,26 @@
 Issue : codé
 
-**Fait** (`web.py`, `library.py`, `jobs.py`, `_playlists.html`, `_works.html`, `gallery.html`, `discover.html`, `explorer.html`, `app.js`, `style.css`, traductions, `docs/using.md`)
-- Un choix « Ranger dans » : Sans collection, une collection existante, ou « Nouvelle collection… » avec son nom.
-- Il est dans l’import en masse, dans la barre des œuvres cochées de Trouver des œuvres et d’Explorer, et dans leur vue agrandie.
-- Les œuvres ajoutées y sont rangées, et le message final nomme la collection.
-- Après un import en masse, « Voir les nouvelles œuvres » ouvre la collection choisie.
+**Fait** (`explorer/catalogue.py`, `artwork.py`, `library.py`, `web.py`, `displays.py`, `controller.py`, `playlists.html`, `playing.html`, traductions, docs)
+- Une playlist peut suivre un ou plusieurs musées et thèmes d’Explorer, sans mot-clé.
+- À la création : un choix « Musée ou thème ». Le nom n’est alors pas cherché, sauf si l’on tape aussi des mots-clés.
+- Sur une playlist existante : une partie « Musées et thèmes » dans « De quoi elle est faite », avec des cases à cocher.
+- À chacun de ses tours, le musée ou le thème apporte une œuvre absente de la bibliothèque, prise au hasard dans le catalogue local.
+- Cinq premières œuvres arrivent dès qu’on ajoute un musée ou un thème, comme avec les mots-clés.
+- Chaque œuvre dit d’où elle vient (« Tirée de « Rijksmuseum » ») ; « Ce qui tourne » nomme les musées et les thèmes.
 
 **Choix faits**
-- Le choix vaut pour tout ajout depuis la page : œuvres cochées, bouton d’une carte, ajout à une playlist, affichage sur la télé. La barre reste visible tant qu’une collection est choisie.
-- Une image ou une œuvre déjà présente est rangée aussi, sans doublon. Si toutes les œuvres cochées sont déjà là, le bouton dit « Ranger … ».
-- Le nom d’une collection qui existe déjà la réutilise.
-- Si la collection a été supprimée entre-temps, rien n’est ajouté et la page le dit.
-
-**Corrigé au passage**
-- Le bilan de l’import en masse (« 3 importées… ») ne s’affichait pas : son adresse était mal formée. Le défaut était là avant cette carte.
+- Seulement des œuvres en largeur, en 4K, avec les filtres de contenu du foyer : la règle des mots-clés.
+- Les œuvres de la playlist, ses mots-clés, ses musées et ses thèmes passent à tour de rôle. Si elle contient des œuvres gardées, un tour leur revient : il n’apporte donc pas de nouveauté.
+- Un thème n’est proposé qu’à partir de 40 œuvres en largeur. Les catégories d’Explorer (Portraits, Paysages…) ne sont pas proposées : la carte ne les demandait pas.
+- Retirer un musée ou un thème laisse dans la playlist les œuvres déjà arrivées.
 
 **À savoir**
-- « Ajouter une image » (une seule) ne propose pas de collection : la carte ne le demandait pas.
-- Une nouvelle collection est créée même si toutes les images sont ensuite refusées ; elle reste vide.
-- Ranger depuis un musée une œuvre déjà présente retélécharge son image.
+- Il n’y a rien à choisir tant qu’Explorer n’a pas rempli son catalogue, la nuit. La page le dit.
+- Musée désactivé ou tout déjà pris : la playlist rejoue ses œuvres, sinon « Ma sélection » passe.
+- « Jouer sur la télé » puise dans les œuvres déjà arrivées, sans en apporter de nouvelles, comme avant.
 
 **Vérifié**
-- 13 tests ajoutés dans `tests/test_file_on_add.py`. Passent aussi les tests de l’import en masse, des collections, de Trouver des œuvres, d’Explorer, du vocabulaire et des traductions, ainsi que `ruff` et `translations.py check`.
-- Parcours réel des trois pages dans un navigateur, en français, avec des œuvres d’essai ; mise en page vue à 1280 et 390 px. Captures sur la carte.
-- Pas fait : la suite complète (CI de la PR), l’essai sur une vraie télé et avec de vrais musées. Le correctif du bilan d’import n’a pas de test automatique : il est vérifié dans le navigateur.
+- Tests ajoutés dans `tests/test_playlist_explorer.py`. Passent aussi ceux des playlists, collections, sources du jour, découvertes, Explorer, bibliothèque, télés, vocabulaire et traductions, ainsi que `ruff` et `translations.py check`.
+- `tests/test_playlist_collections.py` : une attente mise à jour, car une playlist a maintenant quatre parties.
+- Parcours dans un navigateur, en français, à 1280 et 390 px, avec un catalogue et des musées d’essai. Captures sur la carte.
+- Pas fait : la suite complète (CI de la PR), une vraie télé, de vrais musées.

@@ -20,6 +20,7 @@
       <h2>{{ row.name }}</h2>
       <p class="small">{{ row.words }} · {{ ngettext('%(num)s work', '%(num)s works', row.count) }}</p>
       {% if row.keywords %}<p class="small">{{ _('Keywords: %(words)s', words=row.keywords | join(', ')) }}</p>{% endif %}
+      {% if row.explorer %}<p class="small">{{ _('Museums and themes: %(names)s', names=row.explorer | join(', ')) }}</p>{% endif %}
     </div>
     {% if row.thumbs %}<ul class="playing-thumbs">{% for art in row.thumbs %}<li><img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"></li>{% endfor %}</ul>{% endif %}
   </li>

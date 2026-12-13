@@ -1,6 +1,7 @@
 """The built-in Artwork: the day's artwork for one TV, full frame, composed in this process.
 
-prepare() gets the next one ready when it comes from a saved search, checked itself or feeding a playlist.
+prepare() gets the next one ready when it comes from a saved search, checked itself or feeding a playlist, or from
+the museum or the theme of Explorer that a playlist follows.
 
 It needs no website app and no renderer. The picture is the one the Artwork page previews and an
 artwork layout gets as `art.image`: the library's 3840×2160 framing of the piece (fit, zoom, focal point,
@@ -23,6 +24,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 
 from . import playlists, providers
+from .explorer.catalogue import is_feed
 from .i18n import household_text
 from .ipc import JPEG_QUALITY
 from .library import SIZE
@@ -65,10 +67,17 @@ def todays(cfg, library, now, playlist_id=None):
     return library.choose(day, cfg.art.order, playlist=playlist, season=season)
 
 
-def prepare(cfg, library, searcher, now):
+def household_content(cfg):
+    """The content filter of the Household settings."""
+    return providers.ContentFilter(**{kind: frozenset(getattr(cfg.art, f"exclude_{kind}"))
+                                      for kind in providers.WORK_TYPES})
+
+
+def prepare(cfg, library, searcher, now, *, catalogue=None):
     """From LEAD before the next change, give that change its source, the sources taking turns
     (playlists.sources), and for a saved search make one new work ready: imported and framed as a discovery.
-    A playlist's own works (those of its collections too) and its saved searches take turns too. A change gets at most one new work.
+    A playlist's own works (those of its collections too), its saved searches and the museums and themes
+    it follows in Explorer's ``catalogue`` take turns too. A change gets at most one new work.
     Until it is ready, and when it cannot be, Library.choose takes a work already there.
     """
     if not (cfg.art.enabled and cfg.tv.ip):
@@ -95,7 +104,7 @@ def prepare(cfg, library, searcher, now):
     if playlist:
         own = any(art["kind"] == "selection" and art["selected"]
                   for art in map(library.get, playlist["works"]))
-        turns = [WORKS] * own + playlist["searches"]
+        turns = [WORKS] * own + playlist["searches"] + playlist["explorer"]
         if not turns:
             library.set_art_turn(day, source, done=True)
             return
@@ -107,18 +116,27 @@ def prepare(cfg, library, searcher, now):
         search_id = via
     # A work made ready for a day that never showed it serves first: no other is imported meanwhile.
     art_id = (library.unshown_discovery(search_id, art_period(cfg, now))
-              or discover(cfg, library, searcher, search_id, playlist=bool(playlist)))
+              or discover(cfg, library, searcher, search_id, playlist=bool(playlist), catalogue=catalogue))
     if playlist and art_id:
         library.add_to_playlist(source, [art_id])
     library.set_art_turn(day, source, via=via, artwork_id=art_id, done=art_id is not None,
                          tried_at=now.isoformat())
 
 
-def discover(cfg, library, searcher, search_id, *, playlist=False):
+def discover(cfg, library, searcher, search_id, *, playlist=False, catalogue=None):
     """Import the saved search's next work as a discovery. Returns its ID, or None for now.
-    For a playlist, it is a 4K work picked at random among the new results."""
+    For a playlist, it is a 4K work picked at random among the new results. ``search_id`` can also be a feed
+    of Explorer (is_feed): the work is then picked at random in its ``catalogue``, without asking a museum
+    for a list."""
     item = None
     try:
+        if is_feed(search_id):
+            content = household_content(cfg)
+            item = catalogue and catalogue.pick(search_id, cfg.art.sources, library.is_new, content=content)
+            if not item:
+                return None
+            return providers.import_discovery(library, item["source"], item["source_id"], content,
+                                              search_id=search_id)
         options = {"uhd": True, "pick": secrets.choice} if playlist else {}
         item = searcher.next_candidate(library, search_id, cfg.art.sources, **options)
         if item is None:

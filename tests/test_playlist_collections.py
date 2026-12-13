@@ -371,7 +371,7 @@ def origin(card, title):
 
 
 def parts(card):
-    """The number of works that each part brings: collections, chosen by hand, keywords."""
+    """The number of works that each part brings: collections, museums and themes, chosen by hand, keywords."""
     return [int(num) for num in re.findall(r'</h4><span class="small">(\d+) ', card)]
 
 
@@ -420,7 +420,7 @@ def test_each_work_says_where_it_comes_from(site):
     assert "Chosen by hand Remove" in origin(card, "Mine") and "Comes from" not in origin(card, "Mine")
     assert "Found for “marine” Remove" in origin(card, "Found")
     assert "Found by a search you removed Remove" in origin(card, "Lost")
-    assert parts(card) == [2, 2, 2]
+    assert parts(card) == [2, 0, 2, 2]
     assert "Vient de Ma galerie" in origin(card_of(client, playlist_id, "fr"), "B")
 
 

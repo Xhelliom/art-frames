@@ -77,7 +77,7 @@ One thing has one word, in English and in French.
 | museum | musée | Where you search. It has works, never a « collection ». |
 | collection | collection | Where you file works of Your artwork, such as « Ma galerie ». It never plays by itself. |
 | theme | thème | A ready-made group of museum works in Explore, such as « Les impressionnistes ». |
-| playlist | playlist | What plays. It can follow collections. |
+| playlist | playlist | What plays. It can follow collections, and museums and themes of Explore. |
 | Now / Next | En ce moment / Ensuite | The labels of what a TV shows now and later. |
 | plan | planning | One day of a TV’s schedule. |
 | template | modèle | A ready-made schedule to start from. |
