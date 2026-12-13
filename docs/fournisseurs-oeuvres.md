@@ -115,3 +115,25 @@ Chaque fournisseur devient un **adaptateur** au même contrat. Il reçoit `reche
 4. **Unsplash** : abandonner l'API et garder l'ajout à la main depuis unsplash.com, ou demander quand même l'accès en production ? Il faudrait alors respecter le hotlinking, ce qui est incompatible avec l'envoi d'une image cadrée à la TV.
 5. **Rythme entre sources** : si « Ma sélection » et deux recherches sont cochées, la règle du « chacune son tour » (1 jour sur 3 pour la sélection) convient-elle, ou faut-il une découverte chaque jour avec la sélection en repli seulement ?
 6. **Paris Musées / Europeana / Smithsonian** : créer les comptes (clés gratuites) pour une évaluation plus poussée, ou s'en tenir aux sources sans clé ?
+
+## Peintres listés sur Wikimedia Commons
+
+*Ajouté le 13 décembre 2026, d'après la [recommandation 1 de l'étude](etude-contemporain.md).*
+
+Wikimedia Commons n'offre que des œuvres CC0 ou du domaine public, déclarées comme reproductions fidèles. La liste [`art_frames/providers/commons_artists.json`](../art_frames/providers/commons_artists.json) fait une exception pour les peintres qui publient eux-mêmes leurs tableaux. Elle n'en compte qu'un : **Fons Heijnsbroek** (peinture abstraite).
+
+| Champ | Rôle |
+|---|---|
+| `name` | Nom affiché comme auteur et dans le crédit |
+| `account`, `category` | Le fichier doit venir de ce compte **et** être dans une catégorie qui finit par ce nom (la recherche lit aussi les sous-catégories) |
+| `authors` | Valeurs admises du champ « auteur » du fichier, mot pour mot |
+| `licences` | Parmi `cc0`, `cc-by-2.0`, `cc-by-4.0`. CC BY-SA n'est jamais admis, même écrit dans la liste |
+| `subject` | Sujet donné à chaque œuvre : sans sujet, le filtre de contenu masquerait un tableau abstrait |
+| `excluded_pages`, `shared_work_words` | Œuvres faites avec un autre artiste (14 à ce jour, par identifiant), et mots qui en signalent de nouvelles |
+
+Pour ces fichiers, la catégorie « reproduction », « Own work », « self-published » et la mention de l'appareil photo ne sont pas exigés ou refusés comme ailleurs. Le reste vaut : paysage d'au moins 3840 × 2160, aucun doute sur la licence, aucun défaut signalé (cadre, dessin, noir et blanc…), pas de copie de musée. Les mots-clés du titre et des catégories passent toujours par le filtre de contenu.
+
+- **Crédit** : `CC0 · Wikimedia Commons`, ou `Fons Heijnsbroek · CC BY 2.0 · Wikimedia Commons`.
+- **Recherche** : une requête de plus par peintre listé, pour les recherches de peintures (ou sans type) hors portrait.
+- **Débit** : les appels restent espacés d'au moins une seconde, et le téléchargement d'un de ces tableaux attend aussi son tour.
+- **Explorer** : son catalogue local ne liste pas encore ces tableaux.

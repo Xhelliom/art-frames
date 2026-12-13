@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Fons Heijnsbroek",
+    "account": "FotoDutch",
+    "category": "Paintings by Fons Heijnsbroek",
+    "authors": ["Fons Heijnsbroek", "Fons Heijnsbroek from Amsterdam, The Netherlands"],
+    "licences": ["cc0", "cc-by-2.0", "cc-by-4.0"],
+    "subject": "abstrait",
+    "shared_work_words": ["Vollers", "BenFo", "Duo-Art"],
+    "excluded_pages": [
+      174824864,
+      186883318,
+      186888063,
+      186910698,
+      195047200,
+      195180144,
+      197752158,
+      197753536,
+      197755086,
+      197760972,
+      197762914,
+      197878594,
+      197879767,
+      197883531
+    ]
+  }
+]

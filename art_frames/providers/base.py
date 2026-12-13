@@ -7,7 +7,8 @@ checks the others on the candidates, and "era" always), OFFERS (the WORK_TYPES i
 and ``artwork(object_id)``. An adapter whose images a browser cannot load sets PROXY_THUMBS and has
 ``thumbnail(object_id) -> JPEG bytes``: the pages then take the thumbnails from this server.
 
-Museum adapters offer only public-domain and CC0 works. An image bank adds its own licence to LICENSES (Unsplash:
+Museum adapters offer only public-domain and CC0 works. Commons also offers the CC BY works of the painters it
+lists, whose ``rights`` name the painter and the licence. An image bank adds its own licence to LICENSES (Unsplash:
 "UNSPLASH", Pexels: "PEXELS"), and its works say so in ``rights``, never "public domain".
 An adapter that needs an API key sets NEEDS_KEY and KEY_URL (where to create one). The household saves the key
 (keys.py); an adapter reads it there, and without it asks nothing: its search is empty, its ``artwork`` refuses,
@@ -37,7 +38,7 @@ from ..library import MAX_SIDE, Image
 from ..network import FetchError
 
 LIMIT = 12
-LICENSES = frozenset({"CC0", "PD", "UNSPLASH", "PEXELS"})
+LICENSES = frozenset({"CC0", "PD", "CC-BY-2.0", "CC-BY-4.0", "UNSPLASH", "PEXELS"})
 WORK_TYPES = ("painting", "photograph", "illustration", "print")  # illustration: a plate or a drawing; print: an estampe
 JAPANESE_PRINT = "Japan / ukiyo-e"  # the subject of a Japanese woodblock print, whatever its source
 ERAS = ("old", "modern")  # of a photograph
