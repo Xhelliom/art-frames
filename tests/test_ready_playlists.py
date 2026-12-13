@@ -10,6 +10,9 @@ import pytest
 from PIL import Image
 
 from art_frames import providers, ready, web
+from art_frames.explorer import labels as explorer_labels
+from art_frames.explorer import rules
+from art_frames.explorer.listings import Step
 from art_frames.web import create_app
 
 PASSWORD = "ready-playlists-password"
@@ -33,10 +36,12 @@ class Museum:
     HOSTS = {"example.org"}
 
     def __init__(self, source):
-        self.source, self.asked = source, []
+        self.source, self.asked, self.records = source, [], {}
 
     def artwork(self, object_id):
         self.asked.append(str(object_id))
+        if str(object_id) in self.records:
+            return dict(self.records[str(object_id)])
         return {"source": self.source, "source_id": str(object_id), "title": f"Landscape {object_id}",
                 "artist": "Someone", "year": "1850", "work_type": "painting", "era": None, "license": "CC0",
                 "rights": "Public domain", "source_url": "https://example.org/1", "image": "https://example.org/i.jpg",
@@ -178,3 +183,95 @@ def test_christmas_is_not_put_forward_to_who_has_it(site, monkeypatch):
     on(monkeypatch, date(2026, 12, 13))
     library.add_playlist("noël")  # made by hand
     assert "ready-featured" not in text(client)
+
+
+# Fed by Explorer's local catalogue
+
+
+def catalogued(app, museums, *works):
+    """Works of the National Gallery in the catalogue, their thumbnails stored: {source_id: title, or a record}."""
+    catalogue = app.extensions["explorer"].catalogue
+    records = [{**museums["nga"].artwork(number), "thumb": "https://example.org/t.jpg",
+                "small": "https://example.org/t.jpg", "department": "", "classification": "Painting", "subjects": ["painting"],
+                **(change if isinstance(change, dict) else {"title": change})} for number, change in works]
+    catalogue.progress("nga")
+    catalogue.save("nga", Step({}, records), now=1)
+    for record in records:
+        museums["nga"].records[record["source_id"]] = record
+        catalogue.put_thumb(catalogue.get("nga", record["source_id"]), picture())
+    return catalogue
+
+
+def themes(catalogue, number):
+    with catalogue.connection() as db:
+        return {row[0] for row in db.execute("SELECT collection FROM work_collection JOIN work w ON w.id=work_id "
+                                             "WHERE w.source_id=?", (str(number),))}
+
+
+@pytest.mark.parametrize("item", ready.catalogue(), ids=lambda item: item.key)
+def test_each_follows_themes_of_explorer(item):
+    assert item.follows
+    for feed in item.follows:
+        by, _colon, key = feed.partition(":")
+        assert by == "collection" and key in rules.COLLECTIONS and key in explorer_labels.COLLECTIONS
+
+
+@pytest.mark.parametrize(("theme", "changes"), [
+    ("christmas", {"title": "The Nativity"}),
+    ("christmas", {"title": "The Adoration of the Shepherds"}),
+    ("christmas", {"title": "The Rest on the Flight into Egypt"}),
+    ("spring", {"title": "Orchard in Blossom"}),
+    ("summer", {"title": "Haymaking"}),
+    ("autumn", {"title": "Autumn on the Hudson"}),
+    ("night", {"title": "Harbor by Moonlight"}),
+    ("japan", {"title": "Mount Fuji", "source": "met", "department": "Asian Art"}),
+])
+def test_the_themes_of_the_ready_playlists(theme, changes):
+    record = {"source": "nga", "title": "", "artist": "", "work_type": "painting", "subjects": [], "width": 6000,
+              "height": 4000, "department": "", "highlight": False, "begin_year": None, "end_year": None, **changes}
+    assert theme in rules.collections(record, rules.categories(record))
+
+
+@pytest.mark.parametrize("changes", [
+    {"title": "The Massacre of the Innocents"},
+    {"title": "Nativity", "subjects": ["battle"]},
+    {"title": "Nativity", "subjects": ["female nude"]},
+    {"title": "Nativity", "work_type": "photograph"},
+    {"title": "The Japanese Footbridge"},
+    {"title": "The Hot Springs"},
+])
+def test_what_no_seasonal_theme_takes(changes):
+    record = {"source": "nga", "title": "", "artist": "", "work_type": "painting", "subjects": [], "width": 6000,
+              "height": 4000, "department": "", "highlight": False, "begin_year": None, "end_year": None, **changes}
+    found = set(rules.collections(record, rules.categories(record)))
+    assert not found & {"christmas", "spring", "summer", "autumn", "night", "japan"}
+
+
+def test_adding_christmas_brings_works_of_the_local_catalogue_at_once(site, museums):
+    app, client, library = site
+    catalogued(app, museums, (9001, "The Nativity"), (9002, "The Adoration of the Magi"), (9003, "River"),
+               (9004, "The Massacre of the Innocents"))
+    add(client, "christmas")
+    (playlist,) = library.playlists()
+    assert playlist["explorer"] == ["collection:christmas"]
+    taken = {art["source_id"] for art in map(library.get, playlist["works"])
+             if art["search_id"] == "collection:christmas"}
+    assert taken == {"9001", "9002"}
+
+
+def test_a_catalogue_filed_before_these_themes_is_filed_again_when_one_is_added(site, museums):
+    app, client, library = site
+    catalogue = catalogued(app, museums, (9001, "The Nativity"))
+    with catalogue.connection() as db:  # as the version before left it
+        db.execute("DELETE FROM work_collection")
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('rules','1')")
+    add(client, "christmas")
+    assert themes(catalogue, 9001) == {"christmas"}
+    assert library.find("nga", "9001")
+
+
+def test_a_followed_theme_too_small_for_explorer_is_not_said_empty(site, museums):
+    app, client, _library = site
+    catalogued(app, museums, (9001, "The Nativity"))
+    add(client, "christmas")
+    assert "Rien à prendre pour l’instant" not in text(client)

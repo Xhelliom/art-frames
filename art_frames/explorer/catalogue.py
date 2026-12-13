@@ -183,9 +183,9 @@ class Catalogue:
         secrets.SystemRandom().shuffle(rows)
         return next((row for row in rows if is_new(**row)), None)
 
-    def facets(self, *, content=STRICT, sources=None, orientation=None):
+    def facets(self, *, content=STRICT, sources=None, orientation=None, minimum=None):
         """How many works each museum, category, epoch, collection and museum department has to browse. A collection
-        too small to be shown is left out; the category "other" counts the works that have none."""
+        too small to be shown (``minimum``, COLLECTION_MINIMUM) is left out; "other" counts the works without a category."""
         where, values = self._where(content, sources, orientation=orientation)
         with self.connection() as db:
             def counted(sql):
@@ -208,7 +208,7 @@ class Catalogue:
                            **({"other": other} if other else {})},
             "epochs": {key: epochs[key] for key, _, _ in rules.EPOCHS if key in epochs},
             "collections": {key: collections[key] for key in rules.COLLECTIONS
-                            if collections.get(key, 0) >= rules.COLLECTION_MINIMUM},
+                            if collections.get(key, 0) >= (rules.COLLECTION_MINIMUM if minimum is None else minimum)},
             "departments": departments,
         }
 

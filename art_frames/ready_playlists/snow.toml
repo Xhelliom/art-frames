@@ -1,5 +1,6 @@
 name = "Snowy landscapes"
 order = 8
+follows = ["collection:winter"]
 searches = [
     {en = "snow", fr = "neige"},
     {en = "effect of snow", fr = "effet de neige"},

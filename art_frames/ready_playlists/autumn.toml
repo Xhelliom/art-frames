@@ -1,6 +1,7 @@
 name = "Autumn"
 order = 5
 period = [[9, 23], [12, 20]]
+follows = ["collection:autumn"]
 searches = [
     {en = "autumn", fr = "automne"},
     {en = "autumn forest", fr = "forêt d’automne"},

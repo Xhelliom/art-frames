@@ -1,5 +1,6 @@
 name = "Japan (prints)"
 order = 10
+follows = ["collection:japan"]
 searches = [
     {en = "Hiroshige", fr = "Hiroshige", artist = true, providers = ["met", "commons"], work_type = "print"},
     {en = "Hokusai", fr = "Hokusai", artist = true, providers = ["met", "commons"], work_type = "print"},

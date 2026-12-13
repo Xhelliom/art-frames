@@ -96,6 +96,7 @@ from .displays import Displays
 from .env import env
 from .explorer import Catalogue, Filler
 from .explorer import labels as explorer_labels
+from .explorer import rules as explorer_rules
 from .explorer.catalogue import FEED_ORIENTATION, is_feed
 from .explorer.catalogue import PAGE as EXPLORER_PAGE
 from .explorer.listings import LISTINGS as EXPLORER_MUSEUMS
@@ -3243,8 +3244,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.post("/playlists/ready/<key>")
     def add_ready_playlist(key):
-        """Add a ready-made playlist, switched on at once: its period, its searches, and its works chosen by
-        hand, imported now. They then are a playlist and searches like any other."""
+        """Add a ready-made playlist, switched on at once: its period, its searches, the themes of Explorer it
+        follows and its works chosen by hand. The first works of its themes and those chosen by hand are imported
+        now. It is then a playlist like any other."""
         item = next((item for item in ready.catalogue() if item.key == key), None)
         if item is None:
             abort(404)
@@ -3269,9 +3271,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                                 or library.add_search(word, wanted.get("providers", []), criteria))
             playlist_id = library.add_playlist(name, item.period)
             library.update_playlist(playlist_id, name, item.period, searches)
+            library.follow_explorer(playlist_id, item.follows)
             library.set_state(ready.state_key(key), playlist_id)
             playlists.switch(displays.configs, library, playlist_id, True)
-            return queue_ready_works(cfg, playlist_id, item)
+            from_catalogue = queue_first_works(cfg, playlist_id, list(item.follows))
+            return queue_ready_works(cfg, playlist_id, item) or from_catalogue
 
         return change_playlists(create, _("Playlist created."), None)
 
@@ -3298,20 +3302,23 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 **{f"collection:{key}": name for key, name in explorer_labels.COLLECTIONS.items()}}
 
     def explorer_feeds(cfg):
-        """feed_names() with, for each, how many works a playlist can take there: none when the museum is turned
-        off, the theme too small or the catalogue not filled yet."""
+        """feed_names() with, for each, how many works Explorer offers there ("count": none when the museum is turned
+        off, the theme too small or the catalogue not filled yet), and how many a playlist that follows it can take
+        ("held": a small theme too)."""
         enabled = [key for key in EXPLORER_MUSEUMS if key in cfg.art.sources]
         try:
             found = app.extensions["explorer"].catalogue.facets(
-                content=household_content(cfg), sources=enabled, orientation=FEED_ORIENTATION)
+                content=household_content(cfg), sources=enabled, orientation=FEED_ORIENTATION, minimum=1)
         except sqlite3.Error as error:
             app.logger.warning("The Explorer catalogue could not be read: %s", failure(error))
             found = {"sources": {}, "collections": {}}
         feeds = {}
         for feed, name in feed_names().items():
             by, _colon, key = feed.partition(":")
+            held = found["sources" if by == "museum" else "collections"].get(key, 0)
+            small = by == "collection" and held < explorer_rules.COLLECTION_MINIMUM
             feeds[feed] = {"key": feed, "by": by, "name": name, "address": {"by": by, by: key},
-                           "count": found["sources" if by == "museum" else "collections"].get(key, 0)}
+                           "count": 0 if small else held, "held": held}
         return feeds
 
     def posted_feeds():
@@ -3361,6 +3368,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def add_one(search_id):
             if not shelf.has_playlist(playlist_id):  # deleted meanwhile: nothing more to look for
                 return False
+            if is_feed(search_id):
+                file_catalogue(catalogue)
             art_id = artwork.discover(cfg, shelf, searcher, search_id, playlist=True, catalogue=catalogue)
             if not art_id:
                 return False
@@ -3375,6 +3384,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(str(error), "error")
             return None
         return job
+
+    def file_catalogue(catalogue):
+        """File the catalogue again now when the themes' rules changed, without waiting for the night."""
+        try:
+            while catalogue.file_again():
+                pass
+        except sqlite3.Error as error:  # the night will do it
+            app.logger.warning("The Explorer catalogue could not be filed again: %s", failure(error))
 
     @app.post("/playlists")
     def create_playlist():

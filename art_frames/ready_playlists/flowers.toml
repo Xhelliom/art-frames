@@ -1,5 +1,6 @@
 name = "Flowers"
 order = 7
+follows = ["collection:bouquets"]
 searches = [
     {en = "flowers in a vase", fr = "fleurs dans un vase"},
     {en = "bouquet", fr = "bouquet"},
