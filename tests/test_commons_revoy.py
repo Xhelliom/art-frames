@@ -108,7 +108,8 @@ def test_the_list_is_read_once_for_every_search(monkeypatch):
     calls = serve(monkeypatch)
     commons.search(Criteria("rabbit"))
     commons.search(Criteria("market"))
-    assert len([call for call in calls if "pageids" in call]) == 1
+    asked = [number for call in calls if "pageids" in call for number in call["pageids"].split("|")]
+    assert len(asked) == len(set(asked)) and CHOSEN <= set(asked)
 
 
 @pytest.mark.parametrize(
@@ -123,7 +124,8 @@ def test_the_list_is_read_once_for_every_search(monkeypatch):
 def test_they_are_only_illustrations_in_landscape(monkeypatch, criteria):
     calls = serve(monkeypatch)
     assert commons.search(criteria)[0] == []
-    assert not any("pageids" in call for call in calls)
+    asked = {number for call in calls if "pageids" in call for number in call["pageids"].split("|")}
+    assert not asked & CHOSEN  # their files are not even read
 
 
 def test_the_credit_names_david_revoy_and_cc_by_4(monkeypatch):

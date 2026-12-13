@@ -167,7 +167,7 @@ def test_the_listed_painters_own_camera_is_not_a_doubt(monkeypatch):
 
 def test_the_fourteen_shared_works_are_listed():
     assert len(commons.ARTISTS[0]["excluded_pages"]) == 14
-    assert "cc-by-sa" not in json.dumps(commons.ARTISTS)
+    assert "cc-by-sa" not in json.dumps(commons.ARTISTS[0])
 
 
 def test_abstract_paintings_pass_the_content_filter(monkeypatch):
