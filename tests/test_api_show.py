@@ -116,6 +116,10 @@ def test_show_sets_the_hold_that_was_asked(house, word, length):
 
 def test_a_scheduler_pass_after_the_hold_ends_shows_the_day_again(house):
     app, client, screen, ids = house
+    # The pass below runs 1 h 01 from now: keep the next artwork change far from it, so the day is the same.
+    cfg = app.extensions["configs"].load()
+    cfg.art.change_at = (now() + timedelta(hours=12)).strftime("%H:%M")
+    app.extensions["configs"].save(cfg)
     day = day_color(app)
     show(client, artwork=ids[other_color(app)], hold="hour")
     app.extensions["controller"].tick(now() + timedelta(hours=1, minutes=1))
