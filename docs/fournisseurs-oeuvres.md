@@ -120,23 +120,44 @@ Chaque fournisseur devient un **adaptateur** au même contrat. Il reçoit `reche
 
 *Ajouté le 13 décembre 2026, d'après la [recommandation 1 de l'étude](etude-contemporain.md).*
 
-Wikimedia Commons n'offre que des œuvres CC0 ou du domaine public, déclarées comme reproductions fidèles. La liste [`art_frames/providers/commons_artists.json`](../art_frames/providers/commons_artists.json) fait une exception pour les artistes qui libèrent eux-mêmes leurs œuvres. Elle en compte deux : **Fons Heijnsbroek** (peinture abstraite) et **David Revoy** (illustration, [ci-dessous](#david-revoy)).
+Wikimedia Commons n'offre que des œuvres CC0 ou du domaine public, déclarées comme reproductions fidèles. La liste [`art_frames/providers/commons_artists.json`](../art_frames/providers/commons_artists.json) fait une exception pour les artistes dont les œuvres sont libérées par eux-mêmes ou avec leur autorisation. Elle en compte neuf : **Fons Heijnsbroek** (peinture abstraite), **David Revoy** (illustration, [ci-dessous](#david-revoy)) et sept [peintres à autorisation vérifiée](#peintres-à-autorisation-vérifiée).
 
 | Champ | Rôle |
 |---|---|
 | `name` | Nom affiché comme auteur et dans le crédit |
 | `account`, `category` | Le fichier doit venir de ce compte **et** être dans une catégorie qui finit par ce nom (la recherche lit aussi les sous-catégories) |
 | `authors` | Valeurs admises du champ « auteur » du fichier, mot pour mot |
-| `licences` | Parmi `cc0`, `cc-by-2.0`, `cc-by-4.0`. CC BY-SA n'est jamais admis, même écrit dans la liste |
+| `licences` | Parmi `cc0`, `cc-by-*` et `cc-by-sa-*` (2.0, 3.0, 4.0). Seules celles écrites ici sont admises pour l'artiste |
 | `subject` | Sujet donné à chaque œuvre : sans sujet, le filtre de contenu masquerait un tableau abstrait |
 | `excluded_pages`, `shared_work_words` | Œuvres faites avec un autre artiste (14 à ce jour, par identifiant), et mots qui en signalent de nouvelles |
 
-Pour ces fichiers, la catégorie « reproduction », « Own work », « self-published » et la mention de l'appareil photo ne sont pas exigés ou refusés comme ailleurs. Le reste vaut : paysage d'au moins 3840 × 2160, aucun doute sur la licence, aucun défaut signalé (cadre, dessin, noir et blanc…), pas de copie de musée. Les mots-clés du titre et des catégories passent toujours par le filtre de contenu.
+Ce tableau décrit un artiste suivi par son compte, comme Fons Heijnsbroek. Pour ces fichiers, la catégorie « reproduction », « Own work », « self-published » et la mention de l'appareil photo ne sont pas exigés ou refusés comme ailleurs. Le reste vaut : paysage d'au moins 3840 × 2160, aucun doute sur la licence, aucun défaut signalé (cadre, dessin, noir et blanc…), pas de copie de musée. Les mots-clés du titre et des catégories passent toujours par le filtre de contenu.
 
 - **Crédit** : `CC0 · Wikimedia Commons`, ou `Fons Heijnsbroek · CC BY 2.0 · Wikimedia Commons`.
 - **Recherche** : une requête de plus par peintre listé, pour les recherches de peintures (ou sans type) hors portrait.
 - **Débit** : les appels restent espacés d'au moins une seconde, et le téléchargement d'un de ces tableaux attend aussi son tour.
 - **Explorer** : son catalogue local ne liste pas encore ces tableaux.
+
+### Peintres à autorisation vérifiée
+
+*Ajoutés le 13 décembre 2026.* Décision de l'opérateur : l'usage est strictement domestique, CC BY-SA et CC BY sont acceptés pour ces peintres, avec l'auteur et la licence affichés. Les autres sources et les autres fichiers de Commons ne changent pas.
+
+| Peintre | Licences | Tableaux choisis |
+|---|---|---|
+| Alexey Akindinov | CC BY-SA 4.0 | 14 |
+| Heini Waser | CC BY-SA 3.0 | 21 |
+| Pavel Otdelnov | CC BY-SA 4.0 | 18 |
+| Andrey Mironov | CC BY-SA 4.0 | 22 |
+| Pablo Rey | CC BY-SA 4.0 | 5 |
+| Rajasekharan Parameswaran | CC BY-SA 3.0, CC BY-SA 4.0 | 41 |
+| Giovanni Guida | CC BY 3.0 | 8 |
+- **Autorisation** : chaque fichier doit porter la catégorie « Items with VRTS permission confirmed » : Wikimedia a reçu et vérifié l'autorisation du titulaire des droits (ticket VRT), que le fichier ait été publié par le peintre ou par un tiers. Sans elle, il est écarté, même publié par le peintre.
+- **Choix** (`pages`) : chaque tableau a été regardé sur vignette, puis ajouté par son identifiant. Sont laissés de côté les photos, les dessins, les vues d'exposition, les nus et tout ce qui est douteux. Un nouveau fichier n'entre donc pas tout seul.
+- **Contrôles** à chaque lecture : autorisation, licence de la liste, auteur mot pour mot, paysage d'au moins 3840 × 2160, aucun doute de licence ni défaut signalé. La mention GFDL, seconde licence fréquente des fichiers CC BY-SA, n'est pas un doute.
+- **Crédit** : `Pavel Otdelnov · CC BY-SA 4.0 · Wikimedia Commons`, avec la licence du fichier.
+- **Sujet** : `peinture`, pour le filtre de contenu.
+- **Recherche** : comme pour David Revoy, sur les mots du titre, de l'auteur et des catégories (noms et catégories Commons, souvent en anglais), pour les recherches de peintures ou sans type, hors portrait.
+- **Explorer** : son catalogue local ne les liste pas, et les playlists prêtes non plus.
 
 ### David Revoy
 
@@ -145,5 +166,5 @@ Ses copies sur Commons sont publiées par d'autres que lui et mêlent illustrati
 - **Contrôles** : chaque fichier choisi doit toujours être en CC BY 4.0, signé « David Revoy », en paysage d'au moins 3840 × 2160, et donner `source` (`https://www.peppercarrot.com/`) comme origine. Sinon il disparaît.
 - **Crédit** : `David Revoy · CC BY 4.0 · Wikimedia Commons`.
 - **Type** : *Illustration*. Une recherche « peintures » ne les montre pas.
-- **Recherche** : un seul appel lit toute la liste ; sont gardées les œuvres dont le titre, l'auteur ou les catégories contiennent chaque mot cherché, ou un mot qui commence ainsi (« Revoy », « pepper », « rabbit », « illustration »).
-- **Ajouter une illustration** : la regarder, puis ajouter son identifiant à `pages` (au plus 50 en tout, la limite d'un appel).
+- **Recherche** : la liste des fichiers choisis est lue par appels de 50, gardés une heure ; sont gardées les œuvres dont le titre, l'auteur ou les catégories contiennent chaque mot cherché, ou un mot qui commence ainsi (« Revoy », « pepper », « rabbit », « illustration »).
+- **Ajouter une illustration** : la regarder, puis ajouter son identifiant à `pages`.

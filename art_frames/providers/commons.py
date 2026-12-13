@@ -1,5 +1,5 @@
 """Wikimedia Commons. Licences are mixed and photographs are uneven: only public-domain and CC0 files pass
-(CC BY too for the listed painters, below), never copies of works the museums here offer. A search shows reproductions of paintings, never visitors'
+(CC BY and CC BY-SA too for the listed painters, below), never copies of works the museums here offer. A search shows reproductions of paintings, never visitors'
 photos of them, or, when asked for photographs, those of three pools: Featured pictures, Quality images and
 Carol M. Highsmith's. When in doubt, a file is left out. Defects (blur, borders, colour charts, damage) are
 known only from the file's name and categories, and only looked for in paintings: the image itself is not
@@ -13,13 +13,17 @@ A photograph's subjects are its categories and, from its structured data, the se
 A print is a Japanese woodblock print (ukiyo-e) of Commons' own "Ukiyo-e" categories, in a 4K file; its subjects are
 "Japan / ukiyo-e" and its categories.
 commons_artists.json lists painters who publish their own paintings. A file of their account, in their category, is
-theirs: it needs no "reproduction" category, may be their own work, and may be CC BY 2.0 or 4.0, never CC BY-SA.
-Its credit then names them, and it always has a default subject, or the content filter would hide an abstract
-painting. Works made with someone else are left out, and so is anything in doubt.
+theirs: it needs no "reproduction" category, may be their own work, and may be under the licences listed for
+them (CC0, CC BY or CC BY-SA). Its credit then names them, and it always has a default subject, or the content
+filter would hide an abstract painting. Works made with someone else are left out, and so is anything in doubt.
+
+A painter marked "vrt" has their paintings chosen one by one ("pages"), whoever uploaded them: each file must
+still carry Commons' confirmation that the permission of its rights holder was received (a VRT ticket).
 
 An illustrator of that list has their files chosen one by one instead ("pages"), since their account's copies on
 Commons, by others, also hold sketches and commissions. A chosen file must still give their own site as its
-source. A search reads all of them in one call and keeps those whose names or categories hold its words.
+source. A search reads all the chosen files, PAGE_IDS per call, and keeps those whose names or categories hold
+its words.
 
 A TIFF is never downloaded: Wikimedia's JPEG rendering of it is.
 
@@ -54,7 +58,12 @@ UNAVAILABLE = None
 # extmetadata "License" values: our code, then the "LicenseShortName" and "Copyrighted" that must agree.
 LICENCES = {"pd": ("PD", "Public domain", "False"), "cc0": ("CC0", "CC0", "True")}
 # The only other licences a listed painter may choose, in the same form.
-ATTRIBUTION = {f"cc-by-{v}": (f"CC-BY-{v}", f"CC BY {v}", "True") for v in ("2.0", "4.0")}
+ATTRIBUTION = {
+    f"cc-{kind}-{v}": (f"CC-{kind.upper()}-{v}", f"CC {kind.upper()} {v}", "True")
+    for kind in ("by", "by-sa") for v in ("2.0", "3.0", "4.0")
+}
+VRT = "Items with VRTS permission confirmed"  # Commons' category for a verified permission
+PAGE_IDS = 50  # the API's limit for one call
 ARTISTS = tuple(json.loads(Path(__file__).with_name("commons_artists.json").read_text(encoding="utf-8")))
 # Commons has no category holding every painting. This one marks faithful reproductions of flat works.
 REPRODUCTION = "Artworks digital representation of 2D work"
@@ -281,9 +290,14 @@ def _listed(page):
     return None
 
 
+def _work_type(artist):
+    """A chosen file is an illustration unless its artist's entry says otherwise."""
+    return artist.get("work_type", "illustration" if "pages" in artist else "painting")
+
+
 def _by_listed_artist(page, artist):
-    """A painting published by its painter, or a chosen illustration: a 4K landscape of theirs alone, CC0 or
-    CC BY."""
+    """A painting published by its painter or with a verified permission, or a chosen illustration: a 4K landscape
+    of theirs alone, under one of their listed licences."""
     info = page["imageinfo"][0]
     meta = _metadata(page)
     categories = meta.get("Categories", "").split("|")
@@ -294,17 +308,18 @@ def _by_listed_artist(page, artist):
     ):
         raise ValueError("This work was made with another artist")
     admitted = {code: value for code, value in {**LICENCES, **ATTRIBUTION}.items() if code in artist["licences"]}
-    # A CC BY file carries the category of its licence: that one only is no doubt.
-    declared = meta.get("License", "").casefold() if meta.get("License") in ATTRIBUTION else ""
-    licence, label = _licence(meta, [text for text in categories if text.casefold() != declared], admitted)
+    # A CC BY file carries the category of its licence: that one is no doubt. A share-alike file is often also
+    # offered under the GFDL: no doubt either, its Creative Commons licence stands.
+    declared = meta.get("License", "") if meta.get("License") in ATTRIBUTION else ""
+    expected = {declared, "gfdl"} if declared.startswith("cc-by-sa") else {declared}
+    licence, label = _licence(meta, [text for text in categories if text.casefold() not in expected], admitted)
     if (
         _plain(meta.get("Artist", "")) not in artist["authors"]
-        # A chosen file is known by its source, a painter's by its "paintings" categories.
-        or not (
-            _plain(meta.get("Credit", "")).startswith(artist["source"])
-            if "pages" in artist
-            else any(PAINTING.search(text) for text in categories)
-        )
+        # A chosen file is known by its number and, for some artists, its source; any other by its "paintings"
+        # categories.
+        or "pages" not in artist and not any(PAINTING.search(text) for text in categories)
+        or not _plain(meta.get("Credit", "")).startswith(artist.get("source", ""))
+        or artist.get("vrt") and VRT not in categories
         or any(mark[0].casefold() not in OWN_MARKS for text in texts for mark in UNWANTED.finditer(text))
         or any(FLAWED.search(text) for text in categories)
         or not _plain(meta.get("Credit", ""))  # unknown origin
@@ -318,8 +333,7 @@ def _by_listed_artist(page, artist):
         raise ValueError("This painting is not a landscape")
     subjects = [artist["subject"], *(text for text in categories if text and not LICENCE_MARK.match(text))]
     item = _painting(page, meta, licence, label, subjects)
-    if "pages" in artist:
-        item["work_type"] = "illustration"
+    item["work_type"] = _work_type(artist)
     credit = f"{artist['name']} · " if meta["License"] in ATTRIBUTION else ""
     return {**item, "artist": artist["name"], "rights": credit + item["rights"]}
 
@@ -644,14 +658,24 @@ def browse(kind, low, high, offset, limit):
     return works, "gsroffset" in raw.get("continue", {})
 
 
-def _chosen(words):
-    """The chosen illustrations whose names, categories or subject have every word, or a word it begins."""
-    ids = [str(number) for artist in ARTISTS for number in artist.get("pages", ())]
+def _chosen(words, work_type):
+    """The chosen files of this type (any, if None) whose names, categories or subject have every word, or a word
+    it begins."""
+    ids = [
+        str(number)
+        for artist in ARTISTS
+        if work_type in (None, _work_type(artist))
+        for number in artist.get("pages", ())
+    ]
     wanted = re.findall(r"\w+", words.casefold())
     if not ids or not wanted:
         return []
     found = []
-    for row in _query(cached=True, pageids="|".join(ids)).get("query", {}).get("pages", []):
+    rows = []
+    for start in range(0, len(ids), PAGE_IDS):
+        answer = _query(cached=True, pageids="|".join(ids[start : start + PAGE_IDS]))
+        rows += answer.get("query", {}).get("pages", [])
+    for row in rows:
         try:
             item = _candidate(row)
         except (ValueError, KeyError, IndexError, TypeError):
@@ -665,7 +689,7 @@ def _chosen(words):
 
 def search(criteria: Criteria, cursor: int | None = None):
     """Paintings, or photographs when the criteria ask for them; those are all landscapes. Illustrations are
-    those chosen in the list."""
+    those chosen in the list, which also holds chosen paintings."""
     words = criteria.query.replace('"', " ").strip()  # a quote could swallow the filters
     photographs = criteria.work_type == "photograph"
     prints = criteria.work_type == "print"
@@ -703,8 +727,12 @@ def search(criteria: Criteria, cursor: int | None = None):
             if not criteria.artist or all(word in item["artist"].casefold() for word in words.casefold().split()):
                 seen.add(item["source_id"])
                 found.append((_rank(row), row, item))
-    if criteria.work_type in (None, "illustration") and criteria.orientation != "portrait":
-        chosen = _chosen(words)
+    if criteria.work_type in (None, "painting", "illustration") and criteria.orientation != "portrait":
+        chosen = [
+            (row, item)
+            for row, item in _chosen(words, criteria.work_type)
+            if not criteria.artist or all(word in item["artist"].casefold() for word in words.casefold().split())
+        ]
         more = more or len(chosen) > page * LIMIT
         found += [(_rank(row), row, item) for row, item in chosen[(page - 1) * LIMIT : page * LIMIT]]
     if photographs:
