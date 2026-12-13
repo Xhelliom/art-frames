@@ -24,9 +24,11 @@ PANORAMA, TIFF, IMPRESSION = "155875", "117829821", "23750619"
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
-    """Each test starts with an empty cache and without waiting between calls."""
+    """Each test starts with an empty cache, without waiting between calls, and with no listed painter: the rules
+    for everybody else are tested here, those of the list in test_commons_artists."""
     commons.clear_cache()
     monkeypatch.setattr(commons, "SPACING", 0)
+    monkeypatch.setattr(commons, "ARTISTS", ())
 
 
 def recorded():
