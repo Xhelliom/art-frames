@@ -120,7 +120,7 @@ Chaque fournisseur devient un **adaptateur** au même contrat. Il reçoit `reche
 
 *Ajouté le 13 décembre 2026, d'après la [recommandation 1 de l'étude](etude-contemporain.md).*
 
-Wikimedia Commons n'offre que des œuvres CC0 ou du domaine public, déclarées comme reproductions fidèles. La liste [`art_frames/providers/commons_artists.json`](../art_frames/providers/commons_artists.json) fait une exception pour les peintres qui publient eux-mêmes leurs tableaux. Elle n'en compte qu'un : **Fons Heijnsbroek** (peinture abstraite).
+Wikimedia Commons n'offre que des œuvres CC0 ou du domaine public, déclarées comme reproductions fidèles. La liste [`art_frames/providers/commons_artists.json`](../art_frames/providers/commons_artists.json) fait une exception pour les artistes qui libèrent eux-mêmes leurs œuvres. Elle en compte deux : **Fons Heijnsbroek** (peinture abstraite) et **David Revoy** (illustration, [ci-dessous](#david-revoy)).
 
 | Champ | Rôle |
 |---|---|
@@ -137,3 +137,13 @@ Pour ces fichiers, la catégorie « reproduction », « Own work », « self-pub
 - **Recherche** : une requête de plus par peintre listé, pour les recherches de peintures (ou sans type) hors portrait.
 - **Débit** : les appels restent espacés d'au moins une seconde, et le téléchargement d'un de ces tableaux attend aussi son tour.
 - **Explorer** : son catalogue local ne liste pas encore ces tableaux.
+
+### David Revoy
+
+Ses copies sur Commons sont publiées par d'autres que lui et mêlent illustrations, croquis, commandes (Framasoft) et quelques fichiers en CC BY-SA. Elles sont donc **choisies une à une**, par identifiant (`pages`) : rien d'autre de lui n'entre. La liste compte 15 des 17 illustrations 4K de l'[étude](etude-contemporain.md) ; *Light-in-the-Darkness* (2024) et *Signing-session-in-Paris* (2025) ne sont pas sur Commons.
+
+- **Contrôles** : chaque fichier choisi doit toujours être en CC BY 4.0, signé « David Revoy », en paysage d'au moins 3840 × 2160, et donner `source` (`https://www.peppercarrot.com/`) comme origine. Sinon il disparaît.
+- **Crédit** : `David Revoy · CC BY 4.0 · Wikimedia Commons`.
+- **Type** : *Illustration*. Une recherche « peintures » ne les montre pas.
+- **Recherche** : un seul appel lit toute la liste ; sont gardées les œuvres dont le titre, l'auteur ou les catégories contiennent chaque mot cherché, ou un mot qui commence ainsi (« Revoy », « pepper », « rabbit », « illustration »).
+- **Ajouter une illustration** : la regarder, puis ajouter son identifiant à `pages` (au plus 50 en tout, la limite d'un appel).

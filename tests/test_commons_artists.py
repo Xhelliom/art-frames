@@ -83,7 +83,7 @@ def test_a_search_finds_the_listed_painters_4k_landscapes(monkeypatch, query):
     items = commons.search(Criteria(query))[0]
     assert {item["source_id"] for item in items} == {CC0, CC_BY}
     assert all(item["width"] >= 3840 and item["width"] > item["height"] for item in items)
-    asked = [call["gsrsearch"] for call in calls]
+    asked = [call["gsrsearch"] for call in calls if "gsrsearch" in call]
     listed = next(text for text in asked if "deepcategory:" in text)
     assert 'deepcategory:"Paintings by Fons Heijnsbroek"' in listed and listed.endswith(f" {query}")
     assert {"filew:>3839", "fileh:>2159"} <= set(listed.split())
