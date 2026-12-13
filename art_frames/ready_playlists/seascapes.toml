@@ -1,5 +1,6 @@
 name = "Seascapes"
 order = 6
+follows = ["collection:seaside"]
 searches = [
     {en = "seascape", fr = "marine"},
     {en = "ships at sea", fr = "navires en mer"},

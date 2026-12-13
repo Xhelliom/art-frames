@@ -14,8 +14,9 @@ from datetime import date
 
 from ..providers.base import photo_era
 from ..providers.commons import DEPICTS
+from ..providers.content import flags
 
-VERSION = 1
+VERSION = 2
 
 # In order of priority: a painting's main category is the first that applies. "daily-life" comes last, because
 # "man" and "woman" are nearly everywhere.
@@ -81,6 +82,21 @@ AMERICANS = _words(
 NOT_BY = _words("after", "follower", "followers", "imitator", "style of", "manner of", "copy", "school of", "circle")
 WINTER = _words("winter", r"snow\w*", "ice", "skating", "skaters", "frozen")
 VENICE = _words("venice", "grand canal")
+# The themes of the seasons, of Christmas and of the night (ready-made playlists): paintings without nudity or violence,
+# whatever the household's filter says of paintings.
+MOODS = {
+    "christmas": _words(r"nativity(?! of (?:the virgin|mary|saint|st)\b)", "birth of christ", "annunciation",
+                        r"adoration of the (?:shepherds|magi|kings|child|christ child)", "holy family",
+                        "flight into egypt", "christmas"),
+    "spring": _words(r"(?<!hot )spring(?:time)?", r"blossom\w*", "in bloom"),
+    "summer": _words(r"summer(?:time)?", "haymaking", r"(?<!grape )harvest(?:ers?|ing)?", r"wheat ?fields?"),
+    "autumn": _words(r"autumn(?:al)?", "grape harvest", "vintage festival"),
+    "night": _words(r"moon(?:light|lit|rise)?", r"night(?:fall)?", "nocturne", "sunset", "dusk", "twilight"),
+}
+NOT_AT_CHRISTMAS = _words("massacre", "innocents", "herod")
+# Asked of Asian works only: Monet's "Japanese Footbridge" is no work of Japan.
+JAPAN = _words("japan", "japanese", "fuji", "kyoto", "edo", "tokaido", "hokusai", "hiroshige", "kano", "korin",
+               "hoitsu", "okyo", "jakuchu", "buson", "sotatsu", "tosa", "utagawa", "zeshin")
 
 
 def _plain(text):
@@ -162,11 +178,17 @@ def collections(work, filed):
         "asian-scrolls": source == "met" and "asia" in filed and _wide(work),
         "early-photography": source in ("nga", "met") and (work["end_year"] or 9999) < 1915
         and photo_era(work["work_type"], work["begin_year"], work["end_year"]) == "old",
+        "japan": painting and "asia" in filed
+        and bool(JAPAN.search(" | ".join((texts, _plain(work["artist"]), _plain(work["department"]))))),
     }
+    if painting and not flags(work):
+        tests |= {key: bool(words.search(texts)) for key, words in MOODS.items()}
+        tests["christmas"] = tests["christmas"] and not NOT_AT_CHRISTMAS.search(texts)
     return [key for key, belongs in tests.items() if belongs]
 
 
 # The pages call these "themes" (« Thèmes »): there, a "collection" is where the household files its own works
 # (docs/translating.md, Glossary). The code, the database and the addresses (?by=collection) keep the first name.
 COLLECTIONS = ("impressionists", "dutch-golden-age", "masterpieces", "seaside", "bouquets", "winter",
-               "american-wilderness", "venice", "asian-scrolls", "early-photography")
+               "american-wilderness", "venice", "asian-scrolls", "early-photography",
+               "christmas", "spring", "summer", "autumn", "night", "japan")

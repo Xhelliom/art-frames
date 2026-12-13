@@ -107,16 +107,24 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Libellés en français
   - [x] Les listes d’œuvres choisies à la main sont hors périmètre (décision de l’opérateur du 13/12) : une carte de suite les remplit depuis le catalogue d’Explorer
 
-### Lot — S. De nouvelles sources (planned, 2 at a time)
+### Lot — S. De nouvelles sources (launched, 2 at a time)
 
-- **Étude : sources publiques d’art contemporain en 4K, sous licence libre** — review
+- **Remplir les playlists prêtes depuis le catalogue d’Explorer** — done
+  - after: Proposer des playlists prêtes à l’emploi (Noël, saisons, thèmes)
+
+  Suite de la carte « Proposer des playlists prêtes à l’emploi » : ses fichiers art_frames/ready_playlists/*.toml ont `works = [ ]`. Décision de l’opérateur (13/12) : ne pas choisir les œuvres à la main avec des appels réseau, mais faire suivre à chaque playlist prête un thème ou une catégorie du catalogue local d’Explorer (art_frames/explorer/catalogue.py), avec le mécanisme livré par la carte « Une playlist à partir d’un musée ou d’un thème » (lot Q). Ces œuvres sont déjà vérifiées (4K, domaine public). Ajouter à Noël et aux saisons les thèmes qui manquent dans explorer/rules.py si besoin, avec le filtre de contenu (pas de Massacre des Innocents à Noël). Tests sans réseau. Fichiers : art_frames/ready_playlists/*.toml, art_frames/explorer/rules.py, art_frames/library.py.
+
+  - [x] ajouter « Noël » donne des œuvres tout de suite, tirées du catalogue local
+  - [x] chaque playlist prête suit au moins un thème ou une catégorie d’Explorer
+  - [x] tests sans réseau
+- **Étude : sources publiques d’art contemporain en 4K, sous licence libre** — done
 
   L’opérateur aime la collection Saatchi Art de l’Art Store Samsung (peinture contemporaine d’artistes vivants), mais Saatchi n’a pas d’API et ses images sont protégées : on l’écarte. Cherche des sources PUBLIQUES d’art contemporain (après 1950 environ, peinture, abstrait, illustration) utilisables par art-frames : API ou dump ouvert, licence claire permettant l’affichage chez soi (domaine public, CC0, CC BY, CC BY-SA), images assez grandes pour la 4K (3840×2160) sans agrandissement. Pistes à vérifier, sans s’y limiter : Wikimedia Commons (catégories d’œuvres récentes sous CC), Smithsonian Open Access, Europeana, Paris Musées, Statens Museum for Kunst (SMK), Finnish National Gallery, Art UK, Unsplash/Pexels (rubriques art/peinture), Artvee, collections d’universités. Pour chaque source : licence exacte (citer la page), API et clé, part d’œuvres contemporaines, taille réelle des images sur un échantillon de 20, et 3 exemples de liens. Règle : licence, taille ou contenu incertain → on écarte. Livrable : docs/etude-contemporain.md avec un classement et une recommandation (quelles 1 à 3 sources ajouter en premier). Aucun code de production.
 
-  - [ ] au moins 6 sources évaluées avec licence citée
-  - [ ] taille réelle mesurée sur un échantillon de 20 images par source retenue
-  - [ ] une recommandation claire des 1 à 3 sources à ajouter
-- **Ajouter le fournisseur Europeana (HTTPS et domaine public seulement)** — backlog
+  - [x] au moins 6 sources évaluées avec licence citée
+  - [x] taille réelle mesurée sur un échantillon de 20 images par source retenue
+  - [x] une recommandation claire des 1 à 3 sources à ajouter
+- **Ajouter le fournisseur Europeana (HTTPS et domaine public seulement)** — done
   - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
 
   Nouvel adaptateur `art_frames/providers/europeana.py`. Europeana demande une clé gratuite : ce fournisseur reste désactivé tant qu’aucune clé n’est saisie, et la saisie passe par un champ secret dans les réglages du foyer (comme la clé du capteur). Filtres `reusability=open`, `qf=TYPE:IMAGE`, `IMAGE_ASPECTRATIO:landscape` ; écarter les hôtes non HTTPS ; taille vérifiée avant import. Tests avec réponses enregistrées.
@@ -131,9 +139,9 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   
   Clé : l’opérateur a sa clé Europeana et la saisira lui-même dans les réglages du foyer après la livraison. Ne jamais demander ni écrire sa clé dans le dépôt. Pour explorer l’API et enregistrer les réponses des tests, utiliser la clé publique de démonstration d’Europeana (wskey=api2demo).
 
-  - [ ] Sans clé, le fournisseur n’apparaît pas
-  - [ ] Avec une clé, seules des images HTTPS du domaine public arrivent
-  - [ ] Tests sans appel réseau
+  - [x] Sans clé, le fournisseur n’apparaît pas
+  - [x] Avec une clé, seules des images HTTPS du domaine public arrivent
+  - [x] Tests sans appel réseau
 
 ### Lot — Étudier les fournisseurs (launched, one at a time)
 
@@ -1013,19 +1021,11 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Not in a lot
 
-- **Remplir les playlists prêtes depuis le catalogue d’Explorer** — backlog
-  - after: Proposer des playlists prêtes à l’emploi (Noël, saisons, thèmes)
-
-  Suite de la carte « Proposer des playlists prêtes à l’emploi » : ses fichiers art_frames/ready_playlists/*.toml ont `works = [ ]`. Décision de l’opérateur (13/12) : ne pas choisir les œuvres à la main avec des appels réseau, mais faire suivre à chaque playlist prête un thème ou une catégorie du catalogue local d’Explorer (art_frames/explorer/catalogue.py), avec le mécanisme livré par la carte « Une playlist à partir d’un musée ou d’un thème » (lot Q). Ces œuvres sont déjà vérifiées (4K, domaine public). Ajouter à Noël et aux saisons les thèmes qui manquent dans explorer/rules.py si besoin, avec le filtre de contenu (pas de Massacre des Innocents à Noël). Tests sans réseau. Fichiers : art_frames/ready_playlists/*.toml, art_frames/explorer/rules.py, art_frames/library.py.
-
-  - [ ] ajouter « Noël » donne des œuvres tout de suite, tirées du catalogue local
-  - [ ] chaque playlist prête suit au moins un thème ou une catégorie d’Explorer
-  - [ ] tests sans réseau
 - **Photographies — 5 cartes issues de l’étude des sources photo** — done
 
   Conteneur des cartes issues de l’étude des sources de photographies (livrable fournisseurs-photos.md), sur le contrat fusionné dans homelab (#8). Ordre : « Remonter les sujets » d’abord ; puis NASA et Getty ; Commons photos après la carte Commons ; NGA/Rijksmuseum photos après les cartes NGA et Rijksmuseum.
 
-- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — backlog
+- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — done
 
   Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
   

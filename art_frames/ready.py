@@ -1,8 +1,8 @@
 """The ready-made playlists shipped with Art Frames: one TOML file each in ``ready_playlists``.
 
 A file holds the playlist's "name" (English: translated when a page is drawn), its place in the list ("order"),
-an optional "period" and "feature" (the dates it is put forward), each two [month, day], its "searches" and the
-"works" chosen by hand, as "provider:id". scripts/check_ready_playlists.py asks the museums about those again.
+an optional "period" and "feature" (the dates it is put forward), each two [month, day], its "searches", the themes of Explorer it
+"follows" ("collection:<key>", explorer/rules.py) and the "works" chosen by hand, as "provider:id". scripts/check_ready_playlists.py asks the museums about those again.
 
 A search has "en", the words the museums are asked, "fr", its name in French, and may have "providers"
 (every enabled one without), "artist" (the words are an artist's name) and "work_type".
@@ -35,6 +35,7 @@ class Ready:
     feature: tuple | None
     searches: tuple
     works: tuple  # (provider, ID)
+    follows: tuple  # feeds of Explorer
 
 
 def _days(value):
@@ -45,7 +46,8 @@ def _read(path):
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     return Ready(key=path.stem, name=data["name"], order=data["order"], period=_days(data.get("period")),
                  feature=_days(data.get("feature")), searches=tuple(data["searches"]),
-                 works=tuple(tuple(work.split(":", 1)) for work in data["works"]))
+                 works=tuple(tuple(work.split(":", 1)) for work in data["works"]),
+                 follows=tuple(data["follows"]))
 
 
 @cache

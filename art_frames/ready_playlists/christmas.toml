@@ -2,6 +2,7 @@ name = "Christmas"
 order = 1
 period = [[12, 1], [1, 6]]
 feature = [[11, 15], [1, 6]]
+follows = ["collection:christmas"]
 searches = [
     {en = "nativity", fr = "nativité"},
     {en = "adoration of the shepherds", fr = "adoration des bergers"},

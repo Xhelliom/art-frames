@@ -26,7 +26,7 @@ msgstr "Par musée"
 msgid "By category"
 msgstr "Par catégorie"
 
-#: art_frames/web.py
+#: art_frames/templates/playlists.html art_frames/web.py
 msgid "Themes"
 msgstr "Thèmes"
 
@@ -155,6 +155,30 @@ msgstr "Rouleaux et paravents d’Asie"
 #: art_frames/explorer/labels.py
 msgid "The beginnings of photography"
 msgstr "Les débuts de la photographie"
+
+#: art_frames/explorer/labels.py
+msgid "Christmas and the Nativity"
+msgstr "Noël et la Nativité"
+
+#: art_frames/explorer/labels.py
+msgid "Spring in painting"
+msgstr "Le printemps en peinture"
+
+#: art_frames/explorer/labels.py
+msgid "Summer in painting"
+msgstr "L’été en peinture"
+
+#: art_frames/explorer/labels.py
+msgid "Autumn in painting"
+msgstr "L’automne en peinture"
+
+#: art_frames/explorer/labels.py
+msgid "Night and twilight"
+msgstr "Nuit et crépuscule"
+
+#: art_frames/explorer/labels.py
+msgid "Painters of Japan"
+msgstr "Peintres du Japon"
 
 #: art_frames/templates/_explorer_works.html
 msgid "In My selection"
