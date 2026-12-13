@@ -1,22 +1,24 @@
 Issue : codé
 
-# Fons Heijnsbroek sur Commons, par une liste blanche d'artistes
+# David Revoy sur Commons, dans la liste blanche d'artistes
 
-## Fait (commit b56ff0f)
-- `art_frames/providers/commons_artists.json` : compte FotoDutch, catégorie, noms d'auteur, licences, sujet « abstrait », 14 œuvres à deux écartées (par identifiant) et mots qui en signalent d'autres.
-- `commons.py` : requête en plus par artiste (`deepcategory`, la catégorie elle-même ne contient que 4 fichiers), règles propres à ses fichiers, crédit « Fons Heijnsbroek · CC BY 2.0 · Wikimedia Commons », pause avant le téléchargement.
-- `base.py` (hors des fichiers cités, nécessaire) : CC BY 2.0 et 4.0 ajoutés aux licences connues, sinon le filtre de contenu les masque.
-- `docs/fournisseurs-oeuvres.md` : section ajoutée.
-- Tests : `tests/test_commons_artists.py` et sa réponse réelle enregistrée ; `test_commons.py` teste les règles générales avec une liste vide ; `test_sources.py` suit les nouvelles licences.
+## Fait (commit 403ab85)
+- `commons_artists.json` : David Revoy, **15 fichiers choisis un à un** (les comptes qui les publient mêlent croquis, commandes et CC BY-SA), source `https://www.peppercarrot.com/`, CC BY 4.0 seulement.
+- `commons.py` : un fichier choisi doit rester en CC BY 4.0, signé David Revoy, issu de peppercarrot.com, paysage ≥ 3840 × 2160. La recherche lit la liste en un appel et la filtre par les mots cherchés.
+- Type *Illustration* : Commons l'annonce désormais. Une recherche « peintures » ne les montre pas.
+- Crédit : « David Revoy · CC BY 4.0 · Wikimedia Commons », la forme déjà en place.
+- `docs/fournisseurs-oeuvres.md` complété.
+- Tests : `tests/test_commons_revoy.py` avec une réponse réelle enregistrée ; une ligne de `test_commons_artists.py` ajustée (la recherche fait un appel de plus).
 
 ## Vérifié
-- Tests des fichiers touchés et voisins verts, `ruff check .` propre. Suite complète laissée à la CI.
-- Sur les 148 vrais fichiers 4K : 91 acceptés (86 CC0, 5 CC BY), aucun masqué par le filtre de contenu.
-- En direct sur Commons : « abstract » et « Heijnsbroek » renvoient ses tableaux.
+- 475 tests des fichiers touchés et voisins verts, `ruff check .` propre. Suite complète laissée à la CI.
+- Les 15 vignettes regardées : illustrations finies, aucun croquis ni commande.
+- Pas d'essai en direct de la recherche ni dans l'interface : Commons ne répondait plus depuis le serveur.
+
+## Pas fait
+- 15 et non 17 : *Light-in-the-Darkness* (2024) et *Signing-session-in-Paris* (2025) ne sont pas sur Commons.
+- Explorer ne les liste pas (comme Heijnsbroek).
 
 ## À savoir
-- L'étude annonçait 92 : 6 fichiers sont écartés dans le doute (dessins ou tirages numériques, « black and white »). Deux d'entre eux sont peut-être de vraies peintures en noir et blanc (« Avatar 3. », « Dreapy 1. »).
-- Les 14 œuvres à deux comprennent deux cas douteux : « Letter to friend Ben » et « In the old barn » (séjour avec un ami peintre).
-- Le catalogue local d'Explorer ne liste pas ces tableaux : hors carte.
-- La pause avant téléchargement ne vaut que pour ses tableaux ; les vignettes sont chargées par le navigateur, sans espacement possible.
-- Pas de capture d'écran ni d'essai dans l'interface.
+- *Magic system of Hereva* est dans les 17 de l'étude, mais c'est un schéma décoré (triangle et médaillons) : à retirer de `pages` si indésirable.
+- Commons a d'autres illustrations 4K de Revoy hors de l'étude, notamment de 2025 et 2026 : non ajoutées.
