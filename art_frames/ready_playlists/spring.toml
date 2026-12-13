@@ -1,0 +1,35 @@
+name = "Spring"
+order = 3
+period = [[3, 21], [6, 20]]
+searches = [
+    {en = "spring", fr = "printemps"},
+    {en = "orchard in blossom", fr = "verger en fleurs"},
+    {en = "Charles-François Daubigny", fr = "Charles-François Daubigny", artist = true},
+]
+works = [
+    "nga:43430",  # Ville-d'Avray
+    "nga:46677",  # Spring Woods
+    "nga:46690",  # The Road in the Woods
+    "nga:52195",  # Orchard in Bloom, Louveciennes
+    "nga:52198",  # The Artist's Garden at Eragny
+    "nga:52199",  # Place du Carrousel, Paris
+    "nga:178254",  # The Willows
+    "nga:130555",  # Northern Landscape, Spring
+    "nga:61371",  # Flower Beds in Holland
+    "nga:226402",  # Marguerite
+    "nga:52209",  # Landscape between Storms
+    "nga:52227",  # Meadow
+    "nga:52197",  # Hampton Court Green
+    "nga:52204",  # Madame Monet and Her Son
+    "nga:163323",  # Green Wheat Fields, Auvers
+    "nga:166468",  # The Valley of the Seine, from the Hills of Giverny
+    "nga:176886",  # Obweebetuck
+    "nga:72886",  # Landscape at Les Pâtis, Pontoise
+    "nga:53126",  # La Bretonnerie in the Department of Indre
+    "nga:52960",  # Spring on the Range
+    "nga:92999",  # Landscape of the Ile-de-France
+    "nga:1147",  # Wivenhoe Park, Essex
+    "nga:115",  # Salisbury Cathedral from Lower Marsh Close
+    "nga:66426",  # Hanging the Laundry out to Dry
+    "nga:52216",  # Landscape at Vétheuil
+]

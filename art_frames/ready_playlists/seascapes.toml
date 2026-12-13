@@ -1,0 +1,45 @@
+name = "Seascapes"
+order = 6
+searches = [
+    {en = "seascape", fr = "marine"},
+    {en = "ships at sea", fr = "navires en mer"},
+    {en = "Willem van de Velde", fr = "Willem van de Velde", artist = true},
+    {en = "Eugène Boudin", fr = "Eugène Boudin", artist = true},
+]
+works = [
+    "nga:576",  # The Maas at Dordrecht
+    "nga:1226",  # The Junction of the Thames and the Medway
+    "nga:30228",  # Breezing Up (A Fair Wind)
+    "nga:33747",  # Dutch Ships in a Lively Breeze
+    "nga:42389",  # Beacon Rock, Newport Harbor
+    "nga:43632",  # Ship "Arkansas" Leaving Havana
+    "nga:46485",  # Beach in Normandy
+    "nga:52187",  # Ships Riding on the Seine at Rouen
+    "nga:52279",  # Rotterdam Ferry-Boat
+    "nga:53125",  # Boats on a Beach, Etretat
+    "nga:56574",  # Beach at Beverly
+    "nga:56597",  # View of Dordrecht from the Dordtse Kil
+    "nga:59897",  # Boston Harbor
+    "nga:59898",  # Packet Ship Passing Castle Williams, New York Harbor
+    "nga:60817",  # The Ship "Favorite" Maneuvering Off Greenock
+    "nga:61248",  # Calanque des Antibois
+    "nga:61357",  # Ships and Sailing Boats Leaving Le Havre
+    "nga:61366",  # Entrance to the Harbor, Le Havre
+    "nga:65898",  # Ships in Distress off a Rocky Coast
+    "nga:71550",  # Sainte-Adresse
+    "nga:76213",  # Becalmed off Halfway Rock
+    "nga:84783",  # New York Harbor
+    "nga:100922",  # A Pier Overlooking Dordrecht
+    "nga:102631",  # Estuary at Day's End
+    "nga:112264",  # Ships in a Gale
+    "nga:126131",  # Newport Mountain, Mount Desert
+    "nga:126132",  # Fog off Mount Desert
+    "nga:127202",  # Brace's Rock, Eastern Point, Gloucester
+    "nga:150384",  # Narragansett Bay
+    "nga:154215",  # Amsterdam Harbor Scene
+    "nga:157388",  # A Fleet at Sea
+    "nga:177986",  # Boston Harbor
+    "nga:195115",  # Le Havre
+    "nga:195170",  # On the Coast of New Jersey
+    "nga:140376",  # View of Hoorn
+]

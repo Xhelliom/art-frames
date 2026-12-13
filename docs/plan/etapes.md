@@ -10,6 +10,8 @@
 - **Interface en français** — validated 2026-12-05, 8 steps
 - **Explorer les collections** — validated 2026-12-12, 3 steps
 - **Collections** — validated 2026-12-12, 2 steps
+- **Ranger en collections** — validated 2026-12-13, 9 steps
+- **Ramener le lot J (écran de la télé) sur homelab** — validated 2026-12-13, 1 step
 
 ## Phase 3 — Œuvres automatiques
 
@@ -74,6 +76,64 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   ## Git
   Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
 
+
+### Lot — R. Playlists prêtes et finitions (launched, 2 at a time)
+
+- **Rendre stable le test « après la fin d’une pause, la télé remontre l’œuvre du jour »** — done
+
+  tests/test_api_show.py::test_a_scheduler_pass_after_the_hold_ends_shows_the_day_again échoue par intermittence en CI (red vs blue), sur des PR qui ne touchent pas au code de l’œuvre du jour (PR #32, deux fois, à 23:54 et ~20:15 UTC). Le test avance l’horloge d’1 h 01 : si ce saut change le jour (ou l’œuvre du jour) dans le fuseau de l’app, la couleur attendue ne correspond plus. Trouve la cause, puis fige l’heure du test (ou calcule l’œuvre du jour à l’instant visé) sans affaiblir ce qu’il vérifie. Lance seulement ce fichier de tests ; la suite complète, c’est la CI.
+
+  - [x] la cause de l’instabilité est écrite dans le bilan
+  - [x] le test passe quelle que soit l’heure de lancement (vérifié en simulant 23:30 et 20:00 UTC)
+  - [x] le test vérifie toujours que la télé remontre l’œuvre du jour à la fin de la pause
+- **Proposer des playlists prêtes à l’emploi (Noël, saisons, thèmes)** — done
+  - after: Créer des playlists par thème, avec période de saison qui remplace les autres sources
+
+  Livrer avec Art Frames des **playlists prêtes à l’emploi**, qu’on ajoute en un clic depuis la page des playlists (carte « Créer des playlists par thème… »).
+  
+  Au moins : **Noël** (1er déc. → 6 janv.), **Hiver** (21 déc. → 20 mars), **Printemps**, **Été**, **Automne** (aux dates des saisons), **Marines**, **Fleurs**, **Paysages de neige**, **Nuit et clair de lune**, **Japon (estampes)**. Sans période pour les thèmes non saisonniers.
+  
+  - Chaque playlist prête = un fichier de définition dans le dépôt (`art_frames/playlists/*.toml` ou équivalent) : nom (traduisible), période facultative, recherches par fournisseur (mots-clés en anglais et en français, artistes, départements ou classifications), et une courte liste d’œuvres choisies à la main (identifiants chez le fournisseur) pour garantir un bon départ.
+  - Les listes choisies à la main sont vérifiées par de vrais appels pendant la carte : chaque œuvre existe, est PD/CC0, en 4K paysage, de bonne qualité, et passe le filtre de contenu (Noël : pas de Massacre des Innocents). Viser 20 à 40 œuvres par playlist. Un script de vérification permet de les recontrôler plus tard.
+  - Ajouter une playlist prête la crée chez l’utilisateur (modifiable ensuite comme les autres) et importe ses œuvres choisies à la main ; ses recherches l’alimentent ensuite comme Découvertes.
+  - Proposer Noël en évidence entre le 15 novembre et le 6 janvier si l’utilisateur ne l’a pas encore.
+  - Libellés traduisibles avec leur français (docs/translating.md). Tests sans réseau.
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+
+  - [x] Au moins 10 playlists prêtes, dont Noël et les 4 saisons
+  - [x] Ajouter « Noël » en un clic crée la playlist avec sa période et ses recherches
+  - [x] Libellés en français
+  - [x] Les listes d’œuvres choisies à la main sont hors périmètre (décision de l’opérateur du 13/12) : une carte de suite les remplit depuis le catalogue d’Explorer
+
+### Lot — S. De nouvelles sources (planned, 2 at a time)
+
+- **Étude : sources publiques d’art contemporain en 4K, sous licence libre** — review
+
+  L’opérateur aime la collection Saatchi Art de l’Art Store Samsung (peinture contemporaine d’artistes vivants), mais Saatchi n’a pas d’API et ses images sont protégées : on l’écarte. Cherche des sources PUBLIQUES d’art contemporain (après 1950 environ, peinture, abstrait, illustration) utilisables par art-frames : API ou dump ouvert, licence claire permettant l’affichage chez soi (domaine public, CC0, CC BY, CC BY-SA), images assez grandes pour la 4K (3840×2160) sans agrandissement. Pistes à vérifier, sans s’y limiter : Wikimedia Commons (catégories d’œuvres récentes sous CC), Smithsonian Open Access, Europeana, Paris Musées, Statens Museum for Kunst (SMK), Finnish National Gallery, Art UK, Unsplash/Pexels (rubriques art/peinture), Artvee, collections d’universités. Pour chaque source : licence exacte (citer la page), API et clé, part d’œuvres contemporaines, taille réelle des images sur un échantillon de 20, et 3 exemples de liens. Règle : licence, taille ou contenu incertain → on écarte. Livrable : docs/etude-contemporain.md avec un classement et une recommandation (quelles 1 à 3 sources ajouter en premier). Aucun code de production.
+
+  - [ ] au moins 6 sources évaluées avec licence citée
+  - [ ] taille réelle mesurée sur un échantillon de 20 images par source retenue
+  - [ ] une recommandation claire des 1 à 3 sources à ajouter
+- **Ajouter le fournisseur Europeana (HTTPS et domaine public seulement)** — backlog
+  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
+
+  Nouvel adaptateur `art_frames/providers/europeana.py`. Europeana demande une clé gratuite : ce fournisseur reste désactivé tant qu’aucune clé n’est saisie, et la saisie passe par un champ secret dans les réglages du foyer (comme la clé du capteur). Filtres `reusability=open`, `qf=TYPE:IMAGE`, `IMAGE_ASPECTRATIO:landscape` ; écarter les hôtes non HTTPS ; taille vérifiée avant import. Tests avec réponses enregistrées.
+  
+  ## Git
+  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  
+  L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
+  
+  ## Dans le doute, on ne prend pas (opérateur, 05/12)
+  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
+  
+  Clé : l’opérateur a sa clé Europeana et la saisira lui-même dans les réglages du foyer après la livraison. Ne jamais demander ni écrire sa clé dans le dépôt. Pour explorer l’API et enregistrer les réponses des tests, utiliser la clé publique de démonstration d’Europeana (wskey=api2demo).
+
+  - [ ] Sans clé, le fournisseur n’apparaît pas
+  - [ ] Avec une clé, seules des images HTTPS du domaine public arrivent
+  - [ ] Tests sans appel réseau
 
 ### Lot — Étudier les fournisseurs (launched, one at a time)
 
@@ -953,54 +1013,18 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
 
 ### Not in a lot
 
-- **Yale en import hors ligne (données ouvertes Linked Art), sur le modèle de la NGA** — backlog
+- **Remplir les playlists prêtes depuis le catalogue d’Explorer** — backlog
+  - after: Proposer des playlists prêtes à l’emploi (Noël, saisons, thèmes)
 
-  En réserve (décision de l’opérateur du 06/12) : Yale (Center for British Art et University Art Gallery) n’a pas d’API publique utilisable — LUX est derrière un défi AWS WAF, qu’on ne contourne pas.
-  Piste retenue pour plus tard : import hors ligne de leurs données ouvertes (dumps Linked Art / open data YCBA et YUAG), sur le modèle de l’index local de la NGA (art_frames/providers/nga.py) : téléchargement périodique, index local, images IIIF du domaine public ≥ 3840 px, filtre de contenu, dans le doute on écarte.
-  Commencer par vérifier que les dumps existent, leur licence, leur taille et que les images IIIF sont joignables sans protection.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
+  Suite de la carte « Proposer des playlists prêtes à l’emploi » : ses fichiers art_frames/ready_playlists/*.toml ont `works = [ ]`. Décision de l’opérateur (13/12) : ne pas choisir les œuvres à la main avec des appels réseau, mais faire suivre à chaque playlist prête un thème ou une catégorie du catalogue local d’Explorer (art_frames/explorer/catalogue.py), avec le mécanisme livré par la carte « Une playlist à partir d’un musée ou d’un thème » (lot Q). Ces œuvres sont déjà vérifiées (4K, domaine public). Ajouter à Noël et aux saisons les thèmes qui manquent dans explorer/rules.py si besoin, avec le filtre de contenu (pas de Massacre des Innocents à Noël). Tests sans réseau. Fichiers : art_frames/ready_playlists/*.toml, art_frames/explorer/rules.py, art_frames/library.py.
 
-- **Proposer des playlists prêtes à l’emploi (Noël, saisons, thèmes)** — backlog
-  - after: Créer des playlists par thème, avec période de saison qui remplace les autres sources
-
-  Livrer avec Art Frames des **playlists prêtes à l’emploi**, qu’on ajoute en un clic depuis la page des playlists (carte « Créer des playlists par thème… »).
-  
-  Au moins : **Noël** (1er déc. → 6 janv.), **Hiver** (21 déc. → 20 mars), **Printemps**, **Été**, **Automne** (aux dates des saisons), **Marines**, **Fleurs**, **Paysages de neige**, **Nuit et clair de lune**, **Japon (estampes)**. Sans période pour les thèmes non saisonniers.
-  
-  - Chaque playlist prête = un fichier de définition dans le dépôt (`art_frames/playlists/*.toml` ou équivalent) : nom (traduisible), période facultative, recherches par fournisseur (mots-clés en anglais et en français, artistes, départements ou classifications), et une courte liste d’œuvres choisies à la main (identifiants chez le fournisseur) pour garantir un bon départ.
-  - Les listes choisies à la main sont vérifiées par de vrais appels pendant la carte : chaque œuvre existe, est PD/CC0, en 4K paysage, de bonne qualité, et passe le filtre de contenu (Noël : pas de Massacre des Innocents). Viser 20 à 40 œuvres par playlist. Un script de vérification permet de les recontrôler plus tard.
-  - Ajouter une playlist prête la crée chez l’utilisateur (modifiable ensuite comme les autres) et importe ses œuvres choisies à la main ; ses recherches l’alimentent ensuite comme Découvertes.
-  - Proposer Noël en évidence entre le 15 novembre et le 6 janvier si l’utilisateur ne l’a pas encore.
-  - Libellés traduisibles avec leur français (docs/translating.md). Tests sans réseau.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-  - [ ] Au moins 10 playlists prêtes, dont Noël et les 4 saisons
-  - [ ] Chaque œuvre choisie à la main est vérifiée : PD/CC0, 4K, qualité, filtre
-  - [ ] Ajouter « Noël » en un clic crée la playlist avec sa période et ses œuvres
-  - [ ] Libellés en français
+  - [ ] ajouter « Noël » donne des œuvres tout de suite, tirées du catalogue local
+  - [ ] chaque playlist prête suit au moins un thème ou une catégorie d’Explorer
+  - [ ] tests sans réseau
 - **Photographies — 5 cartes issues de l’étude des sources photo** — done
 
   Conteneur des cartes issues de l’étude des sources de photographies (livrable fournisseurs-photos.md), sur le contrat fusionné dans homelab (#8). Ordre : « Remonter les sujets » d’abord ; puis NASA et Getty ; Commons photos après la carte Commons ; NGA/Rijksmuseum photos après les cartes NGA et Rijksmuseum.
 
-- **Ajouter le fournisseur Europeana (HTTPS et domaine public seulement)** — backlog
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  Nouvel adaptateur `art_frames/providers/europeana.py`. Europeana demande une clé gratuite : ce fournisseur reste désactivé tant qu’aucune clé n’est saisie, et la saisie passe par un champ secret dans les réglages du foyer (comme la clé du capteur). Filtres `reusability=open`, `qf=TYPE:IMAGE`, `IMAGE_ASPECTRATIO:landscape` ; écarter les hôtes non HTTPS ; taille vérifiée avant import. Tests avec réponses enregistrées.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [ ] Sans clé, le fournisseur n’apparaît pas
-  - [ ] Avec une clé, seules des images HTTPS du domaine public arrivent
-  - [ ] Tests sans appel réseau
 - **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — backlog
 
   Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
@@ -1387,7 +1411,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Not in a lot
 
-- **Garder / Ne plus montrer une découverte par l'API** — backlog
+- **Garder / Ne plus montrer une découverte par l'API** — done
   - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
 
   V1.1. Une fois « Ma sélection » et « Découvertes » séparées dans la bibliothèque (carte dont dépend celle-ci), exposer dans art_frames/api_web.py : GET /api/v1/artworks?kind=selection|discovery, POST /api/v1/artworks/<id>/keep (la découverte passe dans Ma sélection), POST /api/v1/artworks/<id>/hide (Ne plus montrer : effacée + liste noire), avec les mêmes méthodes que la galerie web. Dépend aussi de « Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API ». Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
@@ -1398,11 +1422,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
   - Garder / Ne plus montrer : V1.1.
 
-  - [ ] kind=discovery liste les découvertes
-  - [ ] keep fait passer l'œuvre dans Ma sélection
-  - [ ] hide l'efface et l'empêche de revenir
-  - [ ] Mêmes effets que les boutons de la galerie web
-- **Pilotage depuis la TV — API d'Art Frames (5 cartes)** — backlog
+  - [x] kind=discovery liste les découvertes
+  - [x] keep fait passer l'œuvre dans Ma sélection
+  - [x] hide l'efface et l'empêche de revenir
+  - [x] Mêmes effets que les boutons de la galerie web
+- **Pilotage depuis la TV — API d'Art Frames (5 cartes)** — done
 
   Cartes art-frames issues de l'étude du pilotage depuis la TV. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »). Ordre : AF1 → AF2 → AF3 → AF4 (AF4 attend l'observation C0 côté cimaise) ; AF5 en V1.1.
   
@@ -1412,103 +1436,3 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
   - Garder / Ne plus montrer : V1.1.
 
-
-## Phase 7 — Ranger en collections
-
-Créer des collections, y ranger ses œuvres, et qu’une playlist suive « Ma galerie » sur la télé.
-
-### Lot — P. Ma galerie sur la télé (launched, one at a time)
-
-- **Page Playlists : choisir les collections suivies** — done
-  - after: Moteur : une playlist suit une collection
-
-  Carte 6 de docs/collections.md §3 et §5. Une partie « De quoi elle est faite » : collections suivies (à cocher), œuvres choisies, mots-clés. Une œuvre venue d’une collection porte son nom et n’a pas de bouton « Retirer ». Sur une collection ouverte (Vos œuvres) : « En faire une playlist » crée une playlist du même nom qui la suit, allumée. Fichiers : templates playlists.html, gallery.html, art_frames/web.py.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] on coche ou décoche une collection suivie dans une playlist
-  - [x] chaque œuvre montre d’où elle vient
-  - [x] « En faire une playlist » crée une playlist allumée qui suit la collection
-- **Moteur : une playlist suit une collection** — done
-  - after: Vos œuvres : filtrer par collection et ranger les œuvres cochées
-
-  Carte 5 de docs/collections.md §3. Table playlist_collections (playlist, collection suivie). Les œuvres d’une playlist se calculent à chaque tirage : choisies à la main + œuvres des collections suivies + mots-clés, sans doublon. Une œuvre arrivée dans la collection en fait partie aussitôt, sans couper ce qui est affiché ; si la playlist n’avait rien à montrer et que Ma sélection dépannait, elle la remplace tout de suite. Tous les cas du tableau « Les autres cas » du §3 passent en tests. Le compteur, « Afficher maintenant » et le bandeau comptent les œuvres suivies. Fichiers : art_frames/library.py, art_frames/artwork.py, art_frames/web.py.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] le tableau du §3 de l’étude est couvert par des tests
-  - [x] une œuvre ajoutée à une collection suivie peut passer dès le changement suivant
-  - [x] le compteur et le bandeau comptent les œuvres suivies
-- **Vos œuvres : filtrer par collection et ranger les œuvres cochées** — done
-  - after: API d’import : ranger l’image dans une collection
-
-  Carte 4 de docs/collections.md §5. Onglet Ma sélection : rangée de filtres « Toutes · <collection> N · Sans collection N · + Nouvelle ». Barre des œuvres cochées : « Ranger dans… » à côté de la playlist (les œuvres restent cochées). Une collection ouverte : ses œuvres, Renommer, Supprimer avec une confirmation qui dit qu’aucune œuvre n’est supprimée, « Retirer de <collection> ». Le menu principal ne gagne pas d’onglet. Fichiers : templates gallery.html, art_frames/web.py.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] les filtres affichent les compteurs et « Sans collection »
-  - [x] « Ranger dans… » range les œuvres cochées sans les décocher
-  - [x] renommer et supprimer marchent, avec une confirmation claire
-  - [x] « Retirer de … » laisse l’œuvre dans Vos œuvres
-- **API d’import : ranger l’image dans une collection** — done
-  - after: Socle : créer une collection et y ranger des œuvres
-
-  Carte 3 de docs/collections.md §8. La route POST /api/v1/artworks (art_frames/api_web.py, lot O) gagne un champ facultatif collection : il crée la collection ou retrouve l’existante par sa clé stable, même renommée, et y range l’œuvre. Un renvoi avec le même identifiant externe ne duplique ni l’œuvre ni le rangement. Mettre à jour docs/api.md. Fichiers : art_frames/api_web.py, docs/api.md.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] avec collection, l’image est rangée dans la collection, créée au besoin
-  - [x] une collection renommée est retrouvée par sa clé
-  - [x] un renvoi ne duplique ni l’œuvre ni le rangement
-  - [x] docs/api.md documente le champ
-- **Socle : créer une collection et y ranger des œuvres** — done
-  - after: Réserver le mot « collection » aux rangements
-
-  Carte 2 de docs/collections.md §2 et §6, sans écran. Dans art_frames/library.py : tables collections (id, nom ≤ 80 caractères unique sans tenir compte de la casse, clé stable, date) et collection_artworks (collection, œuvre, date), ajoutées à vide (un catalogue existant s’ouvre sans perte, une version plus ancienne les ignore). Opérations : créer, renommer, supprimer (aucune œuvre supprimée), ranger, retirer (l’œuvre reste dans Vos œuvres), lister avec compteurs, œuvres sans collection. Une œuvre peut être dans zéro, une ou plusieurs collections. Ranger une découverte la garde (comme « Garder »). Aucune collection créée d’office, rien deviné d’après le musée. Fichier : art_frames/library.py et ses tests.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] créer, renommer, supprimer, ranger, retirer sont couverts par des tests
-  - [x] une œuvre peut être dans deux collections
-  - [x] supprimer une collection ou retirer une œuvre ne supprime aucune œuvre
-  - [x] ranger une découverte la garde
-  - [x] un catalogue existant s’ouvre sans perte
-- **Réserver le mot « collection » aux rangements** — done
-
-  Carte 1 de docs/collections.md §4 et §8. Explorer : l’onglet « Collections » devient « Thèmes » (« ← Tous les thèmes »), « Collection momentanément indisponible » devient « Musée momentanément indisponible », et le texte d’accueil de Trouver des œuvres ne parle plus de « collections de musées ». Mettre à jour le glossaire de docs/translating.md (musée, collection, thème, playlist) et docs/using.md. Ne pas renommer le code d’Explorer (work_collection, rules.COLLECTIONS, ?by=collection) : un commentaire dans explorer/rules.py suffit. Fichiers : art_frames/web.py, templates explorer.html, discover.html, traductions, docs/translating.md, docs/using.md.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] aucune page n’appelle « collection » le fonds d’un musée ou un thème d’Explorer
-  - [x] l’onglet d’Explorer s’appelle « Thèmes » en français et « Themes » en anglais
-  - [x] le glossaire de translating.md suit le §4 de l’étude
-
-### Lot — Q. Confort des collections (launched, one at a time)
-
-- **Une playlist à partir d’un musée ou d’un thème** — done
-  - after: Ranger dès l’ajout
-
-  Carte 8 de docs/collections.md §3 et §8. « Rijksmuseum » ou « Venise » alimente une playlist sans mot-clé, une œuvre nouvelle par tour, en piochant dans le catalogue local d’Explorer (NGA, Met, Rijksmuseum, Wikimedia Commons). Fichiers : art_frames/explorer/catalogue.py, art_frames/artwork.py, templates playlists.html.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] une playlist peut suivre un musée ou un thème d’Explorer
-  - [x] elle apporte une œuvre nouvelle par tour, sans mot-clé
-- **Ranger dès l’ajout** — done
-  - after: Supprimer une œuvre de Vos œuvres
-
-  Carte 7 de docs/collections.md §8. Choisir une collection au moment d’ajouter : import en masse, Trouver des œuvres, Explorer. Fichiers : templates gallery.html, _works.html, art_frames/web.py, static app.js.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] l’import en masse, Trouver des œuvres et Explorer proposent une collection à l’ajout
-  - [x] les œuvres ajoutées y sont rangées
-- **Supprimer une œuvre de Vos œuvres** — done
-
-  Hors découpage de docs/collections.md (§8, dernier paragraphe). Library.delete existe mais aucune page ne l’appelle : on ne peut pas supprimer une œuvre gardée. Ajouter « Supprimer » sur une œuvre de Vos œuvres et pour les œuvres cochées, avec confirmation qui nomme les playlists et collections touchées ; le fichier image est effacé. Fichiers : art_frames/web.py, templates gallery.html, art_frames/library.py.
-  
-  Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
-
-  - [x] on supprime une œuvre gardée, seule ou cochée, après confirmation
-  - [x] l’œuvre disparaît de ses playlists et collections
-  - [x] le fichier image est effacé

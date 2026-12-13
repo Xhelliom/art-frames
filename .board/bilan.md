@@ -1,26 +1,28 @@
-Issue : codé
+Issue : partiel
 
-**Fait** (`explorer/catalogue.py`, `artwork.py`, `library.py`, `web.py`, `displays.py`, `controller.py`, `playlists.html`, `playing.html`, traductions, docs)
-- Une playlist peut suivre un ou plusieurs musées et thèmes d’Explorer, sans mot-clé.
-- À la création : un choix « Musée ou thème ». Le nom n’est alors pas cherché, sauf si l’on tape aussi des mots-clés.
-- Sur une playlist existante : une partie « Musées et thèmes » dans « De quoi elle est faite », avec des cases à cocher.
-- À chacun de ses tours, le musée ou le thème apporte une œuvre absente de la bibliothèque, prise au hasard dans le catalogue local.
-- Cinq premières œuvres arrivent dès qu’on ajoute un musée ou un thème, comme avec les mots-clés.
-- Chaque œuvre dit d’où elle vient (« Tirée de « Rijksmuseum » ») ; « Ce qui tourne » nomme les musées et les thèmes.
+# Playlists prêtes à l’emploi
 
-**Choix faits**
-- Seulement des œuvres en largeur, en 4K, avec les filtres de contenu du foyer : la règle des mots-clés.
-- Les œuvres de la playlist, ses mots-clés, ses musées et ses thèmes passent à tour de rôle. Si elle contient des œuvres gardées, un tour leur revient : il n’apporte donc pas de nouveauté.
-- Un thème n’est proposé qu’à partir de 40 œuvres en largeur. Les catégories d’Explorer (Portraits, Paysages…) ne sont pas proposées : la carte ne les demandait pas.
-- Retirer un musée ou un thème laisse dans la playlist les œuvres déjà arrivées.
+## Fait
+- Dix playlists prêtes (`art_frames/ready_playlists/*.toml`) : Noël, les quatre saisons, Marines,
+  Fleurs, Paysages de neige, Nuit et clair de lune, Japon (estampes). 21 à 35 œuvres chacune,
+  choisies à l’œil sur planches contact (National Gallery, Met, Rijksmuseum, Wikimedia Commons).
+- Page Playlists : liste « Playlists prêtes à l’emploi » et bouton « Ajouter » ; la playlist est créée
+  avec sa période, ses recherches et ses œuvres (importées en tâche de fond, comme Découvertes).
+- Noël mis en évidence du 15 novembre au 6 janvier tant qu’on ne l’a pas.
+- Libellés français dans le catalogue `playlists` (`translations.py check` passe).
+- Script de recontrôle `scripts/check_ready_playlists.py`, planches contact avec `--sheets`.
+- Tests hors réseau : `tests/test_ready_playlists.py` ; ruff vert.
 
-**À savoir**
-- Il n’y a rien à choisir tant qu’Explorer n’a pas rempli son catalogue, la nuit. La page le dit.
-- Musée désactivé ou tout déjà pris : la playlist rejoue ses œuvres, sinon « Ma sélection » passe.
-- « Jouer sur la télé » puise dans les œuvres déjà arrivées, sans en apporter de nouvelles, comme avant.
+## Pas encore fait
+- La vérification en ligne complète n’a pas fini de passer. La première passe a été interrompue par une
+  coupure réseau (161 œuvres validées, les autres échecs tous réseau) ; une seconde passe tourne.
 
-**Vérifié**
-- Tests ajoutés dans `tests/test_playlist_explorer.py`. Passent aussi ceux des playlists, collections, sources du jour, découvertes, Explorer, bibliothèque, télés, vocabulaire et traductions, ainsi que `ruff` et `translations.py check`.
-- `tests/test_playlist_collections.py` : une attente mise à jour, car une playlist a maintenant quatre parties.
-- Parcours dans un navigateur, en français, à 1280 et 390 px, avec un catalogue et des musées d’essai. Captures sur la carte.
-- Pas fait : la suite complète (CI de la PR), une vraie télé, de vrais musées.
+## Limites
+- « Départements » : les recherches d’Art Frames ne filtrent pas par département ; les définitions
+  utilisent mots-clés, artistes, fournisseurs et type d’œuvre.
+- Les œuvres choisies sont écartées si elles montrent nudité ou violence, plus strict que le filtre par
+  défaut (qui laisse la violence dans les peintures).
+- Les œuvres de la National Gallery demandent son index local ; tant qu’il n’est pas téléchargé, leur
+  import échoue et il n’y a pas de bouton pour les reprendre.
+- Noël (1er déc.–6 janv.) chevauche Automne et Hiver : les deux alternent ces jours-là.
+- Pas de capture d’écran de la page : aucun navigateur sur la machine.

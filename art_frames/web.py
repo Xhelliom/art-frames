@@ -60,6 +60,7 @@ from . import (
     picture_looks,
     playlists,
     providers,
+    ready,
     rotation,
     sensor_control,
     site,
@@ -193,6 +194,12 @@ REFUSALS = {
 # The Schedule page saves each card on its own. POST /settings no longer changes the schedule or the turn-on time.
 # "Switch every" choices for a rule whose layouts take turns, in seconds. The refresh choices are layouts.REFRESH_CHOICES.
 SWITCH_CHOICES = (30, 60, 120, 300, 600, 900, 1800, 3600)
+
+
+def today_in(zone):
+    return datetime.now(ZoneInfo(zone)).date()
+
+
 # The page a form POST belongs to, so a page drawn again after an error keeps its sidebar item and TV switcher.
 PAGE_OF = {
     **dict.fromkeys(("save_turns", "add_block", "save_block", "delete_block", "save_wake",
@@ -3184,7 +3191,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 origin = {"collections": inside, "search": None, "feed": None, "lost": False,
                           "lost_feed": False, "chosen": False}
                 if art["id"] in item["added"]:
-                    if art["search_id"] in item["searches"]:
+                    if str(art["search_id"]).startswith(ready.CHOSEN):  # of a ready-made playlist
+                        origin["chosen"] = True
+                    elif art["search_id"] in item["searches"]:
                         origin["search"] = searches.get(art["search_id"])
                     elif art["search_id"] in item["explorer"]:
                         origin["feed"] = feeds.get(art["search_id"])
@@ -3210,8 +3219,78 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                            "artworks": [works[art_id] for art_id in item["works"] if art_id in works],
                            "feeds": [searches[key] for key in item["searches"] if key in searches]})
         months = get_month_names("wide", context="stand-alone", locale=current_locale())
-        return render_template("playlists.html", holds=playlist_holds(), playlists=listed, max_keywords=MAX_KEYWORDS, searches=list(searches.values()),
+        offered, featured = ready_offers(cfg)
+        return render_template("playlists.html", ready_offers=offered, ready_featured=featured, holds=playlist_holds(), playlists=listed, max_keywords=MAX_KEYWORDS, searches=list(searches.values()),
                                collections=shelves, explorer_feeds=list(feeds.values()), months=[(number, months[number]) for number in range(1, 13)])
+
+    def ready_name(item):
+        return pgettext(ready.NAME_CONTEXT, item.name)
+
+    def ready_offers(cfg):
+        """The ready-made playlists as the page lists them, and those it puts forward today."""
+        offered, featured = [], []
+        today = today_in(cfg.timezone)
+        for item in ready.catalogue():
+            starts, ends = item.period or (None, None)
+            shown = {"key": item.key, "name": ready_name(item), "works": len(item.works),
+                     "added": ready.added(library, item, ready_name(item)),
+                     "period": period_words({"starts": starts, "ends": ends})}
+            offered.append(shown)
+            if item.feature and not shown["added"] and playlists.in_season(
+                    {"starts": item.feature[0], "ends": item.feature[1]}, today):
+                featured.append(shown)
+        return offered, featured
+
+    @app.post("/playlists/ready/<key>")
+    def add_ready_playlist(key):
+        """Add a ready-made playlist, switched on at once: its period, its searches, and its works chosen by
+        hand, imported now. They then are a playlist and searches like any other."""
+        item = next((item for item in ready.catalogue() if item.key == key), None)
+        if item is None:
+            abort(404)
+        cfg = configs.load()
+        name = ready_name(item)
+        if ready.added(library, item, name):
+            flash(_("You already have this playlist."), "info")
+            return redirect(url_for("playlists_page"))
+        french = str(current_locale()).startswith("fr")
+
+        def create():
+            saved = {(found["name"], found["criteria"].get("query")): found["id"] for found in library.searches()}
+            searches = []
+            for wanted in item.searches:
+                word = wanted["fr" if french else "en"]
+                criteria = SearchFilters(query=wanted["en"], artist=wanted.get("artist", False),
+                                         types=[wanted["work_type"]] if "work_type" in wanted else (),
+                                         orientation="landscape",
+                                         content=household_content(cfg)).to_dict()
+                criteria.pop("museums")
+                searches.append(saved.get((word, criteria["query"]))
+                                or library.add_search(word, wanted.get("providers", []), criteria))
+            playlist_id = library.add_playlist(name, item.period)
+            library.update_playlist(playlist_id, name, item.period, searches)
+            library.set_state(ready.state_key(key), playlist_id)
+            playlists.switch(displays.configs, library, playlist_id, True)
+            return queue_ready_works(cfg, playlist_id, item)
+
+        return change_playlists(create, _("Playlist created."), None)
+
+    def queue_ready_works(cfg, playlist_id, item):
+        """Import the works chosen by hand. Returns the job, or None when the queue is full."""
+        # Read here: the job runs after the request.
+        shelf, content = g.screen.library, household_content(cfg)
+
+        def add_one(source, object_id):
+            if shelf.has_playlist(playlist_id):  # not deleted meanwhile
+                ready.import_work(shelf, playlist_id, item.key, source, object_id, content)
+
+        try:
+            job, _added = jobs.submit(import_job(g.screen.id, cfg.tv_name, item.works, add_one,
+                                                 into=(playlist_id,)))
+        except QueueFull as error:
+            flash(str(error), "error")
+            return None
+        return job
 
     def feed_names():
         """What can feed a playlist in Explorer, by key (is_feed): each of its museums, then each theme."""

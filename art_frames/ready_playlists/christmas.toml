@@ -1,0 +1,45 @@
+name = "Christmas"
+order = 1
+period = [[12, 1], [1, 6]]
+feature = [[11, 15], [1, 6]]
+searches = [
+    {en = "nativity", fr = "nativité"},
+    {en = "adoration of the shepherds", fr = "adoration des bergers"},
+    {en = "adoration of the magi", fr = "adoration des mages"},
+    {en = "christmas", fr = "Noël"},
+]
+works = [
+    "nga:10",  # The Nativity with the Prophets Isaiah and Ezekiel
+    "nga:15",  # The Adoration of the Magi
+    "nga:24",  # The Adoration of the Magi
+    "nga:32",  # The Flight into Egypt
+    "nga:40",  # Madonna and Child with Saint Jerome and Saint John the Baptist
+    "nga:432",  # The Adoration of the Shepherds
+    "nga:41590",  # The Holy Family
+    "nga:41664",  # The Holy Family on the Steps
+    "nga:45888",  # Madonna and Child with Saints in the Enclosed Garden
+    "nga:46185",  # The Adoration of the Shepherds
+    "nga:46135",  # The Rest on the Flight into Egypt
+    "nga:71023",  # Landscape with the Flight into Egypt
+    "met:459007",  # The Nativity
+    "met:459047",  # The Nativity
+    "met:437602",  # The Adoration of the Magi
+    "met:437231",  # The Adoration of the Shepherds
+    "met:769294",  # The Adoration of the Shepherds
+    "met:436966",  # The Adoration of the Shepherds
+    "met:435859",  # The Adoration of the Shepherds
+    "met:436899",  # The Annunciation
+    "commons:67477500",  # Adoration of the Shepherds
+    "commons:1338192",  # Adoration of the Magi
+    "commons:1406340",  # Happy Christmas
+    "commons:99175577",  # Children by the Christmas tree
+    "rijks:20026354",  # The adoration of the shepherds
+    "rijks:20015924",  # The Adoration of the Kings
+    "rijks:20026167",  # Adoration of the Magi
+    "rijks:20026300",  # The adoration of the Magi
+    "rijks:20027020",  # Adoration of the Magi
+    "rijks:20027183",  # The Adoration of the Magi
+    "nga:89675",  # Winter in the Country
+    "nga:109732",  # Winter in the Country
+    "nga:45857",  # Skating Scene
+]
