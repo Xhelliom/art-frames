@@ -26,6 +26,15 @@
   </div></details>
 {% endmacro %}
 
+{# Where the works being added are filed: no collection, one that exists, or a new one (web.py collection_into).
+   app.js shows the name only for a new one; without JavaScript, a name typed there is enough. #}
+{% macro collection_into(collections, into='') %}
+<fieldset class="collection-into" data-collection-into>
+  <label><span>{{ _('File in') }}</span><select name="into"><option value="">{{ _('No collection') }}</option>{% for item in collections %}<option value="{{ item.id }}"{% if item.id == into %} selected{% endif %}>{{ item.name }}</option>{% endfor %}<option value="new">{{ _('New collection…') }}</option></select></label>
+  <label data-collection-into-name><span class="sr-only">{{ _('Name of the new collection') }}</span><input name="into_name" maxlength="80" placeholder="{{ _('New collection: its name') }}"></label>
+</fieldset>
+{% endmacro %}
+
 {# A yearly period: the first and last day. All four left empty: no period. #}
 {% macro period_fields(months, starts=none, ends=none) %}
 {% for prefix, legend, value in [('start', _('First day'), starts), ('end', _('Last day'), ends)] %}

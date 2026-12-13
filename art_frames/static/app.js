@@ -1528,6 +1528,24 @@ document.querySelectorAll("[data-playlist-name]").forEach((input) => {
   });
 });
 
+// "File in", next to what adds works (_playlists.html collection_into): the name shows for a new collection only.
+const fileInto = (choice) => {
+  const name = choice.querySelector("[data-collection-into-name]");
+  const input = name.querySelector("input");
+  const fresh = choice.querySelector("select").value === "new";
+  name.hidden = !fresh;
+  input.disabled = !fresh;
+  input.required = fresh;
+  return fresh ? input : null;
+};
+const fileIntoAll = () => document.querySelectorAll("[data-collection-into]").forEach(fileInto);
+document.addEventListener("change", (event) => {
+  const choice = event.target.matches("select") && event.target.closest("[data-collection-into]");
+  if (choice) fileInto(choice)?.focus();
+});
+window.addEventListener("pageshow", fileIntoAll);  // the browser may restore the choice on "back"
+fileIntoAll();
+
 // Find art: a tap on a picture checks its work (a <label>, so it works without this). Here the bar at the
 // bottom shows once a work is checked and says what it will do, and the icon or a long press on a picture
 // opens it larger with its facts (discover.html [data-selection] and [data-preview-work]).
@@ -1536,16 +1554,21 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
   const add = bar.querySelector("[data-selection-add]");
   const show = bar.querySelector("[data-selection-show]");
   const clear = bar.querySelector("[data-selection-clear]");
+  const playlist = bar.querySelector("[data-playlist-choice]");
   const boxes = () => [...form.querySelectorAll('input[name="work"]')];
   const update = () => {
     const checked = boxes().filter((box) => box.checked);
     const fresh = checked.filter((box) => !box.hasAttribute("data-owned")).length;
-    bar.hidden = !checked.length;
-    add.hidden = !fresh;
-    add.querySelector("[data-selection-label]").textContent =
-      (fresh === 1 ? add.dataset.one : add.dataset.many).replace("{count}", fresh);
+    // A chosen collection also counts for the button of each card: it stays in sight.
+    const into = bar.querySelector('select[name="into"]').value;
+    bar.hidden = !checked.length && !into;
+    add.hidden = !fresh && !(into && checked.length);
+    // Works that are all in Your artwork already are only filed.
+    const [one, many, count] = fresh ? [add.dataset.one, add.dataset.many, fresh]
+      : [add.dataset.fileOne, add.dataset.fileMany, checked.length];
+    add.querySelector("[data-selection-label]").textContent = (count === 1 ? one : many).replace("{count}", count);
     show.hidden = checked.length !== 1;
-    clear.hidden = false;
+    playlist.hidden = clear.hidden = !checked.length;
     boxes().forEach((box) => box.closest("article").classList.toggle("checked", box.checked));
   };
   form.addEventListener("change", update);
@@ -1583,9 +1606,10 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     part.artist.textContent = card.querySelector(".art-info h2 + p").textContent;
     part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
     part.record.href = card.querySelector("[data-work-record]").href;
-    part.add.value = shown.value;
-    if (part.only) part.only.value = shown.value;  // Explorer's dialog has its own form
-    part.add.hidden = shown.hasAttribute("data-owned");
+    part.only.value = shown.value;
+    // A work already in Your artwork is filed from the bar.
+    const into = dialog.querySelector("[data-collection-into]");
+    part.add.hidden = into.hidden = into.disabled = shown.hasAttribute("data-owned");
     label();
     dialog.showModal();
   };
@@ -1655,6 +1679,8 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     event.preventDefault();
     if (!chosen.length) return;
     const counts = {imported: 0, small: 0, duplicate: 0, failed: 0};
+    let into = '';  // the collection that took them, created by the first one if it is new
+    let refused = '';
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
     bar.hidden = false;
@@ -1665,27 +1691,44 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
       const body = new FormData();
       body.append('csrf', form.elements.csrf.value);
       if (form.elements.force.checked) body.append('force', '1');
+      body.append('into', into || form.elements.into.value);
+      if (!into && !form.elements.into_name.disabled) body.append('into_name', form.elements.into_name.value);
       body.append('images', file, file.name);
       let result = 'failed';
       try {
         const response = await fetch(form.action, {method: 'POST', headers: {Accept: 'application/json'}, body});
-        if (response.ok) result = (await response.json()).results[0]?.status || 'failed';
+        const answer = await response.json();
+        if (response.ok) {
+          result = answer.results[0]?.status || 'failed';
+          into = answer.collection;
+        } else if (answer.error) refused = answer.error;
       } catch { /* counted as not read */ }
+      if (refused) break;  // the collection cannot be used: the next images would fail alike
       counts[result in counts ? result : 'failed'] += 1;
       bar.value = index + 1;
     }
-    const query = new URLSearchParams(counts);
+    if (refused) {
+      status.textContent = refused;
+      bar.hidden = true;
+      button.disabled = false;
+      return;
+    }
+    let shown = location.href;
     try {
-      const response = await fetch(`${form.dataset.summaryUrl}?${query}`);
-      status.textContent = (await response.json()).text;
+      const url = new URL(form.dataset.summaryUrl, location.href);  // it names the TV already
+      Object.entries({...counts, into}).forEach(([name, value]) => url.searchParams.set(name, value));
+      const response = await fetch(url);
+      const summary = await response.json();
+      status.textContent = summary.text;
+      if (into) shown = summary.url;
     } catch {
       status.textContent = t('Import finished. Reload the page to see the new artwork.');
     }
     bar.hidden = true;
     button.disabled = false;
-    if (counts.imported) {
+    if (counts.imported || into && counts.duplicate) {
       const reload = document.createElement('a');
-      reload.href = location.href;
+      reload.href = shown;
       reload.className = 'button outline';
       reload.textContent = t('Show the new artwork');
       status.append(' ', reload);
@@ -1777,6 +1820,12 @@ document.querySelectorAll("[data-explorer-form]").forEach((form) => {
       const note = page.querySelector("[data-job-notes] .notice") || page.querySelector("#main > .notice");
       if (note) say(note.textContent.trim(), note.classList.contains("error") ? "error" : note.classList.contains("success") ? "success" : "info", !job);
       else status.hidden = true;
+      // The page that came back knows a collection created here, and keeps it chosen.
+      const choices = note && note.classList.contains("error") ? [] : page.querySelectorAll("[data-collection-into]");
+      document.querySelectorAll("[data-collection-into]").forEach((choice, index) => {
+        if (choices[index]) choice.replaceWith(document.importNode(choices[index], true));
+      });
+      fileIntoAll();
       let done = Boolean(note) && note.classList.contains("success");
       if (job) {
         const entry = await window.artFramesJob(job, Date.now() + 10 * 60000);

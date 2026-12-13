@@ -2,6 +2,7 @@
 {% from '_credit.html' import rights as credit_rights with context %}
 {% from '_ui.html' import icon, page_header, artwork_tabs, hold_banner with context %}
 {% from '_content.html' import flag_badges %}
+{% from '_playlists.html' import collection_into with context %}
 {% from '_works.html' import selection_bar with context %}
 {% from '_filters.html' import search_filters %}
 {% block title %}{{ _('Find art') }}{% endblock %}
@@ -12,6 +13,7 @@
 <form method="get" class="search-form">
   <input type="hidden" name="tv" value="{{ screen_id }}">
   {% if view != 'grid' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+  {% if into %}<input type="hidden" name="into" value="{{ into }}">{% endif %}
   <div class="card search-bar"><label><span class="sr-only">{{ _('Search artwork') }}</span><input type="search" name="q" value="{{ filters.query }}" placeholder="{{ _('Monet, water lilies, a favorite place…') }}" maxlength="120"></label>
   <button class="button" type="submit">{{ _('Search') }}</button></div>
   {{ search_filters(filters, museums, remove=remove, clear=clear, focus=focus) }}
@@ -56,15 +58,18 @@
       </article>
     {% endfor %}
     </div>
-    {{ selection_bar(playlists, url_for('show_artwork', page=page, **values), url_for('add_to_playlist', page=page, **values)) }}
+    {{ selection_bar(playlists, url_for('show_artwork', page=page, **values), url_for('add_to_playlist', page=page, **values), collections, into) }}
   </form>
   <dialog class="work-dialog" data-preview-work aria-labelledby="work-dialog-title">
     <img alt="" referrerpolicy="no-referrer">
     <p class="eyebrow" data-preview-museum></p><h2 id="work-dialog-title"></h2><p data-preview-artist></p>
     <p class="small" data-preview-facts></p>
     <p class="small"><a target="_blank" rel="noopener noreferrer" data-preview-record>{{ _('Museum record ↗') }}</a></p>
+    <form method="post" action="{{ url_for('import_image', page=page, **values) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="discover"><input type="hidden" name="only" data-preview-only>
+      <div class="work-dialog-actions">{{ collection_into(collections, into) }}<button class="button sm" type="submit" data-preview-add>{{ icon('plus') }}{{ _('Add to your artwork') }}</button></div>
+    </form>
     <div class="work-dialog-actions">
-      <button class="button sm" type="submit" form="found" name="only" data-preview-add>{{ icon('plus') }}{{ _('Add to your artwork') }}</button>
       <button class="button outline sm" type="button" data-preview-check data-check="{{ _('Check') }}" data-uncheck="{{ _('Uncheck') }}"></button>
       <button class="button ghost sm" type="button" data-preview-close>{{ _('Close') }}</button>
     </div>

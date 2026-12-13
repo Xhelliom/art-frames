@@ -274,12 +274,16 @@ class Library:
             raise
         return art_id
 
-    def import_image(self, data: bytes, filename: str, *, force=False) -> str:
-        """Add one file of a bulk import. Says "imported", "duplicate", "small" or "failed"."""
+    def import_image(self, data: bytes, filename: str, *, force=False, collection_id="") -> str:
+        """Add one file of a bulk import. Says "imported", "duplicate", "small" or "failed". The image is filed in
+        the collection, if one is given, even when it was already here."""
         digest = hashlib.sha256(data).hexdigest()
         with self.connection() as db:
-            if db.execute("SELECT 1 FROM artwork WHERE source='import' AND source_id=?", (digest,)).fetchone():
-                return "duplicate"
+            known = db.execute("SELECT id FROM artwork WHERE source='import' AND source_id=?", (digest,)).fetchone()
+        if known:
+            if collection_id:
+                self.add_to_collection(collection_id, [known["id"]])
+            return "duplicate"
         try:
             with Image.open(io.BytesIO(data)) as raw:
                 if raw.format not in {"JPEG", "PNG", "WEBP"}:
@@ -291,10 +295,12 @@ class Library:
             return "small"
         stem = re.sub(r"\s+", " ", re.sub(r"[_-]+", " ", Path(filename.replace("\\", "/")).stem)).strip()
         try:
-            self.add(data, title=stem[:300] or "Untitled", source="import", source_id=digest,
-                     rights="Personal import")
+            art_id = self.add(data, title=stem[:300] or "Untitled", source="import", source_id=digest,
+                              rights="Personal import")
         except (OSError, ValueError, Image.DecompressionBombError):
             return "failed"
+        if collection_id:
+            self.add_to_collection(collection_id, [art_id])
         return "imported"
 
     def default_fit(self):
@@ -658,12 +664,15 @@ class Library:
         return next((row["id"] for row in db.execute("SELECT id, name FROM collections")
                      if self._fold(row["name"]) == wanted), None)
 
-    def add_collection(self, name):
-        """Create an empty collection. A name already taken, whatever its case, raises ValueError. Returns its ID."""
+    def add_collection(self, name, *, reuse=False):
+        """Create an empty collection. A name already taken, whatever its case, raises ValueError, or with ``reuse``
+        gives the collection that has it. Returns its ID."""
         name, collection_id = self._collection_name(name), str(uuid.uuid4())
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")  # no other name can come between the check and the insert
-            if self._named_collection(db, name):
+            if taken := self._named_collection(db, name):
+                if reuse:
+                    return taken
                 raise ValueError(_("Another collection already has this name"))
             db.execute("INSERT INTO collections(id,name) VALUES (?,?)", (collection_id, name))
         return collection_id
