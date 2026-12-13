@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import secrets
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -88,6 +89,23 @@ def _shown(content, prefix=""):
     return f"{prefix}doubts=''" + (f" AND NOT ({' OR '.join(hidden)})" if hidden else "")
 
 
+# A playlist can be fed by a museum or a theme. Its "feed" is written as in Explorer's address: "museum:rijks" or
+# "collection:venice".
+FEED_ORIENTATION = "landscape"  # as the works a playlist's keywords find: they fill the screen
+
+
+def is_feed(text):
+    return str(text).partition(":")[0] in ("museum", "collection")
+
+
+def within(feed, enabled):
+    """The filters of browse() for the works of a feed, among the museums ``enabled``."""
+    by, _colon, key = feed.partition(":")
+    if by == "museum":
+        return {"sources": [key] if key in enabled else []}
+    return {"sources": list(enabled), "collection": key}
+
+
 class Catalogue:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -156,10 +174,19 @@ class Catalogue:
         with self.connection() as db:
             return db.execute(f"SELECT COUNT(*) FROM work w WHERE {where}", values).fetchone()[0]
 
-    def facets(self, *, content=STRICT, sources=None):
+    def pick(self, feed, enabled, is_new, *, content=STRICT):
+        """A work of a feed, at random among those for which ``is_new(source, source_id)`` holds, as {"source",
+        "source_id"}; None when there is none."""
+        where, values = self._where(content, orientation=FEED_ORIENTATION, **within(feed, enabled))
+        with self.connection() as db:
+            rows = [dict(row) for row in db.execute(f"SELECT w.source, w.source_id FROM work w WHERE {where}", values)]
+        secrets.SystemRandom().shuffle(rows)
+        return next((row for row in rows if is_new(**row)), None)
+
+    def facets(self, *, content=STRICT, sources=None, orientation=None):
         """How many works each museum, category, epoch, collection and museum department has to browse. A collection
         too small to be shown is left out; the category "other" counts the works that have none."""
-        where, values = self._where(content, sources)
+        where, values = self._where(content, sources, orientation=orientation)
         with self.connection() as db:
             def counted(sql):
                 return {row[0]: row[1] for row in db.execute(sql, values)}

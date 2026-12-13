@@ -1,19 +1,26 @@
 Issue : codé
 
-**Fait** (`web.py`, `playlists.html`, `gallery.html`, `style.css`, traductions, `docs/using.md`)
-- Page Playlists, « De quoi elle est faite » : collections suivies, œuvres choisies, mots-clés, chacune avec son nombre d’œuvres. « Choisir les collections » ouvre les cases à cocher, avec leur propre bouton « Enregistrer » : « Modifier » n’y touche pas.
-- Chaque œuvre dit d’où elle vient : « Vient de Ma galerie », « Choisie à la main », « Trouvée pour « marine » », ou « Trouvée par une recherche retirée depuis ».
-- Une collection ouverte : « En faire une playlist » crée la playlist du même nom, qui la suit, allumée. La ligne « Suivie par… » nomme ses playlists.
+**Fait** (`explorer/catalogue.py`, `artwork.py`, `library.py`, `web.py`, `displays.py`, `controller.py`, `playlists.html`, `playing.html`, traductions, docs)
+- Une playlist peut suivre un ou plusieurs musées et thèmes d’Explorer, sans mot-clé.
+- À la création : un choix « Musée ou thème ». Le nom n’est alors pas cherché, sauf si l’on tape aussi des mots-clés.
+- Sur une playlist existante : une partie « Musées et thèmes » dans « De quoi elle est faite », avec des cases à cocher.
+- À chacun de ses tours, le musée ou le thème apporte une œuvre absente de la bibliothèque, prise au hasard dans le catalogue local.
+- Cinq premières œuvres arrivent dès qu’on ajoute un musée ou un thème, comme avec les mots-clés.
+- Chaque œuvre dit d’où elle vient (« Tirée de « Rijksmuseum » ») ; « Ce qui tourne » nomme les musées et les thèmes.
 
 **Choix faits**
-- Une œuvre choisie à la main **et** présente dans une collection suivie n’a plus de bouton « Retirer » : elle continuerait de passer. Elle affiche ses deux origines. Le bouton revient dès qu’elle quitte la collection. La carte précédente le gardait ; son test est ajusté.
-- Appuyer deux fois sur « En faire une playlist » n’en crée pas une deuxième : la première est rallumée.
-- Les nombres des trois parties peuvent dépasser le total : une œuvre à deux origines compte dans les deux.
+- Seulement des œuvres en largeur, en 4K, avec les filtres de contenu du foyer : la règle des mots-clés.
+- Les œuvres de la playlist, ses mots-clés, ses musées et ses thèmes passent à tour de rôle. Si elle contient des œuvres gardées, un tour leur revient : il n’apporte donc pas de nouveauté.
+- Un thème n’est proposé qu’à partir de 40 œuvres en largeur. Les catégories d’Explorer (Portraits, Paysages…) ne sont pas proposées : la carte ne les demandait pas.
+- Retirer un musée ou un thème laisse dans la playlist les œuvres déjà arrivées.
 
-**Limite**
-- Une œuvre trouvée par mot-clé, puis gardée, dont la recherche a été retirée, s’affiche « Choisie à la main ».
+**À savoir**
+- Il n’y a rien à choisir tant qu’Explorer n’a pas rempli son catalogue, la nuit. La page le dit.
+- Musée désactivé ou tout déjà pris : la playlist rejoue ses œuvres, sinon « Ma sélection » passe.
+- « Jouer sur la télé » puise dans les œuvres déjà arrivées, sans en apporter de nouvelles, comme avant.
 
 **Vérifié**
-- 5 tests ajoutés dans `tests/test_playlist_collections.py`. Les tests de ce fichier, de la page des collections, des playlists, du vocabulaire et des traductions passent, ainsi que `ruff` et `translations.py check`.
-- Parcours réel dans un navigateur, à 1280 et 390 px de large, avec des images d’essai : captures sur la carte.
-- Pas fait : la suite complète (CI de la PR) et l’essai sur une vraie télé.
+- Tests ajoutés dans `tests/test_playlist_explorer.py`. Passent aussi ceux des playlists, collections, sources du jour, découvertes, Explorer, bibliothèque, télés, vocabulaire et traductions, ainsi que `ruff` et `translations.py check`.
+- `tests/test_playlist_collections.py` : une attente mise à jour, car une playlist a maintenant quatre parties.
+- Parcours dans un navigateur, en français, à 1280 et 390 px, avec un catalogue et des musées d’essai. Captures sur la carte.
+- Pas fait : la suite complète (CI de la PR), une vraie télé, de vrais musées.

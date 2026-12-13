@@ -152,6 +152,10 @@ class Library:
                     collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
                     PRIMARY KEY(playlist_id, collection_id)
                 );
+                CREATE TABLE IF NOT EXISTS playlist_explorer(  -- feed: see explorer/catalogue.py, is_feed
+                    playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                    feed TEXT NOT NULL, PRIMARY KEY(playlist_id, feed)
+                );
                 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
             version = db.execute("SELECT version FROM schema_version").fetchone()[0]
@@ -274,12 +278,16 @@ class Library:
             raise
         return art_id
 
-    def import_image(self, data: bytes, filename: str, *, force=False) -> str:
-        """Add one file of a bulk import. Says "imported", "duplicate", "small" or "failed"."""
+    def import_image(self, data: bytes, filename: str, *, force=False, collection_id="") -> str:
+        """Add one file of a bulk import. Says "imported", "duplicate", "small" or "failed". The image is filed in
+        the collection, if one is given, even when it was already here."""
         digest = hashlib.sha256(data).hexdigest()
         with self.connection() as db:
-            if db.execute("SELECT 1 FROM artwork WHERE source='import' AND source_id=?", (digest,)).fetchone():
-                return "duplicate"
+            known = db.execute("SELECT id FROM artwork WHERE source='import' AND source_id=?", (digest,)).fetchone()
+        if known:
+            if collection_id:
+                self.add_to_collection(collection_id, [known["id"]])
+            return "duplicate"
         try:
             with Image.open(io.BytesIO(data)) as raw:
                 if raw.format not in {"JPEG", "PNG", "WEBP"}:
@@ -291,10 +299,12 @@ class Library:
             return "small"
         stem = re.sub(r"\s+", " ", re.sub(r"[_-]+", " ", Path(filename.replace("\\", "/")).stem)).strip()
         try:
-            self.add(data, title=stem[:300] or "Untitled", source="import", source_id=digest,
-                     rights="Personal import")
+            art_id = self.add(data, title=stem[:300] or "Untitled", source="import", source_id=digest,
+                              rights="Personal import")
         except (OSError, ValueError, Image.DecompressionBombError):
             return "failed"
+        if collection_id:
+            self.add_to_collection(collection_id, [art_id])
         return "imported"
 
     def default_fit(self):
@@ -405,7 +415,8 @@ class Library:
         db.execute("UPDATE artwork SET shown_at=? WHERE id=?", (shown, art_id))
 
     def delete(self, art_id):
-        """Remove an artwork: its row, its image files and the days it was chosen for."""
+        """Remove an artwork: its row, its image files and the days it was chosen for. It leaves its playlists and
+        its collections."""
         if not self._delete(art_id):
             raise ValueError(_("Artwork was not found"))
 
@@ -444,10 +455,11 @@ class Library:
             # The turn stays done: its change gets no second new work.
             db.execute("UPDATE art_turns SET artwork_id=NULL WHERE artwork_id=?", (art_id,))
             db.execute("DELETE FROM state WHERE key IN (?,?)", ("art_revision:" + art_id, "rendered:" + art_id))
-            cycle = db.execute("SELECT value FROM state WHERE key='art_cycle'").fetchone()
-            if cycle:
-                left = [item for item in json.loads(cycle[0]) if item != art_id]
-                db.execute("UPDATE state SET value=? WHERE key='art_cycle'", (json.dumps(left),))
+            # My selection's cycle, and each playlist's own (choose).
+            for key, cycle in db.execute("SELECT key, value FROM state WHERE key='art_cycle' "
+                                         "OR key LIKE 'art\\_cycle:%' ESCAPE '\\'").fetchall():
+                left = [item for item in json.loads(cycle) if item != art_id]
+                db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(left), key))
             db.execute("DELETE FROM artwork WHERE id=?", (art_id,))
             # Before the commit: a file that cannot be removed keeps the row, so a later call tries again.
             for variant in VARIANTS:
@@ -557,7 +569,8 @@ class Library:
 
     def playlists(self):
         """Every playlist, oldest first, with IDs, oldest first: all its "works", each once, those "added" to it
-        one by one (by hand or by its searches), the "collections" it follows and its saved "searches".
+        one by one (by hand, by its searches or from Explorer), the "collections" it follows, its saved "searches"
+        and the museums and themes of Explorer that feed it ("explorer": "museum:rijks", "collection:venice").
 
         "works" is read from the collections each time: filing an artwork changes it at once."""
         def day(value):
@@ -569,7 +582,8 @@ class Library:
                 item.update(starts=day(item["starts"]), ends=day(item["ends"]), stopped=bool(item["stopped"]))
                 for key, table, column in (("added", "playlist_artworks", "artwork_id"),
                                            ("collections", "playlist_collections", "collection_id"),
-                                           ("searches", "playlist_searches", "search_id")):
+                                           ("searches", "playlist_searches", "search_id"),
+                                           ("explorer", "playlist_explorer", "feed")):
                     query = f"SELECT {column} FROM {table} WHERE playlist_id=? ORDER BY rowid"
                     item[key] = [row[0] for row in db.execute(query, (item["id"],))]
                 followed = [row[0] for row in db.execute(self.FOLLOWED + " ORDER BY m.rowid", (item["id"],))]
@@ -604,6 +618,16 @@ class Library:
             # A collection deleted meanwhile is left out.
             db.executemany("INSERT OR IGNORE INTO playlist_collections SELECT ?, id FROM collections WHERE id=?",
                            [(playlist_id, collection_id) for collection_id in collection_ids])
+
+    def follow_explorer(self, playlist_id, feeds):
+        """Set the museums and themes of Explorer that feed a playlist. The works they brought stay in it."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM playlists WHERE id=?", (playlist_id,)).fetchone():
+                raise ValueError(_("Playlist was not found"))
+            db.execute("DELETE FROM playlist_explorer WHERE playlist_id=?", (playlist_id,))
+            db.executemany("INSERT OR IGNORE INTO playlist_explorer VALUES (?,?)",
+                           [(playlist_id, feed) for feed in feeds])
 
     def set_playlist_stopped(self, playlist_id, stopped):
         """Switch a playlist off (it plays in no case, even during its dates) or back on."""
@@ -656,12 +680,15 @@ class Library:
         return next((row["id"] for row in db.execute("SELECT id, name FROM collections")
                      if self._fold(row["name"]) == wanted), None)
 
-    def add_collection(self, name):
-        """Create an empty collection. A name already taken, whatever its case, raises ValueError. Returns its ID."""
+    def add_collection(self, name, *, reuse=False):
+        """Create an empty collection. A name already taken, whatever its case, raises ValueError, or with ``reuse``
+        gives the collection that has it. Returns its ID."""
         name, collection_id = self._collection_name(name), str(uuid.uuid4())
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")  # no other name can come between the check and the insert
-            if self._named_collection(db, name):
+            if taken := self._named_collection(db, name):
+                if reuse:
+                    return taken
                 raise ValueError(_("Another collection already has this name"))
             db.execute("INSERT INTO collections(id,name) VALUES (?,?)", (collection_id, name))
         return collection_id
@@ -862,7 +889,7 @@ class Library:
             return row[0] if row else None
 
     def previous_via(self, playlist_id, day, *, display_id="main"):
-        """What this playlist's last prepared turn before this day showed (playlists.WORKS or a search),
+        """What this playlist's last prepared turn before this day showed (playlists.WORKS, a search or a feed of Explorer),
         or None."""
         query = ("SELECT via FROM art_turns WHERE display_id=? AND source=? AND day<? AND via IS NOT NULL "
                  "ORDER BY day DESC LIMIT 1")

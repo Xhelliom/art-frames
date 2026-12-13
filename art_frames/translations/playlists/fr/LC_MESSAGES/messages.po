@@ -247,6 +247,11 @@ msgstr "Éteindre %(name)s"
 msgid "Keywords: %(words)s"
 msgstr "Mots-clés : %(words)s"
 
+#: art_frames/templates/playing.html
+#, python-format
+msgid "Museums and themes: %(names)s"
+msgstr "Musées et thèmes : %(names)s"
+
 #: art_frames/templates/playing.html art_frames/templates/playlists.html
 msgid "New playlist"
 msgstr "Nouvelle playlist"
@@ -296,10 +301,22 @@ msgstr "Mots-clés (facultatif)"
 #, python-format
 msgid ""
 "Separate keywords with commas, up to %(num)s. Each one searches by itself and the playlist takes the works "
-"of all of them. Without keywords, the name is searched."
+"of all of them. Without keywords, the name is searched, unless you choose a museum or a theme."
 msgstr ""
 "Séparez les mots-clés par des virgules, %(num)s au plus. Chacun cherche de son côté et la playlist reprend "
-"les œuvres de tous. Sans mot-clé, on cherche le nom."
+"les œuvres de tous. Sans mot-clé, on cherche le nom, sauf si vous choisissez un musée ou un thème."
+
+#: art_frames/templates/playlists.html
+msgid "Museum or theme (optional)"
+msgstr "Musée ou thème (facultatif)"
+
+#: art_frames/templates/playlists.html
+msgid "None"
+msgstr "Aucun"
+
+#: art_frames/templates/playlists.html
+msgid "It brings a new work at each turn, without any keyword."
+msgstr "Il apporte une œuvre nouvelle à chaque tour, sans mot-clé."
 
 #: art_frames/templates/playlists.html
 msgid "Options"
@@ -350,6 +367,35 @@ msgid "Make one in Your artwork"
 msgstr "En créer une dans Vos œuvres"
 
 #: art_frames/templates/playlists.html
+msgid "Museums and themes"
+msgstr "Musées et thèmes"
+
+#: art_frames/templates/playlists.html
+#, python-format
+msgid ""
+"Nothing to take for now: %(names)s. The museum is turned off in Household settings, or Explore has not "
+"gathered its works yet."
+msgstr ""
+"Rien à prendre pour l’instant : %(names)s. Le musée est désactivé dans les réglages du foyer, ou Explorer "
+"n’a pas encore rassemblé ses œuvres."
+
+#: art_frames/templates/playlists.html
+msgid "Choose museums and themes"
+msgstr "Choisir des musées et des thèmes"
+
+#: art_frames/templates/playlists.html
+msgid ""
+"At each of its turns, one brings a new work, picked at random in Explore: wider than high, in 4K, with your"
+" content filters."
+msgstr ""
+"À son tour, chacun apporte une œuvre nouvelle, prise au hasard dans Explorer : en largeur, en 4K, avec vos "
+"filtres de contenu."
+
+#: art_frames/templates/playlists.html
+msgid "Explore has no work yet: it gathers them at night."
+msgstr "Explorer n’a pas encore d’œuvres : il les rassemble la nuit."
+
+#: art_frames/templates/playlists.html
 msgid "Chosen works"
 msgstr "Œuvres choisies"
 
@@ -382,6 +428,15 @@ msgstr "Vient de"
 #, python-format
 msgid "Found for “%(name)s”"
 msgstr "Trouvée pour « %(name)s »"
+
+#: art_frames/templates/playlists.html
+#, python-format
+msgid "Taken from “%(name)s”"
+msgstr "Tirée de « %(name)s »"
+
+#: art_frames/templates/playlists.html
+msgid "Brought by a museum or a theme you removed"
+msgstr "Apportée par un musée ou un thème retiré depuis"
 
 #: art_frames/templates/playlists.html
 msgid "Found by a search you removed"

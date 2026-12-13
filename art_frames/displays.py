@@ -50,7 +50,7 @@ class DisplayLibrary:
                         "set_search_cursor",
                         "add_playlist", "add_to_playlist", "delete_playlist", "get_playlist", "playlist_ready", "playlists",
                         "remove_from_playlist", "update_playlist", "has_playlist", "set_playlist_stopped",
-                        "follow_collections", "discard_unshown", "import_image",
+                        "follow_collections", "follow_explorer", "discard_unshown", "import_image",
                         "add_collection", "add_to_collection", "collection_works", "collections",
                         "delete_collection", "remove_from_collection", "rename_collection"})
 
@@ -154,9 +154,10 @@ class Screen:
 
 class Displays:
     def __init__(self, configs, library, controller, *, demo=False, clock=time.monotonic, exit_process=os._exit,
-                 searcher=None):
+                 searcher=None, catalogue=None):
         self.configs, self.library, self.demo = configs, library, demo
         self.searcher = searcher or Searcher()  # web.py gives Find art's, so they share its cache
+        self.catalogue = catalogue  # Explorer's: web.py gives it
         self.screens = {"main": Screen("main", configs, library, controller)}
         self.lock = threading.RLock()
         self.stopping = threading.Event()
@@ -206,7 +207,7 @@ class Displays:
     def _prepare_artwork(self, item, controller):
         """Make the next artwork ready. A failure leaves that day to My selection."""
         try:
-            controller.prepare_artwork(self.searcher)
+            controller.prepare_artwork(self.searcher, catalogue=self.catalogue)
         except Exception as error:
             log.warning("TV %s: the next artwork could not be prepared (%s)", item["id"], type(error).__name__)
 

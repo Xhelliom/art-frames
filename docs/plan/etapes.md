@@ -1483,32 +1483,32 @@ Créer des collections, y ranger ses œuvres, et qu’une playlist suive « Ma g
   - [x] l’onglet d’Explorer s’appelle « Thèmes » en français et « Themes » en anglais
   - [x] le glossaire de translating.md suit le §4 de l’étude
 
-### Lot — Q. Confort des collections (planned, one at a time)
+### Lot — Q. Confort des collections (launched, one at a time)
 
-- **Une playlist à partir d’un musée ou d’un thème** — backlog
+- **Une playlist à partir d’un musée ou d’un thème** — done
   - after: Ranger dès l’ajout
 
   Carte 8 de docs/collections.md §3 et §8. « Rijksmuseum » ou « Venise » alimente une playlist sans mot-clé, une œuvre nouvelle par tour, en piochant dans le catalogue local d’Explorer (NGA, Met, Rijksmuseum, Wikimedia Commons). Fichiers : art_frames/explorer/catalogue.py, art_frames/artwork.py, templates playlists.html.
   
   Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
-  - [ ] une playlist peut suivre un musée ou un thème d’Explorer
-  - [ ] elle apporte une œuvre nouvelle par tour, sans mot-clé
-- **Ranger dès l’ajout** — backlog
+  - [x] une playlist peut suivre un musée ou un thème d’Explorer
+  - [x] elle apporte une œuvre nouvelle par tour, sans mot-clé
+- **Ranger dès l’ajout** — done
   - after: Supprimer une œuvre de Vos œuvres
 
   Carte 7 de docs/collections.md §8. Choisir une collection au moment d’ajouter : import en masse, Trouver des œuvres, Explorer. Fichiers : templates gallery.html, _works.html, art_frames/web.py, static app.js.
   
   Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
-  - [ ] l’import en masse, Trouver des œuvres et Explorer proposent une collection à l’ajout
-  - [ ] les œuvres ajoutées y sont rangées
-- **Supprimer une œuvre de Vos œuvres** — backlog
+  - [x] l’import en masse, Trouver des œuvres et Explorer proposent une collection à l’ajout
+  - [x] les œuvres ajoutées y sont rangées
+- **Supprimer une œuvre de Vos œuvres** — done
 
   Hors découpage de docs/collections.md (§8, dernier paragraphe). Library.delete existe mais aucune page ne l’appelle : on ne peut pas supprimer une œuvre gardée. Ajouter « Supprimer » sur une œuvre de Vos œuvres et pour les œuvres cochées, avec confirmation qui nomme les playlists et collections touchées ; le fichier image est effacé. Fichiers : art_frames/web.py, templates gallery.html, art_frames/library.py.
   
   Référence : docs/collections.md (étude validée, réponses par défaut retenues : plusieurs collections par œuvre ; l’onglet d’Explorer devient « Thèmes » ; une œuvre arrivée ne passe pas en premier ; la galerie tourne aussi avec Ma sélection). Base homelab. Lire le code sur homelab avant d’écrire.
 
-  - [ ] on supprime une œuvre gardée, seule ou cochée, après confirmation
-  - [ ] l’œuvre disparaît de ses playlists et collections
-  - [ ] le fichier image est effacé
+  - [x] on supprime une œuvre gardée, seule ou cochée, après confirmation
+  - [x] l’œuvre disparaît de ses playlists et collections
+  - [x] le fichier image est effacé

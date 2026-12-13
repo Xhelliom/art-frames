@@ -12,7 +12,10 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>{{ _('New playlist') }}<input name="name" required maxlength="80" placeholder="{{ _('Christmas, winter, seascapes…') }}"></label>
   <label>{{ _('Keywords (optional)') }}<input name="keywords" placeholder="{{ _('fir, snow, nativity scene') }}"></label>
-  <p class="small">{{ _('Separate keywords with commas, up to %(num)s. Each one searches by itself and the playlist takes the works of all of them. Without keywords, the name is searched.', num=max_keywords) }}</p>
+  <p class="small">{{ _('Separate keywords with commas, up to %(num)s. Each one searches by itself and the playlist takes the works of all of them. Without keywords, the name is searched, unless you choose a museum or a theme.', num=max_keywords) }}</p>
+  {% if explorer_feeds | selectattr('count') | list %}<label>{{ _('Museum or theme (optional)') }}<select name="feed"><option value="">{{ _('None') }}</option>
+    {% for by, legend in [('museum', _('Museums')), ('collection', _('Themes'))] %}{% for feed in explorer_feeds if feed.by == by and feed.count %}{% if loop.first %}<optgroup label="{{ legend }}">{% endif %}<option value="{{ feed.key }}">{{ feed.name }}</option>{% if loop.last %}</optgroup>{% endif %}{% endfor %}{% endfor %}</select></label>
+  <p class="small">{{ _('It brings a new work at each turn, without any keyword.') }}</p>{% endif %}
   <details><summary>{{ _('Options') }}</summary>
     <label class="check"><input type="checkbox" name="fill" checked>{{ _('Fill it by itself with new works found for this name') }}</label>
     <p class="small">{{ _('Period, every year (optional)') }}</p>{{ period_fields(months) }}</details>
@@ -38,6 +41,15 @@
           <p class="small">{{ _('The playlist plays all their works, and those you file in them later.') }}</p>
           <button class="button sm" type="submit">{{ _('Save') }}</button></form></details>
       {% else %}<p class="small">{{ _('No collection yet.') }} <a href="{{ url_for('gallery') }}">{{ _('Make one in Your artwork') }}</a></p>{% endif %}</div>
+    <div class="playlist-part"><h4>{{ _('Museums and themes') }}</h4><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.counts.explorer) }}</span>
+      {% if item.browsed %}<p class="collection-badges">{% for feed in item.browsed %}{% if feed.count %}<a class="badge secondary" href="{{ url_for('explorer', **feed.address) }}">{{ feed.name }}</a>{% else %}<span class="badge secondary">{{ feed.name }}</span>{% endif %}{% endfor %}</p>{% endif %}
+      {% set dry = item.browsed | rejectattr('count') | map(attribute='name') | join(', ') %}{% if dry %}<p class="small">{{ _('Nothing to take for now: %(names)s. The museum is turned off in Household settings, or Explore has not gathered its works yet.', names=dry) }}</p>{% endif %}
+      {% if item.browsed or explorer_feeds | selectattr('count') | list %}<details><summary class="button outline sm">{{ _('Choose museums and themes') }}<span class="sr-only"> {{ item.name }}</span></summary>
+        <form method="post" action="{{ url_for('follow_explorer', playlist_id=item.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+          {% for by, legend in [('museum', _('Museums')), ('collection', _('Themes'))] %}{% for feed in explorer_feeds if feed.by == by and (feed.count or feed.key in item.explorer) %}{% if loop.first %}<fieldset><legend>{{ legend }}</legend>{% endif %}<label class="check"><input type="checkbox" name="feed" value="{{ feed.key }}"{% if feed.key in item.explorer %} checked{% endif %}><span>{{ feed.name }} <span class="small">{{ feed.count }}</span></span></label>{% if loop.last %}</fieldset>{% endif %}{% endfor %}{% endfor %}
+          <p class="small">{{ _('At each of its turns, one brings a new work, picked at random in Explore: wider than high, in 4K, with your content filters.') }}</p>
+          <button class="button sm" type="submit">{{ _('Save') }}</button></form></details>
+      {% else %}<p class="small">{{ _('Explore has no work yet: it gathers them at night.') }}</p>{% endif %}</div>
     <div class="playlist-part"><h4>{{ _('Chosen works') }}</h4><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.counts.chosen) }}</span></div>
     <div class="playlist-part"><h4>{{ _('Keywords') }}</h4><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.counts.searches) }}</span>
       {% for feed in item.feeds %}<p class="small">{{ _('Fed by the saved search %(name)s, which asks the museums for “%(query)s”.', name=feed.name, query=feed.criteria.get('query', '')) }}</p>{% endfor %}</div>
@@ -48,7 +60,7 @@
     {% if art.kind == 'discovery' %}<p><a href="{{ url_for('gallery', view='discoveries') }}">{{ _('Discovery: keep it or never show it again') }}</a></p>{% endif %}
     {% if not art.selected %}<p>{{ _('Does not play on the TV') }}</p>{% endif %}
     {% set origin = item.origins[art.id] %}{% if origin.collections %}<p class="small">{{ _('Comes from') }} {% for shelf in origin.collections %}<a href="{{ url_for('gallery', collection=shelf.id) }}">{{ shelf.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-    {% if origin.search %}<p class="small">{{ _('Found for “%(name)s”', name=origin.search.name) }}</p>{% elif origin.lost %}<p class="small">{{ _('Found by a search you removed') }}</p>{% elif origin.chosen %}<p class="small">{{ _('Chosen by hand') }}</p>{% endif %}
+    {% if origin.search %}<p class="small">{{ _('Found for “%(name)s”', name=origin.search.name) }}</p>{% elif origin.feed %}<p class="small">{{ _('Taken from “%(name)s”', name=origin.feed.name) }}</p>{% elif origin.lost_feed %}<p class="small">{{ _('Brought by a museum or a theme you removed') }}</p>{% elif origin.lost %}<p class="small">{{ _('Found by a search you removed') }}</p>{% elif origin.chosen %}<p class="small">{{ _('Chosen by hand') }}</p>{% endif %}
     {# A work of a followed collection is taken out there: removed here, it would still play. #}
     {% if not origin.collections %}<form method="post" action="{{ url_for('remove_from_playlist', playlist_id=item.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button ghost sm" type="submit" name="artwork" value="{{ art.id }}">{{ _('Remove') }}<span class="sr-only"> {{ art.title }}</span></button></form>{% endif %}
   </li>{% endfor %}</ul>{% endif %}
