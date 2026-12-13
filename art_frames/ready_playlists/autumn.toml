@@ -1,0 +1,33 @@
+name = "Autumn"
+order = 5
+period = [[9, 23], [12, 20]]
+searches = [
+    {en = "autumn", fr = "automne"},
+    {en = "autumn forest", fr = "forêt d’automne"},
+    {en = "grape harvest", fr = "vendanges"},
+]
+works = [
+    "nga:46474",  # Autumn - On the Hudson River
+    "nga:195077",  # View on the Hudson in Autumn
+    "nga:195026",  # View of Mt. Washington
+    "nga:50727",  # A View of the Mountain Pass Called the Notch of the White Mountains (Crawford No
+    "nga:111573",  # The Edge of the Forest at Les Monts-Girard, Fontainebleau
+    "nga:195088",  # After the Rain
+    "nga:195858",  # The Frog Pond
+    "nga:195825",  # In the Forest
+    "nga:230998",  # American Landscape
+    "nga:166502",  # Trout Brook in the Catskills
+    "nga:166438",  # The Return
+    "nga:178273",  # Harvest Moon
+    "nga:157922",  # Gathering Autumn Flowers
+    "nga:177332",  # A Landscape after Sunset
+    "nga:153202",  # The Juniata, Evening
+    "nga:178145",  # Hillside at Étretat
+    "nga:195785",  # Landscape
+    "nga:89672",  # Grapes
+    "nga:226411",  # Still Life with Apples, Pears, Cucumbers, Figs, Plums, and a Melon
+    "nga:214125",  # Still Life, Apples, Grapes
+    "nga:116",  # Mortlake Terrace
+    "nga:46627",  # The Olive Orchard
+    "nga:72881",  # Pastoral Landscape
+]

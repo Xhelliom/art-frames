@@ -1,0 +1,32 @@
+name = "Night and moonlight"
+order = 9
+searches = [
+    {en = "moonlight", fr = "clair de lune"},
+    {en = "night", fr = "nuit"},
+    {en = "nocturne", fr = "nocturne"},
+]
+works = [
+    "nga:1225",  # Keelmen Heaving in Coals by Moonlight
+    "nga:3204",  # Moonlight
+    "nga:35092",  # Harbor at Sunset
+    "nga:46426",  # Lake Albano, Sunset
+    "nga:47184",  # Sunset
+    "nga:51138",  # Storm-Tossed Frigate
+    "nga:61377",  # Waterloo Bridge, London, at Dusk
+    "nga:61378",  # Waterloo Bridge, London, at Sunset
+    "nga:61389",  # Moonlight on the Yare
+    "nga:71369",  # Moonlit Landscape with Bridge
+    "nga:106339",  # River Scene with Windmill and Boats, Evening
+    "nga:110104",  # View from Vaekero near Christiania
+    "nga:177627",  # Moonlight
+    "nga:178273",  # Harvest Moon
+    "nga:166501",  # A Light on the Sea
+    "nga:177332",  # A Landscape after Sunset
+    "nga:206651",  # High Bridge at Night, New York City
+    "nga:50299",  # El Rio de Luz (The River of Light)
+    "nga:57611",  # Lumber Schooners at Evening on Penobscot Bay
+    "nga:158587",  # Sunset at Scheveningen:  A Fleet of Fishing Vessels at Anchor
+    "nga:159836",  # The Tiber River with the Ponte Molle at Sunset
+    "nga:52624",  # The Seine
+    "nga:54128",  # Threatening Sky, Bay of New York
+]

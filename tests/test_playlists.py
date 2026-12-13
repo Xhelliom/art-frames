@@ -389,7 +389,8 @@ def test_every_playlist_made_on_the_page_is_switched_on(app):
 
 def test_the_creation_form_asks_for_a_name_and_keywords_only(app):
     text = read(app.test_client(), "/playlists")
-    form = text[text.index('class="card playlist-new"'):text.index("</form>")]
+    start = text.index('class="card playlist-new"')  # the ready-made playlists' buttons come before it
+    form = text[start:text.index("</form>", start)]
     assert 'name="name"' in form and 'name="keywords"' in form and "Create and play" in form
     assert "<summary>Options</summary>" in form and form.index("<details>") < form.index('name="fill"')
     assert form.index("<details>") < form.index('name="start_day"')

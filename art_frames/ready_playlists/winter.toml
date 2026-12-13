@@ -1,0 +1,44 @@
+name = "Winter"
+order = 2
+period = [[12, 21], [3, 20]]
+searches = [
+    {en = "winter landscape", fr = "paysage d’hiver"},
+    {en = "skating", fr = "patineurs"},
+    {en = "Aert van der Neer", fr = "Aert van der Neer", artist = true},
+]
+works = [
+    "nga:42490",  # New England Farm in Winter
+    "nga:50257",  # Winter Harmony
+    "nga:89675",  # Winter in the Country
+    "nga:109732",  # Winter in the Country
+    "nga:195072",  # Winter in Holland: Skating Scene
+    "nga:150754",  # Skating on the Frozen Amstel River
+    "nga:140909",  # On Their Way to Camp
+    "nga:195123",  # The Truants
+    "nga:195433",  # Boathouse, Winter, Harlem River
+    "nga:205411",  # Woods in Winter
+    "nga:62641",  # First Snow at Veneux-Nadon
+    "nga:52446",  # Madison Square, Snow
+    "nga:46557",  # Blue Morning
+    "nga:46558",  # The Lone Tenement
+    "nga:101749",  # Santa Trinità dei Monti in the Snow
+    "nga:62640",  # Siberian Dogs in the Snow
+    "nga:66429",  # The Fence
+    "nga:178318",  # Square in Paris
+    "nga:195580",  # The Boulevard
+    "nga:138852",  # The Northern Whale Fishery: The "Swan" and "Isabella"
+    "nga:45857",  # Skating Scene
+    "met:435843",  # Winter Scene
+    "met:436826",  # Winter Landscape, Holland
+    "rijks:200107782",  # Winter Landscape near a Town with Bare Trees
+    "rijks:200108163",  # Winter Landscape with Ice Skaters
+    "rijks:200108204",  # The Paalhuis and the Nieuwe Brug, Amsterdam, in the Winter
+    "rijks:200108208",  # The City Wall of Haarlem in the Winter
+    "rijks:20012365",  # Winter Landscape near a Town with Kolf Players and Horse-Drawn Sleighs
+    "rijks:200111820",  # Winter Landscape
+    "rijks:200108164",  # Enjoying the Ice
+    "rijks:20026522",  # Enjoying the Ice
+    "rijks:20027237",  # Frolicking on a Frozen Canal in a Town
+    "rijks:20028023",  # Enjoying the Ice
+    "rijks:200529588",  # Enjoying the Ice near a Town
+]
