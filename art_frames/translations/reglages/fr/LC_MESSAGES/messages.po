@@ -532,6 +532,12 @@ msgid "Unsplash License"
 msgstr "Licence Unsplash"
 
 #: art_frames/templates/_credit.html
+msgid "Paste the API key that Europeana sent you"
+msgstr "Collez la clé API qu’Europeana vous a envoyée"
+
+msgid "the API key Europeana sent you"
+msgstr "la clé API envoyée par Europeana"
+
 msgid "Pexels License"
 msgstr "Licence Pexels"
 
