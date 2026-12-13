@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tomllib
 from pathlib import Path
 
 from babel.messages.catalog import Catalog
@@ -21,6 +22,7 @@ from babel.messages.mofile import read_mo, write_mo
 from babel.messages.pofile import read_po, write_po
 
 from art_frames.layouts import TEXT_CONTEXT, manifest_texts
+from art_frames.ready import NAME_CONTEXT
 
 ROOT = Path(__file__).resolve().parents[1]
 # Flask-Babel's lazy forms, besides gettext, ngettext, pgettext and _.
@@ -31,6 +33,8 @@ SCRIPT_CONTEXT = "js"
 # The layouts' own texts come from their layout.json, and live in this group's catalog.
 LAYOUT_GROUP = "reglages"
 LAYOUT_FILES = "art-frames-layouts/layouts/*/layout.json"
+# The ready-made playlists' names come from their files.
+READY_FILES = "art_frames/ready_playlists/*.toml"
 
 
 def key(message):
@@ -56,6 +60,9 @@ def sources(root):
         for text in manifest_texts(manifest):
             template.add(text, locations=[(path.relative_to(root).as_posix(), None)],
                          context=TEXT_CONTEXT + manifest["id"])
+    for path in sorted(root.glob(READY_FILES)):
+        template.add(tomllib.loads(path.read_text(encoding="utf-8"))["name"],
+                     locations=[(path.relative_to(root).as_posix(), None)], context=NAME_CONTEXT)
     return template
 
 

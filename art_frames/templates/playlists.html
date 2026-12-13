@@ -6,8 +6,21 @@
 {% block content %}
 {{ page_header(_('Artwork'), _('A playlist plays in Art Mode as soon as it is switched on; with dates, it replaces everything else during them. See and switch everything in Playing.')) }}
 {{ artwork_tabs('playlists_page') }}
-{% if watch_job and watch_job.lane.startswith('first-works:') %}<div class="card import-progress" role="status"><p>{{ watch_job.label }}</p></div>{% endif %}
+{% if watch_job and watch_job.lane.startswith(('first-works:', 'import:')) %}<div class="card import-progress" role="status"><p>{{ watch_job.label }}</p></div>{% endif %}
 {% for tv, hold in holds %}{{ hold_banner(hold, tv, 'playlists', current=screen_id) }}{% endfor %}
+{% macro ready_button(item) %}<form method="post" action="{{ url_for('add_ready_playlist', key=item.key) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button sm" type="submit">{{ _('Add “%(name)s”', name=item.name) }}</button></form>{% endmacro %}
+{% for item in ready_featured %}<section class="card ready-featured">
+  <h2>{{ item.name }}</h2>
+  <p class="small">{{ item.period }} · {{ ngettext('%(num)s work chosen by hand', '%(num)s works chosen by hand', item.works) }}</p>
+  {{ ready_button(item) }}
+</section>{% endfor %}
+<details class="card ready-list"{% if not playlists %} open{% endif %}><summary>{{ _('Ready-made playlists') }}</summary>
+  <p class="small">{{ _('One click adds the playlist with its works chosen by hand; new works then join it. You can change it like any other.') }}</p>
+  <ul>{% for item in ready_offers %}<li>
+    <p><strong>{{ item.name }}</strong><br><span class="small">{{ item.period }} · {{ ngettext('%(num)s work chosen by hand', '%(num)s works chosen by hand', item.works) }}</span></p>
+    {% if item.added %}<span class="badge secondary">{{ _('Added') }}</span>{% else %}{{ ready_button(item) }}{% endif %}
+  </li>{% endfor %}</ul>
+</details>
 <form class="card playlist-new" method="post" action="{{ url_for('create_playlist') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>{{ _('New playlist') }}<input name="name" required maxlength="80" placeholder="{{ _('Christmas, winter, seascapes…') }}"></label>

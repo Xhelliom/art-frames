@@ -1,16 +1,28 @@
-Issue : codé
+Issue : partiel
 
-**Fait** (commit a5ef449), dans `art_frames/api_web.py` :
-- `GET /api/v1/artworks?kind=selection|discovery` (`selection` par défaut ; autre valeur : 400 `bad-kind`).
-- `POST /api/v1/artworks/<id>/keep` et `/hide`, avec `Library.keep` et `Library.reject`, comme « Garder » et
-  « Ne plus montrer » de la galerie web. `docs/api.md` à jour.
+# Playlists prêtes à l’emploi
 
-**Changement de comportement** : sans `kind`, la liste ne contient plus les découvertes, seulement Ma sélection.
+## Fait
+- Dix playlists prêtes (`art_frames/ready_playlists/*.toml`) : Noël, les quatre saisons, Marines,
+  Fleurs, Paysages de neige, Nuit et clair de lune, Japon (estampes). 21 à 35 œuvres chacune,
+  choisies à l’œil sur planches contact (National Gallery, Met, Rijksmuseum, Wikimedia Commons).
+- Page Playlists : liste « Playlists prêtes à l’emploi » et bouton « Ajouter » ; la playlist est créée
+  avec sa période, ses recherches et ses œuvres (importées en tâche de fond, comme Découvertes).
+- Noël mis en évidence du 15 novembre au 6 janvier tant qu’on ne l’a pas.
+- Libellés français dans le catalogue `playlists` (`translations.py check` passe).
+- Script de recontrôle `scripts/check_ready_playlists.py`, planches contact avec `--sheets`.
+- Tests hors réseau : `tests/test_ready_playlists.py` ; ruff vert.
 
-**À savoir** : `hide` sur une œuvre de Ma sélection répond 404 `unknown-artwork` et ne l'efface pas. Un `cursor`
-qui désigne une œuvre effacée répond 400 `bad-cursor` : le client repart de la première page.
+## Pas encore fait
+- La vérification en ligne complète n’a pas fini de passer. La première passe a été interrompue par une
+  coupure réseau (161 œuvres validées, les autres échecs tous réseau) ; une seconde passe tourne.
 
-**Vérifications** : test_api_read 28 passés ; test_library, test_api_add, test_discoveries, test_device_tokens
-84 passés ; ruff vert. Suite complète laissée à la CI. Aucun essai avec Cimaise.
-
-**Recette** : aucune, rien de visible à l'écran tant que Cimaise n'a pas sa rangée Découvertes (carte C3).
+## Limites
+- « Départements » : les recherches d’Art Frames ne filtrent pas par département ; les définitions
+  utilisent mots-clés, artistes, fournisseurs et type d’œuvre.
+- Les œuvres choisies sont écartées si elles montrent nudité ou violence, plus strict que le filtre par
+  défaut (qui laisse la violence dans les peintures).
+- Les œuvres de la National Gallery demandent son index local ; tant qu’il n’est pas téléchargé, leur
+  import échoue et il n’y a pas de bouton pour les reprendre.
+- Noël (1er déc.–6 janv.) chevauche Automne et Hiver : les deux alternent ces jours-là.
+- Pas de capture d’écran de la page : aucun navigateur sur la machine.

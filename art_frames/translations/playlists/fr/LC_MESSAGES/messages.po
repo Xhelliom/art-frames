@@ -136,6 +136,10 @@ msgid "shuffled"
 msgstr "au hasard"
 
 #: art_frames/web.py
+msgid "You already have this playlist."
+msgstr "Vous avez déjà cette playlist."
+
+#: art_frames/web.py
 #, python-format
 msgid "Give at most %(num)s keywords"
 msgstr "Donnez au plus %(num)s mots-clés"
@@ -288,6 +292,35 @@ msgid ""
 msgstr ""
 "Une playlist tourne en mode Art dès qu’elle est allumée ; avec des dates, elle remplace tout le reste "
 "pendant ces dates. Voyez et réglez tout dans « Ce qui tourne »."
+
+#: art_frames/templates/playlists.html
+#, python-format
+msgid "Add “%(name)s”"
+msgstr "Ajouter « %(name)s »"
+
+#: art_frames/templates/playlists.html
+#, python-format
+msgid "%(num)s work chosen by hand"
+msgid_plural "%(num)s works chosen by hand"
+msgstr[0] "%(num)s œuvre choisie à la main"
+msgstr[1] "%(num)s œuvres choisies à la main"
+msgstr[2] "%(num)s œuvres choisies à la main"
+
+#: art_frames/templates/playlists.html
+msgid "Ready-made playlists"
+msgstr "Playlists prêtes à l’emploi"
+
+#: art_frames/templates/playlists.html
+msgid ""
+"One click adds the playlist with its works chosen by hand; new works then join it. You can change it like "
+"any other."
+msgstr ""
+"Un clic ajoute la playlist avec ses œuvres choisies à la main ; de nouvelles œuvres la rejoignent ensuite. "
+"Vous pouvez la modifier comme les autres."
+
+#: art_frames/templates/playlists.html
+msgid "Added"
+msgstr "Ajoutée"
 
 #: art_frames/templates/playlists.html
 msgid "Christmas, winter, seascapes…"
@@ -478,4 +511,54 @@ msgstr "Recherches enregistrées qui l’alimentent"
 #: art_frames/templates/playlists.html
 msgid "Delete this playlist? Its works and searches stay."
 msgstr "Supprimer cette playlist ? Ses œuvres et ses recherches restent."
+
+#: art_frames/ready_playlists/autumn.toml
+msgctxt "ready playlist"
+msgid "Autumn"
+msgstr "Automne"
+
+#: art_frames/ready_playlists/christmas.toml
+msgctxt "ready playlist"
+msgid "Christmas"
+msgstr "Noël"
+
+#: art_frames/ready_playlists/flowers.toml
+msgctxt "ready playlist"
+msgid "Flowers"
+msgstr "Fleurs"
+
+#: art_frames/ready_playlists/japan.toml
+msgctxt "ready playlist"
+msgid "Japan (prints)"
+msgstr "Japon (estampes)"
+
+#: art_frames/ready_playlists/night.toml
+msgctxt "ready playlist"
+msgid "Night and moonlight"
+msgstr "Nuit et clair de lune"
+
+#: art_frames/ready_playlists/seascapes.toml
+msgctxt "ready playlist"
+msgid "Seascapes"
+msgstr "Marines"
+
+#: art_frames/ready_playlists/snow.toml
+msgctxt "ready playlist"
+msgid "Snowy landscapes"
+msgstr "Paysages de neige"
+
+#: art_frames/ready_playlists/spring.toml
+msgctxt "ready playlist"
+msgid "Spring"
+msgstr "Printemps"
+
+#: art_frames/ready_playlists/summer.toml
+msgctxt "ready playlist"
+msgid "Summer"
+msgstr "Été"
+
+#: art_frames/ready_playlists/winter.toml
+msgctxt "ready playlist"
+msgid "Winter"
+msgstr "Hiver"
 
