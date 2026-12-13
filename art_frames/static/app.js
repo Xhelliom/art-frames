@@ -1782,6 +1782,25 @@ document.querySelectorAll("[data-explorer-works]").forEach((grid) => {
   watch();
 });
 
+// Explorer: while a series of "Fill now" runs, its progress follows (explorer.html). The empty tab loads again
+// when its first works are there; elsewhere only this block changes, so the checked works stay checked.
+if (document.querySelector("[data-explorer-fill][data-running]")) {
+  const follow = async () => {
+    const block = document.querySelector("[data-explorer-fill]");
+    try {
+      const response = await fetch(location.href);
+      if (!response.ok) throw new Error("No page");
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      if (block.closest(".empty-state") && page.querySelector(".explorer-tiles")) return location.reload();
+      const next = page.querySelector("[data-explorer-fill]");
+      if (next) block.replaceWith(document.importNode(next, true));
+      if (next && !next.hasAttribute("data-running")) return;  // over: its button is back
+    } catch { /* asked again at the next turn */ }
+    setTimeout(follow, 5000);
+  };
+  setTimeout(follow, 5000);
+}
+
 // Explorer: an action keeps the page where it is. The form is sent as usual, and the messages of the page that
 // comes back, then the job's result, show at the top of the window. Without JavaScript, it is a plain form.
 document.querySelectorAll("[data-explorer-form]").forEach((form) => {
