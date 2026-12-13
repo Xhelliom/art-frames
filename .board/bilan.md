@@ -1,12 +1,16 @@
-Issue : partiel
+Issue : codé
 
-**Cause** : l'œuvre du jour change à 00:00 UTC (fuseau du test). Lancé entre 22:59 et minuit, le passage simulé
-à +1 h 01 tombait le lendemain : l'œuvre du jour n'était plus celle relevée avant la pause.
-Preuve CI (PR #32) : les échecs de ce test sont à 23:14-23:15 et 23:54-23:55 UTC (runs 47714087811, 47714083796,
-47718003388, 47717997786). Le « ~20:15 » de la carte correspond à la relance (20:06, le 07/12), qui a réussi.
+**Fait** (commit a5ef449), dans `art_frames/api_web.py` :
+- `GET /api/v1/artworks?kind=selection|discovery` (`selection` par défaut ; autre valeur : 400 `bad-kind`).
+- `POST /api/v1/artworks/<id>/keep` et `/hide`, avec `Library.keep` et `Library.reject`, comme « Garder » et
+  « Ne plus montrer » de la galerie web. `docs/api.md` à jour.
 
-**Fait** : dans ce test seulement, le changement d'œuvre est placé à 12 h de l'heure de lancement ; les assertions
-sont inchangées (l'œuvre du jour revient, la pause est levée). `tests/test_api_show.py` : 62 passés, ruff vert.
+**Changement de comportement** : sans `kind`, la liste ne contient plus les découvertes, seulement Ma sélection.
 
-**Non fait** : la vérification en simulant 23:30 et 20:00 UTC. La commande qui simulait l'horloge a été refusée par
-le contrôle de permissions de Claude Code. L'échec n'a donc pas non plus été reproduit en local avant correction.
+**À savoir** : `hide` sur une œuvre de Ma sélection répond 404 `unknown-artwork` et ne l'efface pas. Un `cursor`
+qui désigne une œuvre effacée répond 400 `bad-cursor` : le client repart de la première page.
+
+**Vérifications** : test_api_read 28 passés ; test_library, test_api_add, test_discoveries, test_device_tokens
+84 passés ; ruff vert. Suite complète laissée à la CI. Aucun essai avec Cimaise.
+
+**Recette** : aucune, rien de visible à l'écran tant que Cimaise n'a pas sa rangée Découvertes (carte C3).
