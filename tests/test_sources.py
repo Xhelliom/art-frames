@@ -192,7 +192,9 @@ def test_4k_allows_five_percent_enlargement(size, covered):
 
 
 def test_only_open_licences_and_cleveland_stays_out_of_4k(monkeypatch):
-    assert providers.LICENSES == {"CC0", "PD", "CC-BY-2.0", "CC-BY-4.0", "UNSPLASH", "PEXELS"}
+    assert providers.LICENSES == {  # CC BY and CC BY-SA are for the listed Commons painters; never NC or ND
+        "CC0", "PD", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "UNSPLASH", "PEXELS",
+    }
     assert met.OFFERS_4K and not artic.OFFERS_4K and not cleveland.OFFERS_4K
     monkeypatch.setattr(cleveland, "get_json", lambda *args, **kwargs: pytest.fail("Queried for 4K"))
     assert cleveland.search(Criteria("Monet", uhd=True)) == ([], None)
