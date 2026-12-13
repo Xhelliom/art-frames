@@ -23,6 +23,7 @@ from .library import COLLECTION_NAME_MAX, TooManyPixels
 
 PREFIX = "/api/v1"
 PAGE_SIZE = 24
+KINDS = ("selection", "discovery")  # the two views of the Artwork page
 SOURCE = "api"  # the source of the artworks that POST /artworks adds
 TEXT_MAX = 300  # characters of a title, an artist or an external ID, as Library.add
 HOLDS = ("next-change", "hour", "resumed")
@@ -139,9 +140,13 @@ def state():
 
 @pages.get("/artworks")
 def artworks():
-    """The selected artworks, PAGE_SIZE at a time. `next_cursor` is None on the last page."""
+    """My selection, or with kind=discovery the discoveries, PAGE_SIZE at a time. `next_cursor` is None on the
+    last page."""
+    kind = request.args.get("kind", "selection")
+    if kind not in KINDS:
+        return {"status": "bad-kind"}, 400
     try:
-        found = current_app.extensions["library"].selection(request.args.get("cursor"), PAGE_SIZE + 1)
+        found = current_app.extensions["library"].selection(request.args.get("cursor"), PAGE_SIZE + 1, kind)
     except ValueError:
         return {"status": "bad-cursor"}, 400
     page = found[:PAGE_SIZE]
@@ -191,6 +196,28 @@ def add_artwork():
     if known is not None:
         return {"status": "exists", "artwork": _piece(library.get(known))}
     return {"status": "added", "artwork": _piece(library.get(art_id))}, 201
+
+
+@pages.post("/artworks/<art_id>/keep")
+def keep_artwork(art_id):
+    """Move a discovery to My selection, as "Keep" on the Artwork page."""
+    library = current_app.extensions["library"]
+    try:
+        library.keep(art_id)
+        return {"status": "kept", "artwork": _piece(library.get(art_id))}
+    except ValueError:
+        return {"status": "unknown-artwork"}, 404
+
+
+@pages.post("/artworks/<art_id>/hide")
+def hide_artwork(art_id):
+    """Delete a discovery and blacklist it, as "Never show again" on the Artwork page. A work of My selection
+    stays."""
+    try:
+        current_app.extensions["library"].reject(art_id)
+    except ValueError:
+        return {"status": "unknown-artwork"}, 404
+    return {"status": "hidden"}
 
 
 @pages.get("/artworks/<art_id>/tile.jpg")

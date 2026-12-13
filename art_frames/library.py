@@ -797,10 +797,12 @@ class Library:
                 private_write(path, output.getvalue())
             return path.read_bytes(), self.revision(art_id)
 
-    def selection(self, after=None, limit=24):
-        """The selected artworks, newest first, as the Artwork page lists them. `after` is the last ID of the page
-        before; it still counts when that artwork has left the selection. An unknown ID raises ValueError."""
-        where, args = "selected=1", ()
+    def selection(self, after=None, limit=24, kind="selection"):
+        """My selection (the selected artworks) or, with kind="discovery", every discovery: newest first, as the
+        Artwork page lists them. `after` is the last ID of the page before; it still counts when that artwork has
+        left the list. An unknown ID raises ValueError."""
+        where = "kind='discovery'" if kind == "discovery" else "selected=1 AND kind='selection'"
+        args = ()
         if after is not None:
             mark = self.get(after)["created_at"]
             where, args = where + " AND (created_at<? OR created_at=? AND id>?)", (mark, mark, after)

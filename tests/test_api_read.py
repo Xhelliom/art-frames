@@ -221,3 +221,68 @@ def test_layouts_lists_the_installed_screens_and_whether_they_are_ready(app, api
     store = photos.store(app.extensions["configs"].root)
     store.set_values({"album": "https://photos.example/album"})
     assert api.get(LAYOUTS).json["layouts"][1]["ready"] is True
+
+
+def discovery(app, title="Found", number="1"):
+    return add(app, title=title, source="met", source_id=number, kind="discovery")
+
+
+def listed(api, kind=None):
+    return [item["id"] for item in api.get(ARTWORKS, query_string={"kind": kind} if kind else {}).json["artworks"]]
+
+
+def test_kind_lists_the_discoveries_or_my_selection(app, api):
+    mine, found = add(app, title="Mine"), discovery(app)
+    assert listed(api, "discovery") == [found]
+    assert listed(api, "selection") == [mine] and listed(api) == [mine]
+    response = api.get(ARTWORKS, query_string={"kind": "nope"})
+    assert response.status_code == 400 and response.json == {"status": "bad-kind"}
+
+
+def test_discoveries_come_in_pages_and_an_unshown_one_is_listed_as_in_the_gallery(app, api):
+    ids = {discovery(app, title=f"Piece {number}", number=str(number)) for number in range(30)}
+    add(app, title="Mine")
+    # The web gallery lists every discovery, also one whose framing form was saved as not selected.
+    app.extensions["library"].update(min(ids), selected=False, fit="contain", x=0.5, y=0.5)
+    first = api.get(ARTWORKS, query_string={"kind": "discovery"}).json
+    second = api.get(ARTWORKS, query_string={"kind": "discovery", "cursor": first["next_cursor"]}).json
+    assert len(first["artworks"]) == 24 and second["next_cursor"] is None
+    assert {item["id"] for item in first["artworks"] + second["artworks"]} == ids
+
+
+def test_keep_moves_a_discovery_to_my_selection(app, api):
+    found = discovery(app)
+    for _ in range(2):  # a retry is safe
+        response = api.post(f"{ARTWORKS}/{found}/keep")
+        assert response.status_code == 200
+        assert response.json["status"] == "kept" and response.json["artwork"]["id"] == found
+    assert listed(api, "discovery") == [] and listed(api, "selection") == [found]
+    assert app.extensions["library"].get(found)["kind"] == "selection"
+
+
+def test_hide_deletes_a_discovery_and_keeps_it_away(app, api):
+    found = discovery(app)
+    library = app.extensions["library"]
+    response = api.post(f"{ARTWORKS}/{found}/hide")
+    assert response.status_code == 200 and response.json == {"status": "hidden"}
+    assert listed(api, "discovery") == [] and listed(api, "selection") == []
+    with pytest.raises(ValueError):
+        library.get(found)
+    assert library.is_blacklisted("met", "1") and not library.is_new("met", "1")
+    assert api.post(f"{ARTWORKS}/{found}/hide").status_code == 404
+
+
+def test_hide_never_deletes_a_work_of_my_selection(app, api):
+    mine = add(app, source="met", source_id="1")
+    response = api.post(f"{ARTWORKS}/{mine}/hide")
+    assert response.status_code == 404 and response.json == {"status": "unknown-artwork"}
+    assert listed(api) == [mine] and not app.extensions["library"].is_blacklisted("met", "1")
+
+
+@pytest.mark.parametrize("action", ["keep", "hide"])
+def test_keep_and_hide_need_a_token_and_a_known_artwork(app, api, action):
+    found = discovery(app)
+    assert app.test_client().post(f"{ARTWORKS}/{found}/{action}").status_code == 401
+    assert listed(api, "discovery") == [found]
+    response = api.post(f"{ARTWORKS}/nope/{action}")
+    assert response.status_code == 404 and response.json == {"status": "unknown-artwork"}

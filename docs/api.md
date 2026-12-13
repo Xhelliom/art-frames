@@ -73,9 +73,9 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
 
 `until` is set only for a hold with an end.
 
-### `GET /api/v1/artworks?cursor=`
+### `GET /api/v1/artworks?kind=&cursor=`
 
-The selected artworks, newest first, 24 per page.
+`kind=selection` (default) lists the selected artworks of **My selection**. `kind=discovery` lists the **Discoveries**. Both come newest first, 24 per page. Another `kind` gets 400 `{"status": "bad-kind"}`.
 
 ```json
 {
@@ -84,7 +84,7 @@ The selected artworks, newest first, 24 per page.
 }
 ```
 
-For the next page, send `next_cursor` as `cursor`. It is `null` on the last page. An unknown cursor gets 400 `{"status": "bad-cursor"}`. `artist` can be empty. `tile_url` is relative to the address of Art Frames.
+For the next page, send `next_cursor` as `cursor`, with the same `kind`. It is `null` on the last page. An unknown cursor gets 400 `{"status": "bad-cursor"}`; this includes the cursor of an artwork deleted meanwhile, such as by `hide`, so start again from the first page. `artist` can be empty. `tile_url` is relative to the address of Art Frames.
 
 ### `POST /api/v1/artworks`
 
@@ -140,6 +140,16 @@ A refused image gets a `status`, and a `message` in the household's language:
 The framed artwork, with its mat, as a 480×270 JPEG. Art Frames makes it on first use.
 
 Use the `tile_url` from a list as it is. Its `v` changes when the framing is saved, so that address is sent with `Cache-Control: private, max-age=31536000, immutable`. Without `v`, or with an old one, the route sends the current picture with `no-store`. An unknown artwork gets 404 `{"status": "unknown-artwork"}`.
+
+### `POST /api/v1/artworks/<id>/keep`
+
+Moves a discovery to **My selection**, as **Keep** on the Artwork page. The answer is `{"status": "kept", "artwork": …}`. An artwork already kept gets the same answer, so a retry is safe. An unknown artwork gets 404 `{"status": "unknown-artwork"}`.
+
+### `POST /api/v1/artworks/<id>/hide`
+
+As **Never show again** on the Artwork page: deletes a discovery and blacklists its source, so it does not come back. The answer is `{"status": "hidden"}`. There is no undo. It only works on a discovery: a kept artwork stays, and gets 404 `{"status": "unknown-artwork"}`, as does an unknown one.
+
+Neither request needs a body, and neither sends anything to a TV.
 
 ### `GET /api/v1/layouts`
 
