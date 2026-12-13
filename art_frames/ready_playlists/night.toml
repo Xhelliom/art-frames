@@ -1,5 +1,6 @@
 name = "Night and moonlight"
 order = 9
+follows = ["collection:night"]
 searches = [
     {en = "moonlight", fr = "clair de lune"},
     {en = "night", fr = "nuit"},

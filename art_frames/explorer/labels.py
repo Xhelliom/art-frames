@@ -38,6 +38,12 @@ COLLECTIONS = {
     "venice": lazy_gettext("Venice"),
     "asian-scrolls": lazy_gettext("Scrolls and screens of Asia"),
     "early-photography": lazy_gettext("The beginnings of photography"),
+    "christmas": lazy_gettext("Christmas and the Nativity"),
+    "spring": lazy_gettext("Spring in painting"),
+    "summer": lazy_gettext("Summer in painting"),
+    "autumn": lazy_gettext("Autumn in painting"),
+    "night": lazy_gettext("Night and twilight"),
+    "japan": lazy_gettext("Painters of Japan"),
 }
 
 
