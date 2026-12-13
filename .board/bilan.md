@@ -1,21 +1,26 @@
 Issue : codé
 
-**Fait** (`web.py`, `library.py`, `gallery.html`, `delete-artworks.html`, `_playlists.html`, `style.css`, traductions, `docs/using.md`)
-- Une œuvre de Ma sélection : « Supprimer » au pied de sa carte. La question s’ouvre sur place et nomme les playlists et les collections touchées.
-- Les œuvres cochées : « Supprimer… » dans la barre du bas ouvre une page de confirmation avec les vignettes, les playlists et les collections. « Annuler » revient avec les œuvres toujours cochées.
-- L’œuvre quitte ses playlists et ses collections, et tous ses fichiers image sont effacés (original, rendu, vignettes).
-- `Library.delete` retire aussi l’œuvre du cycle de chaque playlist ; avant, seul celui de Ma sélection était nettoyé.
+**Fait** (`web.py`, `library.py`, `jobs.py`, `_playlists.html`, `_works.html`, `gallery.html`, `discover.html`, `explorer.html`, `app.js`, `style.css`, traductions, `docs/using.md`)
+- Un choix « Ranger dans » : Sans collection, une collection existante, ou « Nouvelle collection… » avec son nom.
+- Il est dans l’import en masse, dans la barre des œuvres cochées de Trouver des œuvres et d’Explorer, et dans leur vue agrandie.
+- Les œuvres ajoutées y sont rangées, et le message final nomme la collection.
+- Après un import en masse, « Voir les nouvelles œuvres » ouvre la collection choisie.
 
 **Choix faits**
-- Une playlist qui joue l’œuvre par une collection suivie est nommée aussi.
-- Si un fichier ne peut pas être effacé, l’œuvre reste, cochée, et la page le dit.
-- Une découverte ne se supprime pas ici : elle garde « Ne plus montrer ».
+- Le choix vaut pour tout ajout depuis la page : œuvres cochées, bouton d’une carte, ajout à une playlist, affichage sur la télé. La barre reste visible tant qu’une collection est choisie.
+- Une image ou une œuvre déjà présente est rangée aussi, sans doublon. Si toutes les œuvres cochées sont déjà là, le bouton dit « Ranger … ».
+- Le nom d’une collection qui existe déjà la réutilise.
+- Si la collection a été supprimée entre-temps, rien n’est ajouté et la page le dit.
+
+**Corrigé au passage**
+- Le bilan de l’import en masse (« 3 importées… ») ne s’affichait pas : son adresse était mal formée. Le défaut était là avant cette carte.
 
 **À savoir**
-- Une œuvre supprimée n’est plus retrouvée par les recherches automatiques. On peut la rajouter à la main, et une application qui la renvoie par l’API la recrée (déjà le cas avant).
-- L’image déjà envoyée à la télé y reste jusqu’au prochain changement.
+- « Ajouter une image » (une seule) ne propose pas de collection : la carte ne le demandait pas.
+- Une nouvelle collection est créée même si toutes les images sont ensuite refusées ; elle reste vide.
+- Ranger depuis un musée une œuvre déjà présente retélécharge son image.
 
 **Vérifié**
-- 6 tests ajoutés dans `tests/test_delete_artworks.py`. Passent aussi les tests de la bibliothèque, des collections, des playlists suivies, des découvertes, des recherches, du web, du vocabulaire, du foyer et des traductions, ainsi que `ruff` et `translations.py check`.
-- Parcours réel dans un navigateur, en français, à 1280 et 390 px, avec des images d’essai : captures sur la carte.
-- Pas fait : la suite complète (CI de la PR) et l’essai sur une vraie télé.
+- 13 tests ajoutés dans `tests/test_file_on_add.py`. Passent aussi les tests de l’import en masse, des collections, de Trouver des œuvres, d’Explorer, du vocabulaire et des traductions, ainsi que `ruff` et `translations.py check`.
+- Parcours réel des trois pages dans un navigateur, en français, avec des œuvres d’essai ; mise en page vue à 1280 et 390 px. Captures sur la carte.
+- Pas fait : la suite complète (CI de la PR), l’essai sur une vraie télé et avec de vrais musées. Le correctif du bilan d’import n’a pas de test automatique : il est vérifié dans le navigateur.

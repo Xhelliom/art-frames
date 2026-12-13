@@ -43,6 +43,11 @@ msgstr[0] "%(num)s œuvre n’a pas pu être ajoutée."
 msgstr[1] "%(num)s œuvres n’ont pas pu être ajoutées."
 msgstr[2] "%(num)s œuvres n’ont pas pu être ajoutées."
 
+#: art_frames/jobs.py art_frames/web.py
+#, python-format
+msgid "Collection: %(name)s."
+msgstr "Collection : %(name)s."
+
 #: art_frames/jobs.py
 #, python-format
 msgid "Add %(num)s work"
@@ -174,6 +179,18 @@ msgstr "Nouvelle collection : son nom"
 msgid "Create and file"
 msgstr "Créer et ranger"
 
+#: art_frames/templates/_playlists.html
+msgid "File in"
+msgstr "Ranger dans"
+
+#: art_frames/templates/_playlists.html art_frames/templates/gallery.html
+msgid "No collection"
+msgstr "Sans collection"
+
+#: art_frames/templates/_playlists.html
+msgid "New collection…"
+msgstr "Nouvelle collection…"
+
 #: art_frames/templates/_ui.html art_frames/templates/discover.html art_frames/templates/explorer.html
 #: art_frames/templates/playing.html art_frames/templates/playlists.html
 #, python-format
@@ -195,6 +212,15 @@ msgstr "Ajouter 1 œuvre à vos œuvres"
 #, python-brace-format
 msgid "Add {count} works to your artwork"
 msgstr "Ajouter {count} œuvres à vos œuvres"
+
+#: art_frames/templates/_works.html
+msgid "File 1 work"
+msgstr "Ranger 1 œuvre"
+
+#: art_frames/templates/_works.html
+#, python-brace-format
+msgid "File {count} works"
+msgstr "Ranger {count} œuvres"
 
 #: art_frames/templates/_works.html
 msgid "Add the checked works to your artwork"
@@ -260,10 +286,6 @@ msgstr "Décocher"
 msgctxt "works"
 msgid "All"
 msgstr "Toutes"
-
-#: art_frames/templates/gallery.html
-msgid "No collection"
-msgstr "Sans collection"
 
 #: art_frames/templates/gallery.html
 msgctxt "collection"

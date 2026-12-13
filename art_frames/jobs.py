@@ -119,14 +119,16 @@ def _not_added(count):
     return ngettext("%(num)s work could not be added.", "%(num)s works could not be added.", count)
 
 
-def _import_result(added, failed):
-    return " ".join([*([_added(added)] if added else []), *([_not_added(failed)] if failed else [])])
+def _import_result(added, failed, collection):
+    return " ".join([*([_added(added)] if added else []),
+                     *([_("Collection: %(name)s.", name=collection)] if added and collection else []),
+                     *([_not_added(failed)] if failed else [])])
 
 
-def import_job(tv, tv_name, works, import_one, *, into=""):
+def import_job(tv, tv_name, works, import_one, *, into=(), collection=""):
     """A bulk import: ``import_one(*work)`` for each of the ``works``, one at a time, counting as it goes.
     A work that fails is counted and never stops the others. ``tv`` is the TV whose page asked, ``into``
-    the playlist the works go to, if any."""
+    the IDs of the playlist and the collection the works go to, if any, and ``collection`` that collection's name."""
     works = tuple(works)
     progress = {"done": 0, "total": len(works), "failed": 0}
 
@@ -140,10 +142,10 @@ def import_job(tv, tv_name, works, import_one, *, into=""):
             progress["done"] += 1
         failed = progress["failed"]
         category = "success" if not failed else "error" if failed == len(works) else "info"
-        return LazyString(_import_result, len(works) - failed, failed), category
+        return LazyString(_import_result, len(works) - failed, failed, collection), category
 
     label = LazyString(lambda: ngettext("Add %(num)s work", "Add %(num)s works", len(works)))
-    key = (IMPORTS, *([into] if into else []), *works)
+    key = (IMPORTS, *into, *works)
     return Job(tv, tv_name, label, key, run=run, lane=f"{IMPORTS}:{tv}", progress=progress, place="artwork")
 
 
