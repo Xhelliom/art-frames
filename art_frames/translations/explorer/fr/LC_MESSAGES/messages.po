@@ -202,6 +202,19 @@ msgid "Explore"
 msgstr "Explorer"
 
 #: art_frames/templates/explorer.html
+#, python-format
+msgid "Filling now: %(done)s works of %(total)s"
+msgstr "Remplissage en cours : %(done)s œuvres sur %(total)s"
+
+#: art_frames/templates/explorer.html
+msgid "The night filling is running."
+msgstr "Le remplissage de nuit est en cours."
+
+#: art_frames/templates/explorer.html
+msgid "Fill now"
+msgstr "Remplir maintenant"
+
+#: art_frames/templates/explorer.html
 msgid "Browse free works from the museums, all large enough for a 4K screen."
 msgstr "Parcourez les œuvres libres des musées, toutes assez grandes pour un écran 4K."
 

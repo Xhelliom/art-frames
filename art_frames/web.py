@@ -99,6 +99,7 @@ from .explorer import labels as explorer_labels
 from .explorer import rules as explorer_rules
 from .explorer.catalogue import FEED_ORIENTATION, is_feed
 from .explorer.catalogue import PAGE as EXPLORER_PAGE
+from .explorer.filler import SERIES as EXPLORER_SERIES
 from .explorer.listings import LISTINGS as EXPLORER_MUSEUMS
 from .filters import SearchFilters
 from .i18n import current_locale, hour24
@@ -3674,7 +3675,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         content = household_content(cfg)
         shared = {"by": by, "chosen": chosen, "tabs": [("museum", _("By museum")), ("category", _("By category")),
                                                        ("collection", _("Themes"))],
-                  "more_museums": any(key not in enabled for key in EXPLORER_MUSEUMS)}
+                  "more_museums": any(key not in enabled for key in EXPLORER_MUSEUMS),
+                  "fill": None if demo else explorer_filling()}
         try:
             if not chosen:
                 return render_template("explorer.html", **shared, holds=artwork_holds(),
@@ -3717,6 +3719,24 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             playlists=library.playlists(), departments=groups, **filing,
             epochs=[(key, explorer_labels.epoch(key, chosen), count) for key, count in epochs.items()],
         )
+
+    def explorer_filling():
+        """What the page shows of the filling: a series and its progress, the night, or neither."""
+        filler = app.extensions["explorer"]
+        series = filler.series
+        if series is None:
+            values = {key: request.args[key] for key in (*EXPLORER_FILTERS, "into") if request.args.get(key)}
+            return {"running": False, "night": filler.night(), "action": url_for("explorer_fill", **values)}
+        return {"running": True, "done": sum(series.values()), "total": EXPLORER_SERIES * len(series)}
+
+    @app.post("/explorer/fill")
+    def explorer_fill():
+        """Start a series of the filler by day ("Fill now"); nothing when one runs, or at night."""
+        if demo:  # its filler's thread is not started, and it asks no museum
+            abort(404)
+        app.extensions["explorer"].fill_now()
+        endpoint, values = back_page()
+        return redirect(url_for(endpoint, **values))
 
     def explorer_tiles(catalogue, by, names, content, enabled):
         """The museums, categories or collections that have works, each with its count and a picture no other

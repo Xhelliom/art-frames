@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import sqlite3
+import threading
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -264,6 +265,93 @@ def test_new_rules_file_the_works_again_without_the_museums(catalogue, monkeypat
     assert catalogue.file_again(batch=2) and catalogue.file_again(batch=2)
     assert not catalogue.file_again(batch=2)
     assert catalogue.facets()["categories"] == {"animals": 3}
+
+
+# "Fill now": one series by day
+
+
+def by_day(catalogue, *museums, **options):
+    return fill(catalogue, *museums, now=options.pop("now", NOON), **options)
+
+
+def finish(made, turns=100):
+    for _ in range(turns):
+        if made.series is None:
+            return
+        made.tick()
+    raise AssertionError("The series never finished")
+
+
+def test_fill_now_lists_and_shows_works_by_day(catalogue):
+    museum = Museum("nga", [[work(1), work(2)]])
+    made = by_day(catalogue, museum)
+    made.tick()
+    assert museum.asked_pages == []
+    assert made.fill_now() and made.wake.is_set()
+    made.tick()
+    assert ids(catalogue.browse()) == []  # the listing comes first, its pictures in the next round
+    made.tick()
+    assert ids(catalogue.browse()) == ["1", "2"]
+    finish(made)
+
+
+def test_a_series_stops_at_its_goal_for_each_museum(catalogue, monkeypatch):
+    monkeypatch.setattr(filler, "SERIES", 3)
+    nga = Museum("nga", [[work(number) for number in range(start, start + 4)] for start in (1, 5, 9)])
+    met = Museum("met", [[work(1)]])
+    made = by_day(catalogue, nga, met)
+    made.fill_now()
+    made.tick()
+    made.tick()
+    assert made.series == {"nga": 3, "met": 1}
+    finish(made)
+    assert catalogue.count(sources=["nga"]) == 3 and catalogue.count(sources=["met"]) == 1
+    assert nga.asked_pages == [0, 1]  # nothing more is asked of a museum once it has its works
+    made.fill_now()  # the next series takes as many again
+    finish(made)
+    assert catalogue.count(sources=["nga"]) == 6
+
+
+def test_only_one_series_runs_at_a_time(catalogue):
+    made = by_day(catalogue, Museum("nga", [[work(1)]]))
+    assert made.fill_now()
+    made.tick()
+    assert not made.fill_now()
+    finish(made)
+    assert made.fill_now()
+
+
+def test_there_is_no_series_at_night_which_goes_on_as_before(catalogue, monkeypatch):
+    monkeypatch.setattr(filler, "SERIES", 1)
+    museum = Museum("nga", [[work(1), work(2)], [work(3)]])
+    made = fill(catalogue, museum)
+    assert not made.fill_now() and made.series is None
+    run(made)
+    assert ids(catalogue.browse()) == ["1", "2", "3"]
+
+
+def test_a_series_still_running_at_night_does_not_hold_the_night_back(catalogue, monkeypatch):
+    monkeypatch.setattr(filler, "SERIES", 1)
+    now = [NOON]
+    nga = Museum("nga", [[work(1), work(2)], [work(3)]])
+    made = by_day(catalogue, nga, now=lambda: now[0])
+    made.fill_now()
+    now[0] = NIGHT
+    for _ in range(5):
+        made.tick()
+    assert made.series is None and ids(catalogue.browse()) == ["1", "2", "3"]
+
+
+def test_the_thread_takes_a_series_at_once(catalogue):
+    made = by_day(catalogue, Museum("nga", [[work(1)]]))  # its next look would be in a minute
+    done = threading.Event()
+    made.fetch = lambda url, **_: done.set() or jpeg()
+    made.start()
+    made.fill_now()
+    assert done.wait(5)
+    made.stop()
+    made.thread.join(5)
+    assert not made.thread.is_alive()
 
 
 def test_the_thread_starts_and_stops(catalogue):

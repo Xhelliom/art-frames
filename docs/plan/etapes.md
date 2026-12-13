@@ -127,6 +127,36 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] les tableaux abstraits passent le filtre de contenu
   - [x] tests sans réseau
 
+### Lot — U. Remplir maintenant et CC BY-SA (launched, 2 at a time)
+
+- **Art contemporain : ajouter les peintres en CC BY-SA à la liste blanche** — done
+  - after: Explorer : un bouton « Remplir maintenant »
+
+  Décision de l’opérateur (13/12) : usage strictement domestique, on accepte CC BY-SA (et CC BY), avec auteur et licence affichés. docs/etude-contemporain.md (« Commons, autres peintres ») : six peintres à autorisation vérifiée par Wikimedia, 119 images 4K en paysage — Rajasekharan Parameswaran (46), Heini Waser (21), Pavel Otdelnov (16), Andrey Mironov (16), Alexey Akindinov (13), Pablo Rey (7). Plus Giovanni Guida (8, CC BY 3.0, taille à mesurer dans les fichiers). Les ajouter à la liste blanche d’artistes Commons du lot T, et y autoriser CC BY-SA. Seuls les fichiers publiés par le peintre ou avec son autorisation vérifiée (ticket VRT) : une photo de tableau publiée par un tiers reste écartée. Sujet par défaut pour le filtre de contenu. ≥ 3840 px, paysage. Crédit « Peintre · CC BY-SA 4.0 · Wikimedia Commons ». Mettre à jour docs/fournisseurs-oeuvres.md. Tests sans réseau. Fichiers : le fichier de liste blanche, art_frames/providers/commons.py, docs/fournisseurs-oeuvres.md.
+
+  - [x] les tableaux des six peintres sont trouvables dans Trouver des œuvres
+  - [x] le crédit cite le peintre et CC BY-SA
+  - [x] un fichier publié par un tiers sans autorisation reste écarté
+- **Explorer : un bouton « Remplir maintenant »** — done
+
+  Aujourd’hui le catalogue d’Explorer ne se remplit qu’entre 1 h et 6 h (NIGHT dans art_frames/explorer/filler.py) : après un déploiement, l’onglet reste vide jusqu’au lendemain. Ajouter dans Explorer (écran « Rien à explorer pour l’instant » et en pied de page) un bouton « Remplir maintenant » qui lance tout de suite une première série hors des heures de nuit : par exemple 200 œuvres par musée et leurs vignettes, mêmes étapes que la nuit, même débit poli envers les musées. Une seule série à la fois ; la page montre qu’elle tourne et sa progression ; le remplissage de nuit continue ensuite comme avant. Libellés en français. Tests sans réseau. Fichiers : art_frames/explorer/filler.py, art_frames/web.py, templates explorer.html, traductions.
+
+  - [x] le bouton lance une série tout de suite, de jour
+  - [x] une seule série tourne à la fois et la page le montre
+  - [x] les premières œuvres apparaissent dans Explorer sans attendre la nuit
+  - [x] le remplissage de nuit reste inchangé
+
+### Lot — V. Vignettes servies par Art Frames (planned, one at a time)
+
+- **Vignettes de la NGA servies par Art Frames, pas par le navigateur** — backlog
+
+  Constat de l’opérateur (13/12) : dans Trouver des œuvres, des vignettes de la National Gallery of Art restent noires. Elles sont chargées par le navigateur directement sur https://api.nga.gov/iiif/… (art_frames/providers/nga.py, clé thumb, !640,640), et Cloudflare y impose un défi anti-robot : une fois le défi passé sur le site du musée, elles s’affichent. Corriger : le navigateur ne doit plus jamais contacter le musée. Art Frames récupère la vignette côté serveur (même taille), la met en cache sur disque comme le fait Explorer (art_frames/explorer/catalogue.py), et la sert depuis une route locale. Vérifier d’abord, par de vrais appels, si le serveur IIIF répond à Art Frames sans défi (en-têtes polis, User-Agent d’Art Frames). Ne jamais contourner un défi anti-robot : si le serveur est bloqué lui aussi, la vignette est remplacée par une image neutre « aperçu indisponible » et l’œuvre reste ajoutable (le téléchargement 4K passe déjà par le serveur). Regarder si d’autres fournisseurs chargent aussi leurs vignettes depuis le navigateur et dire lesquels dans le bilan (sans les changer si la carte grossit trop). Tests sans réseau. Fichiers : art_frames/providers/nga.py, art_frames/web.py, templates _works.html.
+
+  - [ ] les vignettes NGA de Trouver des œuvres viennent d’une adresse d’Art Frames, jamais de nga.gov
+  - [ ] elles sont gardées en cache sur disque
+  - [ ] aucun défi anti-robot n’est contourné ; une vignette introuvable montre « aperçu indisponible »
+  - [ ] le bilan liste les autres fournisseurs qui chargent leurs vignettes depuis le navigateur
+
 ### Lot — S. De nouvelles sources (launched, 2 at a time)
 
 - **Remplir les playlists prêtes depuis le catalogue d’Explorer** — done
