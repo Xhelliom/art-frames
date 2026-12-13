@@ -107,6 +107,26 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] Libellés en français
   - [x] Les listes d’œuvres choisies à la main sont hors périmètre (décision de l’opérateur du 13/12) : une carte de suite les remplit depuis le catalogue d’Explorer
 
+### Lot — T. Art contemporain (launched, one at a time)
+
+- **Art contemporain : illustrations de David Revoy (Pepper&Carrot)** — done
+  - after: Art contemporain : Fons Heijnsbroek par une liste blanche d’artistes Commons
+
+  Recommandation 2 de docs/etude-contemporain.md. Ajouter David Revoy à la liste blanche d’artistes Commons créée par la carte précédente : copies Commons de ses illustrations en CC BY 4.0 dont la source est peppercarrot.com, ≥ 3840 px, paysage. Exclure les dessins de fans, la série MiniFantasyTheater (CC BY-SA), les croquis et les illustrations de commande (Framasoft). Partir des 17 illustrations listées dans l’étude. Crédit : « David Revoy, CC BY 4.0 ». Tests sans réseau. Fichiers : le fichier de liste blanche, art_frames/providers/commons.py si besoin, docs/fournisseurs-oeuvres.md.
+
+  - [x] les illustrations de Revoy en 4K paysage sont trouvables
+  - [x] aucune œuvre CC BY-SA, de fan ou de commande n’entre
+  - [x] le crédit cite David Revoy et CC BY 4.0
+- **Art contemporain : Fons Heijnsbroek par une liste blanche d’artistes Commons** — done
+
+  Recommandation 1 de docs/etude-contemporain.md. Le fournisseur Commons (art_frames/providers/commons.py) rejette aujourd’hui les tableaux de Fons Heijnsbroek : catégorie « Artworks digital representation of 2D work » exigée, « Own work »/self-published refusés, CC0 et domaine public seulement. Ajouter une liste blanche d’artistes (fichier de données dans le dépôt) : pour chacun, le compte ou la catégorie Commons (User:FotoDutch, Category:Paintings by Fons Heijnsbroek), le nom d’auteur attendu, les licences admises (CC0, CC BY 2.0/4.0 — jamais CC BY-SA), et un sujet par défaut (« abstrait ») pour que le filtre de contenu ne masque pas les tableaux abstraits. Les autres fichiers gardent les règles actuelles. Écarter les 14 œuvres faites avec un autre artiste. CC BY : afficher auteur et licence dans le crédit. Respecter le débit de Commons (429 observés) : espacer les requêtes. ≥ 3840 px sur le grand côté, paysage. Dans le doute, écarter. Tests sans réseau (réponses enregistrées). Fichiers : art_frames/providers/commons.py, nouveau fichier de liste blanche, docs/fournisseurs-oeuvres.md.
+
+  - [x] une recherche Commons « abstract » ou « Heijnsbroek » trouve ses tableaux 4K en paysage
+  - [x] les œuvres CC BY montrent auteur et licence
+  - [x] CC BY-SA reste refusé, et les autres fichiers Commons gardent les règles actuelles
+  - [x] les tableaux abstraits passent le filtre de contenu
+  - [x] tests sans réseau
+
 ### Lot — S. De nouvelles sources (launched, 2 at a time)
 
 - **Remplir les playlists prêtes depuis le catalogue d’Explorer** — done

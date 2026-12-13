@@ -1,5 +1,5 @@
-"""Wikimedia Commons. Licences are mixed and photographs are uneven: only public-domain and CC0 files pass,
-never copies of works the museums here offer. A search shows reproductions of paintings, never visitors'
+"""Wikimedia Commons. Licences are mixed and photographs are uneven: only public-domain and CC0 files pass
+(CC BY too for the listed painters, below), never copies of works the museums here offer. A search shows reproductions of paintings, never visitors'
 photos of them, or, when asked for photographs, those of three pools: Featured pictures, Quality images and
 Carol M. Highsmith's. When in doubt, a file is left out. Defects (blur, borders, colour charts, damage) are
 known only from the file's name and categories, and only looked for in paintings: the image itself is not
@@ -12,6 +12,15 @@ of a scan.
 A photograph's subjects are its categories and, from its structured data, the sensitive things it depicts.
 A print is a Japanese woodblock print (ukiyo-e) of Commons' own "Ukiyo-e" categories, in a 4K file; its subjects are
 "Japan / ukiyo-e" and its categories.
+commons_artists.json lists painters who publish their own paintings. A file of their account, in their category, is
+theirs: it needs no "reproduction" category, may be their own work, and may be CC BY 2.0 or 4.0, never CC BY-SA.
+Its credit then names them, and it always has a default subject, or the content filter would hide an abstract
+painting. Works made with someone else are left out, and so is anything in doubt.
+
+An illustrator of that list has their files chosen one by one instead ("pages"), since their account's copies on
+Commons, by others, also hold sketches and commissions. A chosen file must still give their own site as its
+source. A search reads all of them in one call and keeps those whose names or categories hold its words.
+
 A TIFF is never downloaded: Wikimedia's JPEG rendering of it is.
 
 Wikimedia limits the pace of requests: API calls are spaced, and a search's answers are kept for an hour.
@@ -20,11 +29,13 @@ A refusal (HTTP 429) is raised, so that only this source is unavailable for that
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 from contextlib import contextmanager
 from html.parser import HTMLParser
 from math import ceil
+from pathlib import Path
 from time import monotonic, sleep
 from urllib.parse import unquote, urlencode, urlsplit, urlunsplit
 
@@ -37,11 +48,14 @@ API = "https://commons.wikimedia.org/w/api.php"
 IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 HOSTS = {"commons.wikimedia.org", *IMAGE_HOSTS}
 FILTERS = frozenset({"work_type", "uhd"})  # every search is limited to 4K files of one type
-OFFERS = ("painting", "photograph", "print")
+OFFERS = ("painting", "photograph", "illustration", "print")
 OFFERS_4K = True
 UNAVAILABLE = None
 # extmetadata "License" values: our code, then the "LicenseShortName" and "Copyrighted" that must agree.
 LICENCES = {"pd": ("PD", "Public domain", "False"), "cc0": ("CC0", "CC0", "True")}
+# The only other licences a listed painter may choose, in the same form.
+ATTRIBUTION = {f"cc-by-{v}": (f"CC-BY-{v}", f"CC BY {v}", "True") for v in ("2.0", "4.0")}
+ARTISTS = tuple(json.loads(Path(__file__).with_name("commons_artists.json").read_text(encoding="utf-8")))
 # Commons has no category holding every painting. This one marks faithful reproductions of flat works.
 REPRODUCTION = "Artworks digital representation of 2D work"
 SEARCH = (
@@ -55,6 +69,10 @@ PRINT_SEARCH = (
     f'filetype:bitmap filew:>{UHD[0] - 1} fileh:>{UHD[1] - 1} incategory:"CC-PD-Mark|CC-Zero"'
     f' incategory:"{"|".join(UKIYO_ROOTS)}"'
 )
+# A listed painter's category holds little itself: their works are in its subcategories.
+ARTIST_SEARCH = f'filetype:bitmap filew:>{UHD[0] - 1} fileh:>{UHD[1] - 1} deepcategory:"{{}}"'
+# For a listed painter, a file declared as theirs, or taken with their camera, is what is expected.
+OWN_MARKS = {"self-published", "taken with"}
 PHOTO_POOLS = ("Featured pictures on Wikimedia Commons", "Quality images", "Photographs by Carol M. Highsmith")
 PHOTO_SEARCH = (
     f"filetype:bitmap filew:>{ceil(UHD[0] / MAX_UPSCALE) - 1} fileh:>{ceil(UHD[1] / MAX_UPSCALE) - 1}"
@@ -217,9 +235,9 @@ def _metadata(page):
     return {key: str(item["value"]) for key, item in page["imageinfo"][0]["extmetadata"].items()}
 
 
-def _licence(meta, categories):
+def _licence(meta, categories, licences=LICENCES):
     """Our licence code and label; refused unless every field about the rights is present and agrees."""
-    known = LICENCES.get(meta.get("License"))
+    known = licences.get(meta.get("License"))
     if (
         not known
         or (meta.get("LicenseShortName"), meta.get("Copyrighted")) != known[1:]
@@ -249,7 +267,76 @@ def _subjects(categories):
     return [text for text in categories if not LICENCE_MARK.match(text)]
 
 
+def _listed(page):
+    """The listed artist whose file this is: one of those chosen, or uploaded by their account, in their
+    category."""
+    user = page["imageinfo"][0].get("user")
+    categories = [text.casefold() for text in _metadata(page).get("Categories", "").split("|")]
+    for artist in ARTISTS:
+        if "pages" in artist:
+            if page["pageid"] in artist["pages"]:
+                return artist
+        elif user == artist["account"] and any(text.endswith(artist["category"].casefold()) for text in categories):
+            return artist
+    return None
+
+
+def _by_listed_artist(page, artist):
+    """A painting published by its painter, or a chosen illustration: a 4K landscape of theirs alone, CC0 or
+    CC BY."""
+    info = page["imageinfo"][0]
+    meta = _metadata(page)
+    categories = meta.get("Categories", "").split("|")
+    name = page["title"].removeprefix("File:").rsplit(".", 1)[0]
+    texts = [name, *categories]
+    if page["pageid"] in artist.get("excluded_pages", ()) or any(
+        word.casefold() in text.casefold() for word in artist.get("shared_work_words", ()) for text in texts
+    ):
+        raise ValueError("This work was made with another artist")
+    admitted = {code: value for code, value in {**LICENCES, **ATTRIBUTION}.items() if code in artist["licences"]}
+    # A CC BY file carries the category of its licence: that one only is no doubt.
+    declared = meta.get("License", "").casefold() if meta.get("License") in ATTRIBUTION else ""
+    licence, label = _licence(meta, [text for text in categories if text.casefold() != declared], admitted)
+    if (
+        _plain(meta.get("Artist", "")) not in artist["authors"]
+        # A chosen file is known by its source, a painter's by its "paintings" categories.
+        or not (
+            _plain(meta.get("Credit", "")).startswith(artist["source"])
+            if "pages" in artist
+            else any(PAINTING.search(text) for text in categories)
+        )
+        or any(mark[0].casefold() not in OWN_MARKS for text in texts for mark in UNWANTED.finditer(text))
+        or any(FLAWED.search(text) for text in categories)
+        or not _plain(meta.get("Credit", ""))  # unknown origin
+    ):
+        raise ValueError("This image is not a clean work of its listed artist")
+    if any(MUSEUM_COPY.search(text) for text in [*categories, meta.get("Credit", "")]):
+        raise ValueError("This work is offered by its own museum")
+    if info["mime"] not in MIMES or info["width"] < UHD[0] or info["height"] < UHD[1]:
+        raise ValueError("This artwork has no 4K image available")
+    if info["width"] <= info["height"]:
+        raise ValueError("This painting is not a landscape")
+    subjects = [artist["subject"], *(text for text in categories if text and not LICENCE_MARK.match(text))]
+    item = _painting(page, meta, licence, label, subjects)
+    if "pages" in artist:
+        item["work_type"] = "illustration"
+    credit = f"{artist['name']} · " if meta["License"] in ATTRIBUTION else ""
+    return {**item, "artist": artist["name"], "rights": credit + item["rights"]}
+
+
+def _painting(page, meta, licence, label, subjects):
+    info = page["imageinfo"][0]
+    rendering = _url(info["thumburl"], IMAGE_HOSTS)
+    thumb = _small(rendering) if "/thumb/" in rendering else _small_of(rendering)
+    return _item(
+        page, meta, licence, label, "painting", subjects, _image(info, rendering), thumb,
+        (info["width"], info["height"]),
+    )
+
+
 def _candidate(page):
+    if artist := _listed(page):
+        return _by_listed_artist(page, artist)
     info = page["imageinfo"][0]
     meta = _metadata(page)
     categories = meta.get("Categories", "").split("|")
@@ -270,12 +357,7 @@ def _candidate(page):
         raise ValueError("This work is offered by its own museum")
     if info["mime"] not in MIMES or info["width"] < UHD[0] or info["height"] < UHD[1]:
         raise ValueError("This artwork has no 4K image available")
-    rendering = _url(info["thumburl"], IMAGE_HOSTS)
-    thumb = _small(rendering) if "/thumb/" in rendering else _small_of(rendering)
-    return _item(
-        page, meta, licence, label, "painting", _subjects(categories), _image(info, rendering), thumb,
-        (info["width"], info["height"]),
-    )
+    return _painting(page, meta, licence, label, _subjects(categories))
 
 
 def _print(page):
@@ -464,7 +546,7 @@ def _query(*, cached=False, categories=False, **params):
         "format": "json",
         "formatversion": 2,
         "prop": "imageinfo|categories" if categories else "imageinfo",
-        "iiprop": "url|size|mime|extmetadata",
+        "iiprop": "url|size|mime|extmetadata|user",
         "iiurlwidth": RENDERING,
         "iiextmetadatalanguage": "en",
         "iiextmetadatafilter": "|".join((
@@ -511,6 +593,10 @@ def artwork(object_id):
     try:
         page = pages[0]
         categories = _metadata(page).get("Categories", "").split("|")
+        if _listed(page):
+            item = _candidate(page)
+            _wait_turn()  # its download follows: keep it apart from the call just made
+            return item
         if any(UKIYO.search(text) for text in categories):
             return _print(page)
         if REPRODUCTION in categories:
@@ -558,35 +644,71 @@ def browse(kind, low, high, offset, limit):
     return works, "gsroffset" in raw.get("continue", {})
 
 
+def _chosen(words):
+    """The chosen illustrations whose names, categories or subject have every word, or a word it begins."""
+    ids = [str(number) for artist in ARTISTS for number in artist.get("pages", ())]
+    wanted = re.findall(r"\w+", words.casefold())
+    if not ids or not wanted:
+        return []
+    found = []
+    for row in _query(cached=True, pageids="|".join(ids)).get("query", {}).get("pages", []):
+        try:
+            item = _candidate(row)
+        except (ValueError, KeyError, IndexError, TypeError):
+            continue
+        texts = [row["title"], item["title"], item["artist"], *item["subjects"]]
+        known = re.findall(r"\w+", " ".join(texts).casefold())
+        if all(any(text.startswith(word) for text in known) for word in wanted):
+            found.append((row, item))
+    return found
+
+
 def search(criteria: Criteria, cursor: int | None = None):
-    """Paintings, or photographs when the criteria ask for them; those are all landscapes."""
+    """Paintings, or photographs when the criteria ask for them; those are all landscapes. Illustrations are
+    those chosen in the list."""
     words = criteria.query.replace('"', " ").strip()  # a quote could swallow the filters
     photographs = criteria.work_type == "photograph"
     prints = criteria.work_type == "print"
     if not words or (photographs and criteria.orientation == "portrait"):
         return [], None
     page = cursor or 1
-    raw = _query(
-        cached=True,
-        categories=photographs,
-        generator="search",
-        gsrnamespace=6,  # files
-        gsrsearch=f"{PHOTO_SEARCH if photographs else PRINT_SEARCH if prints else SEARCH} {words}",
-        gsrlimit=LIMIT,
-        gsroffset=(page - 1) * LIMIT,
-    )
+    illustrations = criteria.work_type == "illustration"
+    searches = [] if illustrations else [f"{PHOTO_SEARCH if photographs else PRINT_SEARCH if prints else SEARCH} {words}"]
+    # The listed painters' works are paintings, all shown in landscape, that the general search does not find.
+    if criteria.work_type in (None, "painting") and criteria.orientation != "portrait":
+        searches += [
+            f"{ARTIST_SEARCH.format(artist['category'])} {words}" for artist in ARTISTS if "category" in artist
+        ]
     read = _photograph if photographs else _print if prints else _candidate
-    found = []
-    # The API lists pages by ID; `index` is their rank in the search.
-    for row in sorted(raw.get("query", {}).get("pages", []), key=lambda row: row.get("index", 0)):
-        try:
-            item = read(row)
-        except (ValueError, KeyError, IndexError, TypeError):
-            continue
-        if not criteria.artist or all(word in item["artist"].casefold() for word in words.casefold().split()):
-            found.append((_rank(row), row, item))
+    found, seen, more = [], set(), False
+    for text in searches:
+        raw = _query(
+            cached=True,
+            categories=photographs,
+            generator="search",
+            gsrnamespace=6,  # files
+            gsrsearch=text,
+            gsrlimit=LIMIT,
+            gsroffset=(page - 1) * LIMIT,
+        )
+        more = more or "gsroffset" in raw.get("continue", {})
+        # The API lists pages by ID; `index` is their rank in the search.
+        for row in sorted(raw.get("query", {}).get("pages", []), key=lambda row: row.get("index", 0)):
+            try:
+                item = read(row)
+            except (ValueError, KeyError, IndexError, TypeError):
+                continue
+            if item["source_id"] in seen:
+                continue
+            if not criteria.artist or all(word in item["artist"].casefold() for word in words.casefold().split()):
+                seen.add(item["source_id"])
+                found.append((_rank(row), row, item))
+    if criteria.work_type in (None, "illustration") and criteria.orientation != "portrait":
+        chosen = _chosen(words)
+        more = more or len(chosen) > page * LIMIT
+        found += [(_rank(row), row, item) for row, item in chosen[(page - 1) * LIMIT : page * LIMIT]]
     if photographs:
         depicted = _depicted([item["source_id"] for _, _, item in found], cached=True)
         found = [(rank, row, _photograph(row, depicted.get(item["source_id"], []))) for rank, row, item in found]
     items = [item for _, _, item in sorted(found, key=lambda entry: entry[0])]  # quality marks first
-    return items, page + 1 if "gsroffset" in raw.get("continue", {}) else None
+    return items, page + 1 if more else None
