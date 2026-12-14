@@ -8,20 +8,26 @@ knows is in the catalogue, so it can stop anywhere.
 By day, someone can ask for one "series" (fill_now): the same rounds, at once, until each museum has SERIES more
 thumbnails or has nothing left to do. It is not stored: a restart drops it, and the night goes on.
 
-A museum that does not answer is left alone for a while, longer each time; the others go on. The folder never takes
+A museum that does not answer is left alone for a while, longer each time; the others go on. When it is the
+network that failed (no name, no answer in time), it is asked again within minutes, and a series waits for that.
+"Fill now" ends every pause. The folder never takes
 more than CAP, and nothing is written when the disk has less than RESERVE left: settings and artwork share it.
 """
 
 from __future__ import annotations
 
+import errno
 import http.client
 import io
 import logging
 import shutil
+import socket
+import sqlite3
+import ssl
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageOps
@@ -39,12 +45,20 @@ THUMBS = 3  # for each download a museum allows at once, in a round
 SERIES = 200  # works of each museum that "Fill now" adds
 PATIENCE = 4  # refusals in a row
 FIRST_PAUSE, REFUSED_PAUSE, LONGEST_PAUSE = 60, 300, 6 * 3600
+NETWORK_PAUSE, QUICK_TRIES = 120, 4  # after a network failure: 2, 4, 8, 16 min, then longer and longer
+UNREACHABLE = (errno.ENETDOWN, errno.ENETUNREACH, errno.EHOSTDOWN, errno.EHOSTUNREACH)
 
 log = logging.getLogger(__name__)
 
 
 class Stopped(Exception):
     """The app is closing, or the night is over with no series asked: the step under way is dropped and will be made again."""
+
+
+def passing(error):
+    """Whether this failure is of the network, that may be back in a moment."""
+    return isinstance(error, (socket.gaierror, TimeoutError, ConnectionError, ssl.SSLError, http.client.HTTPException)) \
+        or isinstance(error, OSError) and error.errno in UNREACHABLE
 
 
 def thumbnail(data):
@@ -73,13 +87,19 @@ class Filler:
         self.thread = None
         self.full = False  # already said in the log
         self.paused = {}  # {museum: (failures in a row, when to ask its image server again)}
+        # What did not answer last: {(museum, of its pictures): (network failures in a row, when to ask again,
+        # whether it refused us)}
+        self.failures = {}
+        self.report = None  # of the last series: {"added": thumbnails, "failed": museums that did not answer}
+
+    def _zone(self):
+        try:
+            return ZoneInfo(self.settings()[2])
+        except (KeyError, ValueError, OSError):
+            return None
 
     def night(self):
-        try:
-            zone = ZoneInfo(self.settings()[2])
-        except (KeyError, ValueError, OSError):
-            zone = None
-        return datetime.fromtimestamp(self.clock(), zone).hour in NIGHT
+        return datetime.fromtimestamp(self.clock(), self._zone()).hour in NIGHT
 
     def _may_work(self):
         return self.series is not None or self.night()
@@ -95,6 +115,14 @@ class Filler:
         with self.asking:
             if self.series is not None or self.night():
                 return False
+            # Someone asks for a try: no museum waits any longer. The polite spacing of the calls stays.
+            try:
+                self.catalogue.retry_now()
+            except (OSError, sqlite3.Error) as error:
+                log.warning("Explorer: the pauses could not be ended (%s)", type(error).__name__)
+            self.paused.clear()
+            self.failures.clear()
+            self.report = None
             self.series = dict.fromkeys((source for source in self.settings()[0] if source in self.listings), 0)
         self.wake.set()
         return True
@@ -103,6 +131,37 @@ class Filler:
         """Whether the series has nothing more to ask this museum. Never at night."""
         series = self.series
         return series is not None and not self.night() and series.get(source, SERIES) >= SERIES
+
+    def states(self, sources):
+        """How each museum is doing: {museum: ("ok", None), ("waiting", when it is next asked) or ("down", None)}."""
+        now, series, found = self.clock(), self.series, {}
+        for source in sources:
+            times, state = [], "ok"
+            for (name, _pictures), (blips, retry_at, refused) in list(self.failures.items()):
+                if name != source:
+                    continue
+                if refused or 0 < blips <= QUICK_TRIES:
+                    times.append(retry_at)
+                else:
+                    state = "down"
+            if not times and state == "ok":  # a pause written before a restart
+                retry_at = self.catalogue.progress(source)["retry_at"]
+                times = [retry_at] if retry_at > now else []
+            if times and state == "ok":
+                held = series is not None and source in series  # else nothing asks it before the night
+                found[source] = "waiting", min(times) if held else self._at_night(max(min(times), now))
+            else:
+                found[source] = state, None
+        return found
+
+    def _at_night(self, moment):
+        """The first time from ``moment`` on that is in the night."""
+        when = datetime.fromtimestamp(moment, self._zone())
+        if when.hour in NIGHT:
+            return moment
+        if when.hour >= NIGHT.stop:
+            when += timedelta(days=1)
+        return when.replace(hour=NIGHT.start, minute=0, second=0, microsecond=0).timestamp()
 
     # One round
 
@@ -153,8 +212,13 @@ class Filler:
     def _pause(self, source, work, error):
         now, pictures = self.clock(), work == self._thumbs
         errors = self.paused.get(source, (0, 0))[0] if pictures else self.catalogue.progress(source)["errors"]
-        first = REFUSED_PAUSE if getattr(error, "status", None) in REFUSALS else FIRST_PAUSE
-        pause = min(first * 2 ** min(errors, 10), LONGEST_PAUSE)
+        refused = getattr(error, "status", None) in REFUSALS
+        blips = self.failures.get((source, pictures), (0,))[0] + 1 if passing(error) else 0
+        if blips:  # not counted with the other failures: those of earlier days must not make this one wait
+            pause = min(NETWORK_PAUSE * 2 ** min(blips - 1, 10), LONGEST_PAUSE)
+        else:
+            pause = min((REFUSED_PAUSE if refused else FIRST_PAUSE) * 2 ** min(errors, 10), LONGEST_PAUSE)
+        self.failures[source, pictures] = blips, now + pause, refused
         if pictures:
             self.paused[source] = errors + 1, now + pause
         else:
@@ -170,6 +234,7 @@ class Filler:
         if progress["cursor"] is None:
             kind = listing.due(progress, now)
             if kind is None:
+                self.failures.pop((source, False), None)
                 return False
             if kind == "complete" and self.free(self.catalogue.root) < RESERVE + LIST_SPACE:
                 raise OSError("Not enough room for the museum's list")
@@ -179,6 +244,7 @@ class Filler:
         step = listing.step(Task(self.catalogue, progress["cursor"], bool(progress["complete"]), progress["since"],
                                  progress["errors"], self.catalogue.root, self._wait))
         self.catalogue.save(source, step, now=self.clock())
+        self.failures.pop((source, False), None)
         if step.cursor is None:
             log.info("Explorer: %s is listed", source)
         return True
@@ -191,6 +257,7 @@ class Filler:
             limit = min(limit, SERIES - self.series.get(listing.KEY, SERIES))
         works = self.catalogue.missing_thumbs(listing.KEY, limit, content=content, now=self.clock())
         if not works:
+            self.failures.pop((listing.KEY, True), None)
             return False
 
         refusals = []
@@ -213,33 +280,53 @@ class Filler:
         # arrive or after several pauses, must not hold back the rest.
         its_own = any(not isinstance(result, Exception) for result in results) \
             or self.paused.get(listing.KEY, (0, 0))[0] >= PATIENCE
+        # A network cut says nothing of these pictures either: they keep their tries for when it is back.
+        cut = all(passing(result) for result in results)
         for work, result in zip(works, results, strict=True):
             if not isinstance(result, Exception):
                 self.catalogue.put_thumb(work, result)
                 if self.series is not None and listing.KEY in self.series:
                     self.series[listing.KEY] += 1
-            elif not isinstance(result, Stopped) and (its_own or result not in refusals):
+            elif not isinstance(result, Stopped) and (its_own or result not in refusals and not cut):
                 self.catalogue.miss_thumb(work, self.clock())
         if refusals:
             raise refusals[0]
         if all(isinstance(result, (OSError, http.client.HTTPException)) for result in results):
             raise results[0]  # the museum, or our own network, is down
         self.paused.pop(listing.KEY, None)
+        self.failures.pop((listing.KEY, True), None)
         return True
 
     # Its thread
 
     def tick(self):
         """One look at what there is to do. Returns how long to wait before the next."""
+        now = self.clock()
         try:
             worked = self._may_work() and self.round()
         except Exception as error:  # a locked or full disk: look again in a minute
             log.warning("The Explorer catalogue was not filled (%s)", type(error).__name__)
             return TICK
-        if self.series is not None and (not worked or all(count >= SERIES for count in self.series.values())):
-            log.info("Explorer: the series is over (%s)", self.series)
-            self.series = None
+        series = self.series
+        if series is not None and (not worked and not self._retrying(now)
+                                   or all(count >= SERIES for count in series.values())):
+            self._end(series)
         return 0.1 if worked else TICK
+
+    def _retrying(self, now):
+        """Whether the series waits for a museum the network cut off a moment ago."""
+        return any(0 < blips <= QUICK_TRIES and retry_at > now and self.series.get(source, SERIES) < SERIES
+                   for (source, _pictures), (blips, retry_at, _refused) in self.failures.items())
+
+    def _end(self, series):
+        failed = [source for source, count in series.items()
+                  if count < SERIES and any(name == source for name, _pictures in self.failures)]
+        self.report = {"added": sum(series.values()), "failed": failed}
+        if failed:
+            log.warning("Explorer: the series is over but did not answer: %s (%s)", ", ".join(failed), series)
+        else:
+            log.info("Explorer: the series is over (%s)", series)
+        self.series = None
 
     def _loop(self):
         wait = self.delay

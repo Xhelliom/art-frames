@@ -9,7 +9,11 @@
 {% macro filling() %}{% if fill %}<div class="explorer-fill" data-explorer-fill{% if fill.running %} data-running{% endif %}>
   {% if fill.running %}<p role="status">{{ _('Filling now: %(done)s works of %(total)s', done=fill.done, total=fill.total) }}</p><progress max="{{ fill.total }}" value="{{ fill.done }}"></progress>
   {% elif fill.night %}<p class="small">{{ _('The night filling is running.') }}</p>
-  {% else %}<form method="post" action="{{ fill.action }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="explorer"><button class="button outline sm" type="submit">{{ _('Fill now') }}</button></form>{% endif %}
+  {% else %}{% if fill.report %}<p role="status">{% if fill.report.failed %}{{ ngettext('Filling incomplete: %(num)s work added.', 'Filling incomplete: %(num)s works added.', fill.report.added) }} {{ ngettext('%(num)s museum did not answer.', '%(num)s museums did not answer.', fill.report.failed|length) }}{% else %}{{ ngettext('Filling over: %(num)s work added.', 'Filling over: %(num)s works added.', fill.report.added) }}{% endif %}</p>{% endif %}
+  <form method="post" action="{{ fill.action }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="explorer"><button class="button outline sm" type="submit">{{ _('Fill now') }}</button></form>{% endif %}
+  {% if fill.museums %}<ul class="explorer-museums small">{% for museum in fill.museums %}
+    <li data-museum="{{ museum.key }}"><strong>{{ museum.name }}</strong> : <span class="museum-state">{% if museum.state == 'waiting' %}{{ _('waiting, next try at %(time)s', time=museum.at) }}{% elif museum.state == 'down' %}{{ _('not answering') }}{% else %}{{ ngettext('%(num)s work', '%(num)s works', museum.count) }}{% endif %}</span></li>{% endfor %}
+  </ul>{% endif %}
 </div>{% endif %}{% endmacro %}
 {{ page_header(_('Artwork'), _('Browse free works from the museums, all large enough for a 4K screen.')) }}
 {{ artwork_tabs('explorer') }}
@@ -17,14 +21,14 @@
 {% for tv, hold in holds %}{{ hold_banner(hold, tv, 'explorer', current=screen_id) }}{% endfor %}
 {% if not chosen %}
   {% if tiles %}<ul class="explorer-tiles">{% for tile in tiles %}
-    <li><a class="card explorer-tile" href="{{ url_for('explorer', **{'by': by, by: tile.key}) }}"><img src="{{ url_for('explorer_thumb', source=tile.cover.source, source_id=tile.cover.source_id) }}" alt="" loading="lazy"><span class="explorer-tile-text"><strong>{{ tile.name }}</strong><span class="small">{{ ngettext('%(num)s work', '%(num)s works', tile.count) }}</span></span></a></li>{% endfor %}
+    <li><a class="card explorer-tile" href="{{ url_for('explorer', **{'by': by, by: tile.key}) }}"><img src="{{ url_for('explorer_thumb', source=tile.cover.source, source_id=tile.cover.source_id) }}" alt="" loading="lazy"><span class="explorer-tile-text"><strong>{{ tile.name }}</strong><span class="small" data-explorer-count="{{ tile.key }}">{{ ngettext('%(num)s work', '%(num)s works', tile.count) }}</span></span></a></li>{% endfor %}
   </ul>
   {% elif unreadable %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('collection') }}</span><h2>{{ _('Explore cannot be read right now') }}</h2><p>{{ _('Try again in a moment.') }}</p></section>
   {% else %}<section class="card empty-state"><span class="empty-state-icon">{{ icon('collection') }}</span><h2>{{ _('Nothing to explore yet') }}</h2><p>{{ _('Art Frames gathers the museums’ works at night, between 1:00 and 6:00. The first ones show after one night.') }}</p>{{ filling() }}</section>{% endif %}
   {% if more_museums %}<p class="result-note">{{ pgettext('before a link', 'More museums are available:') }} <a href="{{ url_for('household', _anchor='museum-sources') }}">{{ _('turn them on') }}</a></p>{% endif %}
 {% else %}
   <div class="explorer-head"><a class="button ghost sm" href="{{ url_for('explorer', by=by) }}">{{ {'museum': _('← All the museums'), 'category': _('← All the categories'), 'collection': _('← All the themes')}[by] }}</a>
-    <h2>{{ name }}</h2><span class="small">{{ ngettext('%(num)s work', '%(num)s works', total) }}</span></div>
+    <h2>{{ name }}</h2><span class="small" data-explorer-count="{{ chosen }}">{{ ngettext('%(num)s work', '%(num)s works', total) }}</span></div>
   {% if epochs or departments or values.epoch or values.department %}<form class="explorer-filters" method="get" action="{{ url_for('explorer') }}" data-auto-submit>
     <input type="hidden" name="tv" value="{{ screen_id }}"><input type="hidden" name="by" value="{{ by }}"><input type="hidden" name="{{ by }}" value="{{ chosen }}">{% if into %}<input type="hidden" name="into" value="{{ into }}">{% endif %}
     <label>{{ _('Museum department') }}<select name="department"><option value="">{{ _('All departments') }}</option>{% for museum, options in departments %}<optgroup label="{{ museum }}">{% for value, label, count in options %}<option value="{{ value }}"{% if value == values.department %} selected{% endif %}>{{ label }} ({{ count }})</option>{% endfor %}</optgroup>{% endfor %}</select></label>

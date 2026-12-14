@@ -1782,8 +1782,31 @@ document.querySelectorAll("[data-explorer-works]").forEach((grid) => {
   watch();
 });
 
+// Explorer: the counts of the page follow a series, and the works it added can be reached. The cards stay as they are.
+// BEGIN explorer-grown
+const explorerGrown = (current, fresh) => {
+  const counts = [...fresh.querySelectorAll("[data-explorer-count]")];
+  const shown = new Map([...current.querySelectorAll("[data-explorer-count]")].map((count) => [count.dataset.explorerCount, count]));
+  const tiles = current.querySelector(".explorer-tiles");
+  if (tiles && counts.some((count) => !shown.has(count.dataset.explorerCount))) {  // a museum's first works
+    tiles.replaceWith(current.importNode(fresh.querySelector(".explorer-tiles"), true));
+    return;
+  }
+  const grown = counts.filter((count) => {
+    const old = shown.get(count.dataset.explorerCount);
+    if (!old || old.textContent === count.textContent) return false;
+    old.textContent = count.textContent;
+    return true;
+  });
+  // The scroll had reached the end: its link is back, and leaves out the works already here.
+  const grid = current.querySelector("[data-explorer-works]");
+  const next = fresh.querySelector("[data-explorer-next]");
+  if (grown.length && grid && next && !grid.querySelector("[data-explorer-next]")) grid.append(current.importNode(next, true));
+};
+// END explorer-grown
+
 // Explorer: while a series of "Fill now" runs, its progress follows (explorer.html). The empty tab loads again
-// when its first works are there; elsewhere only this block changes, so the checked works stay checked.
+// when its first works are there; elsewhere only this block and the counts change, so the checked works stay checked.
 if (document.querySelector("[data-explorer-fill][data-running]")) {
   const follow = async () => {
     const block = document.querySelector("[data-explorer-fill]");
@@ -1794,6 +1817,7 @@ if (document.querySelector("[data-explorer-fill][data-running]")) {
       if (block.closest(".empty-state") && page.querySelector(".explorer-tiles")) return location.reload();
       const next = page.querySelector("[data-explorer-fill]");
       if (next) block.replaceWith(document.importNode(next, true));
+      explorerGrown(document, page);
       if (next && !next.hasAttribute("data-running")) return;  // over: its button is back
     } catch { /* asked again at the next turn */ }
     setTimeout(follow, 5000);
