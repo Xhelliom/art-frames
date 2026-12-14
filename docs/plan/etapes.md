@@ -178,15 +178,22 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] une erreur réseau passagère est réessayée en minutes, pas en heures
   - [x] Explorer affiche l’état de chaque musée (rempli, en attente avec l’heure, en échec)
 
-### Lot — Y. Test des musées juste (planned, one at a time)
+### Lot — Y. Test des musées juste (launched, 2 at a time)
 
-- **Le test d’un musée ne dit « aucune image en 4K » que s’il le sait** — backlog
+- **« Remplir maintenant » ajoute vraiment 200 œuvres nouvelles par musée** — done
+
+  Constat de l’opérateur (14/12), non traité par le lot X : Explorer plafonne à environ 192 œuvres pour la NGA, même après plusieurs « Remplir maintenant ». Journaux du pod : « the series is over ({…, nga: 200, …}) » à 16:13, 16:20 puis 16:21 — une série finie en une minute avec nga: 200, sans que le compte affiché bouge. Vérifier dans art_frames/explorer/filler.py (_thumbs, series, SERIES=200, la vignette déjà présente comptée ?) et catalogue.py (missing_thumbs, miss_thumb, curseur de liste) : si la série compte des vignettes déjà présentes ou en échec ; si la liste de la NGA avance au-delà des premières œuvres ; pourquoi Explorer montre ~192 et non 200 (vignettes en échec non affichées ?). Une série doit ajouter jusqu’à 200 œuvres NOUVELLES, visibles, par musée ; si un musée n’a plus rien, le dire. Test qui le prouve. Tests sans réseau. Fichiers : art_frames/explorer/filler.py, art_frames/explorer/catalogue.py.
+
+  - [x] deux séries de suite font passer un musée d’environ 200 à environ 400 œuvres visibles
+  - [x] une vignette déjà présente ou en échec n’est pas comptée comme ajoutée
+  - [x] un test le prouve
+- **Le test d’un musée ne dit « aucune image en 4K » que s’il le sait** — done
 
   Constat de l’opérateur (14/12) : dans Réglages du foyer, le test des musées répond souvent « aucune image en 4K ». Cause probable, dans art_frames/providers/__init__.py, test() : il cherche « landscape » (uhd=True) puis exige covers_4k(width, height) sur au moins un résultat ; or plusieurs fournisseurs ne donnent pas la taille dans la recherche (elle est vérifiée à l’import), et une recherche sans résultat donne aussi « no_4k ». Corriger : « no_4k » seulement si des tailles sont connues et toutes trop petites ; taille inconnue → « ok » (ou un état « taille vérifiée à l’ajout ») ; zéro résultat → un état distinct (« rien trouvé pour ce test ») avec un mot de recherche adapté à chaque fournisseur si « landscape » ne lui convient pas (BHL, NASA, estampes…). Lancer le test réel sur chaque fournisseur actif depuis cette machine et donner dans le bilan le tableau avant/après. Tests sans réseau. Fichiers : art_frames/providers/__init__.py, art_frames/providers/*.py si besoin, art_frames/web.py (messages), traductions.
 
-  - [ ] « aucune image en 4K » n’apparaît que si les tailles reçues sont toutes trop petites
-  - [ ] une taille inconnue ou une recherche vide donne un autre message, juste
-  - [ ] le bilan donne le résultat réel du test pour chaque musée, avant et après
+  - [x] « aucune image en 4K » n’apparaît que si les tailles reçues sont toutes trop petites
+  - [x] une taille inconnue ou une recherche vide donne un autre message, juste
+  - [x] le bilan donne le résultat réel du test pour chaque musée, avant et après
 
 ### Lot — S. De nouvelles sources (launched, 2 at a time)
 

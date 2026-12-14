@@ -23,6 +23,7 @@ from ..network import FetchError, fetch, get_json
 from .base import LIMIT, Criteria, covers_4k, photo_era, resolve
 
 NAME = "NASA"
+TEST_QUERY = "launch"  # "landscape" finds no photograph this adapter keeps
 COLLECTION_URL = "https://images.nasa.gov/"
 API = "https://images-api.nasa.gov/search"
 ASSETS = "images-assets.nasa.gov"

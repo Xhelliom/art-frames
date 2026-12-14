@@ -61,9 +61,11 @@ BLOCKING = (403, 429, 503)  # what an anti-bot shield or a rate limit answers to
 
 
 def test(source: str, *, clock=time.monotonic) -> dict:
-    """Try one provider as the searcher would: a small search for landscapes in 4K. The state is one of "ok",
-    "slow" (it answered, late), "key_needed", "refused" (the saved key was not accepted), "blocked" (an anti-bot
-    shield or a limit answered), "unreachable" and "no_4k" (it answered with no 4K image); "ms" is the time asked."""
+    """Try one provider as the searcher would: a small search for landscapes (or the adapter's TEST_QUERY).
+    The state is one of "ok", "slow" (it answered, late), "key_needed", "refused" (the saved key was not accepted),
+    "blocked" (an anti-bot shield or a limit answered), "unreachable", "nothing_found" (an empty answer),
+    "size_unknown" (no image is known to be 4K, and some have no size in a search) and "no_4k" (every size is
+    known and too small); "ms" is the time asked."""
     adapter = _adapter(source)
     if needs_key(source):
         key = keys.get(source)
@@ -73,15 +75,22 @@ def test(source: str, *, clock=time.monotonic) -> dict:
             return {"state": "refused", "ms": 0}
     started = clock()
     try:
-        found, _next = adapter.search(Criteria("landscape", orientation="landscape", sizes=True, uhd=True))
+        # No ``uhd``: a museum without 4K images would answer nothing at all, and there would be no size to judge.
+        query = getattr(adapter, "TEST_QUERY", "landscape")
+        found, _next = adapter.search(Criteria(query, orientation="landscape", sizes=True))
     except FetchError as error:
         state = "blocked" if error.status in BLOCKING else "refused" if error.status in (401, 403) else "unreachable"
         return {"state": state, "ms": round((clock() - started) * 1000)}
     except (OSError, ValueError):
         return {"state": "unreachable", "ms": round((clock() - started) * 1000)}
     seconds = clock() - started
-    state = "no_4k" if not any(covers_4k(item.get("width"), item.get("height")) for item in found) \
-        else "slow" if seconds > SLOW_SECONDS else "ok"
+    sizes = [(item.get("width"), item.get("height")) for item in found]
+    if not sizes:
+        state = "nothing_found"
+    elif any(covers_4k(*size) for size in sizes):
+        state = "slow" if seconds > SLOW_SECONDS else "ok"
+    else:
+        state = "no_4k" if all(width and height for width, height in sizes) else "size_unknown"
     return {"state": state, "ms": round(seconds * 1000)}
 
 

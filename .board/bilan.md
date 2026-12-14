@@ -1,21 +1,38 @@
 Issue : codé
 
-Carte « Remplir maintenant » réessaie les musées en attente et dit où en est chacun.
+Commit 872b582 (non poussé).
 
-Fait
-- Un clic sur « Remplir maintenant » remet à zéro l'attente de tous les musées. Le débit poli ne change pas.
-- Panne réseau (DNS, délai, connexion) : nouvel essai après 2, 4, 8, 16 min, puis de moins en moins souvent
-  (6 h au plus). La série reste ouverte pendant ces quatre essais. Les vignettes n'y perdent aucun essai.
-- Explorer affiche chaque musée : « N œuvres », « en attente, nouvel essai à HH:MM » ou « ne répond pas ».
-- Bilan de fin : « Remplissage incomplet … N musées n'ont pas répondu » au lieu d'un succès.
+## Fait
+- « aucune image 4K » : seulement si toutes les tailles reçues sont connues et trop petites.
+- Taille inconnue : « OK, x s, taille des images non communiquée par la recherche ».
+- Recherche vide : « a répondu, mais rien trouvé pour ce test ».
+- La recherche du test ne demande plus `uhd` : Cleveland et Art Institute répondaient vide sans être interrogés.
+- Mot propre à l'adaptateur (`TEST_QUERY`) : NASA « launch », BHL « birds ».
+- Tests sans réseau dans tests/test_key_setup.py ; traduction française compilée.
+- Verts : test_key_setup, test_i18n, test_i18n_reglages, test_nasa, test_bhl (230) ; ruff. Suite complète : CI.
 
-À savoir
-- « N œuvres » est le total visible du musée dans Explorer, pas le seul apport de la série.
-- De jour sans série, rien n'interroge les musées : l'heure affichée est alors celle de la nuit (1 h au plus tôt).
-- Pendant les essais rapides (jusqu'à environ 30 min), la série reste « en cours » et le bouton reste caché.
-- Le bilan et les échecs sont en mémoire : un redémarrage les efface.
+## Test réel depuis cette machine (14/12)
+| Musée | Avant | Après |
+|---|---|---|
+| Cleveland | aucune image 4K (0 résultat, sans interroger) | aucune image 4K (tailles reçues, ≤ 3400 px : juste) |
+| Art Institute | aucune image 4K (0 résultat, sans interroger) | aucune image 4K (largeur 1686 px : juste) |
+| NASA | aucune image 4K (0 résultat : faux) | lent, 6,4 s (5 images 4K avec « launch ») |
+| Met | lent, 7,8 s | OK, 5,4 s |
+| Rijksmuseum | lent, 6,4 s | OK, 5,4 s |
+| Getty | OK, 5,0 s | lent, 6,9 s |
+| NGA (index construit) | OK | OK |
+| Commons | injoignable | OK, 5,0 s au 3e essai (serveur de recherche saturé) |
+| SMK | injoignable | injoignable (connexion coupée, curl aussi) |
+| Unsplash, Pexels, BHL, Europeana | clé nécessaire | clé nécessaire |
 
-Vérifications
-- test_explorer (82), test_explorer_page (23), test_i18n (19) verts, sous `unshare`, sans réseau.
-  `ruff check` et `scripts/translations.py check` verts.
-- Suite complète et CI : non lancées, rien n'est poussé. Aucune capture, pas d'essai dans un navigateur.
+Les écarts OK/lent sont des variations de temps de réponse (seuil 6 s).
+Les tailles Cleveland / Art Institute ci-dessus viennent d'une recherche directe sans `uhd`.
+
+## Non vérifié
+- Aucune clé sur cette machine : les 4 fournisseurs à clé n'ont pas été testés en réel, et le mot « birds » de BHL non plus.
+- Les fournisseurs « actifs » du foyer sont inconnus ici (pas de configuration) : tous ont été essayés.
+- Python du venv : certificats introuvables sans SSL_CERT_FILE (environnement local, hors carte).
+
+## Hors carte, à décider
+- NGA sans index construit : le test dit « injoignable » au lieu de « index pas encore prêt ».
+- Commons « trop occupé » est aussi dit « injoignable ».

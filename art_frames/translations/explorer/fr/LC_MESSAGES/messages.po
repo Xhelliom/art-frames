@@ -248,6 +248,10 @@ msgid "not answering"
 msgstr "ne répond pas"
 
 #: art_frames/templates/explorer.html
+msgid "nothing more to add for now"
+msgstr "plus rien à ajouter pour l’instant"
+
+#: art_frames/templates/explorer.html
 msgid "Browse free works from the museums, all large enough for a 4K screen."
 msgstr "Parcourez les œuvres libres des musées, toutes assez grandes pour un écran 4K."
 
