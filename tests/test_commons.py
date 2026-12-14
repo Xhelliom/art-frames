@@ -1,6 +1,5 @@
 """Wikimedia Commons: public-domain and CC0 paintings in 4K. Recorded API responses, no network."""
 
-import base64
 import copy
 import json
 from pathlib import Path
@@ -14,7 +13,6 @@ from art_frames.network import FetchError
 from art_frames.providers import Criteria, commons
 from art_frames.providers.content import screen
 from art_frames.search import OK, UNAVAILABLE, Searcher
-from art_frames.web import create_app
 
 RECORDED = Path(__file__).parent / "fixtures" / "providers" / "commons_search.json"
 MAGPIE, MET_COPY, NGA_COPY, NGA_CC0 = "21856725", "2294013", "115529415", "81309099"
@@ -323,15 +321,6 @@ def test_wikimedia_gets_an_identifiable_user_agent_without_personal_data(monkeyp
     with pytest.raises(OSError):
         commons.search(Criteria("Monet"))
     assert sent[0].startswith("ArtFrames/") and "@" not in sent[0]
-
-
-def test_management_pages_may_show_wikimedia_thumbnails(tmp_path):
-    app = create_app(tmp_path, password="correct horse battery", testing=True)
-    token = base64.b64encode(b"dayframe:correct horse battery").decode()
-    response = app.test_client().get("/discover", headers={"Authorization": "Basic " + token})
-    policy = response.headers["Content-Security-Policy"]
-    images = next(part for part in policy.split(";") if part.strip().startswith("img-src"))
-    assert {"https://upload.wikimedia.org", "https://thumb.wikimedia.org"} <= set(images.split())
 
 
 # When in doubt, leave it out.

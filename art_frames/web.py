@@ -122,6 +122,7 @@ from .television import (
     brightness_range,
     color_temperature_range,
 )
+from .thumbnails import Thumbnails
 from .timewords import ago
 from .tv_discovery import DiscoveryBusy, TVDiscovery, suggested_network
 from .updates import Updates, fetch_latest, forced_setting
@@ -1025,6 +1026,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     library = Library(root)
     playlists.convert_searches(configs, library)  # a checked saved search becomes a playlist, once
     providers.nga.use(root)
+    thumbnail_cache = Thumbnails(root / "thumbnails")
     providers.keys.use(root)
     controller = Controller(configs, library, demo=demo)
     displays = Displays(configs, library, controller, demo=demo)
@@ -1334,8 +1336,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 # g.cache_control for its own picture addresses (api_web.py).
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
-                "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://iiif.micr.io "
-                "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com https://iip.smk.dk https://iip-thumb.smk.dk https://www.biodiversitylibrary.org https://bhl-open-data.s3.us-east-2.amazonaws.com https://api.europeana.eu; "
+                "img-src 'self' https://images.unsplash.com; "  # Unsplash's API terms require the hotlink
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
         )
@@ -2989,22 +2990,30 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def reject_artwork(art_id):
         return discovery_action(lambda: library.reject(art_id))
 
-    @app.get("/discover/thumbnail/<source>/<int:object_id>")
-    def discover_thumbnail(source, object_id):
-        """The thumbnail of a museum that refuses browsers (PROXY_THUMBS). An error removes the card, unless the
-        museum has a PLACEHOLDER: its work then stays, with a "no preview" picture."""
+    @app.get("/discover/thumbnail/<source>")
+    def discover_thumbnail(source):
+        """A museum's thumbnail, fetched and kept by this server. Only that museum's image hosts are asked: this is
+        no open proxy. Without a picture, the work stays with a "no preview" one."""
         adapter = providers.ADAPTERS.get(source)
-        if source not in configs.load().art.sources or not getattr(adapter, "PROXY_THUMBS", False):
+        hosts = getattr(adapter, "THUMB_HOSTS", None)
+        if source not in configs.load().art.sources or not hosts:
             abort(404)
+        url = request.args.get("url", "")
         try:
-            image = adapter.thumbnail(object_id)
-        except (ValueError, OSError, KeyError, sqlite3.Error) as error:
+            parts = urlsplit(url)
+            allowed = (parts.scheme == "https" and parts.hostname in hosts and not parts.username
+                       and not parts.password and parts.port in (None, 443))
+        except ValueError:
+            allowed = False
+        if not allowed:
+            abort(403)
+        try:
+            image, mimetype = thumbnail_cache.get(url, hosts=hosts, redirects=getattr(adapter, "THUMB_REDIRECTS", 0))
+        except (ValueError, OSError, KeyError) as error:
             app.logger.warning("No thumbnail from %s: %s", source, failure(error))
-            if getattr(adapter, "PLACEHOLDER", False):
-                return app.response_class(render_template("_no_preview.html"), mimetype="image/svg+xml")
-            abort(502)
+            return app.response_class(render_template("_no_preview.html"), mimetype="image/svg+xml")
         g.cache_control = "private, max-age=86400"
-        return send_file(io.BytesIO(image), mimetype="image/jpeg")
+        return send_file(io.BytesIO(image), mimetype=mimetype)
 
     def museum_choices(enabled):
         """The enabled museums as the filters show them (templates/_filters.html)."""
@@ -3651,7 +3660,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             reveal=reveal,
             holds=artwork_holds(),
             kept=set(request.args.getlist("work")),
-            proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "PROXY_THUMBS", False)},
+            proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "THUMB_HOSTS", None)},
         )
 
     @app.get("/explorer")

@@ -443,10 +443,10 @@ def test_import_revalidates_and_downloads_covering_3840(monkeypatch, library, im
     assert item["rights"] == "Public domain · Rijksmuseum" and item["source_url"] == uri(NIGHT_WATCH)
 
 
-def test_find_art_may_show_rijksmuseum_thumbnails(tmp_path):
+def test_the_browser_loads_no_rijksmuseum_thumbnail(tmp_path):
     app = create_app(tmp_path, demo=True, testing=True)
     policy = app.test_client().get("/discover").headers["Content-Security-Policy"]
-    assert "https://iiif.micr.io" in policy.split("img-src", 1)[1].split(";", 1)[0]
+    assert "iiif.micr.io" not in policy.split("img-src", 1)[1].split(";", 1)[0]
 
 
 def classified(monkeypatch, *labels, search=None):

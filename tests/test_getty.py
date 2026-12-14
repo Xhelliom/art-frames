@@ -1,6 +1,5 @@
 """The J. Paul Getty Museum: 4K paintings whose image itself is CC0. Recorded API responses, no network."""
 
-import base64
 import copy
 import json
 from pathlib import Path
@@ -11,7 +10,6 @@ import pytest
 from art_frames import providers
 from art_frames.network import FetchError
 from art_frames.providers import Criteria, covers_4k, getty
-from art_frames.web import create_app
 
 RECORDS = json.loads((Path(__file__).parent / "fixtures" / "providers" / "getty.json").read_text())
 KALF = "84711e35-35e7-43e4-b9b0-80df1566b84f"
@@ -318,12 +316,3 @@ def test_import_refuses_what_a_search_would_not_show(monkeypatch, library, objec
     with pytest.raises(ValueError):
         providers.import_artwork(library, "getty", object_id)
     assert not library.all()
-
-
-def test_management_pages_may_show_getty_thumbnails(tmp_path):
-    app = create_app(tmp_path, password="correct horse battery", testing=True)
-    token = base64.b64encode(b"dayframe:correct horse battery").decode()
-    response = app.test_client().get("/discover", headers={"Authorization": "Basic " + token})
-    policy = response.headers["Content-Security-Policy"]
-    images = next(part for part in policy.split(";") if part.strip().startswith("img-src"))
-    assert "https://media.getty.edu" in images.split()

@@ -189,12 +189,9 @@ def test_the_household_page_asks_for_the_key_and_has_illustration_filters(tmp_pa
     assert KEY not in response.text and keys.get("bhl") == KEY
 
 
-def test_the_csp_allows_bhl_images_and_the_filters_speak_french(tmp_path):
+def test_the_filters_speak_french(tmp_path):
     _, client = make(tmp_path)
     response = client.get("/discover", headers={**auth(), "Accept-Language": "fr"})
-    images = next(part for part in response.headers["Content-Security-Policy"].split(";")
-                  if part.strip().startswith("img-src"))
-    assert {"https://www.biodiversitylibrary.org", "https://bhl-open-data.s3.us-east-2.amazonaws.com"} <= set(images.split())
     assert "Illustration" in response.text
 
 

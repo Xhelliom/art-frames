@@ -157,6 +157,17 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] aucun défi anti-robot n’est contourné ; une vignette introuvable montre « aperçu indisponible »
   - [x] le bilan liste les autres fournisseurs qui chargent leurs vignettes depuis le navigateur
 
+### Lot — W. Toutes les vignettes par Art Frames (launched, one at a time)
+
+- **Toutes les vignettes servies par Art Frames, pas par le navigateur** — done
+
+  Suite de la carte « Vignettes de la NGA servies par Art Frames » (PR #48, commit 9ae3753) : la NGA passe déjà par un proxy local avec cache disque, « Aperçu indisponible » en cas de refus, et api.nga.gov est retiré de la CSP. Appliquer le même mécanisme, en le factorisant plutôt qu’en le copiant, aux autres fournisseurs dont le navigateur charge encore les vignettes : Met (images.metmuseum.org), Cleveland (openaccess-cdn.clevelandart.org), Rijksmuseum (iiif.micr.io), Wikimedia Commons (upload.wikimedia.org, thumb.wikimedia.org), NASA (images-assets.nasa.gov), Getty (media.getty.edu), Unsplash (images.unsplash.com), Pexels (images.pexels.com), SMK (iip-thumb.smk.dk), Biodiversity Heritage Library (biodiversitylibrary.org et sa redirection S3), Europeana si concerné. Le proxy ne sert que des hôtes connus (liste blanche, pas de proxy ouvert), suit au plus les redirections attendues, borne la taille et le type d’image. Cache disque commun, taille plafonnée. Retirer ces hôtes de la CSP img-src une fois servis localement. Ne jamais contourner un défi anti-robot. Respecter les consignes d’attribution d’Unsplash et Pexels (si leur licence exige le hotlink, le dire dans le bilan et garder ces deux-là tels quels). Tests sans réseau. Fichiers : art_frames/providers/*.py, art_frames/web.py, discover.html, SECURITY.md.
+
+  - [x] dans Trouver des œuvres, aucune vignette n’est chargée depuis un musée par le navigateur (CSP img-src réduite à l’app, sauf exception justifiée)
+  - [x] le proxy refuse tout hôte hors liste blanche
+  - [x] cache disque commun et plafonné
+  - [x] un refus montre « Aperçu indisponible », sans contournement
+
 ### Lot — S. De nouvelles sources (launched, 2 at a time)
 
 - **Remplir les playlists prêtes depuis le catalogue d’Explorer** — done

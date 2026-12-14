@@ -33,6 +33,7 @@ KEY_KIND = N_("the API key Europeana sent you")  # what a refusal tells to check
 API = "https://api.europeana.eu/record/v2"
 API_HOSTS = {"api.europeana.eu"}
 THUMBNAILS = "https://api.europeana.eu/thumbnail/v2/url.json"
+THUMB_HOSTS = {"api.europeana.eu"}
 HOSTS = {  # where an image is downloaded from
     "www.mauritshuis.nl", "iip-thumb.smk.dk", "collections.mnaha.lu", "collectie.museumrotterdam.nl",
     "berlin.museum-digital.de", "architekturmuseum.ub.tu-berlin.de", "pub.raa.se", "blm.kulturhotell.se",

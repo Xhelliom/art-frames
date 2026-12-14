@@ -12,7 +12,6 @@ from art_frames.network import FetchError
 from art_frames.providers import Criteria, covers_4k, smk
 from art_frames.providers.base import STRICT
 from art_frames.providers.content import screen
-from art_frames.web import create_app
 
 RECORDED = json.loads((Path(__file__).parent / "fixtures" / "providers" / "smk.json").read_text())
 BIG = "KMS9113"  # a landscape painting, 7302 × 5259
@@ -55,11 +54,6 @@ def test_smk_is_a_provider_without_a_key(configs):
     assert set(smk.OFFERS) == {"painting", "photograph"} and smk.OFFERS_4K and smk.UNAVAILABLE is None
     assert type(configs.load().art)(sources=["smk"]).sources == ["smk"]
     assert "smk" not in configs.load().art.sources  # off until the household turns it on
-
-
-def test_the_image_hosts_are_in_the_csp(tmp_path):
-    csp = create_app(tmp_path, password="correct horse battery", testing=True).test_client().get("/login").headers["Content-Security-Policy"]
-    assert "https://iip-thumb.smk.dk" in csp and "https://iip.smk.dk" in csp
 
 
 def test_candidate_follows_the_contract(monkeypatch):

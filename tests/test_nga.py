@@ -1,9 +1,7 @@
 """National Gallery of Art: a local index built from its open dataset. No network."""
 
 import csv
-import http.client
 import io
-import os
 import sqlite3
 import threading
 from contextlib import closing
@@ -12,7 +10,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from art_frames import network, providers
+from art_frames import network, providers, thumbnails
 from art_frames.network import FetchError
 from art_frames.providers import Criteria, covers_4k, nga
 from art_frames.search import Searcher
@@ -505,62 +503,8 @@ def gallery_app(tmp_path):
 
 
 def test_find_art_takes_gallery_thumbnails_from_this_server(gallery_app, monkeypatch):
-    monkeypatch.setattr(nga, "fetch", lambda *args, **kwargs: pytest.fail("Fetched while drawing the page"))
+    monkeypatch.setattr(thumbnails, "fetch", lambda *args, **kwargs: pytest.fail("Fetched while drawing the page"))
     text = gallery_app.test_client().get("/discover?source=nga&q=water").get_data(as_text=True)
-    assert 'src="/discover/thumbnail/nga/1' in text
-    assert "api.nga.gov" not in text
+    assert 'src="/discover/thumbnail/nga?url=' in text
+    assert 'src="https://api.nga.gov' not in text
     assert 'name="only" value="nga:1"' in text
-
-
-def test_a_gallery_thumbnail_is_fetched_once_and_kept_on_disk(gallery_app, location, monkeypatch):
-    asked, picture = [], jpeg()
-    monkeypatch.setattr(nga, "fetch", lambda url, **kwargs: asked.append((url, kwargs["hosts"])) or picture)
-    client = gallery_app.test_client()
-    for _ in range(2):
-        response = client.get("/discover/thumbnail/nga/1")
-        assert response.status_code == 200 and response.mimetype == "image/jpeg" and response.data == picture
-        assert response.headers["Cache-Control"] == "private, max-age=86400"
-    assert asked == [(f"https://api.nga.gov/iiif/{uuid(1)}/full/!640,640/0/default.jpg", {"api.nga.gov"})]
-    assert [path.read_bytes() for path in (location / "thumbs").iterdir()] == [picture]
-
-
-def test_the_oldest_gallery_thumbnails_leave_the_disk(index, location, monkeypatch):
-    monkeypatch.setattr(nga, "fetch", lambda url, **kwargs: jpeg())
-    monkeypatch.setattr(nga, "THUMBS_KEPT", 2)
-    for number, object_id in enumerate((1, 2, 3)):
-        nga.thumbnail(object_id)
-        os.utime(location / "thumbs" / f"{uuid(object_id)}.jpg", (number, number))
-    assert sorted(path.stem for path in (location / "thumbs").iterdir()) == [uuid(2), uuid(3)]
-
-
-@pytest.mark.parametrize("outcome", [
-    FetchError("Source returned HTTP 403", status=403),  # a challenge, answered as a refusal
-    b"<!DOCTYPE html><title>Just a moment...</title>",  # or as a page
-    jpeg()[:200],
-    http.client.IncompleteRead(b""),
-    TimeoutError(),
-])
-def test_an_unavailable_gallery_thumbnail_shows_a_neutral_picture(gallery_app, location, monkeypatch, outcome):
-    asked = []
-
-    def fetch(url, **kwargs):
-        asked.append(url)
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-    monkeypatch.setattr(nga, "fetch", fetch)
-    client = gallery_app.test_client()
-    response = client.get("/discover/thumbnail/nga/1")
-    assert response.status_code == 200 and response.mimetype == "image/svg+xml"
-    assert "Preview unavailable" in response.get_data(as_text=True)
-    assert response.headers["Cache-Control"] == "no-store"  # asked again next time
-    assert len(asked) == 1 and not list(location.glob("thumbs/*"))
-    french = client.get("/discover/thumbnail/nga/1", headers={"Accept-Language": "fr"})
-    assert "Aperçu indisponible" in french.get_data(as_text=True)
-
-
-def test_a_work_outside_the_index_has_no_preview_and_is_not_asked(gallery_app, monkeypatch):
-    monkeypatch.setattr(nga, "fetch", lambda *args, **kwargs: pytest.fail("Fetched"))
-    response = gallery_app.test_client().get("/discover/thumbnail/nga/999")
-    assert response.status_code == 200 and "Preview unavailable" in response.get_data(as_text=True)

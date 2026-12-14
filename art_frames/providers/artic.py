@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from urllib.parse import urlencode, urlsplit
 
-from ..network import FetchError, fetch, get_json
+from ..network import get_json
 from .base import JAPANESE_PRINT, LIMIT, Criteria, photo_era, pixels, positive_id, resolve
 
 NAME = "Art Institute of Chicago"
@@ -21,11 +21,9 @@ FILTERS = frozenset({"artist", "period", "work_type"})
 OFFERS = ("painting", "photograph", "print")
 OFFERS_4K = False  # no allowed width reaches 4K
 UNAVAILABLE = None
-PROXY_THUMBS = True  # the pages show thumbnail(), not the "thumb" address
+THUMB_HOSTS = {"www.artic.edu"}
 WIDTHS = (112, 200, 400, 600, 800, 843, 1200, 1686)  # those allowed for public-domain images
 THUMB_WIDTH = 843  # the width the museum recommends, and the one it most likely has cached
-KEPT_THUMBS = 500
-_thumbs: dict[str, str] = {}  # thumbnail addresses of the records read lately, to spare the API a call
 TYPE_IDS = {"painting": 1, "photograph": 2, "print": 18}  # artwork_type_id
 
 
@@ -52,16 +50,6 @@ def _width(original, most):
     return fitting[-1]
 
 
-def thumbnail(object_id) -> bytes:
-    """The JPEG thumbnail of a work. Raises when there is none to show."""
-    key = str(positive_id(object_id))
-    url = _thumbs.get(key) or artwork(key)["thumb"]
-    data = fetch(url, hosts=HOSTS, limit=5_000_000)
-    if not data.startswith(b"\xff\xd8"):
-        raise FetchError("Source sent no image")
-    return data
-
-
 def artwork(object_id):
     object_id = positive_id(object_id)
     raw = get_json(f"{API}/artworks/{object_id}", hosts=HOSTS)
@@ -77,9 +65,6 @@ def artwork(object_id):
     original, height = thumbnail.get("width"), thumbnail.get("height")
     image, thumb = _width(original, WIDTHS[-1]), _width(original, THUMB_WIDTH)
     base = f"{_iiif_url(raw)}/{data['image_id']}/full/"
-    if len(_thumbs) >= KEPT_THUMBS:
-        _thumbs.clear()
-    _thumbs[str(object_id)] = f"{base}{thumb},/0/default.jpg"
     size = pixels(original, height)
     if size["width"]:
         size = pixels(image, round(image * size["height"] / size["width"]))
@@ -93,7 +78,7 @@ def artwork(object_id):
         "era": photo_era(work_type, data.get("date_start"), data.get("date_end")),
         "subjects": list(dict.fromkeys(subjects)),  # the two lists overlap
         "image": f"{base}{image},/0/default.jpg",
-        "thumb": _thumbs[str(object_id)],
+        "thumb": f"{base}{thumb},/0/default.jpg",
         "source_url": f"https://www.artic.edu/artworks/{object_id}",
         "license": "CC0",
         "rights": "Public domain · Art Institute of Chicago (CC0)",

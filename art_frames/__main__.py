@@ -108,7 +108,7 @@ def main():
     signin = app.extensions["auth"]
     code = auth.show_code(signin.code) if not args.demo and signin.mode == "setup" else None
     print(where.banner(code, qr_code=sys.stdout.isatty()), flush=True)
-    serve(app, host=args.host, port=args.port, threads=4, max_request_body_size=25_000_000)
+    serve(app, host=args.host, port=args.port, threads=8, max_request_body_size=25_000_000)
 
 
 if __name__ == "__main__":

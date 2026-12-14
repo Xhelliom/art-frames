@@ -49,9 +49,9 @@ class PinnedHTTPS(http.client.HTTPSConnection):
 
 
 @contextmanager
-def _get(url: str, hosts: set[str] | None, extra: dict):
+def _get(url: str, hosts: set[str] | None, extra: dict, redirects: int = 3):
     """The response to a GET, after every redirect has passed the address checks."""
-    for _ in range(4):
+    for _ in range(redirects + 1):
         parts = urlsplit(url)
         if (
             parts.scheme != "https"
@@ -97,11 +97,11 @@ def _length(response, limit):
 
 
 def fetch(url: str, *, hosts: set[str] | None = None, limit: int = 25_000_000, first: int | None = None,
-          headers: dict | None = None) -> bytes:
+          headers: dict | None = None, redirects: int = 3) -> bytes:
     """The whole resource, or only its `first` bytes (a Range request; extra bytes are never read).
     `headers` go to every approved host the request reaches, so pass a credential only with `hosts` set."""
     extra = {**(headers or {}), **({} if first is None else {"Range": f"bytes=0-{first - 1}"})}
-    with _get(url, hosts, extra) as response:
+    with _get(url, hosts, extra, redirects) as response:
         if first is not None:
             return response.read(first)  # a server that ignores Range sends 200 and the whole file
         _length(response, limit)

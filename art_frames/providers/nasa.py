@@ -27,6 +27,7 @@ COLLECTION_URL = "https://images.nasa.gov/"
 API = "https://images-api.nasa.gov/search"
 ASSETS = "images-assets.nasa.gov"
 HOSTS = {"images-api.nasa.gov", ASSETS}
+THUMB_HOSTS = {ASSETS}
 FILTERS = frozenset({"work_type", "orientation", "uhd"})  # only 4K landscape photographs come out
 OFFERS = ("photograph",)
 OFFERS_4K = True

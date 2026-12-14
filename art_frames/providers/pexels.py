@@ -28,6 +28,7 @@ API = "https://api.pexels.com/v1"
 API_HOSTS = {"api.pexels.com"}
 IMAGES = "images.pexels.com"
 HOSTS = {IMAGES}  # where an image is downloaded from
+THUMB_HOSTS = {IMAGES}
 FILTERS = frozenset({"orientation"})
 OFFERS = ("photograph",)
 OFFERS_4K = False  # the search cannot ask for 4K itself: only the long side is checked here

@@ -4,8 +4,9 @@ An adapter is a module with NAME, COLLECTION_URL, HOSTS (the only hosts it may r
 criteria its museum's API applies itself, among "artist", "period", "work_type", "orientation" and "uhd"; the caller
 checks the others on the candidates, and "era" always), OFFERS (the WORK_TYPES it has works of, for the filters to say), OFFERS_4K (False: its images never pass the 4K criterion, so a
 "uhd" search returns nothing), UNAVAILABLE (why its works cannot be used right now, or None), ``search(criteria, cursor) -> (candidates, next_cursor)``
-and ``artwork(object_id)``. An adapter whose images a browser cannot load sets PROXY_THUMBS and has
-``thumbnail(object_id) -> JPEG bytes``: the pages then take the thumbnails from this server.
+and ``artwork(object_id)``. THUMB_HOSTS are the hosts its thumbnails come from: this server then fetches them for
+the pages (see thumbnails), following THUMB_REDIRECTS redirects (none without it). An adapter without THUMB_HOSTS has
+browsers load them itself, which the security policy of the pages must allow (Unsplash only: its API terms ask for it).
 
 Museum adapters offer only public-domain and CC0 works. Commons also offers the CC BY and CC BY-SA works of the painters it
 lists, whose ``rights`` name the painter and the licence. An image bank adds its own licence to LICENSES (Unsplash:
