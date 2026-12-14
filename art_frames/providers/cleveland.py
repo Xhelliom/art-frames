@@ -11,6 +11,7 @@ NAME = "Cleveland Museum of Art"
 COLLECTION_URL = "https://www.clevelandart.org/art/collection"
 API = "https://openaccess-api.clevelandart.org/api/artworks"
 HOSTS = {"openaccess-api.clevelandart.org", "openaccess-cdn.clevelandart.org"}
+THUMB_HOSTS = {"openaccess-cdn.clevelandart.org"}
 FILTERS = frozenset({"artist", "period", "work_type"})
 OFFERS = ("painting", "photograph", "print")
 OFFERS_4K = False

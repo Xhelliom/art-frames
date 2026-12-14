@@ -151,12 +151,9 @@ def test_the_household_page_asks_for_the_key_and_keeps_it_secret(tmp_path):
     assert 'name="sources" value="pexels" disabled' not in response.text
 
 
-def test_the_csp_allows_pexels_images_and_the_credit_is_translated(tmp_path, api):
+def test_the_pexels_credit_is_translated(tmp_path, api):
     app, client = make(tmp_path)
     keys.set("pexels", KEY)
-    policy = client.get("/discover", headers=auth()).headers["Content-Security-Policy"]
-    images = next(part for part in policy.split(";") if part.strip().startswith("img-src"))
-    assert "https://images.pexels.com" in images.split()
     providers.import_artwork(app.extensions["displays"].get("main").library, "pexels", 1234567)
     french = client.get("/gallery", headers={**auth(), "Accept-Language": "fr"}).text
     assert "Photo de <a href=\"https://www.pexels.com/@ada" in french and "Licence Pexels" in french

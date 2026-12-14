@@ -236,7 +236,7 @@ def test_check_key(monkeypatch):
     assert providers.check_key("europeana", KEY) == "refused"
 
 
-def test_the_household_page_keeps_the_key_secret_and_the_csp_allows_the_thumbnails(tmp_path):
+def test_the_household_page_keeps_the_key_secret_and_the_csp_names_no_europeana_host(tmp_path):
     client = create_app(tmp_path / "data", password=PASSWORD, testing=True).test_client()
     page = client.get("/household", headers=AUTH).text
     assert 'name="sources" value="europeana" disabled' in page and 'type="password" name="key_europeana"' in page
@@ -248,4 +248,4 @@ def test_the_household_page_keeps_the_key_secret_and_the_csp_allows_the_thumbnai
     assert 'name="sources" value="europeana" disabled' not in response.text
     policy = response.headers["Content-Security-Policy"]
     images = next(part for part in policy.split(";") if part.strip().startswith("img-src"))
-    assert "https://api.europeana.eu" in images.split()
+    assert "https://api.europeana.eu" not in images.split()

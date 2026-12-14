@@ -15,6 +15,7 @@ NAME = "The Metropolitan Museum of Art"
 COLLECTION_URL = "https://www.metmuseum.org/art/collection"
 API = "https://collectionapi.metmuseum.org/public/collection"
 HOSTS = {"collectionapi.metmuseum.org", "images.metmuseum.org"}
+THUMB_HOSTS = {"images.metmuseum.org"}
 FILTERS = frozenset({"artist", "period", "work_type"})
 OFFERS = ("painting", "photograph", "print")
 OFFERS_4K = True

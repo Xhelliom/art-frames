@@ -51,6 +51,7 @@ COLLECTION_URL = "https://commons.wikimedia.org/wiki/Category:Paintings"
 API = "https://commons.wikimedia.org/w/api.php"
 IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 HOSTS = {"commons.wikimedia.org", *IMAGE_HOSTS}
+THUMB_HOSTS = IMAGE_HOSTS
 FILTERS = frozenset({"work_type", "uhd"})  # every search is limited to 4K files of one type
 OFFERS = ("painting", "photograph", "illustration", "print")
 OFFERS_4K = True

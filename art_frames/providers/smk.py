@@ -18,6 +18,7 @@ NAME = "Statens Museum for Kunst"
 COLLECTION_URL = "https://open.smk.dk/"
 API = "https://api.smk.dk/api/v1/art"
 HOSTS = {"api.smk.dk", "iip.smk.dk", "iip-thumb.smk.dk"}
+THUMB_HOSTS = {"iip-thumb.smk.dk"}
 FILTERS = frozenset({"work_type"})
 OFFERS = ("painting", "photograph")
 OFFERS_4K = True
