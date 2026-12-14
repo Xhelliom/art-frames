@@ -1,8 +1,10 @@
 """Explorer's local catalogue: how it is filled at night, taken up again after a stop, and browsed. No network."""
 
 import csv
+import errno
 import io
 import json
+import socket
 import sqlite3
 import threading
 from contextlib import closing
@@ -312,6 +314,33 @@ def test_a_series_stops_at_its_goal_for_each_museum(catalogue, monkeypatch):
     assert catalogue.count(sources=["nga"]) == 6
 
 
+def test_each_series_adds_200_new_works_of_the_nga_and_explorer_counts_them(catalogue, monkeypatch):
+    def browse(after, limit):  # as providers/nga.py: the works that follow an ID
+        return [(number, {**work(number), "thumb": f"https://api.nga.gov/iiif/{number}/full/!640,640/0/default.jpg"})
+                for number in range(after + 1, min(after + limit, 700) + 1)]
+    monkeypatch.setattr(listings.nga, "browse", browse)
+    monkeypatch.setattr(listings.nga, "updated_at", lambda: 1000.0)
+    asked = []
+
+    def fetch(url, **_):
+        asked.append(url)
+        if "/7/" in url:  # a picture that fails takes no place in the series
+            raise FetchError("gone", status=404)
+        return jpeg((8, 6))
+    made = by_day(catalogue, listings.NGA(), fetch=fetch)
+    assert filler.SERIES == 200
+    before = set()
+    for total in (200, 400, 600, 699):  # the last series takes what is left
+        made.fill_now()
+        finish(made)
+        shown = set(ids(catalogue.browse(limit=1000)))
+        assert before < shown and len(shown) == total == catalogue.count(sources=["nga"])
+        assert made.report["added"] == len(shown - before)
+        before = shown
+    assert len(asked) == len(set(asked)) == 700  # no picture is asked twice
+    assert catalogue.progress("nga")["complete_at"]  # the list went past its first 200 works, to its end
+
+
 def test_only_one_series_runs_at_a_time(catalogue):
     made = by_day(catalogue, Museum("nga", [[work(1)]]))
     assert made.fill_now()
@@ -340,6 +369,100 @@ def test_a_series_still_running_at_night_does_not_hold_the_night_back(catalogue,
     for _ in range(5):
         made.tick()
     assert made.series is None and ids(catalogue.browse()) == ["1", "2", "3"]
+
+
+def test_fill_now_asks_a_waiting_museum_again(catalogue):
+    met = Museum("met", [[work(1)]])
+    met.error = FetchError("limit", status=429)
+    now = [NOON]
+    made = by_day(catalogue, met, now=lambda: now[0])
+    made.fill_now()
+    finish(made)
+    assert catalogue.progress("met")["retry_at"] > now[0]
+    met.error = None
+    made.fill_now()  # asked at once, without waiting for the pause to end
+    finish(made)
+    assert ids(catalogue.browse()) == ["1"]
+
+
+@pytest.mark.parametrize("error", [socket.gaierror(-3, "Temporary failure in name resolution"), TimeoutError(),
+                                   ConnectionResetError(), OSError(errno.ENETUNREACH, "unreachable")])
+def test_a_passing_network_error_is_tried_again_in_minutes_then_less_often(catalogue, error):
+    met = Museum("met", [[work(1)]])
+    met.error = error
+    catalogue.progress("met")
+    for _ in range(12):  # many failures of earlier days must not make this one wait for hours
+        catalogue.fail("met", "earlier", 0)
+    now = [NIGHT]
+    made = fill(catalogue, met, now=lambda: now[0])
+    pauses = []
+    for _ in range(10):
+        made.round()
+        pauses.append(catalogue.progress("met")["retry_at"] - now[0])
+        now[0] += pauses[-1] + 1
+        made.night = lambda: True
+    assert pauses[:4] == [120, 240, 480, 960]
+    assert pauses == sorted(pauses) and pauses[-1] == filler.LONGEST_PAUSE
+
+
+def test_a_series_waits_for_a_museum_the_network_cut_off(catalogue):
+    met, nga = Museum("met", [[work(1)]]), Museum("nga", [[work(2)]])
+    met.error = socket.gaierror(-3, "no name")
+    now = [NOON]
+    made = by_day(catalogue, met, nga, now=lambda: now[0])
+    made.fill_now()
+    for _ in range(4):
+        made.tick()
+    assert made.series is not None and made.states(["met", "nga"]) == {"met": ("waiting", NOON + 120), "nga": ("ok", None)}
+    met.error = None
+    now[0] += 121
+    finish(made)
+    assert catalogue.count() == 2 and made.states(["met"]) == {"met": ("ok", None)}
+    assert made.report == {"added": 2, "failed": []}
+
+
+def test_a_series_gives_up_on_a_museum_that_stays_unreachable_and_says_so(catalogue, caplog):
+    met, nga = Museum("met", [[work(1)]]), Museum("nga", [[work(2)]])
+    met.error = TimeoutError()
+    now = [NOON]
+    made = by_day(catalogue, met, nga, now=lambda: now[0])
+    made.fill_now()
+    for _ in range(30):
+        if made.series is not None:
+            made.tick()
+            now[0] += 120
+    assert made.series is None and len(met.asked_pages) == filler.QUICK_TRIES + 1
+    assert made.report == {"added": 1, "failed": ["met"]}
+    assert made.states(["met"]) == {"met": ("down", None)}
+    assert "did not answer: met" in caplog.text
+
+
+def test_a_network_cut_costs_the_pictures_no_try(catalogue):
+    cut = [True]
+
+    def fetch(url, **_):
+        if cut[0]:
+            raise TimeoutError
+        return jpeg()
+    now = [NOON]
+    made = by_day(catalogue, Museum("nga", [[work(1), work(2)]]), fetch=fetch, now=lambda: now[0])
+    made.fill_now()
+    made.tick()
+    made.tick()
+    assert catalogue.get("nga", "1")["thumb_tries"] == 0
+    cut[0] = False
+    now[0] += 121
+    finish(made)
+    assert catalogue.count() == 2
+
+
+def test_a_museum_that_waits_by_day_is_next_asked_at_night(catalogue):
+    met = Museum("met", [[work(1)]])
+    met.error = FetchError("limit", status=429)
+    made = by_day(catalogue, met)
+    made.fill_now()
+    finish(made)
+    assert made.states(["met"]) == {"met": ("waiting", datetime(2026, 12, 13, 1, 0).timestamp())}
 
 
 def test_the_thread_takes_a_series_at_once(catalogue):

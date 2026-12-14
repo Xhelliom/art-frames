@@ -211,8 +211,41 @@ msgid "The night filling is running."
 msgstr "Le remplissage de nuit est en cours."
 
 #: art_frames/templates/explorer.html
+#, python-format
+msgid "Filling incomplete: %(num)s work added."
+msgid_plural "Filling incomplete: %(num)s works added."
+msgstr[0] "Remplissage incomplet : %(num)s œuvre ajoutée."
+msgstr[1] "Remplissage incomplet : %(num)s œuvres ajoutées."
+msgstr[2] "Remplissage incomplet : %(num)s œuvres ajoutées."
+
+#: art_frames/templates/explorer.html
+#, python-format
+msgid "%(num)s museum did not answer."
+msgid_plural "%(num)s museums did not answer."
+msgstr[0] "%(num)s musée n’a pas répondu."
+msgstr[1] "%(num)s musées n’ont pas répondu."
+msgstr[2] "%(num)s musées n’ont pas répondu."
+
+#: art_frames/templates/explorer.html
+#, python-format
+msgid "Filling over: %(num)s work added."
+msgid_plural "Filling over: %(num)s works added."
+msgstr[0] "Remplissage terminé : %(num)s œuvre ajoutée."
+msgstr[1] "Remplissage terminé : %(num)s œuvres ajoutées."
+msgstr[2] "Remplissage terminé : %(num)s œuvres ajoutées."
+
+#: art_frames/templates/explorer.html
 msgid "Fill now"
 msgstr "Remplir maintenant"
+
+#: art_frames/templates/explorer.html
+#, python-format
+msgid "waiting, next try at %(time)s"
+msgstr "en attente, nouvel essai à %(time)s"
+
+#: art_frames/templates/explorer.html
+msgid "not answering"
+msgstr "ne répond pas"
 
 #: art_frames/templates/explorer.html
 msgid "Browse free works from the museums, all large enough for a 4K screen."

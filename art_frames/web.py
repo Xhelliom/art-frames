@@ -37,8 +37,8 @@ from flask import (
     session,
     url_for,
 )
+from flask_babel import format_time, lazy_gettext, lazy_pgettext, ngettext, pgettext
 from flask_babel import gettext as _
-from flask_babel import lazy_gettext, lazy_pgettext, ngettext, pgettext
 from flask_babel import refresh as refresh_language
 from flask_babel.speaklater import LazyString
 from PIL import Image
@@ -3688,7 +3688,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         shared = {"by": by, "chosen": chosen, "tabs": [("museum", _("By museum")), ("category", _("By category")),
                                                        ("collection", _("Themes"))],
                   "more_museums": any(key not in enabled for key in EXPLORER_MUSEUMS),
-                  "fill": None if demo else explorer_filling()}
+                  "fill": None if demo else explorer_filling(cfg, catalogue, enabled)}
         try:
             if not chosen:
                 return render_template("explorer.html", **shared, holds=artwork_holds(),
@@ -3732,14 +3732,25 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             epochs=[(key, explorer_labels.epoch(key, chosen), count) for key, count in epochs.items()],
         )
 
-    def explorer_filling():
-        """What the page shows of the filling: a series and its progress, the night, or neither."""
+    def explorer_filling(cfg, catalogue, enabled):
+        """What the page shows of the filling: a series and its progress, the night or neither, then how each
+        museum is doing and, after a series, what it brought."""
         filler = app.extensions["explorer"]
-        series = filler.series
+        series, museums = filler.series, []
+        try:
+            for key, (state, retry_at) in filler.states(enabled).items():
+                at = None if retry_at is None else format_time(
+                    datetime.fromtimestamp(retry_at, ZoneInfo(cfg.timezone)), "short", rebase=False)
+                museums.append({"key": key, "name": providers.PROVIDERS[key], "state": state, "at": at,
+                                "count": catalogue.count(content=household_content(cfg), sources=[key])})
+        except (sqlite3.Error, OSError) as error:
+            app.logger.warning("The Explorer catalogue could not be read: %s", failure(error))
         if series is None:
             values = {key: request.args[key] for key in (*EXPLORER_FILTERS, "into") if request.args.get(key)}
-            return {"running": False, "night": filler.night(), "action": url_for("explorer_fill", **values)}
-        return {"running": True, "done": sum(series.values()), "total": EXPLORER_SERIES * len(series)}
+            return {"running": False, "night": filler.night(), "action": url_for("explorer_fill", **values),
+                    "museums": museums, "report": filler.report}
+        return {"running": True, "done": sum(series.values()), "total": EXPLORER_SERIES * len(series),
+                "museums": museums}
 
     @app.post("/explorer/fill")
     def explorer_fill():
