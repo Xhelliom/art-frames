@@ -392,6 +392,11 @@ class Catalogue:
             db.execute("UPDATE progress SET errors=errors+1, error=?, retry_at=? WHERE source=?",
                        (str(error)[:300], retry_at, source))
 
+    def retry_now(self):
+        """End every museum's pause. How often each failed stays counted."""
+        with self.connection() as db:
+            db.execute("UPDATE progress SET retry_at=0")
+
     def known(self, source, keys):
         """Those of these works the catalogue has: {source_id: work}."""
         keys, found = list(keys), {}

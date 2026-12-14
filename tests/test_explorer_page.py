@@ -3,16 +3,21 @@
 import base64
 import html
 import io
+import json
 import re
+import shutil
 import socket
+import subprocess
 import threading
-from datetime import datetime
+from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from PIL import Image
 
 from art_frames import providers
 from art_frames.explorer import catalogue as catalogue_module
+from art_frames.explorer import listings
 from art_frames.explorer.listings import Step
 from art_frames.providers import STRICT
 from art_frames.web import EXPLORER_PAGE, create_app
@@ -96,7 +101,7 @@ def titles(text):
 
 
 def tiles(text):
-    return re.findall(r"<strong>([^<]+)</strong><span class=\"small\">([^<]+)<", text)
+    return re.findall(r"<strong>([^<]+)</strong><span class=\"small\"[^>]*>([^<]+)<", text)
 
 
 def test_the_tab_opens_on_the_enabled_museums_that_have_works(filled):
@@ -239,6 +244,85 @@ def test_the_foot_of_a_filled_tab_offers_to_fill_now(filled):
         assert page(filled, address).count(">Remplir maintenant</button>") == 1
     response = post(filled, "/explorer/fill?by=museum&museum=nga", {})
     assert response.headers["Location"].startswith("/explorer?by=museum&museum=nga")
+
+
+def test_the_counts_a_series_changes_are_marked_for_the_script(filled):
+    assert re.search(r'data-explorer-count="nga">3 œuvres<', page(filled, "/explorer"))
+    assert re.search(r'data-explorer-count="nga">3 œuvres<', page(filled, "/explorer?by=museum&museum=nga"))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is not installed")
+def test_the_counts_of_an_open_page_follow_the_series():
+    source = (Path(providers.__file__).parents[1] / "static" / "app.js").read_text()
+    block = source[source.index("// BEGIN explorer-grown"):source.index("// END explorer-grown")]
+    assert "explorerGrown(document, page);" in source
+    program = block + """
+    const made = (count, next) => {
+      const label = {dataset: {explorerCount: "nga"}, textContent: count};
+      const grid = {links: next ? [next] : [], append(link) { this.links.push(link); },
+                    querySelector() { return this.links[0] || null; }};
+      return {label, grid, importNode: (node) => node, querySelectorAll: () => [label],
+              querySelector: (name) => ({"[data-explorer-works]": grid, "[data-explorer-next]": grid.links[0]})[name] || null};
+    };
+    const open = made("192 works", null), same = made("192 works", null);
+    explorerGrown(open, made("200 works", "more"));
+    explorerGrown(same, made("192 works", "more"));
+    console.log(JSON.stringify([open.label.textContent, open.grid.links, same.grid.links]));
+    """
+    found = subprocess.run(["node", "-e", program], capture_output=True, text=True, check=True, timeout=30).stdout
+    assert json.loads(found) == ["200 works", ["more"], []]
+
+
+class Stub(listings.Listing):
+    """A museum of one work, or that cannot be reached."""
+
+    HOSTS, WORKERS = {"example.org"}, 1
+
+    def __init__(self, key, error=None):
+        super().__init__()
+        self.KEY, self.error = key, error
+
+    def due(self, progress, now):
+        return None if progress["complete_at"] else "complete"
+
+    def step(self, task):
+        if self.error:
+            raise self.error
+        return Step(None, [work(self.KEY, 1)])
+
+
+def test_each_museum_says_how_its_filling_went(app):
+    made = app.extensions["explorer"]
+    now = [datetime(2026, 12, 12, 12, tzinfo=UTC).timestamp()]
+    made.clock = lambda: now[0]
+    made.settings = lambda: (["met", "nga"], STRICT, "UTC")  # the household's, as the app's settings
+    made.fetch, made.free = lambda url, **_: picture("JPEG"), lambda folder: 10**12
+    made.listings = {"met": Stub("met", TimeoutError()), "nga": Stub("nga")}
+    post(app, "/explorer/fill", {})
+    for _ in range(3):
+        made.tick()
+    text = page(app, "/explorer")
+    assert "data-running" in text and "1 œuvre" in museum_state(text, "nga")
+    assert museum_state(text, "met") == "en attente, nouvel essai à 12:02"
+    for _ in range(30):
+        if made.series is not None:
+            now[0] += 120
+            made.tick()
+    text = page(app, "/explorer")
+    assert museum_state(text, "met") == "ne répond pas" and museum_state(text, "nga") == "1 œuvre"
+    assert "Remplissage incomplet : 1 œuvre ajoutée." in text and "1 musée n’a pas répondu." in text
+    assert "Remplissage terminé" not in text
+    made.listings["met"].error = None
+    post(app, "/explorer/fill", {})
+    for _ in range(5):
+        made.tick()
+    text = page(app, "/explorer")
+    assert museum_state(text, "met") == "1 œuvre" and "Remplissage terminé : 1 œuvre ajoutée." in text
+
+
+def museum_state(text, key):
+    found = re.search(rf'data-museum="{key}">.*?<span class="museum-state">(.*?)</span>', text, re.S)
+    return html.unescape(found[1]).strip()
 
 
 def test_at_night_the_tab_says_the_filling_runs(app):
