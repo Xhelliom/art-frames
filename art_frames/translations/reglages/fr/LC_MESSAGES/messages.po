@@ -471,6 +471,16 @@ msgstr "%(name)s : aucune image 4K trouvée"
 
 #: art_frames/web.py
 #, python-format
+msgid "%(name)s: OK, %(seconds)s s, image size not given by the search"
+msgstr "%(name)s : OK, %(seconds)s s, taille des images non communiquée par la recherche"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s: answered, but nothing found for this test"
+msgstr "%(name)s : a répondu, mais rien trouvé pour ce test"
+
+#: art_frames/web.py
+#, python-format
 msgid "That API key is not valid. Copy it again from the %(name)s page."
 msgstr "Cette clé API n’est pas valide. Copiez-la de nouveau depuis la page de %(name)s."
 

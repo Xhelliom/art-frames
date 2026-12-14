@@ -150,8 +150,45 @@ def test_test_refused_key_and_other_states(client, server, monkeypatch):
     assert answer(client)["state"] == "blocked"
     monkeypatch.setattr(unsplash, "search", failing(None))
     assert answer(client)["state"] == "unreachable"
-    monkeypatch.setattr(unsplash, "search", lambda *_a, **_k: ([], None))
-    assert answer(client)["state"] == "no_4k"
+
+
+def found(*sizes):
+    def search(*_args, **_kwargs):
+        return [{"width": width, "height": height} for width, height in sizes], None
+    return search
+
+
+@pytest.mark.parametrize("sizes, state, english, french", [
+    ([(1686, 1194), (3400, 2603)], "no_4k", "no 4K image found", "aucune image 4K"),
+    ([(1686, 1194), (3840, 2160)], "ok", "OK,", "OK,"),
+    ([(None, None), (None, None)], "size_unknown", "image size not given by the search",
+     "taille des images non communiquée"),
+    ([(1686, 1194), (None, None)], "size_unknown", "image size not given by the search",
+     "taille des images non communiquée"),
+    ([], "nothing_found", "nothing found for this test", "rien trouvé pour ce test"),
+])
+def test_no_4k_is_said_only_when_every_size_is_known_and_too_small(client, monkeypatch, sizes, state, english, french):
+    monkeypatch.setattr(providers.met, "search", found(*sizes))
+    result = answer(client, "met")
+    assert result["state"] == state and english in result["text"], result
+    translated = client[1].post("/household/museums/met/test", headers={**auth(), "Accept-Language": "fr"},
+                                data={"csrf": csrf(client[1])}).get_json()
+    assert french in translated["text"], translated
+
+
+@pytest.mark.parametrize("source, word", [("met", "landscape"), ("nasa", "launch"), ("bhl", "birds")])
+def test_each_provider_is_asked_a_word_that_suits_it_and_for_all_sizes(monkeypatch, source, word):
+    asked = []
+
+    def search(criteria, cursor=None):
+        asked.append(criteria)
+        return [], None
+    monkeypatch.setattr(providers.ADAPTERS[source], "search", search)
+    monkeypatch.setattr(providers, "needs_key", lambda _source: False)
+    providers.test(source)
+    (criteria,) = asked
+    # ``uhd`` would empty the answer of the museums without 4K images: their sizes must come back to be judged.
+    assert criteria.query == word and criteria.sizes and not criteria.uhd
 
 
 def test_test_slow_and_keyless_provider(client, monkeypatch):

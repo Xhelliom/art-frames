@@ -1,24 +1,38 @@
-Issue : partiel
+Issue : codé
 
-Carte « Remplir maintenant » ajoute vraiment 200 œuvres nouvelles par musée.
+Commit 872b582 (non poussé).
 
-Fait (78e68e0)
-- Une vignette déjà sur le disque n'est plus comptée dans les 200 ; une vignette en échec ne l'était déjà pas.
-- Un musée arrêté avant 200 sans échec est dit « plus rien à ajouter pour l'instant » (page et journal).
-- Tests : vignette présente ou en échec, musée épuisé, dossier plein.
+## Fait
+- « aucune image 4K » : seulement si toutes les tailles reçues sont connues et trop petites.
+- Taille inconnue : « OK, x s, taille des images non communiquée par la recherche ».
+- Recherche vide : « a répondu, mais rien trouvé pour ce test ».
+- La recherche du test ne demande plus `uhd` : Cleveland et Art Institute répondaient vide sans être interrogés.
+- Mot propre à l'adaptateur (`TEST_QUERY`) : NASA « launch », BHL « birds ».
+- Tests sans réseau dans tests/test_key_setup.py ; traduction française compilée.
+- Verts : test_key_setup, test_i18n, test_i18n_reglages, test_nasa, test_bhl (230) ; ruff. Suite complète : CI.
 
-Déjà présent sur la base (88729ee)
-- 200 → 400 → 600 → 699 : `test_each_series_adds_200_new_works_of_the_nga_and_explorer_counts_them`.
+## Test réel depuis cette machine (14/12)
+| Musée | Avant | Après |
+|---|---|---|
+| Cleveland | aucune image 4K (0 résultat, sans interroger) | aucune image 4K (tailles reçues, ≤ 3400 px : juste) |
+| Art Institute | aucune image 4K (0 résultat, sans interroger) | aucune image 4K (largeur 1686 px : juste) |
+| NASA | aucune image 4K (0 résultat : faux) | lent, 6,4 s (5 images 4K avec « launch ») |
+| Met | lent, 7,8 s | OK, 5,4 s |
+| Rijksmuseum | lent, 6,4 s | OK, 5,4 s |
+| Getty | OK, 5,0 s | lent, 6,9 s |
+| NGA (index construit) | OK | OK |
+| Commons | injoignable | OK, 5,0 s au 3e essai (serveur de recherche saturé) |
+| SMK | injoignable | injoignable (connexion coupée, curl aussi) |
+| Unsplash, Pexels, BHL, Europeana | clé nécessaire | clé nécessaire |
 
-Pas fait : le plafond d'environ 192 n'est pas expliqué
-- Non reproduit. Avec un vrai index NGA (2 435 peintures et photos) et des images simulées, sans réseau :
-  200, 400 puis 600 visibles, la liste va jusqu'au bout.
-- Côté serveur, Explorer rend les 600 œuvres sur 13 pages, sans doublon ni coupure.
-- 192 = 4 pages de 48 : le défilement automatique est une piste, non vérifiée (Chrome n'atteignait pas le serveur local).
-- Les journaux du constat (16:13 à 16:21) précèdent 88729ee (16:34), qui a touché au remplissage.
-- Pour trancher, sur le pod : compter avant et après une série les lignes NGA avec `thumb_bytes` non nul,
-  vérifier que le dossier de données survit aux redémarrages, et noter où le 192 s'affiche (compteur ou grille).
+Les écarts OK/lent sont des variations de temps de réponse (seuil 6 s).
+Les tailles Cleveland / Art Institute ci-dessus viennent d'une recherche directe sans `uhd`.
 
-Vérifications
-- test_explorer (86), test_explorer_page (25), test_i18n (19) verts sous `unshare` ; `ruff check` et
-  `translations.py check` verts. Suite complète et CI : non lancées, rien n'est poussé. Aucune capture.
+## Non vérifié
+- Aucune clé sur cette machine : les 4 fournisseurs à clé n'ont pas été testés en réel, et le mot « birds » de BHL non plus.
+- Les fournisseurs « actifs » du foyer sont inconnus ici (pas de configuration) : tous ont été essayés.
+- Python du venv : certificats introuvables sans SSL_CERT_FILE (environnement local, hors carte).
+
+## Hors carte, à décider
+- NGA sans index construit : le test dit « injoignable » au lieu de « index pas encore prêt ».
+- Commons « trop occupé » est aussi dit « injoignable ».
