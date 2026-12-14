@@ -1334,7 +1334,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 # g.cache_control for its own picture addresses (api_web.py).
                 "Cache-Control": "private, max-age=86400, immutable" if request.endpoint == "sent_image" and response.status_code == 200 else g.get("cache_control", "no-store"),
                 "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; "
-                "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.nga.gov https://iiif.micr.io "
+                "img-src 'self' https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://iiif.micr.io "
                 "https://upload.wikimedia.org https://thumb.wikimedia.org https://images-assets.nasa.gov https://media.getty.edu https://images.unsplash.com https://images.pexels.com https://iip.smk.dk https://iip-thumb.smk.dk https://www.biodiversitylibrary.org https://bhl-open-data.s3.us-east-2.amazonaws.com https://api.europeana.eu; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             }
@@ -2991,14 +2991,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/discover/thumbnail/<source>/<int:object_id>")
     def discover_thumbnail(source, object_id):
-        """The thumbnail of a museum that refuses browsers (PROXY_THUMBS). An error removes the card."""
+        """The thumbnail of a museum that refuses browsers (PROXY_THUMBS). An error removes the card, unless the
+        museum has a PLACEHOLDER: its work then stays, with a "no preview" picture."""
         adapter = providers.ADAPTERS.get(source)
         if source not in configs.load().art.sources or not getattr(adapter, "PROXY_THUMBS", False):
             abort(404)
         try:
             image = adapter.thumbnail(object_id)
-        except (ValueError, OSError, KeyError) as error:
+        except (ValueError, OSError, KeyError, sqlite3.Error) as error:
             app.logger.warning("No thumbnail from %s: %s", source, failure(error))
+            if getattr(adapter, "PLACEHOLDER", False):
+                return app.response_class(render_template("_no_preview.html"), mimetype="image/svg+xml")
             abort(502)
         g.cache_control = "private, max-age=86400"
         return send_file(io.BytesIO(image), mimetype="image/jpeg")

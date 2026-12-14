@@ -143,6 +143,10 @@ msgstr "Cocher %(title)s"
 msgid "Larger view: %(title)s"
 msgstr "Voir en grand : %(title)s"
 
+#: art_frames/templates/_no_preview.html
+msgid "Preview unavailable"
+msgstr "Aperçu indisponible"
+
 #: art_frames/templates/_playlists.html
 #, python-format
 msgid "Playlist affected: %(names)s."
