@@ -1,21 +1,24 @@
-Issue : codé
+Issue : partiel
 
-Carte « Remplir maintenant » réessaie les musées en attente et dit où en est chacun.
+Carte « Remplir maintenant » ajoute vraiment 200 œuvres nouvelles par musée.
 
-Fait
-- Un clic sur « Remplir maintenant » remet à zéro l'attente de tous les musées. Le débit poli ne change pas.
-- Panne réseau (DNS, délai, connexion) : nouvel essai après 2, 4, 8, 16 min, puis de moins en moins souvent
-  (6 h au plus). La série reste ouverte pendant ces quatre essais. Les vignettes n'y perdent aucun essai.
-- Explorer affiche chaque musée : « N œuvres », « en attente, nouvel essai à HH:MM » ou « ne répond pas ».
-- Bilan de fin : « Remplissage incomplet … N musées n'ont pas répondu » au lieu d'un succès.
+Fait (78e68e0)
+- Une vignette déjà sur le disque n'est plus comptée dans les 200 ; une vignette en échec ne l'était déjà pas.
+- Un musée arrêté avant 200 sans échec est dit « plus rien à ajouter pour l'instant » (page et journal).
+- Tests : vignette présente ou en échec, musée épuisé, dossier plein.
 
-À savoir
-- « N œuvres » est le total visible du musée dans Explorer, pas le seul apport de la série.
-- De jour sans série, rien n'interroge les musées : l'heure affichée est alors celle de la nuit (1 h au plus tôt).
-- Pendant les essais rapides (jusqu'à environ 30 min), la série reste « en cours » et le bouton reste caché.
-- Le bilan et les échecs sont en mémoire : un redémarrage les efface.
+Déjà présent sur la base (88729ee)
+- 200 → 400 → 600 → 699 : `test_each_series_adds_200_new_works_of_the_nga_and_explorer_counts_them`.
+
+Pas fait : le plafond d'environ 192 n'est pas expliqué
+- Non reproduit. Avec un vrai index NGA (2 435 peintures et photos) et des images simulées, sans réseau :
+  200, 400 puis 600 visibles, la liste va jusqu'au bout.
+- Côté serveur, Explorer rend les 600 œuvres sur 13 pages, sans doublon ni coupure.
+- 192 = 4 pages de 48 : le défilement automatique est une piste, non vérifiée (Chrome n'atteignait pas le serveur local).
+- Les journaux du constat (16:13 à 16:21) précèdent 88729ee (16:34), qui a touché au remplissage.
+- Pour trancher, sur le pod : compter avant et après une série les lignes NGA avec `thumb_bytes` non nul,
+  vérifier que le dossier de données survit aux redémarrages, et noter où le 192 s'affiche (compteur ou grille).
 
 Vérifications
-- test_explorer (82), test_explorer_page (23), test_i18n (19) verts, sous `unshare`, sans réseau.
-  `ruff check` et `scripts/translations.py check` verts.
-- Suite complète et CI : non lancées, rien n'est poussé. Aucune capture, pas d'essai dans un navigateur.
+- test_explorer (86), test_explorer_page (25), test_i18n (19) verts sous `unshare` ; `ruff check` et
+  `translations.py check` verts. Suite complète et CI : non lancées, rien n'est poussé. Aucune capture.

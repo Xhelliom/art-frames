@@ -341,6 +341,48 @@ def test_each_series_adds_200_new_works_of_the_nga_and_explorer_counts_them(cata
     assert catalogue.progress("nga")["complete_at"]  # the list went past its first 200 works, to its end
 
 
+def test_a_thumbnail_already_there_or_failed_is_not_counted_as_added(catalogue, monkeypatch):
+    monkeypatch.setattr(filler, "SERIES", 3)
+    for number in (1, 2):  # files of an earlier catalogue: they show again, but the series did not bring them
+        path = catalogue.thumb_path("nga", str(number))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"webp")
+
+    def fetch(url, **_):
+        if url.endswith("/3.jpg"):
+            raise FetchError("gone", status=404)
+        return jpeg()
+    made = by_day(catalogue, Museum("nga", [[work(number) for number in range(1, 13)]]), fetch=fetch)
+    made.fill_now()
+    finish(made)
+    assert made.report["added"] == 3 and ids(catalogue.browse()) == ["1", "2", "4", "5", "6"]
+    made.fill_now()
+    finish(made)
+    assert made.report["added"] == 3 and catalogue.count() == 8
+
+
+def test_a_series_says_which_museum_has_nothing_more(catalogue, monkeypatch, caplog):
+    monkeypatch.setattr(filler, "SERIES", 3)
+    nga = Museum("nga", [[work(number) for number in range(1, 6)]])
+    made = by_day(catalogue, nga, Museum("met", [[work(1), work(2)]]))
+    made.fill_now()
+    finish(made)
+    assert made.report == {"added": 5, "failed": [], "empty": ["met"]}
+    with caplog.at_level("INFO"):
+        made.fill_now()
+        finish(made)
+    assert made.report == {"added": 2, "failed": [], "empty": ["nga", "met"]}
+    assert "nothing more to add: nga, met" in caplog.text
+
+
+def test_a_full_folder_is_not_a_museum_with_nothing_more(catalogue, monkeypatch):
+    monkeypatch.setattr(filler, "CAP", 0)
+    made = by_day(catalogue, Museum("nga", [[work(1)]]))
+    made.fill_now()
+    finish(made)
+    assert made.report["empty"] == []
+
+
 def test_only_one_series_runs_at_a_time(catalogue):
     made = by_day(catalogue, Museum("nga", [[work(1)]]))
     assert made.fill_now()
@@ -418,7 +460,7 @@ def test_a_series_waits_for_a_museum_the_network_cut_off(catalogue):
     now[0] += 121
     finish(made)
     assert catalogue.count() == 2 and made.states(["met"]) == {"met": ("ok", None)}
-    assert made.report == {"added": 2, "failed": []}
+    assert made.report == {"added": 2, "failed": [], "empty": ["met", "nga"]}
 
 
 def test_a_series_gives_up_on_a_museum_that_stays_unreachable_and_says_so(catalogue, caplog):
@@ -432,7 +474,7 @@ def test_a_series_gives_up_on_a_museum_that_stays_unreachable_and_says_so(catalo
             made.tick()
             now[0] += 120
     assert made.series is None and len(met.asked_pages) == filler.QUICK_TRIES + 1
-    assert made.report == {"added": 1, "failed": ["met"]}
+    assert made.report == {"added": 1, "failed": ["met"], "empty": ["nga"]}
     assert made.states(["met"]) == {"met": ("down", None)}
     assert "did not answer: met" in caplog.text
 

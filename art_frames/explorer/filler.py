@@ -5,8 +5,9 @@ takes several nights. It wakes each minute and, between NIGHT's hours, makes one
 of each museum's listing, then a few thumbnails of each, so that every museum grows from the first night. All it
 knows is in the catalogue, so it can stop anywhere.
 
-By day, someone can ask for one "series" (fill_now): the same rounds, at once, until each museum has SERIES more
-thumbnails or has nothing left to do. It is not stored: a restart drops it, and the night goes on.
+By day, someone can ask for one "series" (fill_now): the same rounds, at once, until each museum has SERIES new
+thumbnails or has nothing left to do, which the series then says. It is not stored: a restart drops it, and the
+night goes on.
 
 A museum that does not answer is left alone for a while, longer each time; the others go on. When it is the
 network that failed (no name, no answer in time), it is asked again within minutes, and a series waits for that.
@@ -90,7 +91,9 @@ class Filler:
         # What did not answer last: {(museum, of its pictures): (network failures in a row, when to ask again,
         # whether it refused us)}
         self.failures = {}
-        self.report = None  # of the last series: {"added": thumbnails, "failed": museums that did not answer}
+        # Of the last series: {"added": thumbnails, "failed": museums that did not answer, "empty": those with
+        # nothing more to add}
+        self.report = None
 
     def _zone(self):
         try:
@@ -285,7 +288,8 @@ class Filler:
         for work, result in zip(works, results, strict=True):
             if not isinstance(result, Exception):
                 self.catalogue.put_thumb(work, result)
-                if self.series is not None and listing.KEY in self.series:
+                # A file that was already there shows again, but the series did not bring it.
+                if result is not None and self.series is not None and listing.KEY in self.series:
                     self.series[listing.KEY] += 1
             elif not isinstance(result, Stopped) and (its_own or result not in refusals and not cut):
                 self.catalogue.miss_thumb(work, self.clock())
@@ -321,7 +325,12 @@ class Filler:
     def _end(self, series):
         failed = [source for source, count in series.items()
                   if count < SERIES and any(name == source for name, _pictures in self.failures)]
-        self.report = {"added": sum(series.values()), "failed": failed}
+        # Short of its goal and it did answer: it had no more, unless nothing could be written.
+        empty = [] if self.full else [source for source, count in series.items()
+                                      if count < SERIES and source not in failed]
+        if empty:
+            log.info("Explorer: nothing more to add: %s", ", ".join(empty))
+        self.report = {"added": sum(series.values()), "failed": failed, "empty": empty}
         if failed:
             log.warning("Explorer: the series is over but did not answer: %s (%s)", ", ".join(failed), series)
         else:

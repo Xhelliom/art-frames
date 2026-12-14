@@ -312,12 +312,19 @@ def test_each_museum_says_how_its_filling_went(app):
     assert museum_state(text, "met") == "ne répond pas" and museum_state(text, "nga") == "1 œuvre"
     assert "Remplissage incomplet : 1 œuvre ajoutée." in text and "1 musée n’a pas répondu." in text
     assert "Remplissage terminé" not in text
+    assert museum_empty(text) == ["nga"]  # it has no other work; the one that did not answer is not said empty
     made.listings["met"].error = None
     post(app, "/explorer/fill", {})
     for _ in range(5):
         made.tick()
     text = page(app, "/explorer")
     assert museum_state(text, "met") == "1 œuvre" and "Remplissage terminé : 1 œuvre ajoutée." in text
+
+
+def museum_empty(text):
+    """The museums the page says have nothing more to add."""
+    return [key for key, line in re.findall(r'<li data-museum="(\w+)">(.*?)</li>', text, re.S)
+            if "plus rien à ajouter pour l’instant" in html.unescape(line)]
 
 
 def museum_state(text, key):
