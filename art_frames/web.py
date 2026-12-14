@@ -5088,6 +5088,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "blocked": _("%(name)s: blocked by an anti-robot protection", name=name),
             "unreachable": _("%(name)s: unreachable", name=name),
             "no_4k": _("%(name)s: no 4K image found", name=name),
+            "size_unknown": _("%(name)s: OK, %(seconds)s s, image size not given by the search", name=name,
+                              seconds=seconds),
+            "nothing_found": _("%(name)s: answered, but nothing found for this test", name=name),
         }
         return jsonify(state=result["state"], ms=result["ms"], text=texts[result["state"]])
 

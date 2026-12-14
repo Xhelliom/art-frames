@@ -31,6 +31,7 @@ from . import keys
 from .base import LIMIT, N_, Criteria, pixels, resolve
 
 NAME = "Biodiversity Heritage Library"
+TEST_QUERY = "birds"  # plates of natural history: few are landscapes by name
 COLLECTION_URL = "https://www.biodiversitylibrary.org/"
 KEY_URL = "https://www.biodiversitylibrary.org/getapikey.aspx"
 NEEDS_KEY = True
