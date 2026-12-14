@@ -1,38 +1,30 @@
 Issue : codé
 
-Carte « Vignettes de la NGA servies par Art Frames ».
+Carte « Toutes les vignettes servies par Art Frames, pas par le navigateur ».
 
 Fait
-- Dans Trouver des œuvres, les vignettes NGA viennent de `/discover/thumbnail/nga/<id>` (même taille, !640,640).
-  `api.nga.gov` est retiré de la CSP : le navigateur n'y charge plus rien. « Fiche du musée » reste un lien.
-- Cache disque sous `nga/thumbs/` du dossier de données, 2000 fichiers au plus (les plus anciens partent).
-- Refus, défi ou image illisible : « Aperçu indisponible », l'œuvre reste ajoutable. Rien n'est contourné.
-- Écart : les cartes sont dans `discover.html` (inchangé), pas `_works.html`. Ajouts : `_no_preview.html`,
-  sa traduction, une phrase dans `SECURITY.md`.
+- Dans Trouver des œuvres, les vignettes de tous les fournisseurs viennent d'Art Frames, sauf Unsplash.
+- Un seul mécanisme, `art_frames/thumbnails.py` : chaque fournisseur nomme ses hôtes d'images. Hôte inconnu : 403.
+- Aucune redirection suivie, sauf une pour BHL (vers S3). 5 Mo par image ; JPEG, PNG, WebP ou GIF seulement.
+- Cache commun `thumbnails/` du dossier de données, 200 Mo au plus. Refus : « Aperçu indisponible ».
+- CSP `img-src` : `'self'` et `https://images.unsplash.com`. `SECURITY.md` à jour.
 
-Vrais appels à api.nga.gov (13/12, User-Agent d'Art Frames, sans rien contourner)
-- 3 vignettes réelles : 200 `image/jpeg`, aucun défi (`Server: cloudflare`, pas de `cf-mitigated`).
-- Identifiant inexistant : 404. L'identifiant tout à zéro renvoie une image « System Health Check ».
-- Observé depuis cette machine seulement ; Cloudflare peut répondre autrement ailleurs ou plus tard.
+Exception : Unsplash reste en direct
+- Ses conditions d'API (§6 et consigne technique 1) exigent le hotlink ; le contourner serait une violation.
+- Pexels : aucune règle de hotlink dans la doc d'API ni les conditions du site lues ; il passe par le proxy.
+  Les articles d'aide de Pexels n'ont pas été lus. Les crédits affichés ne changent pas.
 
-Autres fournisseurs dont le navigateur charge encore les vignettes (non modifiés)
-| Fournisseur | Hôte contacté |
-|---|---|
-| Met | images.metmuseum.org |
-| Cleveland | openaccess-cdn.clevelandart.org |
-| Rijksmuseum | iiif.micr.io |
-| Wikimedia Commons | upload.wikimedia.org, thumb.wikimedia.org |
-| NASA | images-assets.nasa.gov |
-| Getty | media.getty.edu |
-| Unsplash | images.unsplash.com |
-| Pexels | images.pexels.com |
-| SMK | iip-thumb.smk.dk |
-| Biodiversity Heritage Library | www.biodiversitylibrary.org, redirigé vers bhl-open-data.s3.us-east-2.amazonaws.com |
-| Europeana | api.europeana.eu |
-
-Seuls l'Art Institute of Chicago (déjà avant) et la NGA passent par Art Frames.
+À savoir
+- SMK : `api.smk.dk` coupe la connexion depuis cette machine (rien n'est contourné). Ses vignettes réelles
+  n'ont donc pas pu être essayées.
+- Le serveur passe de 4 à 8 fils (`__main__.py`) : ils attendent désormais les serveurs d'images.
+- Une œuvre sans vignette reste maintenant dans les résultats, avec « Aperçu indisponible » (avant : retirée).
+- L'ancien cache `nga/thumbs/` (carte précédente) n'est plus lu ; il peut être supprimé à la main.
 
 Vérifications
-- 80 tests `test_nga.py`, et `test_artic_images`, `test_find_art_gallery` (1 sauté), `test_i18n`, `test_web` : verts.
-- `ruff check` vert. Capture de la page avec de vraies vignettes et un cas sans image, publiée sur la carte.
-- Suite complète et CI : non lancées, rien n'est poussé.
+- Vrais appels le 14/12, à travers le proxy : Met, Cleveland, Art Institute, Rijksmuseum, Commons, Getty,
+  BHL, Europeana et Pexels répondent avec une image. NASA testé par une adresse directe.
+- Tests des fichiers touchés : verts, `ruff check` vert. Suite complète et CI : non lancées, rien n'est poussé.
+- `test_find_art_gallery` : 21 verts, 1 sauté (test navigateur, activé par `DAYFRAME_TEST_RENDER=1`, que la CI met).
+  Activé ici, il ne passe pas le lancement de Chromium (`libglib-2.0.so.0` absente) : la suite du parcours dans
+  le navigateur n'est donc pas vérifiée, et aucune capture n'a été faite.

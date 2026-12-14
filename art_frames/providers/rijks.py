@@ -37,6 +37,7 @@ COLLECTION_URL = "https://www.rijksmuseum.nl/en/collection"
 SEARCH = "https://data.rijksmuseum.nl/search/collection"
 OBJECTS = "https://id.rijksmuseum.nl/"
 HOSTS = {"data.rijksmuseum.nl", "id.rijksmuseum.nl", "iiif.micr.io"}
+THUMB_HOSTS = {"iiif.micr.io"}
 FILTERS = frozenset({"artist", "period", "work_type"})
 OFFERS = ("painting", "photograph")
 OFFERS_4K = True

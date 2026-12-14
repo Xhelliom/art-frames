@@ -45,7 +45,7 @@
     {# The first submit button: Enter on a box adds the checked works, never one card's. #}
     <button class="sr-only" type="submit" tabindex="-1" aria-hidden="true"></button>
     <div class="gallery-grid results" data-discovery-results data-view="{{ view }}">
-    {% for art in results %}{% set key = art.source ~ ':' ~ art.source_id %}{% set mine = (art.source, art.source_id | string) in owned %}{% set picture = url_for('discover_thumbnail', source=art.source, object_id=art.source_id) if art.source in proxied else art.thumb %}
+    {% for art in results %}{% set key = art.source ~ ':' ~ art.source_id %}{% set mine = (art.source, art.source_id | string) in owned %}{% set picture = url_for('discover_thumbnail', source=art.source, url=art.thumb) if art.source in proxied else art.thumb %}
       <article class="card art-card">
         <div class="work-picture">
           <label class="discovery-image"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}{% if key in kept %} checked{% endif %}><img src="{{ picture }}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="work-check" aria-hidden="true">{{ icon('check') }}</span></label>

@@ -10,7 +10,7 @@ import threading
 import pytest
 from PIL import Image
 
-from art_frames import providers
+from art_frames import providers, thumbnails
 from art_frames.providers import ADAPTERS
 from art_frames.web import create_app
 
@@ -276,7 +276,7 @@ def test_one_checked_work_shows_on_the_tv_and_several_do_not(app, client, import
 
 
 @pytest.mark.skipif(os.environ.get("DAYFRAME_TEST_RENDER") != "1", reason="Opt-in browser UI check")
-def test_tapping_pictures_fills_the_action_bar_on_a_phone(tmp_path, museums, imports):
+def test_tapping_pictures_fills_the_action_bar_on_a_phone(tmp_path, museums, imports, monkeypatch):
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import WSGIRequestHandler, make_server
 
@@ -294,11 +294,12 @@ def test_tapping_pictures_fills_the_action_bar_on_a_phone(tmp_path, museums, imp
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     shots = os.environ.get("ART_FRAMES_SHOTS")
-    # Pictures on a host the page's security policy allows, answered here, each with its own colour and shape.
+    # The server fetches these pictures, answered here, each with its own colour and shape.
     pictures = {"1": ("#7d9294", (640, 360)), "4": ("#bf8d6f", (640, 300)), "5": ("#596953", (640, 400))}
     for items in museums.values():
         for item in items:
-            item["thumb"] = f"https://images.metmuseum.org/{item['source_id']}.jpg"
+            item["thumb"] = f"https://{min(ADAPTERS[item['source']].THUMB_HOSTS)}/{item['source_id']}.jpg"
+    monkeypatch.setattr(thumbnails, "fetch", lambda url, **kwargs: jpeg(*pictures.get(url.rsplit("/", 1)[1][:-4], ())))
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(chromium_sandbox=True, executable_path=os.environ.get("ART_FRAMES_CHROMIUM"))
@@ -306,8 +307,6 @@ def test_tapping_pictures_fills_the_action_bar_on_a_phone(tmp_path, museums, imp
             tab = context.new_page()
             errors = []
             tab.on("pageerror", lambda error: errors.append(str(error)))
-            tab.route("https://images.metmuseum.org/*", lambda route: route.fulfill(
-                body=jpeg(*pictures.get(route.request.url.rsplit("/", 1)[1][:-4], ())), content_type="image/jpeg"))
             tab.goto(f"http://127.0.0.1:{server.server_port}/discover?q=a")
             bar = tab.locator("[data-selection-bar]")
             boxes = tab.locator("input[name=work]")

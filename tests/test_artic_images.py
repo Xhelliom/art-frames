@@ -8,13 +8,11 @@ from test_web import PASSWORD, auth
 
 from art_frames import network
 from art_frames.config import Config
-from art_frames.network import FetchError
 from art_frames.providers import Criteria, artic
 from art_frames.search import Searcher
 from art_frames.web import create_app
 
 IIIF = "https://www.artic.edu/iiif/2"
-JPEG = b"\xff\xd8\xff\xe0 picture"
 
 
 def answer(monkeypatch, config=..., **fields):
@@ -103,40 +101,10 @@ def test_the_page_takes_art_institute_thumbnails_from_this_server(app, monkeypat
     item = artic.artwork(16568)
     monkeypatch.setattr(artic, "search", lambda criteria, cursor: ([item], None))
     page = app.test_client().get("/discover?source=artic&q=water&uhd=0&orientation=any&reveal=1", headers=auth())
-    assert b'src="/discover/thumbnail/artic/16568' in page.data
+    assert b'src="/discover/thumbnail/artic?url=' in page.data
     assert b'src="https://www.artic.edu' not in page.data
     assert "https://www.artic.edu" not in page.headers["Content-Security-Policy"]
     assert b"data-no-image" in page.data  # the note shown when no thumbnail loads
-
-
-def test_the_thumbnail_is_fetched_by_the_server(app, monkeypatch):
-    answer(monkeypatch)
-    asked = []
-    monkeypatch.setattr(artic, "fetch", lambda url, **kwargs: asked.append((url, kwargs["hosts"])) or JPEG)
-    response = app.test_client().get("/discover/thumbnail/artic/16568", headers=auth())
-    assert response.status_code == 200 and response.data == JPEG and response.mimetype == "image/jpeg"
-    assert response.headers["Cache-Control"] == "private, max-age=86400"
-    assert asked[0][0].endswith("/full/843,/0/default.jpg") and asked[0][1] == artic.HOSTS
-
-
-@pytest.mark.parametrize("outcome", [FetchError("Source returned HTTP 403", status=403), b"<html>Just a moment..."])
-def test_a_refused_thumbnail_is_an_error_not_a_picture(app, monkeypatch, outcome):
-    def fetch(*args, **kwargs):
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-    answer(monkeypatch)
-    monkeypatch.setattr(artic, "fetch", fetch)
-    assert app.test_client().get("/discover/thumbnail/artic/16568", headers=auth()).status_code == 502
-
-
-def test_thumbnails_need_a_sign_in_and_an_enabled_museum(app, monkeypatch):
-    monkeypatch.setattr(artic, "fetch", lambda *args, **kwargs: pytest.fail("Fetched"))
-    client = app.test_client()
-    assert client.get("/discover/thumbnail/artic/16568").status_code == 401
-    app.extensions["configs"].save(Config(art={"sources": ["met"]}))
-    assert client.get("/discover/thumbnail/artic/16568", headers=auth()).status_code == 404
 
 
 def test_a_card_whose_picture_fails_is_removed():

@@ -1,6 +1,5 @@
 """NASA Image and Video Library: 4K landscape photographs credited to NASA alone. Recorded API responses, no network."""
 
-import base64
 import copy
 import io
 import json
@@ -14,7 +13,6 @@ from art_frames import providers
 from art_frames.config import Art
 from art_frames.network import FetchError
 from art_frames.providers import Criteria, nasa
-from art_frames.web import create_app
 
 RECORDED = Path(__file__).parent / "fixtures" / "providers" / "nasa.json"
 LAUNCH = "KSC - SLS_03302026_Artemis II Launch wide_4"
@@ -462,15 +460,6 @@ def test_import_refuses_what_a_search_would_not_show(monkeypatch, library, nasa_
     with pytest.raises(ValueError):
         providers.import_artwork(library, "nasa", nasa_id)
     assert not library.all()
-
-
-def test_management_pages_may_show_nasa_thumbnails(tmp_path):
-    app = create_app(tmp_path, password="correct horse battery", testing=True)
-    token = base64.b64encode(b"dayframe:correct horse battery").decode()
-    response = app.test_client().get("/discover", headers={"Authorization": "Basic " + token})
-    policy = response.headers["Content-Security-Policy"]
-    images = next(part for part in policy.split(";") if part.strip().startswith("img-src"))
-    assert "https://images-assets.nasa.gov" in images.split()
 
 
 # Old and modern photographs
