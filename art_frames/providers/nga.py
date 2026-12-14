@@ -5,11 +5,16 @@ and an image that arrives in 4K. In doubt, a work is left out, so neither a sear
 
 ``refresh()`` downloads three CSV files (about 195 MB) and builds a small SQLite index beside the other data.
 The new index replaces the old one only once it is complete. ``Refresher`` does this each week on its own thread.
+
+A browser may meet an anti-bot check on the museum's image server, so the pages never ask it: ``thumbnail()`` does,
+and keeps what it gets. A refusal is never worked around: the pages then show that there is no preview.
 """
 
 from __future__ import annotations
 
 import csv
+import http.client
+import io
 import logging
 import os
 import re
@@ -20,7 +25,10 @@ import unicodedata
 from contextlib import closing
 from pathlib import Path
 
-from ..network import FetchError, download
+from PIL import Image
+
+from ..config import private_write
+from ..network import FetchError, download, fetch
 from .base import LIMIT, Criteria, covers_4k, photo_era, pixels, positive_id
 
 NAME = "National Gallery of Art"
@@ -32,6 +40,10 @@ FILTERS = frozenset({"artist", "period", "work_type", "orientation", "uhd"})
 OFFERS = ("painting", "photograph")
 OFFERS_4K = True
 UNAVAILABLE = None
+PROXY_THUMBS = True  # the pages show thumbnail(), not the "thumb" address
+PLACEHOLDER = True  # without a thumbnail a work is still offered, with a "no preview" picture
+THUMB_BYTES = 2_000_000
+THUMBS_KEPT = 2000  # on disk, about 200 MB; the oldest leave
 WORK_TYPES = {"painting": "Painting", "photograph": "Photograph"}  # the dataset's classifications
 WIDTH, MAX_HEIGHT = 3840, 4096  # the width we ask for; the image server never sends a taller image
 MAX_FILE = 400_000_000
@@ -299,6 +311,36 @@ def artwork(object_id):
     if not rows:
         raise ValueError("This artwork has no public-domain image available")
     return _candidate(rows[0])
+
+
+def thumbnail(object_id) -> bytes:
+    """The JPEG thumbnail of a work, from disk or else from the museum. Raises when there is none to show."""
+    address = artwork(object_id)["thumb"]
+    # Named after the image, not the work: a new index may give a work another picture.
+    path = _folder / "thumbs" / f"{IMAGE_URL.match(address)[1]}.jpg"
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        pass
+    try:
+        data = fetch(address, hosts={"api.nga.gov"}, limit=THUMB_BYTES)
+        with Image.open(io.BytesIO(data), formats=["JPEG"]) as picture:
+            picture.load()  # refuses a page sent instead of the picture, and a picture cut short
+    except (http.client.HTTPException, SyntaxError, Image.DecompressionBombError) as error:
+        raise FetchError("The museum sent no picture") from error
+    _keep(path, data)
+    return data
+
+
+def _keep(path, data):
+    """Write a thumbnail and drop the oldest over THUMBS_KEPT. A full disk only means it is asked again."""
+    try:
+        private_write(path, data)
+        kept = sorted(path.parent.glob("*.jpg"), key=lambda file: file.stat().st_mtime)
+        for old in kept[:-THUMBS_KEPT]:
+            old.unlink(missing_ok=True)
+    except OSError as error:  # also a file another request has just dropped
+        log.warning("A National Gallery of Art thumbnail was not kept (%s)", type(error).__name__)
 
 
 def search(criteria: Criteria, cursor: int | None = None):

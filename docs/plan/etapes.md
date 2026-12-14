@@ -146,16 +146,16 @@ La collection se remplit seule d'après les goûts choisis : recherche multi-fou
   - [x] les premières œuvres apparaissent dans Explorer sans attendre la nuit
   - [x] le remplissage de nuit reste inchangé
 
-### Lot — V. Vignettes servies par Art Frames (planned, one at a time)
+### Lot — V. Vignettes servies par Art Frames (launched, one at a time)
 
-- **Vignettes de la NGA servies par Art Frames, pas par le navigateur** — backlog
+- **Vignettes de la NGA servies par Art Frames, pas par le navigateur** — done
 
   Constat de l’opérateur (13/12) : dans Trouver des œuvres, des vignettes de la National Gallery of Art restent noires. Elles sont chargées par le navigateur directement sur https://api.nga.gov/iiif/… (art_frames/providers/nga.py, clé thumb, !640,640), et Cloudflare y impose un défi anti-robot : une fois le défi passé sur le site du musée, elles s’affichent. Corriger : le navigateur ne doit plus jamais contacter le musée. Art Frames récupère la vignette côté serveur (même taille), la met en cache sur disque comme le fait Explorer (art_frames/explorer/catalogue.py), et la sert depuis une route locale. Vérifier d’abord, par de vrais appels, si le serveur IIIF répond à Art Frames sans défi (en-têtes polis, User-Agent d’Art Frames). Ne jamais contourner un défi anti-robot : si le serveur est bloqué lui aussi, la vignette est remplacée par une image neutre « aperçu indisponible » et l’œuvre reste ajoutable (le téléchargement 4K passe déjà par le serveur). Regarder si d’autres fournisseurs chargent aussi leurs vignettes depuis le navigateur et dire lesquels dans le bilan (sans les changer si la carte grossit trop). Tests sans réseau. Fichiers : art_frames/providers/nga.py, art_frames/web.py, templates _works.html.
 
-  - [ ] les vignettes NGA de Trouver des œuvres viennent d’une adresse d’Art Frames, jamais de nga.gov
-  - [ ] elles sont gardées en cache sur disque
-  - [ ] aucun défi anti-robot n’est contourné ; une vignette introuvable montre « aperçu indisponible »
-  - [ ] le bilan liste les autres fournisseurs qui chargent leurs vignettes depuis le navigateur
+  - [x] les vignettes NGA de Trouver des œuvres viennent d’une adresse d’Art Frames, jamais de nga.gov
+  - [x] elles sont gardées en cache sur disque
+  - [x] aucun défi anti-robot n’est contourné ; une vignette introuvable montre « aperçu indisponible »
+  - [x] le bilan liste les autres fournisseurs qui chargent leurs vignettes depuis le navigateur
 
 ### Lot — S. De nouvelles sources (launched, 2 at a time)
 
