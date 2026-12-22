@@ -12,9 +12,10 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
   - **Sensor:** the optional room sensor.
   - **Health:** problems to fix on this TV.
   - **TV settings:** the name, the address and pairing.
-- Household pages apply to every TV:
-  - **Layouts:** see the installed layouts and change their settings.
+- **Content** and **Settings** apply to every TV. Under **Content**:
   - **Artwork:** your artwork (it opens first), **Explore**, **Find art** and **Playlists**. What plays is chosen in each TV’s **Schedule**.
+  - **Layouts:** see the installed layouts and change their settings.
+- Under **Settings**:
   - **Household settings:** the timezone, the refresh speed, and the artwork rhythm and filters.
   - **Server:** how you reach Art Frames, your password, device tokens, updates and backups.
 

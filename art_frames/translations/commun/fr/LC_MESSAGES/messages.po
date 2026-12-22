@@ -309,10 +309,6 @@ msgid "TV settings"
 msgstr "Réglages du téléviseur"
 
 #: art_frames/templates/_sidebar.html
-msgid "Household"
-msgstr "Foyer"
-
-#: art_frames/templates/_sidebar.html
 msgid "Layouts"
 msgstr "Vues"
 
