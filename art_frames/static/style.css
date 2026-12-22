@@ -1605,7 +1605,9 @@ main a.app-chip { color: var(--foreground); }
 .fit-thumb.filled span { width: 100%; height: 100%; }
 
 /* Schedule > The rest of the time: one row per source, readable at 360 px. */
-.rest-of-time { padding: 12px; }
+.rest-of-time { margin-top: var(--space-4); padding: 12px; }
+.rest-of-time h3 { font-size: 1rem; margin: var(--space-2) 0; }
+.rest-of-time .playing-list { margin-bottom: var(--space-2); }
 .playing-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .playing-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) 12px; align-items: center; min-width: 0; }
 .playing-row.stopped .playing-text { opacity: .7; }
