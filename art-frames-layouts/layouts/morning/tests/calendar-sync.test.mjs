@@ -44,7 +44,8 @@ test('scheduled sync warms parsing once daily even with no renders and survives 
  } finally {await fs.rm(directory,{recursive:true,force:true});}
 });
 
-test('persistent cache bounds retained files and rejects malformed or symlinked entries',async()=>{
+test('persistent cache bounds retained files and rejects malformed or symlinked entries',async t=>{
+ t.mock.method(Date,'now',()=>1_790_000_000_000); // every save in the same instant
  const directory=await fs.mkdtemp('/tmp/art-frames-storage-');const storage=createCalendarStorage(directory);
  try {
   for(let i=0;i<10;i++)await storage.save(key('feed-'+i),{text:'EVENTS',updatedAt:i,refreshKey:'2026-10-26'});
