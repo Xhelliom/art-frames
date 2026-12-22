@@ -1418,71 +1418,71 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] La proposition du choix de playlist dans le planning est étudiée, avec ce qui manque au moteur
   - [x] Liste ordonnée de cartes proposées
 
-### Lot — AA. Planning : une seule place pour ce qui s’affiche (planned, one at a time)
+### Lot — AA. Planning : une seule place pour ce qui s’affiche (launched, one at a time)
 
-- **Un seul mot par chose : Vue, noms des vues, interrupteur par œuvre** — backlog
+- **Un seul mot par chose : Vue, noms des vues, interrupteur par œuvre** — done
 
   « Vue » partout (plus d’« Écran » pour une vue) ; chaque vue porte le même nom sur toutes les pages (« News & weather » / « Actualités et météo ») ; l’interrupteur par œuvre dit qu’il la retire aussi des playlists ; le titre du bandeau ne nomme pas une playlist qui n’a rien montré. Fichiers : `art_frames/web.py` (`source_name`), `templates/_ui.html`, `gallery.html`, `translations/`.
   
   Lire `docs/audit-interface.md` (§ 1) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
 
-  - [ ] Plus d’« Écran » pour désigner une vue
-  - [ ] Une vue a le même nom sur toutes les pages
-  - [ ] L’interrupteur par œuvre dit son effet sur les playlists
-- **Planning : placer un bloc Œuvres et lire le nom de sa playlist** — backlog
+  - [x] Plus d’« Écran » pour désigner une vue
+  - [x] Une vue a le même nom sur toutes les pages
+  - [x] L’interrupteur par œuvre dit son effet sur les playlists
+- **Planning : placer un bloc Œuvres et lire le nom de sa playlist** — done
   - after: Moteur : un bloc Œuvres du planning avec sa playlist
 
   On ajoute, déplace et modifie dans la frise un bloc « Œuvres » avec ses trois choix (tout ce qui tourne, mes œuvres, une playlist). Le nom est écrit sur le bloc et sur la ligne « Sur la télé ». `add_block` n’accepte que les vues et `save_block` perdrait la source ; un bloc enregistré s’affiche « (non installé) ». La frise existe aussi sans vue installée. Fichiers : `art_frames/web.py` (`day_timeline`, routes des blocs), `templates/schedule.html`, `art_frames/static/`, `starters.py`, `docs/using.md`.
   
   Lire `docs/audit-interface.md` (§ 2) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
 
-  - [ ] On ajoute, déplace et modifie un bloc Œuvres avec ses trois choix
-  - [ ] Le nom choisi se lit sur le bloc et sur la ligne « Sur la télé »
-  - [ ] La frise existe sans vue installée
-- **Moteur : un bloc Œuvres du planning avec sa playlist** — backlog
+  - [x] On ajoute, déplace et modifie un bloc Œuvres avec ses trois choix
+  - [x] Le nom choisi se lit sur le bloc et sur la ligne « Sur la télé »
+  - [x] La frise existe sans vue installée
+- **Moteur : un bloc Œuvres du planning avec sa playlist** — done
 
   Un bloc `artwork` du planning porte une source facultative : tout ce qui tourne (défaut, rien écrit), mes œuvres, ou une playlist. Priorités, la plus haute d’abord : choix à la main ; vue du planning ; bloc Œuvres avec source nommée (passe devant les dates, l’interrupteur et le réglage de la télé : une playlist éteinte ou hors saison y joue) ; reste du temps. L’image change au début et à la fin du créneau. Playlist vide : mes œuvres, et le bandeau le dit. Playlist supprimée : le bloc redevient « tout ce qui tourne ». Deux blocs Œuvres ne se chevauchent pas ; un bloc Œuvres et une vue alternent. `artwork.prepare` doit aussi alimenter une playlist citée par un seul bloc. Attention : `extra="forbid"`, le champ n’est écrit que s’il est choisi. Fichiers : `art_frames/config.py`, `apps.py`, `controller.py`, `artwork.py`, `site.py`, `playlists.py`, `api_web.py`.
   
   Lire `docs/audit-interface.md` (§ 2) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
 
-  - [ ] Les priorités ci-dessus sont testées
-  - [ ] Une playlist citée par un seul bloc reçoit de nouvelles œuvres
-  - [ ] Une playlist supprimée est retirée des blocs
-  - [ ] Sans source, rien ne change et les réglages enregistrés restent identiques
-- **Planning : « Le reste du temps », et retrait de l’onglet « Ce qui tourne »** — backlog
+  - [x] Les priorités ci-dessus sont testées
+  - [x] Une playlist citée par un seul bloc reçoit de nouvelles œuvres
+  - [x] Une playlist supprimée est retirée des blocs
+  - [x] Sans source, rien ne change et les réglages enregistrés restent identiques
+- **Planning : « Le reste du temps », et retrait de l’onglet « Ce qui tourne »** — done
 
   On règle dans le Planning ce qui passe hors des vues : un panneau « Le reste du temps » sous la frise (Ma sélection et playlists à cocher, avec leur état, ex. « Noël joue seule jusqu’au 6 janvier »). Avec deux télés, la liste est marquée « Toutes les télés » et dessous « Cette télé joue autre chose ». Mêmes réglages qu’aujourd’hui (`playlists.switch`, `set_exception`), aucune migration. L’onglet disparaît, `/playing` redirige vers le Planning, l’entrée « Œuvres » ouvre « Vos œuvres », les interrupteurs de la page Playlists deviennent une ligne d’état avec « Régler dans le Planning ». Fichiers : `art_frames/web.py`, `templates/schedule.html`, `playing.html`, `playlists.html`, `_ui.html`, `_sidebar.html`, `household.html`, `docs/using.md`. Le panneau doit exister aussi sans vue installée.
   
   Lire `docs/audit-interface.md` (§ 3) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
 
-  - [ ] On coche dans le Planning ce qui passe hors des vues
-  - [ ] La playlist en période est nommée, les autres sont dites en attente
-  - [ ] Avec deux télés, chacune peut jouer autre chose
-  - [ ] Aucun réglage perdu, plus aucun lien vers l’onglet
-- **Menu : Œuvres puis Vues, à part des réglages** — backlog
+  - [x] On coche dans le Planning ce qui passe hors des vues
+  - [x] La playlist en période est nommée, les autres sont dites en attente
+  - [x] Avec deux télés, chacune peut jouer autre chose
+  - [x] Aucun réglage perdu, plus aucun lien vers l’onglet
+- **Menu : Œuvres puis Vues, à part des réglages** — done
 
   Dans `art_frames/templates/_sidebar.html`, remplacer le groupe « Foyer » par deux groupes : « Contenu » (Œuvres, puis Vues et chaque vue) et « Réglages » (Réglages du foyer, Serveur). Le bloc de la télé ne change pas. Aucune adresse ne change ; les conditions d’affichage (`uses_artwork`, site personnalisé) restent.
   
   Lire `docs/audit-interface.md` (§ 4) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
 
-  - [ ] « Œuvres » précède « Vues », sur ordinateur et téléphone
-  - [ ] Contenu et réglages sont dans deux groupes distincts
-  - [ ] Aucun lien perdu
-- **Page Playlists : ne plus afficher « True œuvre » / « False œuvre »** — backlog
+  - [x] « Œuvres » précède « Vues », sur ordinateur et téléphone
+  - [x] Contenu et réglages sont dans deux groupes distincts
+  - [x] Aucun lien perdu
+- **Page Playlists : ne plus afficher « True œuvre » / « False œuvre »** — done
 
   Une playlist à une seule œuvre affiche « True œuvre » / « False œuvre ». Cause : `made_of` dans `art_frames/web.py`, le premier `Counter.update` recopie des booléens.
   
   Lire `docs/audit-interface.md` (§ 1) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
 
-  - [ ] Avec 0, 1 ou 2 œuvres, chaque partie affiche un nombre
-- **« En ce moment » dit toujours si c’est automatique ou à la main** — backlog
+  - [x] Avec 0, 1 ou 2 œuvres, chaque partie affiche un nombre
+- **« En ce moment » dit toujours si c’est automatique ou à la main** — done
 
   Retour opérateur du 22/12, précisé par `docs/audit-interface.md` (points 1 à 3, carte 3). À la main, le bandeau écrit « choisi à la main » en bout de titre ; en automatique, il ne dit rien. « puis le planning reprend (…) » nomme un créneau qui n’a pas commencé, et le bouton de retour a deux noms. Fichiers : `art_frames/web.py` (`playing_view`, `hold_view`), `art_frames/templates/_ui.html`, `schedule.html`, `translations/`.
 
-  - [ ] Le bandeau commence par « Automatique » ou « Choisi à la main »
-  - [ ] Il dit ce qui vient vraiment ensuite
-  - [ ] Un seul libellé pour le bouton de retour, sur toutes les pages
-  - [ ] Le choix en cours est marqué dans « Afficher maintenant »
+  - [x] Le bandeau commence par « Automatique » ou « Choisi à la main »
+  - [x] Il dit ce qui vient vraiment ensuite
+  - [x] Un seul libellé pour le bouton de retour, sur toutes les pages
+  - [x] Le choix en cours est marqué dans « Afficher maintenant »
 
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
