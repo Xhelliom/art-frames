@@ -365,7 +365,7 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
         menu = page[page.index(start):]
         menu = menu[:menu.index(end)]
         assert "For how long?" in menu and "For 1 hour" in menu and "Until I resume" in menu
-        assert re.search(r"Until the next slot \(.+\)|4 hours, then back to the schedule \(.+\)", menu)
+        assert re.search(r"Until the next slot \(.+\)|4 hours, then back to automatic \(.+\)", menu)
         assert 'name="app" value="news"' in menu and "/screen/show-app?tv=main" in menu
         assert "hold-banner" not in page
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos"))
@@ -376,7 +376,7 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
     assert "Chosen by hand · On screen: Photos" in page and "until you resume" in page and "Back to automatic" in page
     # The banner names the hold, so the schedule line says what comes after it.
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert re.search(r'<span class="label-inline">Then</span> [^<]+, after the hold\.</p>', page)
+    assert re.search(r'<span class="label-inline">Then</span> [^<]+, back to automatic\.</p>', page)
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos", datetime(2099, 1, 1, tzinfo=UTC)))
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(r"until \w{3} [^<]+, then [^<]+", page)
@@ -389,8 +389,8 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
     # Exactly 4 hours away still counts.
     (time(3, 0), "Jusqu’au prochain créneau (News à 07:00)", "Until the next slot (News at 7:00 AM)"),
     # The next slot is further away: the choice says the 4 hours and when they end.
-    (time(12, 0), "4 heures, puis retour au planning (jusqu’à 16:00)",
-     "4 hours, then back to the schedule (until 4:00 PM)"),
+    (time(12, 0), "4 heures, puis retour à l’automatique (jusqu’à 16:00)",
+     "4 hours, then back to automatic (until 4:00 PM)"),
 ])
 def test_the_first_show_now_choice_says_when_the_schedule_resumes(site, monkeypatch, clock_time, french, english):
     app, configs, client = site
@@ -425,7 +425,7 @@ def test_a_timed_hold_names_the_plan_at_its_end_on_now_and_schedule(site):
     page = html.unescape(client.get("/tv/main", headers=auth()).text)
     assert re.search(rf"until \w{{3}} 12:00 PM, then {photos}", page)
     page = html.unescape(client.get("/tv/main/schedule", headers=auth()).text)
-    assert f'<span class="label-inline">Then</span> {photos}, after the hold.</p>' in page
+    assert f'<span class="label-inline">Then</span> {photos}, back to automatic.</p>' in page
 
 
 def test_an_unpaired_tv_has_no_show_now_and_home_says_how_to_pair(site):

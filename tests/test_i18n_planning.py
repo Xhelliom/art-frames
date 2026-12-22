@@ -186,9 +186,9 @@ def test_the_now_line_names_artwork_in_french_and_english(site, monkeypatch):  #
     # A timed hold ends when Artwork shows: the after-hold text, and Home and the live page's "Next".
     rotation = Rotation(app.extensions["library"], configs.load().tv.identity)
     rotation.set_hold(Hold("news", noon + timedelta(hours=2)))
-    assert line() == "Ensuite Œuvres, après le maintien."
-    assert line(ENGLISH) == "Then Artwork, after the hold."
-    has(main(read(client, "/")), "Œuvres à 14:00 (après le maintien)")
+    assert line() == "Ensuite Œuvres, au retour à l’automatique."
+    assert line(ENGLISH) == "Then Artwork, back to automatic."
+    has(main(read(client, "/")), "Œuvres à 14:00 (retour à l’automatique)")
     has(main(read(client, "/", ENGLISH)), "Artwork at 2:00 PM (after the hold)")
     has(main(read(client, "/tv/main")), "jusqu’à 14:00, puis retour aux œuvres : Ma sélection")
     has(main(read(client, "/tv/main", ENGLISH)), "until 2:00 PM, then back to the artwork: My selection")

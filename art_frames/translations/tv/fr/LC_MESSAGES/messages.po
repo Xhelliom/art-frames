@@ -385,8 +385,8 @@ msgstr "Le planning"
 
 #: art_frames/web.py
 #, python-format
-msgid "%(names)s %(time)s (after the hold)"
-msgstr "%(names)s %(time)s (après le maintien)"
+msgid "%(names)s %(time)s (back to automatic)"
+msgstr "%(names)s %(time)s (retour à l’automatique)"
 
 #: art_frames/web.py
 #, python-format
@@ -395,8 +395,8 @@ msgstr "%(names)s %(time)s"
 
 #: art_frames/web.py
 #, python-format
-msgid "%(schedule)s, after the hold."
-msgstr "%(schedule)s, après le maintien."
+msgid "%(schedule)s, back to automatic."
+msgstr "%(schedule)s, au retour à l’automatique."
 
 #: art_frames/web.py
 msgid "Not confirmed by the TV yet."
