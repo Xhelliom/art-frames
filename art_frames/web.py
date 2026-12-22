@@ -520,11 +520,16 @@ def folded(text):
     return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
 
 
-def schedule_text(plan):
+def plan_name(item, lists):
+    """A plan's layout by name. An Artwork block with a source is named by it, as on the block (works_name)."""
+    return works_name(item.source, lists) if item.source else source_name(item)
+
+
+def schedule_text(plan, lists):
     """Plain words for what a plan shows: the layout, or the layouts that take turns and how often they switch."""
     if not plan.apps:
         return ""
-    names = names_text(source_name(app) for app in plan.apps)
+    names = names_text(plan_name(app, lists) for app in plan.apps)
     if not plan.rotate:
         return names
     return _("%(names)s take turns, switching %(every)s", names=names, every=every(plan.swap_seconds))
@@ -1781,24 +1786,27 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         status = screen.controller.rotation_status(now)
         current = apps.find(status.current_app, available) if status.current_app else None
         hold = status.hold
+        lists = {item["id"]: item for item in screen.library.playlists()}
+        if current and plan.rotate and not hold:  # the plan's Artwork knows its block's source
+            current = next((item for item in plan.apps if item.id == current.id), current)
         # During a hold the next change is the hold's end, when the schedule's plan for that time goes on.
         # A hold until resume has no end, so the plan for now stands in for it.
         after = screen.controller.plan(cfg, hold.until.astimezone(now.tzinfo), available) if hold is not None and hold.until else plan
         if hold is not None and hold.until is None:
             following = _("When you resume the schedule")
         elif hold is not None:
-            names = names_text(source_name(item) for item in after.apps) or _("The schedule")
+            names = names_text(plan_name(item, lists) for item in after.apps) or _("The schedule")
             following = _("%(names)s %(time)s (back to automatic)", names=names, time=at(hold.until, now))
         elif plan.next_change:
-            following = _("%(names)s %(time)s", names=names_text(source_name(item) for item in plan.next_apps),
+            following = _("%(names)s %(time)s", names=names_text(plan_name(item, lists) for item in plan.next_apps),
                           time=at(plan.next_change, now))
         else:
             following = ""
         return plan, status, {
-            "text": schedule_text(plan), "rotate": plan.rotate, "apps": plan.apps,
+            "text": schedule_text(plan, lists), "rotate": plan.rotate, "apps": plan.apps,
             # The hold banner names the held layout; the Now line says what the schedule shows after it.
-            "held": _("%(schedule)s, back to automatic.", schedule=schedule_text(after)) if hold else "",
-            "showing": source_name(current) if current and (plan.rotate or status.hold) else "",
+            "held": _("%(schedule)s, back to automatic.", schedule=schedule_text(after, lists)) if hold else "",
+            "showing": plan_name(current, lists) if current and (plan.rotate or status.hold) else "",
             "missing": plan.missing, "fallback": plan.fallback,
             "next": following,
             "after": after,  # the plan when the hold ends
