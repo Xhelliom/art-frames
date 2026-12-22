@@ -995,6 +995,12 @@ const fitLabel = (block, label) => {
   if (label !== undefined) text.dataset.label = label;
   else if (!text.dataset.label) text.dataset.label = text.textContent;
   block.classList.remove('tight');
+  // An Artwork block is written with what it shows: the whole name, cut with an ellipsis when too long.
+  if (label === undefined && block.dataset.name) {
+    text.textContent = block.dataset.name;
+    block.classList.toggle('tight', block.offsetWidth < 56);
+    return;
+  }
   // On a phone, a block under 56 px shows no label: a cut-off time reads as a wrong time. Tap it to see it.
   if (window.matchMedia('(max-width: 479px)').matches && block.offsetWidth < 56) {
     text.textContent = text.dataset.label;
@@ -1095,7 +1101,8 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
       const draw = ([one, two]) => {
         block.style.left = percent(one);
         block.style.width = percent(two - one);
-        fitLabel(block, tightSpan(one, two));
+        // While it moves, the block says its new times; back where it was, its name again.
+        fitLabel(block, block.dataset.name && one === start && two === end ? undefined : tightSpan(one, two));
       };
       follow(block, event, {
         begin: () => block.classList.add('dragging'),

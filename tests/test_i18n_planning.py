@@ -32,7 +32,7 @@ def test_the_schedule_page_in_french_and_english(site):  # noqa: F811
         "<label>À<input", "Choisissez 00:00 pour minuit.", ">Annuler</a>", "Retirer ce bloc ?", ">Retirer</summary>",
         "Ajouter News", "Afficher News à des heures fixes, tous les jours.", "En alternance", "Intervalle de changement",
         "Art Frames allume Frame 1 en mode Art à cette heure, tous les jours.", "Ce qu’il faut au téléviseur",
-        "Retirer l’heure d’allumage ?", "Faites glisser une vue sur la journée",
+        "Retirer l’heure d’allumage ?", "Faites glisser sur la journée",
         "Chaque vue est redessinée toutes les")
     french_strip = strip(read(client, "/tv/main/schedule"))
     assert french_strip[:3] == [("00:00–07:00", "Le reste du temps"), ("07:00–09:00", "News"),

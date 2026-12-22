@@ -1,11 +1,13 @@
 """The Schedule, Picture, TV settings and Household settings pages: one card per job, each with its own Save."""
 
 import html
+import io
 import re
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from PIL import Image
 from test_app_schedule import three_apps  # noqa: F401  (a fixture)
 from test_i18n import ENGLISH, FRENCH
 from test_web import PASSWORD, auth, csrf
@@ -105,7 +107,6 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     assert BASE_LAYER in page and "make them take turns.</span> Artwork shows the rest of the day." in page
     # No rest-of-the-time choice: Artwork is always the base layer.
     assert 'id="usually-shows"' not in page and "Over the day" not in page
-    assert 'data-app="artwork"' not in page
     # The chips sit in the empty start, and the turns line shows only where apps take turns.
     assert 'class="app-chips"' not in page and "take turns every" not in page
     assert "Add turn-on time" in page and 'href="#wake-form"' in page and "data-wake=" not in page
@@ -331,10 +332,12 @@ def test_a_custom_website_has_no_timeline_to_change(tmp_path):
     app.extensions["configs"].mutate(lambda raw: raw["site"].update(path="my-site"))
     client = app.test_client()
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Frame 1 shows your custom page all the time. Blocks on the timeline work only with layouts." in page
+    assert "Frame 1 shows your custom page. Only an Artwork block with My selection or a playlist takes its place." in page
     assert re.search(r'<a href="/household[^"]*#website">Change it in the advanced settings</a>', page)
-    assert 'id="usually-shows"' not in page and 'class="app-chip"' not in page and BASE_LAYER not in page
-    assert post(client, "/tv/main/schedule/every/blocks", {"app": "morning"}).status_code == 404
+    assert 'id="usually-shows"' not in page and 'data-app="morning"' not in page and BASE_LAYER not in page
+    response = post(client, "/tv/main/schedule/every/blocks",
+                    {"app": "morning", "start": "07:00", "end": "09:00", "schedule_version": version(client)})
+    assert response.status_code == 400 and "Choose an installed layout." in response.text
 
 
 def test_schedule_with_no_app(tmp_path, monkeypatch):
@@ -343,7 +346,7 @@ def test_schedule_with_no_app(tmp_path, monkeypatch):
     monkeypatch.setattr(apps, "usable", lambda cfg: [])
     monkeypatch.setattr(apps, "supported", lambda: True)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Install a layout to choose what Frame 1 shows." in page and "How to install layouts" in page
+    assert "Install a layout to also show weather or news on Frame 1." in page and "How to install layouts" in page
     monkeypatch.setattr(apps, "supported", lambda: False)
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert "No layouts are installed on Frame 1 yet. Add your first artwork" in html.unescape(page)
@@ -649,3 +652,126 @@ def test_the_empty_day_text_fits_touch_and_pointer(site):
     empty = page[page.index('class="empty-start"'):]
     assert '<span class="hint-pointer">Drag a layout onto the day.' in empty
     assert '<span class="hint-touch">Select a layout to add it at set times. Add two layouts at the same time' in empty
+
+
+# Artwork blocks
+
+def marines(app, works=True):
+    """A playlist, with one work unless `works` is False."""
+    library = app.extensions["library"]
+    playlist_id = library.add_playlist("Marines", None)
+    if works:
+        output = io.BytesIO()
+        Image.new("RGB", (640, 360), "#123456").save(output, "JPEG")
+        library.add_to_playlist(playlist_id, [library.add(output.getvalue(), title="Sea")])
+    return playlist_id
+
+
+def saved_blocks(configs):
+    return [block.model_dump() for block in configs.load().app_schedule.week.default.blocks]
+
+
+def block_text(page, index):
+    """What is written on a block of the timeline."""
+    return html.unescape(re.search(rf'data-block="{index}".*?<span class="block-text">([^<]*)</span>', page).group(1))
+
+
+@pytest.mark.parametrize("choice, name", [("", "Everything that plays"), ("selection", "My selection"),
+                                          ("playlist", "Marines")])
+def test_an_artwork_block_is_added_moved_and_edited(site, choice, name):
+    app, configs, client = site
+    playlist_id = marines(app)
+    source = playlist_id if choice == "playlist" else choice
+    stored = {"source": source} if source else {}
+    plan(configs)
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert 'href="#add-artwork" data-app="artwork"' in page
+    form = editor(page, "add-artwork")
+    for value, label in (("", "Everything that plays"), ("selection", "My selection"), (playlist_id, "Marines")):
+        assert re.search(rf'<option value="{value}"[^>]*>{label}</option>', form)
+
+    response = post(client, "/tv/main/schedule/every/blocks", {
+        "app": "artwork", "source": source, "start": "18:00", "end": "20:00", "schedule_version": version(client)})
+    assert response.status_code == 302
+    assert saved_blocks(configs) == [{"app": "artwork", "start": "18:00", "end": "20:00", **stored}]
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert block_text(page, 0) == name and ("6:00–8:00 PM", name) in strip(page)
+    assert "(not installed)" not in page
+    assert re.search(rf'<option value="{source}" selected>', editor(page, "block-0"))
+
+    # Moving it (the drag posts the editor's form), then a form without a source: the source stays.
+    for data in ({"app": "artwork", "source": source}, {}):
+        response = post(client, "/tv/main/schedule/every/blocks/0",
+                        {**data, "start": "19:00", "end": "21:00", "schedule_version": version(client)})
+        assert response.status_code == 302
+        assert saved_blocks(configs) == [{"app": "artwork", "start": "19:00", "end": "21:00", **stored}]
+
+    # Editing changes what it shows.
+    other = "" if source == "selection" else "selection"
+    post(client, "/tv/main/schedule/every/blocks/0",
+         {"app": "artwork", "source": other, "start": "19:00", "end": "21:00", "schedule_version": version(client)})
+    assert saved_blocks(configs)[0].get("source", "") == other
+    post(client, "/tv/main/schedule/every/blocks/0/delete", {"schedule_version": version(client)})
+    assert saved_blocks(configs) == []
+
+
+def test_an_artwork_block_refuses_a_missing_playlist_and_a_shared_time(site):
+    _, configs, client = site
+    plan(configs, [{"app": "artwork", "start": "07:00", "end": "09:00", "source": "selection"}])
+    before = configs.load()
+    for data, text in (({"source": "00000000-0000-0000-0000-000000000000", "start": "10:00", "end": "11:00"},
+                        "Choose My selection or a playlist."),
+                       ({"source": "", "start": "08:00", "end": "10:00"}, "Two Artwork blocks cannot share a time.")):
+        response = post(client, "/tv/main/schedule/every/blocks",
+                        {"app": "artwork", **data, "schedule_version": version(client)})
+        assert response.status_code == 400 and text in editor(response.text, "add-artwork"), text
+    assert configs.load() == before
+
+
+def test_an_artwork_block_and_a_layout_take_turns_and_an_empty_playlist_says_so(site):
+    app, configs, client = site
+    playlist_id = marines(app, works=False)
+    plan(configs, [block("news", "07:00", "10:00"),
+                   {"app": "artwork", "start": "09:00", "end": "11:00", "source": playlist_id}])
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert block_text(page, 1) == "Marines (empty)"
+    assert ("9:00–10:00 AM", "News + Marines (empty) take turns") in strip(page)
+    assert "Nothing is in this playlist yet, so My selection shows." in editor(page, "block-1")
+
+
+def test_the_timeline_takes_artwork_blocks_without_any_layout(tmp_path, monkeypatch):
+    monkeypatch.setattr(apps, "usable", lambda cfg: [])
+    app = create_app(tmp_path / "data", password=PASSWORD, testing=True)
+    configs, client = app.extensions["configs"], app.test_client()
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert strip(page) == [("All day", "The rest of the time")]
+    assert 'data-app="artwork"' in page and 'id="add-artwork"' in page
+    response = post(client, "/tv/main/schedule/every/blocks", {
+        "app": "artwork", "source": "selection", "start": "18:00", "end": "20:00",
+        "schedule_version": version(client)})
+    assert response.status_code == 302
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert block_text(page, 0) == "My selection" and ("6:00–8:00 PM", "My selection") in strip(page)
+    assert post(client, "/tv/main/schedule/every/blocks/0/delete",
+                {"schedule_version": version(client)}).status_code == 302
+    assert saved_blocks(configs) == []
+
+
+def test_a_custom_website_has_artwork_blocks_only(site):
+    _, configs, client = site
+    plan(configs, [block("news", "07:00", "10:00"),
+                   {"app": "artwork", "start": "11:00", "end": "12:00"},
+                   {"app": "artwork", "start": "18:00", "end": "20:00", "source": "selection"}])
+    configs.mutate(lambda raw: raw["site"].update(path="my-site"))
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert 'data-app="artwork"' in page and 'data-app="news"' not in page and 'data-lane="news"' not in page
+    # Only a block that names its works takes the screen from the website.
+    assert strip(page) == [("12:00 AM–6:00 PM", "Custom page"), ("6:00–8:00 PM", "My selection"),
+                           ("8:00 PM–12:00 AM", "Custom page")]
+
+
+def test_a_template_preview_names_the_artwork_blocks(site):
+    app, configs, client = site
+    plan(configs, [{"app": "artwork", "start": "18:00", "end": "20:00", "source": marines(app)}])
+    page = html.unescape(client.get("/tv/main/plans?plan=art", headers=auth()).text)
+    assert "Marines" in page and "artwork " not in page.split("Marines")[0][-80:]
