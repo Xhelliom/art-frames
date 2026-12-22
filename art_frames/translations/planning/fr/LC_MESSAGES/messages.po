@@ -15,6 +15,10 @@ msgstr ""
 "Generated-By: Babel 2.19.0\n"
 
 #: art_frames/config.py
+msgid "Two Artwork blocks cannot share a time."
+msgstr "Deux blocs Œuvres ne peuvent pas se chevaucher."
+
+#: art_frames/config.py
 msgid "Take turns: switch every 30 seconds to 1 hour."
 msgstr "Alternance : choisissez un intervalle de 30 secondes à 1 heure."
 

@@ -11,6 +11,7 @@ import tempfile
 import threading
 import tomllib
 from collections import Counter
+from itertools import combinations
 from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -260,19 +261,41 @@ def wake_clock(value):
     return None if value is None else clock(value)
 
 
+# A source of the daily artwork: "selection" (My selection) or the ID of a saved search or playlist.
+SourceId = Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]
+
+# The built-in Artwork's ID in a block, a hold and the TV's records (see apps.ARTWORK).
+ARTWORK_ID = "artwork"
+
+
 class Block(Model):
-    """One layout on a day's timeline. Blocks never cross midnight. Where blocks overlap, their layouts take turns."""
+    """One layout on a day's timeline. Blocks never cross midnight. Where blocks overlap, their layouts take turns.
+
+    A block of the built-in Artwork may name what it shows: "selection" (My selection) or a playlist's ID. Without
+    a `source` it shows everything that plays, as outside the blocks.
+    """
 
     app: str = Field(pattern=f"^{APP_ID}$")
     start: str
     end: str
+    source: SourceId | None = None
     _times = field_validator("start", "end")(block_time)
 
     @model_validator(mode="after")
     def order(self):
         if minutes(self.end) <= minutes(self.start):
             raise ValueError("Pick an end time after the start time")
+        if self.source and self.app != ARTWORK_ID:
+            raise ValueError("Only an Artwork block has a source")
         return self
+
+    @model_serializer(mode="wrap")
+    def without_unset_source(self, handler):
+        # Saved only when chosen, so an older Art Frames can still read the settings.
+        data = handler(self)
+        if data.get("source") is None:
+            data.pop("source", None)
+        return data
 
     def covers(self, minute):
         return minutes(self.start) <= minute < minutes(self.end)
@@ -284,6 +307,19 @@ class Day(Model):
     blocks: list[Block] = Field(default_factory=list, max_length=MAX_STORED_BLOCKS)
     wake: str | None = None
     _wake = field_validator("wake")(wake_clock)
+
+    @model_validator(mode="after")
+    def artwork_blocks_apart(self):
+        # Blocks without a source may overlap, as older saves can: they show the same thing.
+        works = [block for block in self.blocks if block.app == ARTWORK_ID]
+        if any((one.source or other.source) and minutes(one.start) < minutes(other.end)
+               and minutes(other.start) < minutes(one.end) for one, other in combinations(works, 2)):
+            raise ValueError(_("Two Artwork blocks cannot share a time."))
+        return self
+
+    def source_at(self, minute):
+        """The named source of the Artwork block at `minute` of the day, or None."""
+        return next((block.source for block in self.blocks if block.source and block.covers(minute)), None)
 
     def apps_at(self, minute):
         """The layout IDs of the blocks that cover `minute` of the day, each once, in block order."""
@@ -480,10 +516,6 @@ class Site(Model):
         if Path(value).is_absolute() or ".." in Path(value).parts or "\\" in value:
             raise ValueError("Site entry must be a relative path within the built website")
         return value
-
-
-# A source of the daily artwork: "selection" (My selection) or the ID of a saved search or playlist.
-SourceId = Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]
 
 
 class Art(Model):

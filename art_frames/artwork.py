@@ -51,15 +51,22 @@ EMPTY = N_("Add artwork in Art Frames to show it here.")
 OFF = N_("Turn on artwork in Art Frames to show it here.")
 
 
-def todays(cfg, library, now, playlist_id=None):
+def todays(cfg, library, now, playlist_id=None, source=None):
     """The current period's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off.
     With `playlist_id` (a playlist held on this TV) it is one of that playlist's works, as in a season,
-    also with daily artwork off."""
+    also with daily artwork off.
+    With `source` (the Artwork block on the schedule) it is a work of My selection or of that playlist, whatever
+    its dates, its switch or the TV's own sources. A deleted playlist is left aside."""
+    if source and source != SELECTION and not library.has_playlist(source):
+        source = None
     if playlist_id:
         # Under a key of its own: the held choice never becomes the period's own, so resuming (or the end
         # of the hold) leaves the automatic choice as it was.
         day = f"hold:{playlist_id}:{art_period(cfg, now)}"
         return library.choose(day, cfg.art.order, playlist=playlist_id, season=True)
+    if source:
+        playlist = None if source == SELECTION else source
+        return library.choose(_block_day(cfg, now, source), cfg.art.order, playlist=playlist, season=bool(playlist))
     if not cfg.art.enabled:
         return None
     day = art_period(cfg, now)
@@ -73,24 +80,50 @@ def household_content(cfg):
                                       for kind in providers.WORK_TYPES})
 
 
+def _block_day(cfg, now, source):
+    """The key of a block's choice and of its turn: its own, so it never becomes the period's."""
+    return f"block:{source}:{art_period(cfg, now)}"
+
+
 def prepare(cfg, library, searcher, now, *, catalogue=None):
     """From LEAD before the next change, give that change its source, the sources taking turns
     (playlists.sources), and for a saved search make one new work ready: imported and framed as a discovery.
     A playlist's own works (those of its collections too), its saved searches and the museums and themes
     it follows in Explorer's ``catalogue`` take turns too. A change gets at most one new work.
+    A playlist that only a schedule block names gets the same, for its block.
     Until it is ready, and when it cannot be, Library.choose takes a work already there.
     """
-    if not (cfg.art.enabled and cfg.tv.ip):
+    if not cfg.tv.ip:
         return
     start = next_art_start(cfg, now)
     if start - now.replace(tzinfo=None) > LEAD:
         return
+    checked = []
+    if cfg.art.enabled:
+        checked, season = playlists.sources(cfg, library, art_period(cfg, start))
+        _prepare_rest(cfg, library, searcher, now, start, checked, season, catalogue)
+    week = cfg.app_schedule.week
+    named = dict.fromkeys(block.source for weekday in range(7) for block in week.day(weekday).blocks if block.source)
+    for source in named:
+        if source == SELECTION or source in checked or not library.has_playlist(source):
+            continue
+        day = _block_day(cfg, start, source)
+        turn = library.art_turn(day)
+        if not (turn and _settled(turn, now)):
+            _feed(cfg, library, searcher, source, day, turn, now, _block_day(cfg, now, source), catalogue)
+
+
+def _settled(turn, now):
+    """Whether a turn needs nothing more now: it is done, or its preparation failed a moment ago."""
+    return bool(turn["done"] or turn["tried_at"] and now - datetime.fromisoformat(turn["tried_at"]) < RETRY)
+
+
+def _prepare_rest(cfg, library, searcher, now, start, checked, season, catalogue):
+    """prepare() for the time outside the blocks that name a source."""
     day = art_period(cfg, start)
-    checked, season = playlists.sources(cfg, library, day)
     turn = library.art_turn(day)
     current = turn if turn and turn["source"] in checked else None
-    if current and (current["done"] or current["tried_at"]
-                    and now - datetime.fromisoformat(current["tried_at"]) < RETRY):
+    if current and _settled(current, now):
         return
     # A season takes over a day already chosen; any other source waits for a day without a work.
     if not set(checked) - {SELECTION} or not season and library.is_chosen(day):
@@ -99,6 +132,12 @@ def prepare(cfg, library, searcher, now, *, catalogue=None):
     if source == SELECTION:
         library.set_art_turn(day, source, done=True)
         return
+    _feed(cfg, library, searcher, source, day, current, now, art_period(cfg, now), catalogue)
+
+
+def _feed(cfg, library, searcher, source, day, current, now, before, catalogue):
+    """Give the turn ``day`` of a saved search or a playlist its work, a new one when its turn brings one.
+    ``before`` is the running change's key: a discovery made ready before it and never shown serves first."""
     playlist = next((item for item in library.playlists() if item["id"] == source), None)
     via, search_id = None, source
     if playlist:
@@ -115,7 +154,7 @@ def prepare(cfg, library, searcher, now, *, catalogue=None):
             return
         search_id = via
     # A work made ready for a day that never showed it serves first: no other is imported meanwhile.
-    art_id = (library.unshown_discovery(search_id, art_period(cfg, now))
+    art_id = (library.unshown_discovery(search_id, before)
               or discover(cfg, library, searcher, search_id, playlist=bool(playlist), catalogue=catalogue))
     if playlist and art_id:
         library.add_to_playlist(source, [art_id])
@@ -157,15 +196,15 @@ def _passing(error):
     return isinstance(error, (OSError, HTTPException)) and not isinstance(error, UnidentifiedImageError)
 
 
-def piece(cfg, library, now, art_id=None, playlist_id=None):
+def piece(cfg, library, now, art_id=None, playlist_id=None, source=None):
     """The artwork row to show: the chosen piece `art_id`, even with daily artwork off, else a work of the
-    held playlist, else the day's."""
-    return library.get(art_id) if art_id else todays(cfg, library, now, playlist_id)
+    held playlist, else one of the block's `source`, else the day's."""
+    return library.get(art_id) if art_id else todays(cfg, library, now, playlist_id, source)
 
 
-def revision(cfg, library, now, art_id=None, playlist_id=None):
+def revision(cfg, library, now, art_id=None, playlist_id=None, source=None):
     """The picture's revision: it changes only with the piece, its framing, the TV's mats or the art switch."""
-    art = piece(cfg, library, now, art_id, playlist_id)
+    art = piece(cfg, library, now, art_id, playlist_id, source)
     data = {"kind": "artwork", "version": VERSION, "enabled": cfg.art.enabled, "mats": cfg.mats,
             "art": art["id"] if art else None,
             "framing": library.state("art_revision:" + art["id"], 0) if art else None}
@@ -176,11 +215,11 @@ def revision(cfg, library, now, art_id=None, playlist_id=None):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def compose(cfg, library, now, art_id=None, playlist_id=None):
+def compose(cfg, library, now, art_id=None, playlist_id=None, source=None):
     """The JPEG bytes the TV shows: 3840×2160. A chosen piece (`art_id`) that cannot be read raises."""
-    art = piece(cfg, library, now, art_id, playlist_id)
+    art = piece(cfg, library, now, art_id, playlist_id, source)
     if art is None:
-        return placeholder(household_text(OFF if not cfg.art.enabled else EMPTY, cfg.language))
+        return placeholder(household_text(OFF if not (cfg.art.enabled or source) else EMPTY, cfg.language))
     try:
         _, image, _ = library.presentation(art["id"], mat=cfg.mats != "never")
     except OSError:
