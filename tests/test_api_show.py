@@ -352,12 +352,12 @@ def test_show_on_tv_sends_the_piece_holds_it_and_says_until_when(house):
     assert before < hold.until <= now() + MAX_HOLD
     name = app.extensions["configs"].load().tv_name
     page = read(browser, response.location)
-    assert f"Shown on {name} until " in page and ">Resume the schedule now</button>" in page
+    assert f"Shown on {name} until " in page and ">Back to automatic</button>" in page
     french = read(browser, "/gallery", FRENCH)
-    assert f"Affiché sur {name} jusqu’à " in french and ">Reprendre le programme maintenant</button>" in french
+    assert f"Affiché sur {name} jusqu’à " in french and ">Revenir à l’automatique</button>" in french
     # The TV's own page names the chosen piece, not the daily artwork.
     overview = read(browser, "/tv/main")
-    assert f"On screen: « {chosen.title()} » · chosen by hand" in overview and ">Back to automatic</button>" in overview
+    assert f"Chosen by hand · On screen: « {chosen.title()} »" in overview and ">Back to automatic</button>" in overview
     assert f"Shown on {name} until " in read(browser, "/")
 
 

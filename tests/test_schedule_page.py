@@ -371,15 +371,15 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos"))
     for path in ("/", "/tv/main/schedule"):
         page = client.get(path, headers=auth()).text
-        assert "Holding Photos until you resume." in page and "Resume schedule" in page, path
+        assert "Holding Photos until you resume." in page and ">Back to automatic</button>" in page, path
     page = client.get("/tv/main", headers=auth()).text
-    assert "Photos · chosen by hand" in page and "until you resume" in page and "Back to automatic" in page
+    assert "Chosen by hand · On screen: Photos" in page and "until you resume" in page and "Back to automatic" in page
     # The banner names the hold, so the schedule line says what comes after it.
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert re.search(r'<span class="label-inline">Then</span> [^<]+, after the hold\.</p>', page)
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos", datetime(2099, 1, 1, tzinfo=UTC)))
     page = client.get("/tv/main", headers=auth()).text
-    assert re.search(r"until \w{3} [^<]+, then the schedule resumes \([^<]+\)", page)
+    assert re.search(r"until \w{3} [^<]+, then [^<]+", page)
 
 
 # The first choice of Show now, on a Monday: News starts at 7:00 on weekdays.
@@ -423,7 +423,7 @@ def test_a_timed_hold_names_the_plan_at_its_end_on_now_and_schedule(site):
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("news", end))
     photos = apps.find("photos", apps.installed()).name
     page = html.unescape(client.get("/tv/main", headers=auth()).text)
-    assert re.search(rf"until \w{{3}} 12:00 PM, then the schedule resumes \({photos}\)", page)
+    assert re.search(rf"until \w{{3}} 12:00 PM, then {photos}", page)
     page = html.unescape(client.get("/tv/main/schedule", headers=auth()).text)
     assert f'<span class="label-inline">Then</span> {photos}, after the hold.</p>' in page
 

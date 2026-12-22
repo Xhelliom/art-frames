@@ -61,11 +61,11 @@ def test_automatic_says_what_plays_where_it_comes_from_and_the_next_change(site)
     plan = app.extensions["displays"].get("main").controller.plan(cfg, now, apps.installed())
     Rotation(library, identity(app)).record_shown(plan, "news", now)
     block = banner(read(client))
-    assert "On screen: News · on the schedule" in words(block) and "Automatic" not in words(block)
+    assert words(block).startswith("Automatic · On screen: News · on the schedule")
     assert "Switches to Photos at " in block and "data-countdown=" in block
     assert "<form" not in block  # nothing is held, so nothing to undo
     french = words(banner(read(client, FRENCH)))
-    assert "À l’écran : News · au planning" in french
+    assert french.startswith("Automatique · À l’écran : News · au planning")
 
 
 def test_automatic_names_the_artwork_s_playlist_and_when_it_changes(app_with_art):
@@ -122,22 +122,22 @@ def test_a_held_layout_says_chosen_by_hand_and_offers_the_way_back(site):  # noq
     paired(library)
     hold(app, Hold("news", soon(app)))
     block = banner(read(client))
-    assert "On screen: News · chosen by hand" in words(block)
-    assert re.search(r"until [^,]+, then the schedule resumes \(Morning\)", words(block))
+    assert words(block).startswith("Chosen by hand · On screen: News")
+    assert re.search(r"until [^,]+, then Morning", words(block)) and "schedule resumes" not in words(block)
     assert 'action="/screen/resume?tv=main"' in block and ">Back to automatic</button>" in block
     french = banner(read(client, FRENCH))
-    assert "choisi à la main" in french and ">Revenir à l’automatique</button>" in french
+    assert words(french).startswith("Choisi à la main · À l’écran : News") and ">Revenir à l’automatique</button>" in french
 
 
 def test_a_held_artwork_and_playlist_are_named(app_with_art):
     app, client, library = app_with_art
     art_id = library.add(picture(), title="Impression")
     hold(app, Hold(apps.ARTWORK_ID, soon(app), art_id=art_id))
-    assert "On screen: « Impression » · chosen by hand" in words(banner(read(client)))
+    assert "Chosen by hand · On screen: « Impression »" in words(banner(read(client)))
     playlist_id, _ = playlist(library, "Marines", None, works=1)
     hold(app, Hold(apps.ARTWORK_ID, playlist_id=playlist_id))
     block = banner(read(client))
-    assert "On screen: playlist Marines · chosen by hand" in words(block) and "until you resume" in words(block)
+    assert "Chosen by hand · On screen: playlist Marines" in words(block) and "until you resume" in words(block)
     assert ">Back to automatic</button>" in block
 
 
@@ -153,7 +153,7 @@ def test_the_state_is_written_only_once(site):  # noqa: F811
         assert "now-caption" not in page and "hold-banner" not in page and 'id="now-playlist"' not in page
         for label in (">Why</p>", ">Playlist</p>", ">Next</p>", "Showing "):
             assert label not in page, label
-        assert page.count("chosen by hand") == int(held)
+        assert page.count("Chosen by hand") == int(held)
         assert page.count("/screen/resume") == int(held)
 
 
@@ -164,9 +164,51 @@ def test_a_tv_without_installed_layouts_has_the_banner_too(tmp_path):
     playlist_id, _ = playlist(library, "Marines", None, works=1)
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[playlist_id]))
     block = words(banner(read(client)))
-    assert "Starter page · Automatic" in block and "redrawn every 15 min" in block
+    assert block.startswith("Automatic · Planned: Starter page") and "redrawn every 15 min" in block
     app.extensions["configs"].mutate(lambda raw: raw["site"].update(providers=["art"]))
     block = words(banner(read(client)))
     assert "Artwork · playlist Marines" in block and "next artwork" in block
     hold(app, Hold(apps.ARTWORK_ID, soon(app), art_id=library.add(picture(), title="Impression")))
-    assert re.search(r"until [^,]+, then back to automatic", words(banner(read(client))))
+    assert re.search(r"until [^,]+, then back to the artwork: playlist Marines", words(banner(read(client))))
+
+
+def test_after_a_choice_that_ends_outside_a_block_the_artworks_come_back_by_name(app_with_art):
+    app, client, library = app_with_art
+    art_id = library.add(picture(), title="Impression")
+    hold(app, Hold(apps.ARTWORK_ID, soon(app), art_id=art_id))
+    assert re.search(r"until [^,]+, then back to the artwork: My selection", words(banner(read(client))))
+    assert re.search(r"jusqu’à [^,]+, puis retour aux œuvres : Ma sélection", words(banner(read(client, FRENCH))))
+    playlist_id, _ = playlist(library, "Marines", None, works=1)
+    app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=["selection", playlist_id]))
+    block = words(banner(read(client)))
+    assert "then back to the artwork: My selection and playlist Marines" in block and "schedule resumes" not in block
+
+
+def test_a_choice_that_ends_on_an_artwork_block_names_its_playlist(site):  # noqa: F811
+    app, library, client = site
+    paired(library)
+    playlist_id, _ = playlist(library, "Marines", None, works=1)
+    schedule = rest("morning")
+    for block in schedule["week"]["default"]["blocks"]:
+        block.update(app=apps.ARTWORK_ID, source=playlist_id)
+    app.extensions["configs"].mutate(lambda raw: raw.update(app_schedule=schedule))
+    hold(app, Hold("news", soon(app)))
+    assert "then back to the artwork: playlist Marines" in words(banner(read(client)))
+
+
+def test_show_now_marks_what_was_chosen_by_hand(site):  # noqa: F811
+    app, library, client = site
+    paired(library)
+    art_id = library.add(picture(), title="Impression")
+    playlist_id, _ = playlist(library, "Marines", None, works=1)
+
+    def marked():
+        found = re.search(r'<section class="card show-block".*?</section>', read(client), re.S).group()
+        return [re.search(r'value="([^"]*)"', tag).group(1)
+                for tag in re.findall(r"<button[^>]*>", found) if 'aria-current="true"' in tag]
+
+    assert marked() == []
+    for held, value in ((Hold("news"), "news"), (Hold(apps.ARTWORK_ID, art_id=art_id), art_id),
+                        (Hold(apps.ARTWORK_ID, playlist_id=playlist_id), playlist_id)):
+        hold(app, held)
+        assert marked() == [value]

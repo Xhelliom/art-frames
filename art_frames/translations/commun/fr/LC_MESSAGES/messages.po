@@ -393,10 +393,6 @@ msgid "The schedule waits."
 msgstr "Le planning attend."
 
 #: art_frames/templates/_ui.html
-msgid "Resume schedule"
-msgstr "Reprendre le planning"
-
-#: art_frames/templates/_ui.html
 #, python-format
 msgid "+%(count)s more"
 msgstr "+%(count)s autres"
@@ -873,8 +869,3 @@ msgstr "Affiché sur %(tv)s jusqu’à la reprise du programme"
 #, python-format
 msgid "Shown on %(tv)s until %(time)s"
 msgstr "Affiché sur %(tv)s jusqu’à %(time)s"
-
-#: art_frames/web.py
-msgid "Resume the schedule now"
-msgstr "Reprendre le programme maintenant"
-

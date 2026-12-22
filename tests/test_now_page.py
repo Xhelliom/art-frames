@@ -228,8 +228,8 @@ def test_during_a_hold_the_banner_names_the_held_app_and_when_the_schedule_resum
     now = datetime.now(ZoneInfo(cfg.timezone))
     Rotation(library, identity(app)).set_hold(Hold("news", now + timedelta(hours=1)))
     page = html.unescape(client.get("/tv/main", headers=auth()).text)
-    assert "News · chosen by hand</strong>" in page
-    assert re.search(r"until [^<]+, then the schedule resumes \(Morning\)", page)
+    assert "Chosen by hand · On screen: News</strong>" in page
+    assert re.search(r"until [^<]+, then Morning", page)
 
 
 def test_the_preview_dialog_has_no_options(site):
