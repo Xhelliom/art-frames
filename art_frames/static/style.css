@@ -1048,11 +1048,13 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .hue-3 { --hue: #db2777; }
 .hue-4 { --hue: #65a30d; }
 .hue-5 { --hue: #0284c7; }
-:root { --hue-0: #6366f1; --hue-1: #0d9488; --hue-2: #ea580c; --hue-3: #db2777; --hue-4: #65a30d; --hue-5: #0284c7; }
+.hue-art { --hue: #ca8a04; }
+:root { --hue-art: #ca8a04; --hue-0: #6366f1; --hue-1: #0d9488; --hue-2: #ea580c; --hue-3: #db2777; --hue-4: #65a30d; --hue-5: #0284c7; }
 @media (prefers-color-scheme: dark) {
   .hue-0 { --hue: #818cf8; } .hue-1 { --hue: #2dd4bf; } .hue-2 { --hue: #fb923c; }
   .hue-3 { --hue: #f472b6; } .hue-4 { --hue: #a3e635; } .hue-5 { --hue: #38bdf8; }
-  :root { --hue-0: #818cf8; --hue-1: #2dd4bf; --hue-2: #fb923c; --hue-3: #f472b6; --hue-4: #a3e635; --hue-5: #38bdf8; }
+  .hue-art { --hue: #facc15; }
+  :root { --hue-art: #facc15; --hue-0: #818cf8; --hue-1: #2dd4bf; --hue-2: #fb923c; --hue-3: #f472b6; --hue-4: #a3e635; --hue-5: #38bdf8; }
 }
 .day-tabs { display: flex; width: 100%; margin-bottom: var(--space-4); }
 .day-tabs .tab { flex: 1 0 auto; gap: 6px; }

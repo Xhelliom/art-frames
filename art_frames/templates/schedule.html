@@ -5,7 +5,8 @@
 {% set crumbs = [(cfg.tv_name, url_for('tv_overview')), (_('Schedule'), none)] %}
 {# The Schedule page: a day timeline (web.schedule_page, web.day_timeline).
    - Tabs: Every day, then Mon to Sun. A day uses every day's plan until it is customized.
-   - Lanes: one per layout, with its blocks. Where blocks overlap, the layouts take turns.
+   - Lanes: Artwork first, then one per layout, with its blocks. Where blocks overlap, they take turns.
+     An Artwork block is named by what it shows. It needs no installed layout.
    - The strip "On the TV": what the TV shows over the day. What plays (the "rest of the time" panel), the base layer, fills the gaps.
    - Editors: hidden forms that open by their #id (CSS :target), so they work without JS. app.js
      [data-timeline] drags chips, blocks, block edges and the turn-on pin, and submits the same forms. #}
@@ -26,18 +27,19 @@
 {% macro times(values) %}<div class="form-grid time-fields"><label>{{ _('From') }}<input type="time" name="start" step="900" value="{{ values.start }}" required></label><label>{{ _('To') }}<input type="time" name="end" step="900" value="{{ '00:00' if values.end == '24:00' else values.end }}" required></label></div>
 <p class="small">{{ _('A block ends at midnight at the latest. Pick 12:00 AM for midnight.') }}</p>{% endmacro %}
 {% macro left(value) %}{{ ((value.split(':')[0] | int) * 60 + (value.split(':')[1] | int)) / 1440 * 100 }}{% endmacro %}
-{% macro chips() %}<div class="chips">{% for item in installed_apps %}<a class="app-chip" href="#add-{{ item.id }}" data-app="{{ item.id }}" draggable="false"><span class="swatch hue-{{ loop.index0 % 6 }}"></span>{{ source_name(item) }}</a>{% endfor %}</div>{% endmacro %}
+{% macro chips() %}<div class="chips">{% for item in placeable %}<a class="app-chip" href="#add-{{ item.id }}" data-app="{{ item.id }}" draggable="false"><span class="swatch hue-{{ 'art' if item.builtin else (loop.index0 - 1) % 6 }}"></span>{{ source_name(item) }}</a>{% endfor %}</div>{% endmacro %}
+{% macro source_select(value) %}<label>{{ _('What it shows') }}<select name="source">{% for key, name in source_choices %}<option value="{{ key }}"{% if key == value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>{% endmacro %}
 {% block content %}
 {{ page_header(_('Schedule'), _('What %(name)s shows, and when. Times are in %(zone)s.', name=cfg.tv_name, zone=cfg.timezone)) }}
 {{ hold_banner(hold, screen_id, 'schedule') }}
 {% if now_line and now_line.text %}<p class="schedule-now"><span class="label-inline">{{ _('Then') if now_line.held else pgettext('tile', 'Now') }}</span> {% if now_line.held %}{{ now_line.held }}{% else %}{{ now_line.text }}.{% if now_line.next %}<span class="schedule-next"> {{ _('Next: %(next)s.', next=now_line.next) }}</span>{% endif %}{% endif %}</p>{% endif %}
 {% if not custom_site %}<p class="small play-order">{{ _('First what you choose by hand, then the schedule, then what plays.') }}</p>{% endif %}
 {% if custom_site %}
-<p class="alert neutral">{{ _('%(name)s shows your custom page all the time. Blocks on the timeline work only with layouts.', name=cfg.tv_name) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Change it in the advanced settings') }}</a></p>
+<p class="alert neutral">{{ _('%(name)s shows your custom page. Only an Artwork block with My selection or a playlist takes its place.', name=cfg.tv_name) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Change it in the advanced settings') }}</a></p>
 {% elif not installed_apps and not apps_supported %}
 <p class="alert neutral">{{ _('No layouts are installed on %(name)s yet. Add your first artwork, and install layouts to also show weather or news.', name=cfg.tv_name) }} <a href="{{ url_for('discover') }}">{{ _('Add artwork') }}</a> · <a href="https://github.com/brianmuse/art-frames/blob/main/docs/cli-deployment.md#layouts" target="_blank" rel="noopener noreferrer">{{ _('How to install layouts ↗') }}</a></p>
 {% elif not installed_apps %}
-<p class="alert neutral">{{ _('Install a layout to choose what %(name)s shows.', name=cfg.tv_name) }} <a href="https://github.com/brianmuse/art-frames/blob/main/docs/cli-deployment.md#layouts" target="_blank" rel="noopener noreferrer">{{ _('How to install layouts ↗') }}</a></p>
+<p class="alert neutral">{{ _('Install a layout to also show weather or news on %(name)s.', name=cfg.tv_name) }} <a href="https://github.com/brianmuse/art-frames/blob/main/docs/cli-deployment.md#layouts" target="_blank" rel="noopener noreferrer">{{ _('How to install layouts ↗') }}</a></p>
 {% endif %}
 {% set base_layer = installed_apps and not custom_site %}
 {% if base_layer or own_site %}
@@ -89,8 +91,8 @@
       <span class="lane-name"><span class="swatch hue-{{ lane.tone }}"></span>{{ lane.name }}{% if lane.missing %} <span class="small">{{ _('(not installed)') }}</span>{% endif %}</span>
       <div class="track" data-track>
         {% for block in lane.blocks %}
-        {% if editable %}<a class="block hue-{{ lane.tone }}" href="#block-{{ block.index }}" data-left="{{ block.left }}" data-width="{{ block.width }}" data-block="{{ block.index }}" data-start="{{ block.start }}" data-end="{{ block.end }}" title="{{ lane.name }}, {{ block.text }}"><span class="handle" data-edge="start"></span><span class="block-text">{{ block.label }}</span><span class="handle" data-edge="end"></span></a>
-        {% else %}<span class="block hue-{{ lane.tone }}" data-left="{{ block.left }}" data-width="{{ block.width }}" title="{{ lane.name }}, {{ block.text }}"><span class="block-text">{{ block.label }}</span></span>{% endif %}
+        {% if editable %}<a class="block hue-{{ lane.tone }}" href="#block-{{ block.index }}" data-left="{{ block.left }}" data-width="{{ block.width }}" data-block="{{ block.index }}" data-start="{{ block.start }}" data-end="{{ block.end }}" title="{{ lane.name }}, {{ block.title }}"{% if block.name %} data-name="{{ block.name }}"{% endif %}><span class="handle" data-edge="start"></span><span class="block-text">{{ block.label }}</span><span class="handle" data-edge="end"></span></a>
+        {% else %}<span class="block hue-{{ lane.tone }}" data-left="{{ block.left }}" data-width="{{ block.width }}" title="{{ lane.name }}, {{ block.title }}"{% if block.name %} data-name="{{ block.name }}"{% endif %}><span class="block-text">{{ block.label }}</span></span>{% endif %}
         {% endfor %}
       </div>
     </div>
@@ -99,7 +101,7 @@
     <div class="lane lane-empty">
       <span class="lane-name"></span>
       <div class="empty-start">
-        <p><span class="hint-pointer">{{ _('Drag a layout onto the day. Overlap two layouts to make them take turns.') }}</span><span class="hint-touch">{{ _('Select a layout to add it at set times. Add two layouts at the same time to make them take turns.') }}</span> {{ _('Artwork shows the rest of the day.') }}</p>
+        <p>{% if placeable | length > 1 %}<span class="hint-pointer">{{ _('Drag a layout onto the day. Overlap two layouts to make them take turns.') }}</span><span class="hint-touch">{{ _('Select a layout to add it at set times. Add two layouts at the same time to make them take turns.') }}</span> {{ _('Artwork shows the rest of the day.') }}{% else %}<span class="hint-pointer">{{ _('Drag Artwork onto the day, or select it to pick times and what it shows.') }}</span><span class="hint-touch">{{ _('Select Artwork to pick times and what it shows.') }}</span>{% endif %}</p>
         {{ chips() }}
         {{ starter_links(tab) }}
       </div>
@@ -133,7 +135,7 @@
 
   {% if editable and timeline.lanes %}
   <div class="app-chips">
-    <p class="small chip-hint"><span class="hint-pointer">{{ _('Drag a layout onto the day, or select it to pick times.') }}</span><span class="hint-touch">{{ _('Select a layout to add it at set times.') }}</span></p>
+    <p class="small chip-hint"><span class="hint-pointer">{{ _('Drag onto the day, or select to pick times.') }}</span><span class="hint-touch">{{ _('Select to add at set times.') }}</span></p>
     {{ chips() }}
   </div>
   {% endif %}
@@ -185,17 +187,21 @@
 {% call editor(id, _('Edit %(name)s block', name=lane.name), block.text[:1] | upper ~ block.text[1:] ~ ', ' ~ day_name ~ '.') %}
   <form method="post" action="{{ url_for('save_block', day=tab, index=block.index) }}#{{ id }}" class="stack" data-block-form="{{ block.index }}">
     {{ version_field() }}
-    <label>{{ _('Layout') }}<select name="app">{% for item in installed_apps %}<option value="{{ item.id }}" {% if item.id == cards[id].app %}selected{% endif %}>{{ source_name(item) }}</option>{% endfor %}{% if lane.missing %}<option value="{{ lane.app }}" selected>{{ lane.name }} {{ _('(not installed)') }}</option>{% endif %}</select></label>
+    {% if lane.app == 'artwork' %}<input type="hidden" name="app" value="artwork">
+    {{ source_select(cards[id].get('source', '')) }}
+    {% if cards[id].get('source') in empty_lists %}<p class="small">{{ _('Nothing is in this playlist yet, so My selection shows.') }}</p>{% endif %}
+    {% else %}<label>{{ _('Layout') }}<select name="app">{% for item in installed_apps %}<option value="{{ item.id }}" {% if item.id == cards[id].app %}selected{% endif %}>{{ source_name(item) }}</option>{% endfor %}{% if lane.missing %}<option value="{{ lane.app }}" selected>{{ lane.name }} {{ _('(not installed)') }}</option>{% endif %}</select></label>{% endif %}
     {{ times(cards[id]) }}
     <div class="card-footer"><button class="button" type="submit">{{ _('Save') }}</button>{{ cancel_button() }}{{ remove_button('remove-' ~ id, _('Remove this block?')) }}</div>
   </form>
   <form id="remove-{{ id }}" method="post" action="{{ url_for('delete_block', day=tab, index=block.index) }}">{{ version_field() }}</form>
 {% endcall %}
 {% endfor %}{% endfor %}
-{% for item in installed_apps %}{% set id = 'add-' ~ item.id %}
+{% for item in placeable %}{% set id = 'add-' ~ item.id %}
 {% call editor(id, _('Add %(name)s', name=source_name(item)), _('Show %(name)s at set times, %(day)s.', name=source_name(item), day=day_name)) %}
   <form method="post" action="{{ url_for('add_block', day=tab) }}#{{ id }}" class="stack" data-block-form="add" data-app="{{ item.id }}">
     {{ version_field() }}<input type="hidden" name="app" value="{{ item.id }}">
+    {% if item.builtin %}{{ source_select(cards[id].get('source', '')) }}{% endif %}
     {{ times(cards[id]) }}
     <div class="card-footer"><button class="button" type="submit">{{ _('Add') }}</button>{{ cancel_button() }}</div>
   </form>

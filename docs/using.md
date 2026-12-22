@@ -7,7 +7,7 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
 - **Home:** what each TV shows now.
 - The TV selector names the TV that the next pages act on:
   - **Now:** what the TV shows, and why.
-  - **Schedule:** which layout shows when, and the turn-on time.
+  - **Schedule:** which layout or artwork shows when, and the turn-on time.
   - **Display settings:** the look, mats, brightness and screen tests.
   - **Sensor:** the optional room sensor.
   - **Health:** problems to fix on this TV.
@@ -23,7 +23,7 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
 Three levels, from the strongest to the weakest. The TV's **Now** page says which one applies.
 
 1. **What you choose by hand.** **Show now** puts an artwork, a playlist or a layout on one TV until the next change of the schedule (or 4 hours), for 1 hour, or until you resume. **Back to automatic** ends it. The banner says **chosen by hand**.
-2. **The schedule.** Each TV has its own: in the hours of a block, the TV shows that layout, and two layouts at the same time take turns. The banner says **on the schedule**.
+2. **The schedule.** Each TV has its own: in the hours of a block, the TV shows that layout or those works, and two blocks at the same time take turns. The banner says **on the schedule**.
 3. **What plays.** The rest of the time, the TV shows an artwork picked from what is checked in **Schedule**, under **The rest of the time**: **My selection** and your playlists. The banner says **My selection** or **playlist** *name*.
 
 Within the third level:
@@ -37,6 +37,16 @@ Within the third level:
 - **Plays on the TV**, on each artwork, takes that one work out without deleting it. Off, no playlist plays it either.
 
 None of this wakes a TV. A TV that is off, or that the room sensor turned off or blanked, shows nothing of it.
+
+### Artwork blocks
+
+On the timeline of **Schedule**, drag **Artwork** onto the day, or select it to pick times; drag a block to move it, or its edges to change its times. Then select the block and choose **What it shows**:
+
+- **Everything that plays** (the default): the same choice as the rest of the time.
+- **My selection**.
+- **One playlist**, whatever its dates, its switch and this TV's own setting.
+
+The name is written on the block and on the **On the TV** line. A playlist with no work yet is marked **(empty)**, and **My selection** shows meanwhile. A deleted playlist leaves its block on **Everything that plays**. Two Artwork blocks cannot share a time when one of them names My selection or a playlist; an Artwork block and a layout take turns. The timeline needs no layout. Without one, or with a custom page, only a block that names My selection or a playlist changes what the TV shows.
 
 ## Layouts
 

@@ -329,9 +329,12 @@ def full_day_names(days):
 
 
 def block_values(form):
-    """A block's posted layout and times, unvalidated. An end of 00:00 is midnight, the end of the day."""
+    """A block's posted layout, source and times, unvalidated. An end of 00:00 is midnight, the end of the day."""
     end = form.get("end", "")
-    return {"app": form.get("app", ""), "start": form.get("start", ""), "end": "24:00" if end == "00:00" else end}
+    values = {"app": form.get("app", ""), "start": form.get("start", ""), "end": "24:00" if end == "00:00" else end}
+    if "source" in form:  # only an Artwork block has one
+        values["source"] = form["source"]
+    return values
 
 
 def check_block(values):
@@ -425,42 +428,67 @@ def percent(minute):
     return round(minute / 1440 * 100, 4)
 
 
-def day_timeline(day, available):
-    """A day's timeline for schedule.html: a lane of blocks for each layout, and the strip of what the TV shows.
+def works_name(source, lists):
+    """What an Artwork block shows, as written on it. `lists` are the playlists by ID (Library.playlists)."""
+    if source == playlists.SELECTION:
+        return _("My selection")
+    item = lists.get(source)
+    if item is None:  # no source, or a playlist deleted meanwhile
+        return _("Everything that plays")
+    return item["name"] if item["works"] else _("%(name)s (empty)", name=item["name"])
 
-    `available` are the installed layouts. Lanes follow their order. Each layout keeps one tone (0-5) on every page.
-    Where no block is, or where every block's layout is missing, the strip shows the daily artwork. Neighbours that show
-    the same thing join into one segment.
+
+def day_timeline(day, available, lists, custom_site=False):
+    """A day's timeline for schedule.html: a lane of blocks for Artwork and each layout, and the strip of what the
+    TV shows.
+
+    `available` are the installed layouts and `lists` the playlists by ID. The Artwork lane comes first, then the
+    layouts in their order. Each layout keeps one tone (0-5) on every page. A custom website has no layout lanes.
+    Where no block is, or where every block's layout is missing, the strip shows the rest of the time. Neighbours that
+    show the same thing join into one segment.
     """
-    names = {item.id: source_name(item) for item in available}
+    if custom_site:
+        available = []
+    names = {apps.ARTWORK_ID: source_name(apps.ARTWORK), **{item.id: source_name(item) for item in available}}
     order = list(names)
-    tones = {item: index % 6 for index, item in enumerate(order)}
+    tones = {apps.ARTWORK_ID: "art", **{item.id: index % 6 for index, item in enumerate(available)}}
+    used = {block.app for block in day.blocks if not custom_site or block.app == apps.ARTWORK_ID}
     lanes = []
-    for app_id in sorted({block.app for block in day.blocks}, key=lambda item: (order.index(item) if item in order else len(order), item)):
-        blocks = [{"index": index, "start": block.start, "end": block.end, "text": span_text(block.start, block.end),
-                   "label": tight_span(block.start, block.end),
-                   "left": percent(minutes(block.start)), "width": percent(minutes(block.end) - minutes(block.start))}
-                  for index, block in enumerate(day.blocks) if block.app == app_id]
+    for app_id in sorted(used, key=lambda item: (order.index(item) if item in order else len(order), item)):
+        blocks = []
+        for index, block in enumerate(day.blocks):
+            if block.app != app_id:
+                continue
+            name = works_name(block.source, lists) if app_id == apps.ARTWORK_ID else ""
+            span = span_text(block.start, block.end)
+            blocks.append({"index": index, "start": block.start, "end": block.end, "text": span, "name": name,
+                           "title": f"{name}, {span}" if name else span,
+                           "label": name or tight_span(block.start, block.end), "left": percent(minutes(block.start)),
+                           "width": percent(minutes(block.end) - minutes(block.start))})
         lanes.append({"app": app_id, "name": names.get(app_id, app_id), "tone": tones.get(app_id, 0),
                       "missing": app_id not in names, "blocks": blocks})
     edges = sorted({0, 1440, *day.edges()})
     stretches = []
     for begin, finish in zip(edges, edges[1:], strict=False):
-        # What the TV shows: the installed layouts of the blocks here, else Artwork (apps.plan does the same).
+        # What the TV shows: the installed layouts and Artwork of the blocks here, else the rest of the time
+        # (apps.plan does the same). Without a layout, only a block that names its works changes anything.
+        source = day.source_at(begin)
         ids = [app_id for app_id in day.apps_at(begin) if app_id in names]
-        if stretches and stretches[-1]["ids"] == ids:
+        if not available:
+            ids = [apps.ARTWORK_ID] if source else []
+        shown = [works_name(source, lists) if app_id == apps.ARTWORK_ID else names[app_id] for app_id in ids]
+        if stretches and (stretches[-1]["ids"], stretches[-1]["shown"]) == (ids, shown):
             stretches[-1]["end"] = finish
         else:
-            stretches.append({"ids": ids, "start": begin, "end": finish})
+            stretches.append({"ids": ids, "shown": shown, "start": begin, "end": finish})
     strip = []
     for item in stretches:
-        ids = item["ids"]
-        shown = [names[app_id] for app_id in ids]
+        ids, shown = item["ids"], item["shown"]
         kind = "artwork" if not ids else "turns" if len(ids) > 1 else "one"
         if kind == "turns":
             text = _("%(names)s take turns", names=" + ".join(shown))
         else:
-            text = names_text(shown) if ids else _("The rest of the time")
+            text = names_text(shown) if ids else _("Custom page") if custom_site else _("The rest of the time")
         strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
                       "when": _("All day") if item["end"] - item["start"] == 1440 else
                       dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
@@ -4512,7 +4540,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         plan_day = week.default if weekday is None else week.day(weekday)
         # A turn-on time needs no layout. Blocks need an installed layout and no custom website.
         wake_editable = weekday is None or custom
-        editable = bool(available) and not cfg.site.path and wake_editable
+        editable = wake_editable
         # The now line shows on today's tab, and on Every day when today follows it.
         shows_now = weekday == today or (weekday is None and not week.custom(today))
         weekend = weekday in (5, 6) and not custom
@@ -4520,10 +4548,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                  "wake-form": {"at": plan_day.wake or "07:00"},
                  "customize": {"days": [5, 6] if weekend else [] if weekday is None else [weekday]},
                  "copy-plan": {"days": []}}
-        for item in available:
+        # What the timeline can place: Artwork, and the installed layouts unless a custom website shows instead.
+        placeable = [apps.ARTWORK, *([] if cfg.site.path else available)]
+        for item in placeable:
             cards[f"add-{item.id}"] = {"app": item.id, "start": "07:00", "end": "09:00"}
         for index, block in enumerate(plan_day.blocks):
-            cards[f"block-{index}"] = {"app": block.app, "start": block.start, "end": block.end}
+            cards[f"block-{index}"] = {"app": block.app, "start": block.start, "end": block.end,
+                                       "source": block.source or ""}
+        lists = {item["id"]: item for item in library.playlists()}
         errors = {}
         if edit:
             cards[edit["card"]] = edit["values"]
@@ -4538,8 +4570,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             day_name=day_words(weekday), day_title="" if weekday is None else DAY_FULL_LABELS[weekday],
             editable=editable,
             wake_editable=wake_editable,
-            timeline=day_timeline(plan_day, available) if available and not cfg.site.path
-            else {"lanes": [], "strip": []}, wake=plan_day.wake,
+            timeline=day_timeline(plan_day, available, lists, bool(cfg.site.path)), wake=plan_day.wake,
+            placeable=placeable,
+            source_choices=[("", works_name(None, lists)), (playlists.SELECTION, _("My selection")),
+                            *((key, item["name"]) for key, item in lists.items())],
+            empty_lists={key for key, item in lists.items() if not item["works"]},
             now_minute=now.hour * 60 + now.minute if shows_now else None, swap_seconds=week.swap_seconds,
             hold=hold_view(cfg, status, now, shown) if status else None,
             schedule_version=schedule_version(schedule.model_dump()),
@@ -4596,26 +4631,40 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return saved
         return save_schedule("turns", values, change, day=day_tab(request.form.get("day")))
 
+    def check_source(source):
+        """An Artwork block's source: "" (everything that plays), My selection or a playlist that still exists."""
+        if source and source != playlists.SELECTION and not library.has_playlist(source):
+            raise ScheduleError(_("Choose My selection or a playlist."))
+
+    def placed(app_id, available):
+        """The layout or the built-in Artwork that a block can show."""
+        return apps.find(app_id, [apps.ARTWORK, *available])
+
     @app.post("/tv/<tv>/schedule/<day>/blocks")
     def add_block(tv, day):
         day = day_tab(day)
         values = block_values(request.form)
         # The error shows in the layout's Add form. A layout that is not installed has none: it shows on the timeline.
-        chosen = apps.find(values["app"], apps.usable(configs.load()))
+        chosen = placed(values["app"], apps.usable(configs.load()))
         card = f"add-{chosen.id}" if chosen else "timeline"
 
         def change(saved, available):
             same_version(saved)
-            if not apps.find(values["app"], available):
+            if not placed(values["app"], available):
                 raise ScheduleError(_("Choose an installed layout."))
             check_block(values)
+            block = dict(values)
+            source = block.pop("source", "")
+            if block["app"] == apps.ARTWORK_ID and source:
+                check_source(source)
+                block["source"] = source
             blocks = day_of(saved, day)["blocks"]
             if len(blocks) >= MAX_BLOCKS:
                 raise CardError(_("This day has %(count)s blocks. Use at most %(max)s. Remove a block first.",
                                   count=len(blocks), max=MAX_BLOCKS))
-            blocks.append(dict(values))
+            blocks.append(block)
             return saved
-        return save_schedule(card, values, change, day=day,
+        return save_schedule(card, values, change, day=day, needs_apps=False,
                              message=lambda: _("Added %(name)s, %(times)s.", name=source_name(chosen),
                                                times=span_text(values["start"], values["end"])))
 
@@ -4633,15 +4682,20 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             # The editor's layout select can move the block to another installed layout. A form without a layout keeps it.
             app_id = blocks[index]["app"]
             if values["app"]:
-                chosen = apps.find(values["app"], available)
+                chosen = placed(values["app"], available)
                 if not chosen:
                     raise ScheduleError(_("Choose an installed layout."))
                 app_id = chosen.id
-            kept = {"source": blocks[index]["source"]} if app_id == blocks[index]["app"] and "source" in blocks[index] else {}
-            blocks[index] = {"app": app_id, "start": values["start"], "end": values["end"], **kept}
+            # A form without a source keeps the block's.
+            source = values.get("source", blocks[index].get("source") if app_id == blocks[index]["app"] else "")
+            if app_id != apps.ARTWORK_ID:
+                source = ""
+            check_source(source)
+            blocks[index] = {"app": app_id, "start": values["start"], "end": values["end"],
+                             **({"source": source} if source else {})}
             values["app"] = app_id
             return saved
-        return save_schedule(f"block-{index}", values, change, day=day,
+        return save_schedule(f"block-{index}", values, change, day=day, needs_apps=False,
                              message=lambda: _("Saved: %(times)s.",
                                                times=first_upper(span_text(values["start"], values["end"]))))
 
@@ -4656,7 +4710,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 raise StaleForm("timeline")
             blocks.pop(index)
             return saved
-        return save_schedule("timeline", None, change, day=day, message=_("Removed the block."))
+        return save_schedule("timeline", None, change, day=day, needs_apps=False, message=_("Removed the block."))
 
     @app.post("/tv/<tv>/schedule/<day>/wake")
     def save_wake(tv, day):
@@ -4759,11 +4813,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """One day's plan in words: "News 6:00 to 9:00 AM · turns on at 6:30 AM"."""
         if day_plan is None:
             return _("Same as every day")
-        parts = [f"{app_name(block['app'], available)} {span_label(block['start'], block['end'])}"
+        lists = {item["id"]: item for item in library.playlists()}
+        parts = [f"{block_name(block, available, lists)} {span_label(block['start'], block['end'])}"
                  for block in day_plan["blocks"]] or [_("Artwork all day")]
         if day_plan.get("wake"):
             parts.append(_("turns on at %(time)s", time=clock(day_plan["wake"])))
         return " · ".join(parts)
+
+    def block_name(block, available, lists):
+        """A saved block's name; an Artwork block also says what it shows."""
+        if block["app"] == apps.ARTWORK_ID:
+            return _("Artwork: %(piece)s", piece=works_name(block.get("source"), lists))
+        return app_name(block["app"], available)
 
     def app_name(app_id, available):
         found = apps.find(app_id, available)

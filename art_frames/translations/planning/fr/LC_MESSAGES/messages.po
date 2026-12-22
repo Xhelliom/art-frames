@@ -136,6 +136,15 @@ msgid "Not used: %(owners)s"
 msgstr "Non utilisé : %(owners)s"
 
 #: art_frames/web.py
+msgid "Everything that plays"
+msgstr "Tout ce qui tourne"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s (empty)"
+msgstr "%(name)s (vide)"
+
+#: art_frames/web.py
 #, python-format
 msgid "%(names)s take turns"
 msgstr "%(names)s en alternance"
@@ -180,6 +189,10 @@ msgstr "tous les jours"
 #, python-format
 msgid "%(day)s uses every day's plan. Customize it first."
 msgstr "%(day)s utilise le planning de tous les jours. Personnalisez-le d’abord."
+
+#: art_frames/web.py
+msgid "Choose My selection or a playlist."
+msgstr "Choisissez Ma sélection ou une playlist."
 
 #: art_frames/web.py
 #, python-format
@@ -499,6 +512,10 @@ msgid "A block ends at midnight at the latest. Pick 12:00 AM for midnight."
 msgstr "Un bloc se termine à minuit au plus tard. Choisissez 00:00 pour minuit."
 
 #: art_frames/templates/schedule.html
+msgid "What it shows"
+msgstr "Ce qu’il montre"
+
+#: art_frames/templates/schedule.html
 #, python-format
 msgid "What %(name)s shows, and when. Times are in %(zone)s."
 msgstr "Ce que %(name)s affiche, et quand. Les heures sont celles du fuseau %(zone)s."
@@ -518,10 +535,8 @@ msgstr "D’abord le choix à la main, puis le planning, puis ce qui tourne."
 
 #: art_frames/templates/schedule.html
 #, python-format
-msgid "%(name)s shows your custom page all the time. Blocks on the timeline work only with layouts."
-msgstr ""
-"%(name)s affiche en permanence votre page personnalisée. Les blocs de la frise ne fonctionnent qu’avec des "
-"vues."
+msgid "%(name)s shows your custom page. Only an Artwork block with My selection or a playlist takes its place."
+msgstr "%(name)s affiche votre page personnalisée. Seul un bloc Œuvres avec Ma sélection ou une playlist prend sa place."
 
 #: art_frames/templates/schedule.html
 msgid "Change it in the advanced settings"
@@ -542,8 +557,8 @@ msgstr "Comment installer des vues ↗"
 
 #: art_frames/templates/schedule.html
 #, python-format
-msgid "Install a layout to choose what %(name)s shows."
-msgstr "Installez une vue pour choisir ce que %(name)s affiche."
+msgid "Install a layout to also show weather or news on %(name)s."
+msgstr "Installez une vue pour afficher aussi la météo ou les actualités sur %(name)s."
 
 #: art_frames/templates/schedule.html
 msgid "What changes, and when"
@@ -659,6 +674,14 @@ msgid "Artwork shows the rest of the day."
 msgstr "Les œuvres s’affichent le reste de la journée."
 
 #: art_frames/templates/schedule.html
+msgid "Drag Artwork onto the day, or select it to pick times and what it shows."
+msgstr "Faites glisser Œuvres sur la journée, ou sélectionnez-le pour choisir les heures et ce qu’il montre."
+
+#: art_frames/templates/schedule.html
+msgid "Select Artwork to pick times and what it shows."
+msgstr "Sélectionnez Œuvres pour choisir les heures et ce qu’il montre."
+
+#: art_frames/templates/schedule.html
 #, python-format
 msgid "Sensor turns the TV on when someone comes in, %(start)s–%(end)s"
 msgstr "Le capteur allume le téléviseur quand quelqu’un entre, %(start)s–%(end)s"
@@ -673,12 +696,12 @@ msgid "Add turn-on time"
 msgstr "Ajouter une heure d’allumage"
 
 #: art_frames/templates/schedule.html
-msgid "Drag a layout onto the day, or select it to pick times."
-msgstr "Faites glisser une vue sur la journée, ou sélectionnez-la pour choisir les heures."
+msgid "Drag onto the day, or select to pick times."
+msgstr "Faites glisser sur la journée, ou sélectionnez pour choisir les heures."
 
 #: art_frames/templates/schedule.html
-msgid "Select a layout to add it at set times."
-msgstr "Sélectionnez une vue pour l’ajouter à heures fixes."
+msgid "Select to add at set times."
+msgstr "Sélectionnez pour ajouter à heures fixes."
 
 #: art_frames/templates/schedule.html
 msgid "Turn-on time:"
@@ -719,6 +742,10 @@ msgstr "Noms, dates et nouvelles playlists : Playlists"
 #, python-format
 msgid "Edit %(name)s block"
 msgstr "Modifier le bloc %(name)s"
+
+#: art_frames/templates/schedule.html
+msgid "Nothing is in this playlist yet, so My selection shows."
+msgstr "Cette playlist est encore vide : Ma sélection s’affiche."
 
 #: art_frames/templates/schedule.html
 msgid "Layout"
