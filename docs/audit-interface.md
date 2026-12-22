@@ -7,6 +7,7 @@
 - **« Afficher maintenant » est clair, le bandeau qui suit ne l'est qu'à moitié** : un choix à la main est écrit, mais rien n'écrit qu'on est en automatique.
 - **Le Planning ne montre que les vues.** Le reste du temps est un bloc gris « Ce qui tourne », qui renvoie ailleurs et ne dit pas ce qui passe.
 - **« Œuvres » mélange le catalogue et la diffusion** (onglet « Ce qui tourne » : interrupteurs et réglage par télé).
+- **Le menu met les Vues avant les Œuvres**, mêlées aux réglages sous « Foyer ».
 - **Recommandation : retirer l'onglet et mettre toute la diffusion dans le Planning.** D'abord « le reste du temps » (sans toucher au moteur), puis des blocs « Œuvres » avec leur source.
 
 ## 1. Points confus, vérifiés dans le code
@@ -25,6 +26,7 @@
 | 10 | Un mot pour plusieurs choses : « Œuvres » est le menu, le mode Art sur le Planning (« En ce moment : Œuvres ») et une entrée de l'onglet « Écran ». | traductions de `Artwork` |
 | 11 | Plusieurs mots pour une chose : « Vue » / « Écran » ; « News & weather » (bandeau, Planning) et « Actualités et météo » (Afficher maintenant). | `source_name` sans traduction, `layout_text` avec |
 | 12 | **Défaut** : la page Playlists affiche « True œuvre » / « False œuvre » quand la playlist a une seule œuvre. | `web.py` `made_of` : le premier `Counter.update` recopie des booléens. |
+| 13 | **Menu : « Vues » et ses trois pages passent avant « Œuvres »**, qui semble alors un réglage des vues. Contenu et réglages sont dans le même groupe « Foyer ». | `_sidebar.html` |
 
 ## 2. Choisir ce qui tourne dans le Planning
 
@@ -69,13 +71,23 @@ Playlist vide : mes œuvres, et le bloc le dit. Playlist supprimée : le bloc re
 | B. Interrupteurs sur Playlists, le Planning ne fait que nommer | Moins de travail | Retombe dans « réglé ici, visible là » (points 4 et 7) |
 | C. Dans Réglages du foyer | Portée évidente | Loin du Planning, contraire à la demande |
 
-## 4. Depuis `qui-decide-quoi.md`
+## 4. Le menu latéral
+
+| Aujourd'hui | Proposé |
+|---|---|
+| **Télé** : En ce moment, Planning, Affichage, Capteur, Santé, Réglages | **Télé** : inchangé (la diffusion est là) |
+| **Foyer** : Vues (+ chaque vue), Œuvres, Réglages du foyer, Serveur | **Contenu** : Œuvres, puis Vues (+ chaque vue) |
+| | **Réglages** : Réglages du foyer, Serveur |
+
+**Recommandé** : « ce qu'on montre », « quand » (bloc de la télé) et « comment » sont alors séparés. Œuvres d'abord : c'est ce qui passe par défaut. Rien ne change d'adresse ; les conditions d'affichage des entrées (`uses_artwork`, site personnalisé) restent.
+
+## 5. Depuis `qui-decide-quoi.md`
 
 - La **piste 1** (« Ce qui tourne ») a été réalisée en entier : interrupteurs, dates repliées, réglage par télé, recherches converties, premières œuvres à la création. Se sont ajoutés collections, musées et thèmes, playlists prêtes et « Jouer sur la télé ».
 - La **piste 2** (« Quand joue quoi ») avait été écartée : moteur « à beaucoup changer » pour un besoin non exprimé, « à rouvrir si ce besoin vient ». **Il est venu.** Et le moteur sait désormais jouer une seule playlist, ce qui réduit le coût.
 - On n'en reprend qu'une partie : **la playlist posée sur un créneau**. Pas de frise de l'année (les dates restent sur la playlist), pas de bascule de tous les réglages par télé.
 
-## 5. Questions pour l'opérateur
+## 6. Questions pour l'opérateur
 
 Chaque carte prend la réponse entre parenthèses, faute de mieux.
 
@@ -85,25 +97,28 @@ Chaque carte prend la réponse entre parenthèses, faute de mieux.
 4. Les dates restent-elles sur la playlist, et non dans le Planning ? (Oui.)
 5. L'interrupteur par œuvre : continue-t-il de la retirer aussi des playlists ? (Oui, mais il le dit : « Peut être affichée ».)
 
-## 6. Cartes proposées, dans l'ordre (aucune n'est créée)
+## 7. Cartes proposées, dans l'ordre (aucune n'est créée)
 
 Base `homelab`. Libellés français et anglais, tests des fichiers touchés.
 
 1. **Corriger « True œuvre » / « False œuvre » sur la page Playlists**
    Fichiers : `art_frames/web.py` (`made_of`), tests des playlists.
    Critères : avec 0, 1 ou 2 œuvres, chaque partie affiche un nombre.
-2. **« En ce moment » dit toujours si c'est automatique ou à la main**
+2. **Menu latéral : Contenu (Œuvres puis Vues), à part des réglages**
+   Fichiers : `templates/_sidebar.html`, `translations/`, tests des pages.
+   Critères : l'ordre du § 4, sur ordinateur et téléphone ; « Œuvres » précède « Vues » ; aucun lien perdu.
+3. **« En ce moment » dit toujours si c'est automatique ou à la main**
    Fichiers : `web.py` (`playing_view`, `hold_view`), `templates/_ui.html`, `schedule.html`, `translations/`.
    Critères : le bandeau commence par « Automatique » ou « Choisi à la main » ; il dit ce qui vient vraiment ensuite ; un seul libellé pour le bouton de retour, sur toutes les pages ; le choix en cours est marqué dans « Afficher maintenant ».
-3. **Planning : « Le reste du temps », et retrait de l'onglet « Ce qui tourne »**
+4. **Planning : « Le reste du temps », et retrait de l'onglet « Ce qui tourne »**
    Fichiers : `web.py`, `templates/schedule.html`, `playing.html` (supprimé), `playlists.html`, `_ui.html`, `_sidebar.html`, `household.html`, `docs/using.md`.
    Critères : on coche sur le Planning ce qui tourne ; la playlist en période est nommée et les autres sont dites en attente ; avec deux télés, chacune peut jouer autre chose ; aucun réglage perdu ; plus aucun lien vers l'onglet.
-4. **Moteur : un bloc Œuvres avec sa source**
+5. **Moteur : un bloc Œuvres avec sa source**
    Fichiers : `config.py`, `apps.py`, `controller.py`, `artwork.py`, `site.py`, `playlists.py`, `api_web.py`.
    Critères : les priorités du § 2 ; une playlist citée par un seul bloc reçoit de nouvelles œuvres ; une playlist supprimée est retirée des blocs ; sans source, rien ne change.
-5. **Planning : dessiner un bloc Œuvres et lire son nom** (après 3 et 4)
+6. **Planning : dessiner un bloc Œuvres et lire son nom** (après 4 et 5)
    Fichiers : `web.py` (`day_timeline`, routes des blocs), `templates/schedule.html`, `static/`, `starters.py`, `docs/using.md`.
    Critères : on ajoute, déplace et modifie un bloc « Œuvres » avec ses trois choix ; le nom est écrit sur le bloc et sur la ligne « Sur le téléviseur » ; la frise existe aussi sans vue installée.
-6. **Un mot par chose**
+7. **Un mot par chose**
    Fichiers : `web.py` (`source_name`), `templates/_ui.html`, `gallery.html`, `translations/`.
    Critères : « Vue » partout (plus d'« Écran » pour une vue) ; chaque vue a le même nom sur toutes les pages ; l'interrupteur par œuvre dit son effet sur les playlists ; le titre du bandeau ne nomme pas une playlist qui n'a rien montré.
