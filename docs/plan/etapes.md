@@ -1397,7 +1397,7 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Lot — Z. Audit de l’interface (launched, one at a time)
 
-- **Audit : comprendre ce qui s’affiche, et quand** — review
+- **Audit : comprendre ce qui s’affiche, et quand** — done
 
   Audit de clarté de l’interface, à la demande de l’opérateur (dicté le 22/12). Aucun code de l’application n’est modifié : le rendu est une étude, `docs/audit-interface.md`, commitée.
   
@@ -1414,9 +1414,9 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   4. Relire `docs/qui-decide-quoi.md` (piste 2) et dire ce qui a changé depuis.
   5. Finir par une liste courte et ordonnée de cartes proposées (titre, fichiers, critères). Ne créer aucune carte.
 
-  - [ ] docs/audit-interface.md commité, avec les points confus vérifiés dans le code
-  - [ ] La proposition du choix de playlist dans le planning est étudiée, avec ce qui manque au moteur
-  - [ ] Liste ordonnée de cartes proposées
+  - [x] docs/audit-interface.md commité, avec les points confus vérifiés dans le code
+  - [x] La proposition du choix de playlist dans le planning est étudiée, avec ce qui manque au moteur
+  - [x] Liste ordonnée de cartes proposées
 
 ### Lot — AA. Planning : une seule place pour ce qui s’affiche (planned, one at a time)
 

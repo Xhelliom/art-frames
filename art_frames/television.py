@@ -1,9 +1,8 @@
 """Explicit TV operations. Routine status and image updates never send wake packets.
 
-Artwork changes need confirmed power on and Art Mode. There are two exceptions besides the owner's standby
-test (standby_load). prewake_load: just before a scheduled wake, a TV in confirmed standby gets the wake-time
-image with show=False. switch_to_art: when a device asks for it through the API, a TV in confirmed TV mode
-gets the chosen image with show=False, then one Art Mode request.
+Artwork changes need confirmed power on and Art Mode. Besides the owner's standby test (standby_load), the one
+exception is prewake_load: just before a scheduled wake, a TV in confirmed standby gets the wake-time image
+with show=False.
 """
 
 from __future__ import annotations
@@ -60,19 +59,6 @@ class ScreenOn(NamedTuple):
     # presence_wake only: when the key went out and when the TV confirmed Art Mode (time.monotonic()), or None.
     key_at: float | None = None
     confirmed_at: float | None = None
-
-
-class ArtSwitch(NamedTuple):
-    """What switch_to_art did, and the content ID it uploaded (None when it uploaded nothing).
-
-    `state`: "switched" (one request, Art Mode confirmed), "already" (Art Mode without a request), "tv-mode"
-    (it stayed in TV mode, or refused the upload), "asleep" (standby or off), "unknown" (an unclear state),
-    "silent" (the TV stopped replying, no Art Mode request went out) or "unconfirmed" (the request went out,
-    and the TV did not say what it did).
-    """
-
-    state: str
-    content_id: str | None = None
 
 
 POWER_STATES = {"on", "standby", "off"}
@@ -1093,70 +1079,6 @@ class Television:
             if status["known"] and status["awake"]:
                 return "switched"
         return "tv-mode"
-
-    @staticmethod
-    def _unless_tv_mode(art, device):
-        """None when power reads "on" and Art Mode reads "off", the only state switch_to_art acts on.
-        Otherwise "asleep", "already" or "unknown". Raises when the TV does not reply."""
-        power = str(device.rest_device_info().get("device", {}).get("PowerState", "")).strip().lower()
-        if power in {"off", "standby"}:
-            return "asleep"
-        mode = art.get_artmode()
-        if power == "on" and mode in {"on", "off"}:
-            return "already" if mode == "on" else None
-        return "unknown"
-
-    def switch_to_art(self, image, record_upload):
-        """Take a TV that someone watches to Art Mode, for a device that asked for it (the API's artMode).
-
-        In TV mode it uploads the image and selects it with show=False. Then, on the same connection, it
-        reads power and Art Mode again and, while they still read "on" and "off", calls set_artmode(True)
-        once, and waits up to ART_SWITCH_WAIT seconds for Art Mode. It never sends a key, a TV in standby
-        or in an unknown state gets no request, and nothing is sent a second time. The art channel sends
-        nothing before the TV says it is ready (see BoundedArt.open). Returns an ArtSwitch; the caller
-        shows the image once Art Mode is confirmed (select).
-        """
-        device = art = content_id = None
-        requested = False
-        try:
-            device = self.remote(timeout=DISPLAY_TIMEOUT)
-            art = device.art(seconds=UPLOAD_SECONDS)
-            other = self._unless_tv_mode(art, device)
-            if other:
-                return ArtSwitch(other)
-            try:
-                content_id = art.upload(image, file_type="JPEG", matte="none", portrait_matte="none")
-            except ResponseError:
-                return ArtSwitch("tv-mode")  # the TV replied: it takes no image in TV mode
-            record_upload(content_id)
-            try:
-                art.select_image(content_id, show=False)
-            except Exception:
-                pass  # a lost acknowledgement can still have selected the image
-            other = self._unless_tv_mode(art, device)  # just before the change
-            if other:
-                return ArtSwitch(other, content_id)
-            requested = True
-            art.set_artmode(True)
-        except Exception:
-            if not requested:
-                return ArtSwitch("silent", content_id)
-            # A request with a lost reply can still have worked: read the state below.
-        finally:
-            for connection in (art, device):
-                if connection:
-                    try:
-                        connection.close()
-                    except Exception:
-                        pass
-        status = {}
-        end = time.monotonic() + ART_SWITCH_WAIT
-        while time.monotonic() < end:
-            time.sleep(1)
-            status = self.status(timeout=2)
-            if status["known"] and status["awake"]:
-                return ArtSwitch("switched", content_id)
-        return ArtSwitch("tv-mode" if status.get("playing") else "unconfirmed", content_id)
 
     def _mark_wake(self, status):
         """Record when the TV first answered after the wake packet, and when it confirmed Art Mode."""

@@ -5,10 +5,8 @@ Art Frames has a Python controller with a Flask management UI and one scheduler,
 | Module | Owns |
 | --- | --- |
 | `config.py` | Pydantic schema, TOML defaults, atomic JSON overrides, core settings |
-| `library.py` | Catalog schema, image normalization, framing, selection flags, collections, daily rotation history, saved searches, seen and blacklisted works |
-| `providers/` | One adapter per museum or image library, same contract (`base.py`): search, metadata, image size, rights checks, approved image hosts |
-| `search.py` | One search over several providers: parallel requests with a time limit, paging, criteria checked afterwards, duplicates, cache |
-| `explorer/` | Explorer's local catalogue: an SQLite index and WebP thumbnails under `explorer/` in the data folder, filled and refreshed at night from each museum's whole collection (see below) |
+| `library.py` | Catalog schema, image normalization, framing, selection flags, daily rotation history |
+| `sources.py` | Museum-specific search, metadata, rights checks, approved image hosts |
 | `network.py` | Bounded HTTPS, public-address validation, redirect revalidation, DNS-pinned TLS |
 | `layouts.py` | Generic layout manifests and private per-layout settings |
 | `site.py` | Build roots, local assets, optional snapshots, revisions, and capture |
@@ -82,19 +80,6 @@ Art Frames never stores the TV's IP address, MAC address, network name, unique I
 A museum adapter must return the same artwork metadata shape, expose a stable provider/object ID, check the provider's image rights at import time, and use the public HTTPS fetcher with an explicit host allowlist. Imports accept a provider ID and object ID, never an arbitrary browser-supplied image URL. Add the provider name to the typed config schema and UI labels, then add adapter contract tests.
 
 The Met adapter uses its paginated v1.1 search endpoint, with the v1 object-detail endpoint. The Chicago adapter uses public-domain-filtered search, detail metadata, and its documented IIIF image service. Browse requests fetch bounded metadata; only selected imports download full images.
-
-## Explorer's local catalogue
-
-`explorer/` keeps every painting and photograph of the NGA, the Met, the Rijksmuseum (paintings only) and Wikimedia Commons that the adapters accept. The study is in [explorer.md](explorer.md). The **Explore** tab of Artwork (`/explorer`, `explorer.html`) reads it, and never asks a museum: only adding, putting in a playlist or showing a work does, with the routes of Find art.
-
-- **Files.** `explorer/index.sqlite3` and `explorer/thumbs/<museum>/<last two digits>/<id>.webp` (400 px). They are apart from `catalog.sqlite3` and are not in a backup: delete the folder and it fills again. An index with another schema number, or a damaged one, is deleted and filled again.
-- **Filters.** The same code as the search: `covers_4k()` and `screen()`. A work that fails the 4K, type, licence or subject check stays in the index with its reason, and is never shown. The household's content filter is applied when the catalogue is browsed, so a changed setting needs no new listing.
-- **Playlists.** A playlist can follow a museum or a theme (`playlist_explorer` in `catalog.sqlite3`, as `museum:rijks` or `collection:venice`). `artwork.prepare` then draws its next work with `Catalogue.pick`: no museum is asked for a list, only for the record and the image of that work. If the folder is deleted, the playlist keeps the link and plays the works it has.
-- **Night task.** `Filler` has its own thread, not a `jobs.py` queue, whose record is lost at a restart. It works from 1:00 to 5:59 in the household's timezone, only for the museums the household enabled. By day, **Fill now** on the Explore tab (`POST /explorer/fill`) asks the same thread for one series: the same rounds and the same pace, until each museum has 200 more thumbnails or nothing left to do. It is not stored: a restart drops it. Asking for it ends every museum's pause. After a network failure (no name, no answer in time) a museum is asked again after 2, 4, 8 and 16 minutes, then less and less often; a series waits for those four tries. The tab says how each museum is doing, and what the last series brought. Each step of a listing is saved in one transaction with the place it reached, so a restart goes on from there.
-- **Refresh.** The NGA is read again when its weekly index changes. The Met and the Rijksmuseum give what changed each night and their complete list every 28 days. Commons is read again every 28 days. A work missing from two complete lists in a row is removed with its thumbnail.
-- **Limits.** Commons gets one call every 6 seconds and one picture at a time; the Met one object a second, which takes a little over one night the first time; the Rijksmuseum 4 requests at once. A museum that refuses or fails is left alone for 1 minute (5 after HTTP 403, 429 or 503), then twice as long each time, up to 6 hours. The folder stops growing at 2 GB, and nothing is written with less than 1 GB free.
-
-`rules.py` files the works (categories, epochs, collections). Change its `VERSION` with any rule: the works are filed again the next night, without asking the museums.
 
 ## Schema evolution
 

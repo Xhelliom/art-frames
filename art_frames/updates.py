@@ -21,8 +21,6 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from flask_babel import gettext as _
-
 from . import __version__
 from .config import private_write
 
@@ -106,7 +104,7 @@ class Updates:
 
     def set_enabled(self, on):
         if self.forced is not None:
-            raise ValueError(_("ART_FRAMES_UPDATE_CHECK sets this switch. Change it there."))
+            raise ValueError("ART_FRAMES_UPDATE_CHECK sets this switch. Change it there.")
         self._save(check=bool(on))
 
     def view(self):

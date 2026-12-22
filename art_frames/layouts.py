@@ -9,7 +9,6 @@ import threading
 from pathlib import Path
 from typing import Literal
 
-from flask_babel import pgettext
 from pydantic import Field, StrictBool, model_validator
 from werkzeug.datastructures import MultiDict
 
@@ -17,37 +16,6 @@ from .config import APP_ID, Model, clock, private_write
 
 # The household refresh choices, in minutes (Household settings → Refresh).
 REFRESH_CHOICES = (5, 10, 15, 30, 60, 120, 180, 360, 720, 1440)
-
-
-# The context of a layout's own texts in the catalogs, followed by its ID. scripts/translations.py reads
-# the same texts from each layout.json.
-TEXT_CONTEXT = "layout:"
-# The layout.json keys whose values people read.
-TEXT_KEYS = ("name", "description", "label", "badge", "item_label")
-
-
-def choice_words(value):
-    """A choice value as people read it in English: "cover" is "Cover", "top_stories" is "Top stories"."""
-    words = str(value).replace("_", " ")
-    return words[:1].upper() + words[1:]
-
-
-def layout_text(layout_id, text):
-    """A text of a layout's manifest in the page's language. A text no catalog knows shows as written."""
-    return pgettext(TEXT_CONTEXT + layout_id, text) if text else text
-
-
-def manifest_texts(node):
-    """Every text people read in a parsed layout.json: its TEXT_KEYS and its choices. Saved values stay."""
-    if isinstance(node, list):
-        for item in node:
-            yield from manifest_texts(item)
-    elif isinstance(node, dict):
-        yield from (node[key] for key in TEXT_KEYS if isinstance(node.get(key), str) and node[key])
-        yield from (choice_words(value) for value in node.get("choices", []))
-        for key, value in node.items():
-            if key not in ("choices", "values", "legacy_items"):  # saved values, never translated
-                yield from manifest_texts(value)
 
 
 class LegacyItem(Model):

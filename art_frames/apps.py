@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -61,8 +61,6 @@ class App:
     manifest: Manifest = field(compare=False)
     artwork: bool = False  # the layout shows the day's artwork
     builtin: bool = False  # the built-in Artwork: no website, socket, settings or renderer
-    art_id: str | None = None  # the built-in Artwork shows this piece, not the day's (see artwork_piece)
-    playlist_id: str | None = None  # ... or takes each change's work from this playlist only
 
     @property
     def name(self):
@@ -77,11 +75,6 @@ class App:
 # layout blocks, every TV with installed layouts shows it.
 ARTWORK = App(ARTWORK_ID, ARTWORK_ID, Path(), None, Manifest(id=ARTWORK_ID, name="Artwork", artwork=True),
               artwork=True, builtin=True)
-
-
-def artwork_piece(art_id=None, playlist_id=None):
-    """The built-in Artwork showing one chosen piece, or a playlist's works, as a hold keeps it on screen."""
-    return replace(ARTWORK, art_id=art_id, playlist_id=playlist_id)
 
 
 def _manifest(path, app_id):

@@ -17,7 +17,6 @@ from waitress import serve
 
 from . import auth, reach
 from .env import env
-from .providers import nga
 from .web import create_app, seed_demo
 
 
@@ -99,16 +98,10 @@ def main():
         updates = app.extensions["updates"]
         updates.start()
         atexit.register(updates.stop)
-        museum = nga.Refresher(lambda: "nga" in app.extensions["configs"].load().art.sources)
-        museum.start()
-        atexit.register(museum.stop)
-        explorer = app.extensions["explorer"]
-        explorer.start()
-        atexit.register(explorer.stop)
     signin = app.extensions["auth"]
     code = auth.show_code(signin.code) if not args.demo and signin.mode == "setup" else None
     print(where.banner(code, qr_code=sys.stdout.isatty()), flush=True)
-    serve(app, host=args.host, port=args.port, threads=8, max_request_body_size=25_000_000)
+    serve(app, host=args.host, port=args.port, threads=4, max_request_body_size=25_000_000)
 
 
 if __name__ == "__main__":

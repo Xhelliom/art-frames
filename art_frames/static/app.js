@@ -1,14 +1,3 @@
-// Texts in the page's language (docs/translating.md). base.html injects the catalog, except on English
-// pages. The English text is the key: t('{start} to {end}', {start: '7', end: '9'}).
-// BEGIN i18n
-const i18n = (() => {
-  const node = document.getElementById('i18n');
-  return node ? JSON.parse(node.textContent) : {hour24: false, messages: {}};
-})();
-const t = (message, values = {}) => (i18n.messages[message] || message)
-  .replace(/\{(\w+)\}/g, (found, name) => (name in values ? values[name] : found));
-// END i18n
-
 // A sign-in that ended (signed out elsewhere, or 30 days without a visit) makes each page poll get 401
 // with X-Sign-In. Reload once, so the page shows the sign-in form instead of stale data.
 (() => {
@@ -104,23 +93,23 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
         method: 'POST', headers: {Accept: 'application/json'}, body: new URLSearchParams({csrf: drawer.dataset.csrf}),
       });
       const data = await response.json();
-      status.textContent = response.ok ? t('Cancelled: {label}.', {label: entry.label}) : data.message;
+      status.textContent = response.ok ? `Cancelled: ${entry.label}.` : data.message;
     } catch {
-      status.textContent = t('The command could not be cancelled. Try again.');
+      status.textContent = 'The command could not be cancelled. Try again.';
       button.disabled = false;
     }
     poll();
   };
   const when = (entry) => {
     const line = text('p', entry.status, 'small');
-    if (!finished(entry)) line.append(' ', t('since {time}', {time: entry.time}));
+    if (!finished(entry)) line.append(` since ${entry.time}`);
     else {
       const ago = text('span', ` ${entry.ago}`);
       ago.title = entry.time;
       line.append(ago);
-      if (entry.took) line.append(' · ', t('took {duration}', {duration: entry.took}));
+      if (entry.took) line.append(` · took ${entry.took}`);
     }
-    if (entry.source === 'schedule') line.append(' · ', t('From the schedule'));
+    if (entry.source === 'schedule') line.append(' · From the schedule');
     return line;
   };
   // One line: status dot · time · TV · action · result. The line is a button that shows the details.
@@ -146,14 +135,14 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     if (entry.message) detail.append(text('p', entry.message, `alert notice ${tone(entry)}`));
     if (line.count > 1) {
       const times = text('ul', '', 'activity-repeats small');
-      times.setAttribute('aria-label', t('Times'));
+      times.setAttribute('aria-label', 'Times');
       line.entries.forEach(item => times.append(text('li', item.time)));
       detail.append(times);
     }
     if (entry.state === 'queued') {
-      const stop = text('button', t('Cancel'), 'button outline sm');
+      const stop = text('button', 'Cancel', 'button outline sm');
       stop.type = 'button';
-      stop.setAttribute('aria-label', t('Cancel {label} on {tv}', {label: entry.label, tv: entry.tv_name}));
+      stop.setAttribute('aria-label', `Cancel ${entry.label} on ${entry.tv_name}`);
       stop.addEventListener('click', () => cancel(entry, stop));
       detail.append(stop);
     }
@@ -196,14 +185,14 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     empty.hidden = lines.length > 0;
   };
   const drawFilters = (view) => {
-    const options = [['', t('All TVs')], ...view.tvs.map(tv => [tv.id, tv.name])];
+    const options = [['', 'All TVs'], ...view.tvs.map(tv => [tv.id, tv.name])];
     const shown = [...tvFilter.options].map(option => [option.value, option.textContent]);
     if (JSON.stringify(options) !== JSON.stringify(shown)) {
       tvFilter.replaceChildren(...options.map(([value, label]) => Object.assign(document.createElement('option'), {value, textContent: label})));
     }
     filters.filter_tv = view.filters.filter_tv;  // a removed TV falls back to all TVs
     showFilters();
-    drawer.querySelector('[data-activity-hidden]').textContent = view.hidden ? ' ' + t('({count} hidden)', {count: view.hidden}) : '';
+    drawer.querySelector('[data-activity-hidden]').textContent = view.hidden ? ` (${view.hidden} hidden)` : '';
     drawer.querySelector('[data-activity-section="schedule"]').hidden = !view.filters.schedule;
   };
   const mine = () => latest ? [...latest.running, ...latest.queued].filter(entry => entry.source === 'you').length : 0;
@@ -212,7 +201,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     const badge = toggle.querySelector('[data-activity-count]');
     badge.textContent = String(count);
     badge.hidden = !count;
-    toggle.querySelector('[data-activity-count-text]').textContent = count ? t(': {count} running or queued', {count}) : '';
+    toggle.querySelector('[data-activity-count-text]').textContent = count ? `: ${count} running or queued` : '';
     if (!drawer.hidden && latest.view) {
       drawFilters(latest.view);
       ['now', 'yours', 'schedule'].forEach(draw);
@@ -227,9 +216,8 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     }
     if (!watched || reloading || !main.dataset.job) return;
     const entry = entries().find(job => job.id === watched);
-    showImport(entry);
     if (!entry || !finished(entry)) return;
-    const reload = ['display', 'options', 'power', 'standby', 'setup', 'artwork'].includes(main.dataset.jobPlace);
+    const reload = ['display', 'options', 'power', 'standby', 'setup'].includes(main.dataset.jobPlace);
     // The open drawer already shows the result. Reloading now would close it under the reader,
     // so the page reloads once the drawer closes (close() calls settle again).
     if (reload && !drawer.hidden) return;
@@ -243,14 +231,6 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     document.querySelectorAll('.notice.queued').forEach(note => note.remove());
     main.querySelector('[data-job-notes]').replaceChildren(text('div', entry.message, `alert notice ${tone(entry)}`));
     forget();
-  };
-  // A bulk import's progress, on the page that started it (discover.html [data-import-progress]).
-  const showImport = (entry) => {
-    const panel = entry && document.querySelector(`[data-import-progress="${CSS.escape(entry.id)}"]`);
-    if (!panel || !entry.progress) return;
-    panel.querySelector('progress').value = entry.progress.done;
-    if (entry.step) panel.querySelector('[data-import-step]').textContent = entry.step;
-    panel.hidden = finished(entry);
   };
   const schedule = () => {
     clearTimeout(timer);
@@ -278,7 +258,7 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
       failed = true;
       // Keep the last rows; an empty message next to this error would contradict it.
       drawer.querySelectorAll('[data-activity-empty]').forEach(empty => { empty.hidden = true; });
-      if (!drawer.hidden) status.textContent = loaded ? t('Activity could not be updated. Art Frames tries again.') : t('Activity could not be loaded. Art Frames tries again.');
+      if (!drawer.hidden) status.textContent = loaded ? 'Activity could not be updated. Art Frames tries again.' : 'Activity could not be loaded. Art Frames tries again.';
     }
     schedule();
   }
@@ -354,7 +334,6 @@ document.querySelectorAll('[data-range-value]').forEach((output) => {
   update();
 });
 
-document.querySelectorAll('[data-autosave-note]').forEach((note) => { note.hidden = false; });
 document.querySelectorAll("[data-fit-form]").forEach((form) => {
   const image = form.closest(".art-card").querySelector("[data-art-preview]");
   const stage = form.closest(".art-card").querySelector("[data-art-stage]");
@@ -363,7 +342,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
   const retry = form.querySelector('button[type="submit"]');
   let version = 0, savedVersion = 0, saving = false, timer;
   retry.hidden = true;
-  status.textContent = '';  // the page says changes save automatically; a card speaks only while saving or after an error
+  status.textContent = '';  // the page header says changes save automatically; a card speaks only while saving or after an error
   const save = async () => {
     clearTimeout(timer);
     timer = null;
@@ -371,7 +350,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     const submitted = version;
     saving = true;
     retry.hidden = true;
-    status.textContent = t('Saving…');
+    status.textContent = 'Saving…';
     try {
       const response = await fetch(form.action, {
         method: 'POST', body: new FormData(form), headers: {'Accept': 'application/json'}
@@ -379,10 +358,10 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
       const result = await response.json();
       if (!response.ok || result.status !== 'saved') throw new Error('Save failed');
       savedVersion = submitted;
-      status.textContent = version === savedVersion ? t('Saved.') : t('Saving…');
+      status.textContent = version === savedVersion ? 'Saved.' : 'Saving…';
     } catch {
-      status.textContent = t('Couldn’t save your changes. Please retry.');
-      retry.textContent = t('Retry saving →');
+      status.textContent = 'Couldn’t save your changes. Please retry.';
+      retry.textContent = 'Retry saving →';
       retry.hidden = false;
     } finally {
       saving = false;
@@ -403,7 +382,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     const matWidth = Number(form.elements.mat_width.value);
     const border = Math.round(2160 * matWidth);
     form.querySelector("[data-zoom-value]").textContent = `${Math.round(zoom * 100)}%`;
-    form.querySelector('[data-mat-width]').textContent = matWidth ? `${Number((matWidth * 100).toFixed(1))}%` : t('Off');
+    form.querySelector('[data-mat-width]').textContent = matWidth ? `${Number((matWidth * 100).toFixed(1))}%` : 'Off';
     stage.style.backgroundColor = border ? form.elements.mat_color.value : '';  // '' uses var(--art-ground)
     viewport.style.top = viewport.style.bottom = `${border / 2160 * 100}%`;
     viewport.style.left = viewport.style.right = `${border / 3840 * 100}%`;
@@ -436,7 +415,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
   new ResizeObserver(() => { if (editing) preview(); }).observe(stage);
   form.addEventListener("input", () => {
     version += 1;
-    status.textContent = t('Saving…');
+    status.textContent = 'Saving…';
     retry.hidden = true;
     clearTimeout(timer);
     timer = setTimeout(save, 600);
@@ -445,8 +424,7 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     preview();
   });
 });
-// Explorer's forms stay on their page for the next action, and hold their own button.
-document.querySelectorAll('form[method="post"]:not([data-explorer-form])').forEach((form) => {
+document.querySelectorAll('form[method="post"]').forEach((form) => {
   form.addEventListener("submit", (event) => {
     // Keep submit values intact while preventing accidental duplicate network operations. A disabled
     // button is left out of the form data, so a named submit button (Show now's layout) leaves a copy.
@@ -483,7 +461,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
   const choice = form.querySelector('select[name="app"]');
   // The status lines name a layout when one is chosen, else the custom website.
   const picked = form.querySelector('[name="app"]');
-  const layout = () => Boolean(picked && picked.value && picked.value !== 'artwork');
+  const source = () => (picked && picked.value && picked.value !== 'artwork' ? 'layout' : 'website');
   const needsSetup = () => Boolean(choice && choice.selectedOptions[0] && 'setup' in choice.selectedOptions[0].dataset);
   const enableSend = () => sendFields.forEach(field => {
     field.closest('form').querySelector('button').disabled = needsSetup() || !field.value;
@@ -497,7 +475,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
   const initialImage = panel.querySelector('[data-preview-stage] img');
   const imageFailed = () => {
     disableSend();
-    form.querySelector('[data-preview-status]').textContent = t('The saved preview changed or could not load. Make a new preview, then show it.');
+    form.querySelector('[data-preview-status]').textContent = 'The saved preview changed or could not load. Make a new preview, then show it.';
   };
   if (initialImage) {
     initialImage.addEventListener('error', imageFailed);
@@ -514,7 +492,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
     disableSend();
     const button = form.querySelector('button');
     const status = form.querySelector('[data-preview-status]');
-    status.textContent = t('Preparing your preview…');
+    status.textContent = 'Preparing your preview…';
     const deadline = Date.now() + 300000;
     try {
       while (Date.now() < deadline) {
@@ -525,10 +503,10 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         let data = await response.json();
         if (response.status === 202 && data.status === 'queued') {
           // The render waits in this TV's queue; the activity record carries its result.
-          status.textContent = t('Queued. Your preview starts when the TV is free.');
+          status.textContent = 'Queued. Your preview starts when the TV is free.';
           const job = await window.artFramesJob(data.job, deadline);
           if (!job) {
-            status.textContent = t('Your preview is still queued or running. Open Activity to follow it.');
+            status.textContent = 'Your preview is still queued or running. Open Activity to follow it.';
             return;
           }
           if (job.pending) data = {status: 'pending'};
@@ -536,8 +514,7 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
           else { status.textContent = job.message; return; }
         }
         if (data.status === 'pending') {
-          status.textContent = layout() ? t('Waiting for your layout’s data… Your preview will update automatically.')
-            : t('Waiting for your page’s data… Your preview will update automatically.');
+          status.textContent = `Waiting for your ${source()}’s data… Your preview will update automatically.`;
           await new Promise(resolve => setTimeout(resolve, 2000));
           continue;
         }
@@ -545,19 +522,18 @@ document.querySelectorAll('[data-preview-form]').forEach((form) => {
         if (data.status !== 'ready') throw new Error('Preview failed');
         const frame = panel.querySelector('[data-preview-stage]');
         const image = new Image();
-        image.alt = t('Latest preview');
+        image.alt = 'Latest preview';
         image.src = data.image;
         await image.decode();
         frame.replaceChildren(image);
         panel.querySelectorAll('[data-preview-revision]').forEach((field) => {field.value = data.revision;});
         enableSend();
-        status.textContent = t('Preview updated.');
+        status.textContent = 'Preview updated.';
         return;
       }
-      status.textContent = layout() ? t('Your layout is still preparing data. Check its settings and try again.')
-        : t('Your page is still preparing data. Check its settings and try again.');
+      status.textContent = `Your ${source()} is still preparing data. Check its settings and try again.`;
     } catch {
-      status.textContent = t('The preview could not be completed. Check your connection and the layout’s settings, then try again.');
+      status.textContent = 'The preview could not be completed. Check your connection and the layout’s settings, then try again.';
     } finally {
       running = false; button.disabled = false; button.removeAttribute('aria-busy');
     }
@@ -579,7 +555,7 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
     find.disabled = true;
     find.setAttribute("aria-busy", "true");
     results.replaceChildren();
-    status.textContent = t('Looking for TVs… This can take about 25 seconds.');
+    status.textContent = "Looking for TVs… This can take about 25 seconds.";
     try {
       const response = await fetch(panel.dataset.url, {
         method: "POST",
@@ -590,7 +566,7 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
         signal: AbortSignal.timeout(35000),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || t('The TV search could not be completed.'));
+      if (!response.ok) throw new Error(data.error || "The TV search could not be completed.");
       for (const tv of data.devices) {
         const row = document.createElement("li");
         const choose = document.createElement("button");
@@ -606,23 +582,21 @@ document.querySelectorAll("[data-tv-discovery]").forEach((panel) => {
           if (name && tv.name && (!name.value.trim() || name.value === name.dataset.defaultName)) name.value = tv.name;
           // Script changes fire no event; this one lets the card show Unsaved and Pair TV ask first.
           form.elements.tv_ip.dispatchEvent(new Event("change", { bubbles: true }));
-          const next = form.hasAttribute('data-add-tv') ? t('Check the name, then select Add TV.')
-            : form.hasAttribute('data-setup') ? t('Check the name, then select Next.') : t('Save, then select Pair TV.');
-          const selected = t('Selected {name}.', {name: tv.name});
-          const mac = tv.mac ? '' : t('Enter its MAC address to turn it on at a set time.');
-          status.textContent = [selected, next, mac].filter(Boolean).join(' ');
+          const next = form.hasAttribute('data-add-tv') ? 'Check the name, then select Add TV.'
+            : form.hasAttribute('data-setup') ? 'Check the name, then select Next.' : 'Save, then select Pair TV.';
+          status.textContent = `Selected ${tv.name}. ${next}${tv.mac ? "" : " Enter its MAC address to turn it on at a set time."}`;
         });
         row.append(choose);
         results.append(row);
       }
       status.textContent = data.devices.length
-        ? t('Choose your TV below. Its reported name may be outdated.')
-        : t('No Samsung TVs found. Keep the TV on and try again, or open Search a different network. You can also enter its address yourself.');
+        ? "Choose your TV below. Its reported name may be outdated."
+        : "No Samsung TVs found. Keep the TV on and try again, or open Search a different network. You can also enter its address yourself.";
     } catch (error) {
       status.textContent = error.name === "TimeoutError"
-        ? t('The search timed out. Check that your TV is awake and the network is reachable.')
+        ? "The search timed out. Check that your TV is awake and the network is reachable."
         : error instanceof SyntaxError
-          ? t('The search could not be completed. Refresh this page and try again.')
+          ? "The search could not be completed. Refresh this page and try again."
           : error.message;
     } finally {
       find.disabled = false;
@@ -642,10 +616,9 @@ document.querySelectorAll('[data-app-list]').forEach((list) => {
   let added = 0, removed = 0;
   const update = () => {
     add.disabled = rows.children.length >= Number(list.dataset.max);
-    const changes = [added && t('{count} added', {count: added}), removed && t('{count} removed', {count: removed})]
-      .filter(Boolean);
-    status.textContent = changes.length ? t('{changes}. Save to apply your changes.', {changes: changes.join(', ')})
-      : rows.children.length ? '' : t('No {item}s added.', {item: list.dataset.itemLabel.toLowerCase()});
+    const changes = [added && `${added} added`, removed && `${removed} removed`].filter(Boolean);
+    status.textContent = changes.length ? `${changes.join(', ')}. Save to apply your changes.`
+      : rows.children.length ? '' : `No ${list.dataset.itemLabel.toLowerCase()}s added.`;
   };
   list.addEventListener('click', (event) => {
     const remove = event.target.closest('[data-list-remove]');
@@ -680,35 +653,6 @@ document.querySelectorAll('[data-tv-switch], [data-menu]').forEach((menu) => {
   menu.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
   });
-});
-
-// Show now block (_ui.html show_block). Without JavaScript its tabs are links and its filter a GET form.
-document.querySelectorAll('[data-pick]').forEach((block) => {
-  const tabs = [...block.querySelectorAll('[data-pick-tab]')];
-  tabs.forEach((tab) => tab.addEventListener('click', (event) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    tabs.forEach((other) => other.toggleAttribute('aria-current', other === tab));
-    tab.setAttribute('aria-current', 'page');
-    block.querySelectorAll('[data-pick-panel]').forEach((panel) => { panel.hidden = panel.dataset.pickPanel !== tab.dataset.pickTab; });
-  }));
-  // Enter on a duration sends nothing. Without this, the submit handler above would still grey out every button.
-  block.querySelector('[data-pick-form]').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && event.target.type === 'radio') event.preventDefault();
-  });
-  const filter = block.querySelector('[data-pick-filter]');
-  if (!filter) return;
-  const folded = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const apply = () => {
-    let found = 0;
-    block.querySelectorAll('[data-search]').forEach((work) => {
-      work.hidden = !folded(work.dataset.search).includes(folded(filter.value.trim()));
-      if (!work.hidden) found += 1;
-    });
-    block.querySelector('[data-pick-none]').hidden = found > 0;
-  };
-  filter.addEventListener('input', apply);
-  filter.form.addEventListener('submit', (event) => { event.preventDefault(); apply(); });
 });
 
 // Sidebar: on narrow screens it is a Sheet. Without JavaScript the menu button's #sidebar link opens it.
@@ -812,7 +756,7 @@ document.querySelectorAll('[data-timezone-field]').forEach((field) => {
     if (!shown.length) {
       const empty = document.createElement('li');
       empty.className = 'dropdown-label';
-      empty.textContent = t('No matching timezone. Try a city, an abbreviation such as EST, or an IANA name.');
+      empty.textContent = 'No matching timezone. Try a city, an abbreviation such as EST, or an IANA name.';
       list.append(empty);
     }
     list.hidden = false;
@@ -953,37 +897,29 @@ const timelineMath = (() => {
   const hhmm = (minute) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
   // Where a dropped layout's 2-hour block starts: at the pointer, snapped, and inside the day.
   const dropStart = (minute) => clamp(snap(minute), 0, DAY - NEW_BLOCK);
-  // A time as [time, "AM" or "PM"], or ["07:00", ""] on a 24-hour clock (config._twelve_hour).
+  // web.span_text: "7:00 to 9:00 AM", "10:00 PM to 12:00 AM", "all day".
   const twelve = (minute) => {
-    if (i18n.hour24) return [hhmm(minute), ''];
     const hour = Math.floor(minute / 60) % 24;
     return [`${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')}`, hour < 12 ? 'AM' : 'PM'];
   };
-  // A time in words: "7:00 AM" or "07:00".
-  const clockText = (minute) => twelve(minute).join(' ').trim();
-  // web.span_text: "7:00 to 9:00 AM", "10:00 PM to 12:00 AM", "all day".
   const spanText = (start, end) => {
-    if (start === 0 && end === DAY) return t('all day');
+    if (start === 0 && end === DAY) return 'all day';
     const [one, half] = twelve(start), [two, other] = twelve(end);
-    const times = half === other ? {start: one, end: `${two} ${half}`} : {start: `${one} ${half}`, end: `${two} ${other}`};
-    return t('{start} to {end}', times).trim();
+    return half === other ? `${one} to ${two} ${half}` : `${one} ${half} to ${two} ${other}`;
   };
-  // web.tight_span, a block's label: "6–9 AM", "11:30 AM–1 PM", "All day", or "6–9 h" and "11:30–13:00".
+  // web.tight_span, a block's label: "6–9 AM", "11:30 AM–1 PM", "All day".
   const tightSpan = (start, end) => {
-    if (start === 0 && end === DAY) return t('All day');
-    if (i18n.hour24) {
-      return start % 60 || end % 60 ? `${hhmm(start)}–${hhmm(end)}` : `${start / 60}–${end / 60} h`;
-    }
+    if (start === 0 && end === DAY) return 'All day';
     const [one, half] = twelve(start), [two, other] = twelve(end);
     const short = (value) => value.replace(/:00$/, '');
     return half === other ? `${short(one)}–${short(two)} ${half}` : `${short(one)} ${half}–${short(two)} ${other}`;
   };
   // Shorter labels for a narrow block, longest first: "7–9 AM", "7–9", "7". The last is the start only.
   const labelSteps = (label) => {
-    const bare = label.replace(/ (?:[AP]M|h\b)/g, '');
+    const bare = label.replace(/ [AP]M/g, '');
     return [...new Set([label, bare, bare.split('–')[0]])];
   };
-  return {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, spanText, tightSpan, labelSteps};
+  return {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, twelve, spanText, tightSpan, labelSteps};
 })();
 // END timeline-math
 
@@ -1039,7 +975,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
   const timeline = root && root.querySelector('.timeline');
   if (!timeline) return;
   const MOVED = 4;
-  const {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, tightSpan} = timelineMath;
+  const {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, twelve, tightSpan} = timelineMath;
   const toMinutes = (value) => { const [hour, minute] = value.split(':').map(Number); return hour * 60 + minute; };
   const percent = (minute) => `${(minute / DAY) * 100}%`;
   const box = () => timeline.querySelector('.lane-wake .track').getBoundingClientRect();  // every track has the same width
@@ -1183,7 +1119,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
       const draw = (minute) => {
         pin.style.left = percent(minute);
         pin.classList.toggle('late', minute > DAY * 0.85);
-        label.textContent = clockText(minute);
+        label.textContent = twelve(minute).join(' ');
       };
       follow(pin, event, {
         begin: () => pin.classList.add('dragging'),
@@ -1221,10 +1157,8 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
   const dialog = document.createElement('dialog');
   dialog.className = 'confirm-dialog';
   dialog.innerHTML = '<p class="confirm-dialog-text"></p><div class="confirm-dialog-actions">'
-    + '<button class="button outline" type="button" data-keep-editing></button>'
-    + '<button class="button destructive" type="button" data-discard></button></div>';
-  dialog.querySelector('[data-keep-editing]').textContent = t('Keep editing');
-  dialog.querySelector('[data-discard]').textContent = t('Discard changes');
+    + '<button class="button outline" type="button" data-keep-editing>Keep editing</button>'
+    + '<button class="button destructive" type="button" data-discard>Discard changes</button></div>';
   document.body.append(dialog);
   let pending = null;  // {form, submitter, changed}
   dialog.querySelector('[data-keep-editing]').addEventListener('click', () => {
@@ -1250,7 +1184,7 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
     event.stopImmediatePropagation();
     pending = {form, submitter: event.submitter, changed};
     dialog.querySelector('.confirm-dialog-text').textContent =
-      t('You have unsaved changes in "{name}". Leave them unsaved?', {name: changed.dataset.cardLabel});
+      `You have unsaved changes in "${changed.dataset.cardLabel}". Leave them unsaved?`;
     dialog.showModal();
   }, true);
   // A submit that no check stopped leaves the page on purpose.
@@ -1357,7 +1291,7 @@ document.querySelectorAll('[data-preview-panel]').forEach((panel) => {
     reloading = true;
     setTimeout(() => {
       // An open Activity drawer counts too: a reload would close it. The next tick tries again.
-      if (document.hidden || document.querySelector('dialog[open], details[data-menu][open], [data-pick]:focus-within, [data-activity-drawer]:not([hidden])')) { reloading = false; return; }
+      if (document.hidden || document.querySelector('dialog[open], details[data-menu][open], [data-activity-drawer]:not([hidden])')) { reloading = false; return; }
       try { sessionStorage.setItem('art-frames-countdown', at); } catch (error) { return; }
       location.reload();
     }, 20000);
@@ -1374,9 +1308,9 @@ document.querySelectorAll('[data-copy]').forEach((button) => {
   button.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(source.textContent.trim());
-      button.textContent = t('Copied');
+      button.textContent = 'Copied';
     } catch {
-      button.textContent = t('Select and copy it');
+      button.textContent = 'Select and copy it';
     }
   });
 });
@@ -1428,517 +1362,4 @@ document.querySelectorAll("[data-browser-zone]").forEach((button) => {
   // "America/New_York" reads "Use New York time".
   button.textContent = `Use ${zone.split("/").pop().replace(/_/g, " ")} time`;
   button.hidden = false;
-});
-
-// Find art: a work whose thumbnail does not load is no result (discover.html [data-discovery-results]).
-document.querySelectorAll("[data-discovery-results]").forEach((grid) => {
-  const drop = (image) => {
-    image.closest("article")?.remove();
-    grid.dispatchEvent(new Event("change", {bubbles: true}));  // a checked work may have left
-    if (grid.querySelector("article")) return;
-    grid.closest("form").hidden = true;
-    document.querySelector("[data-no-image]").hidden = false;
-  };
-  grid.querySelectorAll(".discovery-image img").forEach((image) => {
-    if (image.complete && !image.naturalWidth) drop(image); // it failed before this script ran
-    else image.addEventListener("error", () => drop(image));
-  });
-});
-
-// Search filters (_filters.html [data-filters]). The page works without this: each chip is a <details> or a
-// button of the search form. Here one panel is open at a time, it closes on Escape or an outside click,
-// and what was changed in it is then searched.
-document.querySelectorAll("[data-filters]").forEach((filters) => {
-  const form = filters.closest("form");
-  const panels = [...filters.querySelectorAll("details[data-filter]")];
-  const state = (panel) => [...panel.querySelectorAll("input[name]")]
-    .map((field) => (field.type === "checkbox" ? field.checked : field.value)).join("|");
-  const opened = new Map(panels.map((panel) => [panel, state(panel)]));
-  // A popover that would leave the window hangs from the chip's right side instead.
-  const place = (panel) => {
-    const box = panel.querySelector(".filter-panel");
-    box.classList.remove("align-end");
-    if (box.getBoundingClientRect().right > document.documentElement.clientWidth) box.classList.add("align-end");
-  };
-  const close = (panel) => {
-    panel.open = false;
-    if (state(panel) !== opened.get(panel)) form.requestSubmit();
-  };
-  panels.forEach((panel) => {
-    if (panel.open) place(panel);
-    panel.addEventListener("toggle", () => {
-      if (!panel.open) return;
-      opened.set(panel, state(panel));
-      panels.filter((other) => other !== panel && other.open).forEach(close);
-      place(panel);
-    });
-    panel.querySelector("summary").addEventListener("click", (event) => {
-      if (!panel.open) return;
-      event.preventDefault();
-      close(panel);
-    });
-  });
-  document.addEventListener("keydown", (event) => {
-    const panel = panels.find((item) => item.open);
-    if (event.key !== "Escape" || !panel) return;
-    panel.querySelector("summary").focus();
-    close(panel);
-  });
-  document.addEventListener("click", (event) => {
-    panels.filter((panel) => panel.open && !panel.contains(event.target)).forEach(close);
-  });
-});
-
-// A list to choose several of (_filters.html [data-multiselect]): a search that narrows it as one types,
-// "Select all" and "None", and the arrow keys between its boxes. Space checks, as in any form.
-document.querySelectorAll("[data-multiselect]").forEach((list) => {
-  const search = list.querySelector("[data-multiselect-search]");
-  const items = [...list.querySelectorAll("[data-multiselect-item]")];
-  const plain = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const shown = () => items.filter((item) => !item.hidden).map((item) => item.querySelector("input"));
-  search.hidden = false;
-  list.querySelector("[data-multiselect-actions]").hidden = false;
-  search.addEventListener("input", () => {
-    const wanted = plain(search.value.trim());
-    items.forEach((item) => { item.hidden = !plain(item.dataset.multiselectItem).includes(wanted); });
-  });
-  // Every box, those the search hides too: "All" and "None" mean the whole list.
-  const check = (checked) => items.forEach((item) => { item.querySelector("input").checked = checked; });
-  list.querySelector("[data-multiselect-all]").addEventListener("click", () => check(true));
-  list.querySelector("[data-multiselect-none]").addEventListener("click", () => check(false));
-  list.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.target === search) { event.preventDefault(); return; }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const boxes = shown();
-    if (!boxes.length) return;
-    event.preventDefault();
-    const at = boxes.indexOf(event.target);
-    const next = at + (event.key === "ArrowDown" ? 1 : -1);
-    if (next < 0) search.focus();
-    else boxes[Math.min(next, boxes.length - 1)].focus();
-  });
-});
-
-// Enter in the name of a new playlist creates it: the form's first button does something else.
-document.querySelectorAll("[data-playlist-name]").forEach((input) => {
-  input.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    input.closest("[data-playlist-choice]").querySelector('button[value="create"]').click();
-  });
-});
-
-// "File in", next to what adds works (_playlists.html collection_into): the name shows for a new collection only.
-const fileInto = (choice) => {
-  const name = choice.querySelector("[data-collection-into-name]");
-  const input = name.querySelector("input");
-  const fresh = choice.querySelector("select").value === "new";
-  name.hidden = !fresh;
-  input.disabled = !fresh;
-  input.required = fresh;
-  return fresh ? input : null;
-};
-const fileIntoAll = () => document.querySelectorAll("[data-collection-into]").forEach(fileInto);
-document.addEventListener("change", (event) => {
-  const choice = event.target.matches("select") && event.target.closest("[data-collection-into]");
-  if (choice) fileInto(choice)?.focus();
-});
-window.addEventListener("pageshow", fileIntoAll);  // the browser may restore the choice on "back"
-fileIntoAll();
-
-// Find art: a tap on a picture checks its work (a <label>, so it works without this). Here the bar at the
-// bottom shows once a work is checked and says what it will do, and the icon or a long press on a picture
-// opens it larger with its facts (discover.html [data-selection] and [data-preview-work]).
-document.querySelectorAll("[data-selection]").forEach((form) => {
-  const bar = form.querySelector("[data-selection-bar]");
-  const add = bar.querySelector("[data-selection-add]");
-  const show = bar.querySelector("[data-selection-show]");
-  const clear = bar.querySelector("[data-selection-clear]");
-  const playlist = bar.querySelector("[data-playlist-choice]");
-  const boxes = () => [...form.querySelectorAll('input[name="work"]')];
-  const update = () => {
-    const checked = boxes().filter((box) => box.checked);
-    const fresh = checked.filter((box) => !box.hasAttribute("data-owned")).length;
-    // A chosen collection also counts for the button of each card: it stays in sight.
-    const into = bar.querySelector('select[name="into"]').value;
-    bar.hidden = !checked.length && !into;
-    add.hidden = !fresh && !(into && checked.length);
-    // Works that are all in Your artwork already are only filed.
-    const [one, many, count] = fresh ? [add.dataset.one, add.dataset.many, fresh]
-      : [add.dataset.fileOne, add.dataset.fileMany, checked.length];
-    add.querySelector("[data-selection-label]").textContent = (count === 1 ? one : many).replace("{count}", count);
-    show.hidden = checked.length !== 1;
-    playlist.hidden = clear.hidden = !checked.length;
-    boxes().forEach((box) => box.closest("article").classList.toggle("checked", box.checked));
-  };
-  form.addEventListener("change", update);
-  clear.addEventListener("click", () => {
-    boxes().forEach((box) => { box.checked = false; });
-    // The address keeps the checked works through a bulk action: drop them so a reload checks nothing.
-    const url = new URL(window.location.href);
-    if (url.searchParams.has("work")) { url.searchParams.delete("work"); history.replaceState(null, "", url); }
-    update();
-  });
-  window.addEventListener("pageshow", update);  // the browser may restore the boxes on "back"
-  update();
-
-  const dialog = document.querySelector("[data-preview-work]");
-  if (typeof dialog.showModal !== "function") return;  // the icon then opens the museum record
-  const part = {
-    add: dialog.querySelector("[data-preview-add]"), check: dialog.querySelector("[data-preview-check]"),
-    museum: dialog.querySelector("[data-preview-museum]"), artist: dialog.querySelector("[data-preview-artist]"),
-    facts: dialog.querySelector("[data-preview-facts]"), record: dialog.querySelector("[data-preview-record]"),
-    close: dialog.querySelector("[data-preview-close]"),
-    only: dialog.querySelector("[data-preview-only]"),
-  };
-  let shown = null;
-  const label = () => {
-    const button = part.check;
-    button.textContent = shown.checked ? button.dataset.uncheck : button.dataset.check;
-  };
-  const open = (card) => {
-    shown = card.querySelector('input[name="work"]');
-    const image = card.querySelector(".discovery-image img");
-    dialog.querySelector("img").src = image.currentSrc || image.src;
-    dialog.querySelector("img").alt = card.querySelector("h2").textContent;
-    dialog.querySelector("h2").textContent = card.querySelector("h2").textContent;
-    part.museum.textContent = card.querySelector(".eyebrow").textContent;
-    part.artist.textContent = card.querySelector(".art-info h2 + p").textContent;
-    part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
-    part.record.href = card.querySelector("[data-work-record]").href;
-    part.only.value = shown.value;
-    // A work already in Your artwork is filed from the bar.
-    const into = dialog.querySelector("[data-collection-into]");
-    part.add.hidden = into.hidden = into.disabled = shown.hasAttribute("data-owned");
-    label();
-    dialog.showModal();
-  };
-  part.check.addEventListener("click", () => { shown.checked = !shown.checked; label(); update(); });
-  part.close.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });  // the backdrop
-
-  let timer = null, held = false, start = null;
-  const cancel = () => clearTimeout(timer);
-  form.addEventListener("pointerdown", (event) => {
-    const picture = event.target.closest(".discovery-image");
-    held = false;
-    if (!picture || event.button) return;
-    start = [event.clientX, event.clientY];
-    timer = setTimeout(() => { held = true; open(picture.closest("article")); }, 500);
-  });
-  form.addEventListener("pointermove", (event) => {
-    if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10) cancel();  // a scroll
-  });
-  ["pointerup", "pointercancel", "pointerleave"].forEach((type) => form.addEventListener(type, cancel));
-  // A long press on a touch screen would otherwise open the browser's image menu.
-  form.addEventListener("contextmenu", (event) => { if (event.target.closest(".discovery-image")) event.preventDefault(); });
-  // The click that ends a long press must not check the work, wherever it lands. A touch screen may send
-  // none: the next gesture must then work, so the mark never outlives the press.
-  const release = () => setTimeout(() => { held = false; });  // after the click, if one comes
-  document.addEventListener("pointerup", release, true);
-  document.addEventListener("pointercancel", release, true);
-  document.addEventListener("click", (event) => {
-    if (!held) return;
-    held = false;
-    event.preventDefault();
-    event.stopPropagation();
-  }, true);
-  form.addEventListener("click", (event) => {
-    const icon = event.target.closest("[data-work-preview]");
-    if (!icon) return;
-    event.preventDefault();
-    open(icon.closest("article"));
-  });
-});
-
-// Bulk import in Your artwork: one request per file (a request is limited in size), then one summary.
-(() => {
-  const form = document.querySelector('[data-bulk-import]');
-  if (!form) return;
-  const input = form.querySelector('[data-bulk-files]');
-  const folder = form.querySelector('[data-bulk-folder]');
-  const bar = form.querySelector('[data-bulk-progress]');
-  const status = form.querySelector('[data-bulk-status]');
-  const accepted = /\.(jpe?g|png|webp)$/i;
-  let chosen = [];
-  const choose = (files) => {
-    chosen = [...files].filter(file => accepted.test(file.name));
-    status.textContent = chosen.length ? t('{count} images ready.', {count: chosen.length}) : '';
-  };
-  input.addEventListener('change', () => choose(input.files));
-  folder.addEventListener('change', () => choose(folder.files));
-  const drop = form.querySelector('[data-bulk-drop]');
-  const hover = (on) => drop.classList.toggle('dragging', on);
-  ['dragenter', 'dragover'].forEach(name => drop.addEventListener(name, (event) => { event.preventDefault(); hover(true); }));
-  ['dragleave', 'drop'].forEach(name => drop.addEventListener(name, () => hover(false)));
-  drop.addEventListener('drop', (event) => {
-    event.preventDefault();
-    choose(event.dataTransfer.files);
-  });
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!chosen.length) return;
-    const counts = {imported: 0, small: 0, duplicate: 0, failed: 0};
-    let into = '';  // the collection that took them, created by the first one if it is new
-    let refused = '';
-    const button = form.querySelector('button[type=submit]');
-    button.disabled = true;
-    bar.hidden = false;
-    bar.max = chosen.length;
-    bar.value = 0;
-    for (const [index, file] of chosen.entries()) {
-      status.textContent = t('Importing {done} of {total}…', {done: index + 1, total: chosen.length});
-      const body = new FormData();
-      body.append('csrf', form.elements.csrf.value);
-      if (form.elements.force.checked) body.append('force', '1');
-      body.append('into', into || form.elements.into.value);
-      if (!into && !form.elements.into_name.disabled) body.append('into_name', form.elements.into_name.value);
-      body.append('images', file, file.name);
-      let result = 'failed';
-      try {
-        const response = await fetch(form.action, {method: 'POST', headers: {Accept: 'application/json'}, body});
-        const answer = await response.json();
-        if (response.ok) {
-          result = answer.results[0]?.status || 'failed';
-          into = answer.collection;
-        } else if (answer.error) refused = answer.error;
-      } catch { /* counted as not read */ }
-      if (refused) break;  // the collection cannot be used: the next images would fail alike
-      counts[result in counts ? result : 'failed'] += 1;
-      bar.value = index + 1;
-    }
-    if (refused) {
-      status.textContent = refused;
-      bar.hidden = true;
-      button.disabled = false;
-      return;
-    }
-    let shown = location.href;
-    try {
-      const url = new URL(form.dataset.summaryUrl, location.href);  // it names the TV already
-      Object.entries({...counts, into}).forEach(([name, value]) => url.searchParams.set(name, value));
-      const response = await fetch(url);
-      const summary = await response.json();
-      status.textContent = summary.text;
-      if (into) shown = summary.url;
-    } catch {
-      status.textContent = t('Import finished. Reload the page to see the new artwork.');
-    }
-    bar.hidden = true;
-    button.disabled = false;
-    if (counts.imported || into && counts.duplicate) {
-      const reload = document.createElement('a');
-      reload.href = shown;
-      reload.className = 'button outline';
-      reload.textContent = t('Show the new artwork');
-      status.append(' ', reload);
-    }
-    chosen = [];
-  });
-})();
-// Explorer: the next page of works loads when its link comes near the window (_explorer_works.html).
-// Without JavaScript, or when a page fails to load, the link works by hand.
-document.querySelectorAll("[data-explorer-works]").forEach((grid) => {
-  const near = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) load();
-  }, {rootMargin: "800px"});
-  let loading = false;
-  const watch = () => {
-    const next = grid.querySelector("[data-explorer-next]");
-    if (next) near.observe(next);
-  };
-  const load = async () => {
-    const next = grid.querySelector("[data-explorer-next]");
-    if (!next || loading) return;
-    loading = true;
-    near.unobserve(next);
-    const link = next.querySelector("[data-explorer-more]");
-    link.setAttribute("aria-busy", "true");
-    try {
-      const url = new URL(link.href);
-      url.searchParams.set("part", "works");
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("No page");
-      const part = new DOMParser().parseFromString(await response.text(), "text/html");
-      // The catalogue may have grown since the page before: a work already here does not come twice.
-      const here = new Set([...grid.querySelectorAll('input[name="work"]')].map((box) => box.value));
-      part.querySelectorAll("article").forEach((card) => {
-        if (here.has(card.querySelector('input[name="work"]').value)) card.remove();
-      });
-      part.querySelectorAll("[data-explorer-previous]").forEach((previous) => previous.remove());
-      next.replaceWith(...part.body.childNodes);
-      loading = false;
-      watch();
-    } catch {
-      link.removeAttribute("aria-busy");
-      loading = false;
-    }
-  };
-  grid.addEventListener("click", (event) => {
-    if (!event.target.closest("[data-explorer-more]") || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    event.preventDefault();
-    load();
-  });
-  watch();
-});
-
-// Explorer: the counts of the page follow a series, and the works it added can be reached. The cards stay as they are.
-// BEGIN explorer-grown
-const explorerGrown = (current, fresh) => {
-  const counts = [...fresh.querySelectorAll("[data-explorer-count]")];
-  const shown = new Map([...current.querySelectorAll("[data-explorer-count]")].map((count) => [count.dataset.explorerCount, count]));
-  const tiles = current.querySelector(".explorer-tiles");
-  if (tiles && counts.some((count) => !shown.has(count.dataset.explorerCount))) {  // a museum's first works
-    tiles.replaceWith(current.importNode(fresh.querySelector(".explorer-tiles"), true));
-    return;
-  }
-  const grown = counts.filter((count) => {
-    const old = shown.get(count.dataset.explorerCount);
-    if (!old || old.textContent === count.textContent) return false;
-    old.textContent = count.textContent;
-    return true;
-  });
-  // The scroll had reached the end: its link is back, and leaves out the works already here.
-  const grid = current.querySelector("[data-explorer-works]");
-  const next = fresh.querySelector("[data-explorer-next]");
-  if (grown.length && grid && next && !grid.querySelector("[data-explorer-next]")) grid.append(current.importNode(next, true));
-};
-// END explorer-grown
-
-// Explorer: while a series of "Fill now" runs, its progress follows (explorer.html). The empty tab loads again
-// when its first works are there; elsewhere only this block and the counts change, so the checked works stay checked.
-if (document.querySelector("[data-explorer-fill][data-running]")) {
-  const follow = async () => {
-    const block = document.querySelector("[data-explorer-fill]");
-    try {
-      const response = await fetch(location.href);
-      if (!response.ok) throw new Error("No page");
-      const page = new DOMParser().parseFromString(await response.text(), "text/html");
-      if (block.closest(".empty-state") && page.querySelector(".explorer-tiles")) return location.reload();
-      const next = page.querySelector("[data-explorer-fill]");
-      if (next) block.replaceWith(document.importNode(next, true));
-      explorerGrown(document, page);
-      if (next && !next.hasAttribute("data-running")) return;  // over: its button is back
-    } catch { /* asked again at the next turn */ }
-    setTimeout(follow, 5000);
-  };
-  setTimeout(follow, 5000);
-}
-
-// Explorer: an action keeps the page where it is. The form is sent as usual, and the messages of the page that
-// comes back, then the job's result, show at the top of the window. Without JavaScript, it is a plain form.
-document.querySelectorAll("[data-explorer-form]").forEach((form) => {
-  const status = document.querySelector("[data-explorer-status]");
-  let hide = null;
-  const say = (message, kind, done) => {
-    clearTimeout(hide);
-    status.replaceChildren(Object.assign(document.createElement("div"), {textContent: message, className: `alert notice ${kind}`}));
-    status.hidden = false;
-    if (done) hide = setTimeout(() => { status.hidden = true; }, 8000);
-  };
-  const own = (names) => document.querySelectorAll('[data-explorer-works] input[name="work"]').forEach((box) => {
-    if (!names.includes(box.value)) return;
-    const card = box.closest("article");
-    box.setAttribute("data-owned", "");
-    card.querySelector("[data-work-owned]").hidden = false;
-    card.querySelector("[data-work-add]").hidden = true;
-    box.dispatchEvent(new Event("change", {bubbles: true}));  // the bar counts the works to add
-  });
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const button = event.submitter;
-    const data = new FormData(form);
-    if (button && button.name) data.set(button.name, button.value);
-    const names = data.has("only") ? data.getAll("only") : data.getAll("work");
-    const dialog = form.closest("dialog");
-    if (dialog) dialog.close();
-    if (button) button.disabled = true;
-    say(status.dataset.working, "info");
-    try {
-      const target = button && button.hasAttribute("formaction") ? button.formAction : form.action;
-      const response = await fetch(target, {method: "POST", body: data});
-      if (!response.ok) throw new Error("Not done");
-      const page = new DOMParser().parseFromString(await response.text(), "text/html");
-      const job = page.getElementById("main").dataset.job;
-      const note = page.querySelector("[data-job-notes] .notice") || page.querySelector("#main > .notice");
-      if (note) say(note.textContent.trim(), note.classList.contains("error") ? "error" : note.classList.contains("success") ? "success" : "info", !job);
-      else status.hidden = true;
-      // The page that came back knows a collection created here, and keeps it chosen.
-      const choices = note && note.classList.contains("error") ? [] : page.querySelectorAll("[data-collection-into]");
-      document.querySelectorAll("[data-collection-into]").forEach((choice, index) => {
-        if (choices[index]) choice.replaceWith(document.importNode(choices[index], true));
-      });
-      fileIntoAll();
-      let done = Boolean(note) && note.classList.contains("success");
-      if (job) {
-        const entry = await window.artFramesJob(job, Date.now() + 10 * 60000);
-        if (!entry) { status.hidden = true; return; }
-        say(entry.message, entry.state === "skipped" ? "neutral" : entry.category, true);
-        done = entry.category === "success";
-      }
-      if (done) own(names);
-    } catch {
-      say(status.dataset.failed, "error", true);
-    } finally {
-      if (button) button.disabled = false;
-    }
-  });
-});
-
-// Household settings: the Test buttons of the museums and image banks. The server words each result.
-(() => {
-  const buttons = [...document.querySelectorAll("[data-provider-test]")];
-  const all = document.querySelector("[data-provider-test-all]");
-  if (!buttons.length) return;
-  const run = async (button) => {
-    const out = button.parentElement.querySelector("[data-test-result]");
-    button.disabled = true;
-    button.setAttribute("aria-busy", "true");
-    out.textContent = all ? all.dataset.testing : "";
-    out.dataset.state = "pending";
-    try {
-      const csrf = button.closest("form").elements.csrf.value;
-      const response = await fetch(button.dataset.providerTest, {
-        method: "POST", headers: {Accept: "application/json"}, body: new URLSearchParams({csrf}),
-        signal: AbortSignal.timeout(60000),
-      });
-      const data = await response.json();
-      out.textContent = data.text;
-      out.dataset.state = data.state;
-    } catch (error) {
-      out.textContent = "";
-      out.dataset.state = "error";
-    } finally {
-      button.disabled = false;
-      button.removeAttribute("aria-busy");
-    }
-  };
-  buttons.forEach((button) => button.addEventListener("click", () => run(button)));
-  if (all) all.addEventListener("click", async () => {
-    all.disabled = true;
-    await Promise.all(buttons.map(run));
-    all.disabled = false;
-  });
-})();
-
-// Artwork > Playing: a switch saves without leaving the page. Without JavaScript, it is a plain form.
-document.addEventListener("submit", async (event) => {
-  const form = event.target.closest("[data-playing-switch]");
-  if (!form) return;
-  event.preventDefault();
-  const data = new FormData(form);
-  if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
-  try {
-    const response = await fetch(form.action, {method: 'POST', body: data});
-    const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-    const fresh = page.getElementById('playing-list');
-    if (!response.ok || !fresh) throw new Error('Save failed');
-    document.getElementById('playing-list').replaceWith(fresh);
-  } catch {
-    if (event.submitter && event.submitter.name) {
-      const field = Object.assign(document.createElement('input'), {type: 'hidden', name: event.submitter.name, value: event.submitter.value});
-      form.append(field);
-    }
-    form.submit();
-  }
 });
