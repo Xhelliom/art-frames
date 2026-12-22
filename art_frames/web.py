@@ -1633,8 +1633,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             names = names_text(source_name(item) for item in plan.next_apps) or _("The schedule")
             following = _("Until the next slot (%(name)s %(time)s)", name=names, time=at(until, now))
         else:
-            following = ngettext("%(num)s hour, then back to the schedule (until %(time)s)",
-                                 "%(num)s hours, then back to the schedule (until %(time)s)", hours,
+            following = ngettext("%(num)s hour, then back to automatic (until %(time)s)",
+                                 "%(num)s hours, then back to automatic (until %(time)s)", hours,
                                  time=when(until, now))
         works = library.all()
         known = {art["id"] for art in works}
@@ -1788,7 +1788,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             following = _("When you resume the schedule")
         elif hold is not None:
             names = names_text(source_name(item) for item in after.apps) or _("The schedule")
-            following = _("%(names)s %(time)s (after the hold)", names=names, time=at(hold.until, now))
+            following = _("%(names)s %(time)s (back to automatic)", names=names, time=at(hold.until, now))
         elif plan.next_change:
             following = _("%(names)s %(time)s", names=names_text(source_name(item) for item in plan.next_apps),
                           time=at(plan.next_change, now))
@@ -1797,7 +1797,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return plan, status, {
             "text": schedule_text(plan), "rotate": plan.rotate, "apps": plan.apps,
             # The hold banner names the held layout; the Now line says what the schedule shows after it.
-            "held": _("%(schedule)s, after the hold.", schedule=schedule_text(after)) if hold else "",
+            "held": _("%(schedule)s, back to automatic.", schedule=schedule_text(after)) if hold else "",
             "showing": source_name(current) if current and (plan.rotate or status.hold) else "",
             "missing": plan.missing, "fallback": plan.fallback,
             "next": following,

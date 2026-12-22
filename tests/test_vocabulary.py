@@ -186,7 +186,7 @@ def test_show_now_asks_for_how_long_and_add_tv_says_what_is_shared(site):
     for words in ("Pendant combien de temps ?", ">1 heure<", ">Jusqu’à ce que je reprenne<"):
         assert words in menu
     # The first choice depends on the time of day: the next change, or the longest hold.
-    assert re.search(r"Jusqu’au prochain créneau \(|4 heures, puis retour au planning \(", menu)
+    assert re.search(r"Jusqu’au prochain créneau \(|4 heures, puis retour à l’automatique \(", menu)
     assert ("Chaque téléviseur a son planning ; vues, œuvres et réglages du foyer sont communs."
             in read(client, "/tvs/new", FRENCH))
 
