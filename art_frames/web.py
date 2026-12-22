@@ -460,7 +460,7 @@ def day_timeline(day, available):
         if kind == "turns":
             text = _("%(names)s take turns", names=" + ".join(shown))
         else:
-            text = names_text(shown) if ids else _("Playing")
+            text = names_text(shown) if ids else _("The rest of the time")
         strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
                       "when": _("All day") if item["end"] - item["start"] == 1440 else
                       dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
@@ -531,7 +531,7 @@ def day_and_time(moment, day=True):
 
 # Plain sentences for TV and household settings errors, by the field that failed.
 FIELD_ERRORS = {
-    "daily_sources": lazy_gettext("Switch on My selection or at least one playlist in Playing."),
+    "daily_sources": lazy_gettext("Switch on My selection or at least one playlist in the Schedule."),
     "ip": lazy_gettext("Use the TV's local IP address, such as 192.168.1.50."),
     "mac": lazy_gettext("Use a MAC address such as AA:BB:CC:DD:EE:FF."),
     "broadcast": lazy_gettext("Use a private broadcast address, such as 192.168.1.255."),
@@ -1975,7 +1975,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             what = source_name(shown) if shown else line["text"]  # which layouts take turns, and how often
             if not plan.rotate:
                 details.append(_("redrawn %(every)s", every=every(cfg.site.refresh_minutes * 60)))
-        # Why it is on screen, in the words of the Playing page: the schedule's block, then where the work is from.
+        # Why it is on screen, in the words of the Schedule page: the schedule's block, then where the work is from.
         own = bool(art and not slot and playlists.exception(cfg, screen.library))
         source = ""
         waiting = playlist["name"] if playlist and playlist["waiting"] else ""
@@ -3149,8 +3149,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         else:
             flash(done, "success")
         watch = {"job": job.id} if job else {}
-        if request.form.get("back") == "playing":
-            return redirect(url_for("playing_page", **watch))
         return redirect(url_for("playlists_page", _anchor=anchor, **watch))
 
     def state_words(item, state):
@@ -3169,37 +3167,50 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         home = cfg.model_copy(update={"daily_sources": None})
         return playlists.playing(home, library, site.art_period(cfg, now))
 
-    @app.get("/playing")
-    def playing_page():
-        """What plays in Art Mode: My selection and each playlist, with a switch, in plain words."""
-        cfg = configs.load()
-        now = datetime.now(ZoneInfo(cfg.timezone))
+    def rest_of_time(cfg, now):
+        """What plays outside the layouts, for the whole home: My selection and each playlist with its state in
+        words, and "season", the sentence naming the playlists alone in their dates (the others then wait)."""
         states = household_states(cfg, now)
-        works = {art["id"]: art for art in library.all()}
-        searches, feeds = list(library.searches()), feed_names()
-        chosen = [art for art in works.values() if art["selected"]]
-        rows = [{"id": playlists.SELECTION, "name": _("My selection"), "state": states[playlists.SELECTION],
-                 "words": state_words(None, states[playlists.SELECTION]), "keywords": [],
-                 "count": len(chosen), "thumbs": chosen[:3], "action": url_for("switch_selection")}]
-        for item in library.playlists():
-            own = [works[art_id] for art_id in item["works"] if art_id in works]
-            rows.append({"id": item["id"], "name": item["name"], "state": states[item["id"]],
-                         "words": state_words(item, states[item["id"]]),
-                         "keywords": [found["name"] for found in keyword_searches(item, searches)],
-                         "explorer": [feeds[key] for key in item["explorer"] if key in feeds],
-                         "count": len(own), "thumbs": own[:3], "action": url_for("switch_playlist", playlist_id=item["id"])})
-        art = cfg.art
-        every = {"1h": _("every hour"), "3h": _("every 3 hours"), "6h": _("every 6 hours"), "day": _("once a day")}
-        rhythm = _("Order: %(order)s, the artwork changes %(every)s.",
-                   order=_("in order") if art.order == "sequential" else _("shuffled"),
-                   every=every.get(art.change_every, art.change_every))
+        lists = library.playlists()
+        on = date.fromisoformat(site.art_period(cfg, now)[:10])
+        alone = [item for item in lists if states[item["id"]] == playlists.ALONE]
+        until, season = "", ""
+        if alone:
+            end = max(playlists.season_end(item, on) for item in alone)
+            until = month_day((end.month, end.day))
+            names = names_text(item["name"] for item in alone)
+            season = (_("%(name)s plays alone until %(date)s", name=names, date=until) if len(alone) == 1
+                      else _("%(names)s play alone, in turns, until %(date)s", names=names, date=until))
+        rows = []
+        for item in (None, *lists):
+            source = item["id"] if item else playlists.SELECTION
+            state = states[source]
+            if state == playlists.ALONE:
+                end = playlists.season_end(item, on)
+                words = _("Plays alone until %(date)s", date=month_day((end.month, end.day)))
+            elif alone and state in (playlists.PLAYING, playlists.ALL_YEAR):
+                words = _("Waiting until %(date)s", date=until)
+            else:
+                words = state_words(item, state)
+            rows.append({"id": source, "name": item["name"] if item else _("My selection"), "state": state,
+                         "words": words,
+                         "action": url_for("switch_playlist", playlist_id=source) if item else url_for("switch_selection")})
+        return {"rows": rows, "season": season}
+
+    def tv_choice(rows):
+        """The sources this TV plays instead of the household's, or None with one TV."""
         home = displays.configs.load()
-        choices = [{"id": "main", "name": home.tv_name, "own": home.daily_sources},
-               *({"id": item.id, "name": item.name, "own": item.daily_sources} for item in home.displays)]
-        for choice in choices:
-            choice["own"] = [row["id"] for row in rows if row["id"] in (choice["own"] or [])]
-        return render_template("playing.html", rows=rows, rhythm=rhythm, now=now_summary(g.screen),
-                               choices=choices, max_keywords=MAX_KEYWORDS)
+        if not home.displays:
+            return None
+        main = g.screen.id == "main"
+        where = home if main else next(item for item in home.displays if item.id == g.screen.id)
+        return {"id": g.screen.id, "name": home.tv_name if main else where.name,
+                "own": [row["id"] for row in rows if row["id"] in (where.daily_sources or [])]}
+
+    @app.get("/playing")
+    def playing_moved():
+        """The older "Playing" page: what plays is now chosen in the Schedule."""
+        return redirect(url_for("tv_schedule", _anchor="rest-of-time"))
 
     @app.post("/tv/<tv>/playing")
     def save_tv_playing(tv):
@@ -3219,7 +3230,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if after != before:  # at once: what this TV was given for now no longer counts
             screen.library.forget_art(day)
         flash(_("Saved."), "success")
-        return redirect(url_for("playing_page", exceptions=1, _anchor="tv-exceptions"))
+        return redirect(url_for("tv_schedule", exceptions=1, _anchor="tv-exceptions"))
 
     @app.get("/playlists")
     def playlists_page():
@@ -3227,7 +3238,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         searches = {item["id"]: item for item in library.searches()}
         cfg = configs.load()
         now = datetime.now(ZoneInfo(cfg.timezone))
-        states = household_states(cfg, now)
+        rows = {row["id"]: row for row in rest_of_time(cfg, now)["rows"]}
         checked = set(cfg.art.daily_sources)
         shelves = library.collections()
         filed = {shelf["id"]: {art["id"] for art in library.collection_works(shelf["id"])} for shelf in shelves}
@@ -3263,8 +3274,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         listed = []
         for item in library.playlists():
-            listed.append({**item, **made_of(item), "period": period_words(item), "state": states[item["id"]],
-                           "words": state_words(item, states[item["id"]]),
+            listed.append({**item, **made_of(item), "period": period_words(item), "state": rows[item["id"]]["state"],
+                           "words": rows[item["id"]]["words"],
                            "mode": playlists.dates_mode(item, checked),
                            "keywords": [found["name"] for found in keyword_searches(item, searches.values())],
                            "keyword_ids": [found["id"] for found in keyword_searches(item, searches.values())],
@@ -3540,7 +3551,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(str(error), "error")
         else:
             flash(_("Playlist switched on.") if on else _("Playlist switched off."), "success")
-        return redirect(url_for({"household": "household", "playing": "playing_page"}.get(back, "playlists_page")))
+        if back == "schedule":
+            return redirect(url_for("tv_schedule", _anchor="rest-of-time"))
+        return redirect(url_for("household" if back == "household" else "playlists_page"))
 
     @app.post("/playlists/selection/plays")
     def switch_selection():
@@ -4519,8 +4532,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             {"key": key, "label": DAY_LABELS[index], "custom": week.custom(index)} for index, key in enumerate(DAY_KEYS)]
         plan, status, line = now_line(cfg, now, available) if available else (None, None, None)
         shown = apps.sources(cfg, available)
+        rest = rest_of_time(cfg, now)
         return render_template(
-            "schedule.html", cards=cards, errors=errors, now_line=line, tab=tab, tabs=tabs, custom=custom,
+            "schedule.html", rest=rest, tv_choice=tv_choice(rest["rows"]), cards=cards, errors=errors, now_line=line, tab=tab, tabs=tabs, custom=custom,
             day_name=day_words(weekday), day_title="" if weekday is None else DAY_FULL_LABELS[weekday],
             editable=editable,
             wake_editable=wake_editable,
