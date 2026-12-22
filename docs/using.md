@@ -34,7 +34,7 @@ Within the third level:
 - A switch takes effect at the next change of artwork. The start of a playlist's period does not wait.
 - **One TV plays something else** gives one TV its own choice instead of the household's. It wins over dates and switches, and applies at once. The banner says **This TV’s setting**.
 - While a source has nothing ready, **My selection** shows.
-- **Plays on the TV**, on each artwork, takes that one work out without deleting it.
+- **Plays on the TV**, on each artwork, takes that one work out without deleting it. Off, no playlist plays it either.
 
 None of this wakes a TV. A TV that is off, or that the room sensor turned off or blanked, shows nothing of it.
 
@@ -78,7 +78,7 @@ The **Now** page (`/tv/<id>`) shows, from top to bottom on a phone:
 
 - **Artwork**: the works of **My selection**, with a filter by title or artist.
 - **Playlist**: one of your playlists. At each change of work, the TV takes one of its works.
-- **Screen**: **Artwork** or an installed layout. A layout that needs setup opens its settings.
+- **Layout**: **Artwork** or an installed layout. A layout that needs setup opens its settings.
 
 **For how long?**, under the tabs, is already set to the next change of the schedule (or 4 hours). You can choose **For 1 hour** or **Until I resume** before you tap. The block shows only for a paired TV.
 

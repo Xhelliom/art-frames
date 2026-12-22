@@ -431,7 +431,7 @@ def test_keep_and_never_show_again_work_on_an_added_tv(app, image_bytes):
     assert library.all() == []
 
 
-# The "Show now" block of a TV's page: three tabs, Artwork, Playlist and Screen.
+# The "Show now" block of a TV's page: three tabs, Artwork, Playlist and Layout.
 
 FRENCH = {"Accept-Language": "fr"}
 
@@ -568,7 +568,7 @@ def test_the_block_has_no_english_word_in_french(house):
     _, client, _ = house
     shown = block(client, headers=FRENCH)
     text = " ".join(re.sub(r"<[^>]+>", " ", shown).split())
-    for words in ("Afficher maintenant", "Œuvre", "Playlist", "Écran", "Météo", "Gérer les playlists", "tout voir",
+    for words in ("Afficher maintenant", "Œuvre", "Playlist", "Vue", "Météo", "Gérer les playlists", "tout voir",
                   "Pendant combien de temps ?", "Jusqu’à ce que je reprenne"):
         assert words in text, words
     for english in ("Artwork", "Weather", "Show", "work", "Screen", "period", "Until"):
@@ -599,7 +599,7 @@ def test_the_home_menu_offers_work_playlist_and_screen_then_how_long(house):
     _, client, ids = house
     menu = home_menu(client)
     marks = ('>Artwork</p>', 'name="artwork"', '>Playlist</p>', f'name="playlist" value="{ids["Marines"]}"',
-             '>Screen</p>', 'name="app" value="weather"', '<fieldset class="show-now-hold">')
+             '>Layout</p>', 'name="app" value="weather"', '<fieldset class="show-now-hold">')
     found = [menu.index(mark) for mark in marks]
     assert found == sorted(found)
     assert 'formaction="/screen/show-playlist?tv=main"' in menu and 'formaction="/screen/show-artwork?tv=main"' in menu
@@ -607,7 +607,7 @@ def test_the_home_menu_offers_work_playlist_and_screen_then_how_long(house):
     # Enter on the list or on a duration must not send anything: the form's default button does nothing.
     assert re.search(r'<form[^>]*>(?:(?!<button).)*<button type="submit" formmethod="dialog" hidden>', menu, re.S)
     french = " ".join(re.sub(r"<[^>]+>", " ", home_menu(client, FRENCH)).split())
-    for words in ("Œuvre", "Playlist", "Écran", "Pendant combien de temps ?"):
+    for words in ("Œuvre", "Playlist", "Vue", "Pendant combien de temps ?"):
         assert words in french, words
     assert not re.search(r"\bArtwork\b", french)
 

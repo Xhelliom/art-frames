@@ -105,7 +105,15 @@ from .filters import SearchFilters
 from .i18n import current_locale, hour24
 from .i18n import init_app as init_i18n
 from .jobs import Job, Jobs, QueueFull, first_works_job, import_job
-from .layouts import REFRESH_CHOICES, apply_presets, choice_words, display_values, layout_text, preset_choice
+from .layouts import (
+    REFRESH_CHOICES,
+    TEXT_CONTEXT,
+    apply_presets,
+    choice_words,
+    display_values,
+    layout_text,
+    preset_choice,
+)
 from .library import SEARCH_NAME_MAX, Library
 from .network import FetchError
 from .providers import STRICT
@@ -417,7 +425,7 @@ def day_timeline(day, available):
     Where no block is, or where every block's layout is missing, the strip shows the daily artwork. Neighbours that show
     the same thing join into one segment.
     """
-    names = {item.id: item.name for item in available}
+    names = {item.id: source_name(item) for item in available}
     order = list(names)
     tones = {item: index % 6 for index, item in enumerate(order)}
     lanes = []
@@ -463,8 +471,13 @@ def every(seconds):
 
 
 def source_name(item):
-    """A source's name on a page: the built-in Artwork in the page's language, a layout's as its manifest writes it."""
-    return _("Artwork") if item.id == apps.ARTWORK.id else item.name
+    """A layout's one name on every page, in the page's language; the built-in Artwork too."""
+    return _("Artwork") if item.id == apps.ARTWORK.id else layout_text(item.id, item.name)
+
+
+def lazy_source_name(item):
+    """source_name() for a lazy text, such as a job's label: in the language of the page that draws it."""
+    return lazy_pgettext(TEXT_CONTEXT + item.id, item.name)
 
 
 def folded(text):
@@ -946,25 +959,25 @@ def health_checks(screen, cfg, now, available, *, alive, demo, settings_root=Non
     setup = [(item, missing) for item in used if settings_root is not None
              for missing in [missing_secrets(item, settings_root)] if missing]
     for item, missing in setup:
-        checks.append({"id": f"setup-{item.id}", "tone": PROBLEM, "title": _("%(name)s needs setup", name=item.name),
+        checks.append({"id": f"setup-{item.id}", "tone": PROBLEM, "title": _("%(name)s needs setup", name=source_name(item)),
                        "detail": _("Add the %(setting)s so %(name)s can show pictures.",
-                                   setting=setting_words(missing[0].label), name=item.name),
+                                   setting=setting_words(missing[0].label), name=source_name(item)),
                        "fixes": ["setup"], "app": item.id, "field": missing[0].key})
     used = [item for item in used if item not in {app for app, missing in setup}]
     if used:
         failed, fine = failing_apps(screen.controller.rotation_status(now).apps, used)
         for item, record in failed:
-            checks.append({"id": f"app-{item.id}", "tone": PROBLEM, "title": _("%(name)s could not refresh", name=item.name),
+            checks.append({"id": f"app-{item.id}", "tone": PROBLEM, "title": _("%(name)s could not refresh", name=source_name(item)),
                            "detail": (record.last_error or "").rstrip(".") + "." if record.last_error else "",
                            "when": ago(record.last_error_at, now), "app": item.id, "test": test_text(record, now),
                            "fixes": ["test", "app"] if timed_out(record.last_error) else ["app", "test"]})
         if fine:
-            title = _("%(names)s refresh OK", names=names_text(item.name for item, record in fine))
+            title = _("%(names)s refresh OK", names=names_text(source_name(item) for item, record in fine))
             checks.append({"id": "apps", "tone": OK, "title": title})
         waiting = [item for item in used if item not in {app for app, record in failed + fine}]
         if waiting:
             title = ngettext("%(names)s has not refreshed on this TV yet", "%(names)s have not refreshed on this TV yet",
-                             len(waiting), names=names_text(item.name for item in waiting))
+                             len(waiting), names=names_text(source_name(item) for item in waiting))
             checks.append({"id": "apps-waiting", "tone": INFO, "title": title})
     note = artwork_note(cfg, screen.library, now) if apps.sources(cfg, available) else ""
     if note:
@@ -1582,7 +1595,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         nearest = plan.next_change is not None and until == plan.next_change
         hours = int(rotation.MAX_HOLD.total_seconds() // 3600)
         if nearest:
-            names = names_text(layout_text(item.id, source_name(item)) for item in plan.next_apps) or _("The schedule")
+            names = names_text(source_name(item) for item in plan.next_apps) or _("The schedule")
             following = _("Until the next slot (%(name)s %(time)s)", name=names, time=at(until, now))
         else:
             following = ngettext("%(num)s hour, then back to the schedule (until %(time)s)",
@@ -1593,7 +1606,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         listed = [{"id": item["id"], "name": item["name"], "period": period_words(item),
                    "works": [art_id for art_id in item["works"] if art_id in known]} for item in library.playlists()]
         return {"tv": screen.id, "artworks": works, "playlists": listed,
-                "apps": [{"id": item.id, "name": layout_text(item.id, source_name(item))} for item in available],
+                "apps": [{"id": item.id, "name": source_name(item)} for item in available],
                 # Layouts with an empty private setting cannot show anything yet: the menu links to their settings.
                 "setup": setup_keys(available),
                 "next": following}
@@ -1746,7 +1759,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "text": schedule_text(plan), "rotate": plan.rotate, "apps": plan.apps,
             # The hold banner names the held layout; the Now line says what the schedule shows after it.
             "held": _("%(schedule)s, after the hold.", schedule=schedule_text(after)) if hold else "",
-            "showing": current.name if current and (plan.rotate or status.hold) else "",
+            "showing": source_name(current) if current and (plan.rotate or status.hold) else "",
             "missing": plan.missing, "fallback": plan.fallback,
             "next": following,
             "after": names_text(source_name(item) for item in after.apps) if hold else "",
@@ -1775,15 +1788,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         artwork = artwork if artwork.get("device") == device else {}
         made_by = apps.find(upload.get("app"), available)
         current = apps.find(status.current_app, available) if status and status.current_app else None
-        name = made_by.name if made_by else ""
+        name = source_name(made_by) if made_by else ""
         result = {"revision": upload.get("image_sha256", ""), "app": name, "sent_app": name,
                   "sent": ago(sent_at, now), "state": "unconfirmed", "note": _("Not confirmed by the TV yet."),
                   "tv_revision": "", "switched": "", "app_id": "", "app_revision": "", "since": ""}
 
         def switched():
-            note = (_("The TV now shows %(app)s's stored picture.", app=current.name) if current
+            note = (_("The TV now shows %(app)s's stored picture.", app=source_name(current)) if current
                     else _("The TV now shows another layout's stored picture."))
-            result.update(state="switched", app=current.name if current else "", note=note)
+            result.update(state="switched", app=source_name(current) if current else "", note=note)
             if current is None:
                 return
             # The swap time, from the confirmed selection that _swap records.
@@ -1901,6 +1914,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             last = month_day((end.month, end.day))
         return {"id": playlist_id, "name": item["name"], "last": last, "waiting": piece is None or piece["id"] not in item["works"]}
 
+    def standing_in(screen, cfg, now):
+        """What shows while a held playlist has nothing ready."""
+        piece = artwork.todays(cfg, screen.library, now) or {}
+        return _("My selection") if piece.get("kind") == "selection" else pgettext("tab", "Artwork")
+
     def playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen):
         """The Now page's banner: what plays, why, until when, and what comes next. Stored state only.
 
@@ -1911,14 +1929,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         playlist_waits = bool(playlist and playlist["waiting"])
         if hold:
             held = status.hold
-            what = (_("playlist %(name)s", name=hold["app"]) if held.playlist_id
+            waiting = playlist["name"] if playlist_waits and held.playlist_id else ""
+            what = (standing_in(screen, cfg, now) if waiting
+                    else _("playlist %(name)s", name=hold["app"]) if held.playlist_id
                     else _("« %(title)s »", title=hold["app"]) if held.art_id else hold["app"])
             if held.until and line["after"]:
                 until = _("%(until)s, then the schedule resumes (%(what)s)", until=hold["until"], what=line["after"])
             else:
                 until = _("%(until)s, then back to automatic", until=hold["until"]) if held.until else hold["until"]
             return {"title": _("On screen: %(what)s", what=what) + " · " + _("chosen by hand"), "manual": True,
-                    "details": [until], "switch": None, "waiting": playlist_waits and bool(held.playlist_id),
+                    "details": [until], "switch": None, "waiting": waiting,
                     "playlist": bool(held.playlist_id)}
         # Without an installed layout the starter website shows: the day's artwork when it asks for it.
         starter = not plan.apps and not plan.custom_site
@@ -1943,9 +1963,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # Why it is on screen, in the words of the Playing page: the schedule's block, then where the work is from.
         own = bool(art and playlists.exception(cfg, screen.library))
         source = ""
-        if playlist and playlist["last"]:
+        waiting = playlist["name"] if playlist and playlist["waiting"] else ""
+        if playlist and not waiting and playlist["last"]:
             source = _("playlist %(name)s, alone until %(date)s", name=playlist["name"], date=playlist["last"])
-        elif playlist:
+        elif playlist and not waiting:
             source = _("playlist %(name)s", name=playlist["name"])
         elif art and (artwork.todays(cfg, screen.library, now) or {}).get("kind") == "selection":
             source = _("My selection")
@@ -1959,7 +1980,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             details.append(_("then %(next)s", next=line["next"]))
         title = _("On screen: %(what)s", what=what) if sure else _("Planned: %(what)s", what=what)
         return {"title": title + " · " + origin, "manual": False, "details": details,
-                "waiting": bool(playlist and playlist["waiting"]), "playlist": bool(playlist), "own": own}
+                "waiting": waiting, "playlist": bool(playlist), "own": own}
 
     def now_summary(screen, available=None):
         """What one TV shows, why, until when, what comes next, and whether it is healthy.
@@ -1981,10 +2002,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             elif status.next_switch and (plan.next_change is None or status.next_switch < plan.next_change):
                 ids = [item.id for item in plan.apps]
                 following = plan.apps[(ids.index(status.current_app) + 1) % len(ids)] if status.current_app in ids else plan.apps[0]
-                switch = {"app": following.name, "at": status.next_switch.isoformat(), "time": when(status.next_switch, now)}
+                switch = {"app": source_name(following), "at": status.next_switch.isoformat(), "time": when(status.next_switch, now)}
                 if status.next_switch <= now:
                     # The swap is due or overdue: no timer, since each load would count down to a new "now".
-                    switch = {"app": following.name, "soon": True}
+                    switch = {"app": source_name(following), "soon": True}
         checks = checks_of(screen, cfg, now, available)
         headline, problems = health_headline(checks)
         # Artwork on screen as a plain frame: say why, so "Artwork" never reads as the day's piece.
@@ -2627,7 +2648,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return lazy_gettext("Preview updated."), "success", {"revision": hashlib.sha256(image).hexdigest()}
         label, key = lazy_gettext("Make a preview"), ("preview", app_id, test)
         if chosen:
-            label = lazy_gettext("Make a %(app)s preview", app=chosen.name)
+            label = lazy_gettext("Make a %(app)s preview", app=lazy_source_name(chosen))
         if request.accept_mimetypes.best == "application/json":
             screen = g.screen
             try:
@@ -2646,7 +2667,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if request.form.get("back"):
             # Health's "Test <app>" returns to Health; the result shows there when the job ends.
             endpoint, values = back_page()
-            return queue(lazy_gettext("Test %(name)s", name=chosen.name) if chosen else label, key, run, endpoint,
+            return queue(lazy_gettext("Test %(name)s", name=lazy_source_name(chosen)) if chosen else label, key, run, endpoint,
                          values=values, step_text=lazy_gettext("Testing the layout"))
         # Without JavaScript, the page opens again with the Preview first dialog open.
         return queue(label, key, run, values={"preview": "1"}, step_text="Making the preview")
@@ -4288,7 +4309,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return refused
         hold = request.form.get("hold", "next-change")
         until = api_web.hold_end(g.screen, cfg, hold)
-        return display_operation(lazy_gettext("Show %(app)s now", app=chosen.name), ("show-app", chosen.id, hold),
+        return display_operation(lazy_gettext("Show %(app)s now", app=lazy_source_name(chosen)), ("show-app", chosen.id, hold),
                                  lambda ctl: ctl.show_app(chosen.id, until), staged=True,
                                  endpoint=endpoint, values=values)
 
@@ -4298,7 +4319,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         missing = missing_secrets(chosen, root)
         if not missing:
             return None
-        flash(_("Set up %(name)s first.", name=chosen.name), "error")
+        flash(_("Set up %(name)s first.", name=source_name(chosen)), "error")
         return redirect(url_for("app_page", app_id=chosen.id, _anchor=f"field-{missing[0].key}"))
 
     def back_page():
@@ -4564,7 +4585,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             blocks.append(dict(values))
             return saved
         return save_schedule(card, values, change, day=day,
-                             message=lambda: _("Added %(name)s, %(times)s.", name=chosen.name,
+                             message=lambda: _("Added %(name)s, %(times)s.", name=source_name(chosen),
                                                times=span_text(values["start"], values["end"])))
 
     @app.post("/tv/<tv>/schedule/<day>/blocks/<int:index>")
@@ -4714,7 +4735,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     def app_name(app_id, available):
         found = apps.find(app_id, available)
-        return layout_text(found.id, found.name) if found else app_id
+        return source_name(found) if found else app_id
 
     def switch_word(value):
         return on_off("on" if value else "off")
