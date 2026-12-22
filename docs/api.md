@@ -58,7 +58,7 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
 | `checked_at` | When that status was saved, or `null`. An unchanged status is saved again every 5 minutes |
 | `screen` | The layout the TV has on screen by Art Frames' records (`artwork` is the built-in Artwork), or `null`: no layout installed, a custom website, or a rotation that has shown nothing yet. With `art_mode` not `true`, the TV does not show it now |
 | `artwork` | The artwork on that screen (the chosen one during an artwork hold, a work of the playlist during a playlist hold), or `null` when the screen shows no artwork |
-| `playlist` | `{"id", "name"}` of the playlist held on that TV, or `null` |
+| `playlist` | `{"id", "name"}` of the playlist held on that TV, or named by the Artwork block on screen, or `null` |
 | `pause` | `null`, or why the schedule does not change the screen: `{"reason": …, "until": …}` |
 | `artwork_of_day` | Today's artwork for this TV, or `null`: none selected, or daily artwork is off |
 

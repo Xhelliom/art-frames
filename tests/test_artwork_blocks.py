@@ -16,9 +16,9 @@ from PIL import Image
 from art_frames import apps, artwork, playlists, providers
 from art_frames.config import Block, Config, Day
 from art_frames.controller import Controller
+from art_frames.filters import SearchFilters
 from art_frames.rotation import Hold, Rotation
 from art_frames.search import Searcher
-from art_frames.filters import SearchFilters
 from art_frames.web import create_app
 
 PASSWORD = "correct horse battery"
