@@ -376,8 +376,8 @@ msgid "Timezone set to %(zone)s."
 msgstr "Fuseau horaire réglé sur %(zone)s."
 
 #: art_frames/web.py
-msgid "When you resume the schedule"
-msgstr "Quand vous reprendrez le planning"
+msgid "When you go back to automatic"
+msgstr "Quand vous reviendrez à l’automatique"
 
 #: art_frames/web.py
 msgid "The schedule"
