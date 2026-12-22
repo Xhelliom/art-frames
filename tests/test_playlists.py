@@ -410,6 +410,21 @@ def test_each_playlist_has_a_switch_and_says_what_it_does(app):
     assert "Stopped" in playlist_card(read(client, "/playlists"), item["id"])
 
 
+@pytest.mark.parametrize("works", [0, 1, 2])
+@pytest.mark.parametrize("language,one,many", [("en", "work", "works"), ("fr", "œuvre", "œuvres")])
+def test_each_part_of_a_playlist_shows_a_number(app, works, language, one, many):
+    client, library = app.test_client(), app.extensions["library"]
+    key, _works = playlist(library, period=None, works=works)
+    card = playlist_card(read(client, "/playlists", {"Accept-Language": language}), key)
+    parts = card[card.index('class="playlist-parts"'):]
+    counts = re.findall(r'</h4><span class="small">([^<]*)</span>', parts)
+
+    def words(number):  # French says "0 œuvre", English "0 works"
+        return f"{number} {one if number == 1 or (number == 0 and language == 'fr') else many}"
+
+    assert counts == [words(0), words(0), words(works), words(0)]  # collections, museums, chosen, keywords
+
+
 def test_a_playlist_made_from_checked_works_plays_at_once(app):
     client, library = app.test_client(), app.extensions["library"]
     art = library.add(picture(), title="One")

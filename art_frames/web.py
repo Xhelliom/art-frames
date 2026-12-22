@@ -3293,9 +3293,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                         origin["lost_feed" if is_feed(art["search_id"]) else "lost"] = True
                     else:
                         origin["chosen"] = True
-                counts.update(collections=bool(inside), chosen=origin["chosen"],
-                              searches=bool(origin["search"] or origin["lost"]),
-                              explorer=bool(origin["feed"] or origin["lost_feed"]))
+                # Numbers, never booleans: a Counter's first update copies the values as they are.
+                counts.update(collections=int(bool(inside)), chosen=int(origin["chosen"]),
+                              searches=int(bool(origin["search"] or origin["lost"])),
+                              explorer=int(bool(origin["feed"] or origin["lost_feed"])))
                 origins[art["id"]] = origin
             return {"followed": followed, "origins": origins, "counts": counts,
                     "browsed": [feeds[key] for key in item["explorer"] if key in feeds]}
