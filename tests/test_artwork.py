@@ -167,11 +167,11 @@ def page(three_apps, tmp_path):  # noqa: F811
 def test_the_schedule_says_artwork_is_the_base_layer_and_how_to_fix_a_placeholder(page, image_bytes):
     app, schedule = page
     text = schedule()
-    assert "Outside scheduled layouts, the TV shows what is switched on in" in text and "No artwork is included yet." in text
+    assert "Outside scheduled layouts, the TV shows what is checked under" in text and "No artwork is included yet." in text
     assert re.search(r'Add artwork from <a href="/discover[^"]*">Find art</a>', text)
     app.extensions["library"].add(image_bytes, title="Piece")
     text = schedule()
-    assert "Outside scheduled layouts, the TV shows what is switched on in" in text and "Add artwork from" not in text
+    assert "Outside scheduled layouts, the TV shows what is checked under" in text and "Add artwork from" not in text
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(enabled=False))
     text = schedule()
     assert "Artwork is off" in text and re.search(r'<a href="/household[^"]*#artwork">Turn it on</a>', text)
@@ -184,7 +184,8 @@ def test_the_strip_merges_artwork_and_every_day_needs_no_note(page):
     text = schedule()
     assert text.count('class="segment artwork"') == 2 and "Over the day" not in text
     assert "Used on every day." not in text and 'id="usually-shows"' not in text
-    assert 'data-app="artwork"' not in text and '<option value="artwork"' not in text
+    # Artwork can be placed like a layout, but is not one of the layouts to pick from.
+    assert 'data-app="artwork"' in text and '<option value="artwork"' not in text
     # A day's tab still says whose plan it uses.
     assert "Monday uses every day's plan." in schedule("mon")
 

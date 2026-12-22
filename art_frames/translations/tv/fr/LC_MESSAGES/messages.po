@@ -2315,6 +2315,7 @@ msgid "Planned: %(what)s"
 msgstr "Prévu : %(what)s"
 
 #: art_frames/web.py
+msgctxt "origin"
 msgid "Chosen by hand"
 msgstr "Choisi à la main"
 

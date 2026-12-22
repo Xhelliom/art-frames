@@ -2002,7 +2002,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if held.until:
                 moment = held.until.astimezone(now.tzinfo)
                 until = _("%(until)s, then %(next)s", until=until, next=coming_back(screen, cfg, moment, line["after"]))
-            return {"title": _("Chosen by hand") + " · " + _("On screen: %(what)s", what=what), "manual": True,
+            return {"title": pgettext("origin", "Chosen by hand") + " · " + _("On screen: %(what)s", what=what), "manual": True,
                     "details": [until], "switch": None, "waiting": waiting,
                     "playlist": bool(held.playlist_id)}
         # Without an installed layout the starter website shows: the day's artwork when it asks for it.
