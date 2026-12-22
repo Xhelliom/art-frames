@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {privateDirectory} from './state-file.mjs';
 
 export function createCalendarStorage(root) {
-  let writes=Promise.resolve();
+  let writes=Promise.resolve(),lastStamp=0;
   const valid=key=>/^[a-f0-9]{64}$/.test(key);
   const prepare=()=>privateDirectory(root);
   function write(fn) {
@@ -33,6 +33,10 @@ export function createCalendarStorage(root) {
         const temporary=path.join(root,'.'+randomUUID()+'.tmp');
         try {
           await fs.writeFile(temporary,JSON.stringify({version:1,...value}),{mode:0o600,flag:'wx'});
+          // Eviction goes by mtime, which the filesystem rounds to a few ms: stamp each save
+          // strictly later than the previous one, or ties would evict in file name order.
+          lastStamp=Math.max(Date.now(),lastStamp+1);
+          await fs.utimes(temporary,new Date(lastStamp),new Date(lastStamp));
           await fs.rename(temporary,path.join(root,key+'.json'));
           const files=await Promise.all((await fs.readdir(root)).filter(name=>/^[a-f0-9]{64}\.json$/.test(name)).map(async name=>({name,stat:await fs.lstat(path.join(root,name))})));
           files.sort((a,b)=>a.stat.mtimeMs-b.stat.mtimeMs);
