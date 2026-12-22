@@ -374,6 +374,10 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
         assert "Holding Photos until you resume." in page and ">Back to automatic</button>" in page, path
     page = client.get("/tv/main", headers=auth()).text
     assert "Chosen by hand · On screen: Photos" in page and "until you resume" in page and "Back to automatic" in page
+    # A choice with no end: what comes next is the return to automatic.
+    french = {**auth(), "Accept-Language": "fr"}
+    assert "<dd>When you go back to automatic</dd>" in client.get("/", headers=auth()).text
+    assert "<dd>Quand vous reviendrez à l’automatique</dd>" in client.get("/", headers=french).text
     # The banner names the hold, so the schedule line says what comes after it.
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert re.search(r'<span class="label-inline">Then</span> [^<]+, back to automatic\.</p>', page)

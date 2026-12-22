@@ -1793,7 +1793,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # A hold until resume has no end, so the plan for now stands in for it.
         after = screen.controller.plan(cfg, hold.until.astimezone(now.tzinfo), available) if hold is not None and hold.until else plan
         if hold is not None and hold.until is None:
-            following = _("When you resume the schedule")
+            following = _("When you go back to automatic")
         elif hold is not None:
             names = names_text(plan_name(item, lists) for item in after.apps) or _("The schedule")
             following = _("%(names)s %(time)s (back to automatic)", names=names, time=at(hold.until, now))
