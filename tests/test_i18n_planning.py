@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from test_app_schedule import three_apps  # noqa: F401  (a fixture)
 from test_i18n import ENGLISH, FRENCH, injected
 from test_i18n_tv import follow, has, main, read, send
-from test_schedule_page import block, plan, site, strip, version  # noqa: F401  (site is a fixture)
+from test_schedule_page import block, marines, plan, site, strip, version  # noqa: F401  (site is a fixture)
 
 from art_frames import apps, starters, web
 from art_frames.rotation import Hold, Rotation
@@ -166,6 +166,30 @@ def freeze(monkeypatch, configs):
     monkeypatch.setattr(web, "datetime", Noon)
     configs.mutate(lambda raw: raw.update(timezone="Europe/Zurich"))
     return noon
+
+
+def test_the_now_line_names_the_artwork_blocks_playlist(site, monkeypatch):  # noqa: F811
+    app, configs, client = site
+    noon = freeze(monkeypatch, configs)
+    playlist_id = marines(app)
+
+    def line(headers=FRENCH):
+        return now_paragraph(read(client, "/tv/main/schedule", headers))
+
+    def artwork(source, start, end):
+        return {**block(apps.ARTWORK.id, start, end), "source": source}
+
+    plan(configs, [artwork(playlist_id, "11:00", "13:00"), artwork("selection", "13:00", "15:00")])
+    assert line() == "En ce moment Marines. Ensuite : Ma sélection à 13:00."
+    assert line(ENGLISH) == "Now Marines. Next: My selection at 1:00 PM."
+    has(main(read(client, "/")), "Ma sélection à 13:00")
+    plan(configs, [artwork("selection", "11:00", "13:00"), artwork(playlist_id, "14:00", "15:00")])
+    assert line() == "En ce moment Ma sélection. Ensuite : Œuvres à 13:00."
+    # After a timed hold, the schedule's block at that time is named too.
+    rotation = Rotation(app.extensions["library"], configs.load().tv.identity)
+    rotation.set_hold(Hold("news", noon + timedelta(hours=2, minutes=30)))
+    assert line() == "Ensuite Marines, au retour à l’automatique."
+    has(main(read(client, "/")), "Marines à 14:30 (retour à l’automatique)")
 
 
 def test_the_now_line_names_artwork_in_french_and_english(site, monkeypatch):  # noqa: F811

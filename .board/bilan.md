@@ -1,14 +1,11 @@
 Issue : codé
 
-Fait (anglais et français, sans changement de comportement) :
-- « Afficher maintenant » : « 4 heures, puis retour à l’automatique (jusqu’à …) » / « then back to automatic ».
-- Planning : « Ensuite …, au retour à l’automatique. » / « back to automatic ».
-- Accueil et « En ce moment » : « … (retour à l’automatique) » / « (back to automatic) ».
+Fait : la ligne « Maintenant » / « Ensuite » du Planning nomme la playlist du bloc Œuvres (ou « Ma sélection »),
+comme le bloc ; la suite annoncée aussi. Même nom sur En ce moment et l’Accueil (ils lisent `now_line`).
+Aucune nouvelle traduction à ajouter. Fichiers de tests liés au Planning passés ; suite complète laissée à la CI.
 
-Tests des fichiers touchés : test_i18n_planning, test_schedule_page, test_vocabulary passent ;
-`scripts/translations.py check` ne signale rien. La suite complète est laissée à la CI.
-
-Non fait, hors de la carte : avec un maintien sans fin, la suite dit encore « Quand vous reprendrez le planning »
-(« When you resume the schedule »).
-
-Recette : écrite sur cette carte ; l’étape « retour au planning » de la carte ed026ce7 est réécrite.
+Non changé :
+- Un bloc Œuvres sans playlist (« Tout ce qui tourne ») reste annoncé « Œuvres ».
+- Sans mise en page installée, le Planning n’affiche pas la ligne « Maintenant » (comme avant) ; l’Accueil
+  peut alors annoncer une suite sans nom à la fin d’un bloc (défaut antérieur, vu à la lecture, non testé).
+- Pas de capture d’écran.
