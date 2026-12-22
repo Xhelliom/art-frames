@@ -1,5 +1,6 @@
 """The app shell: per-TV page URLs, redirects from the older URLs, the sidebar and the TV switcher."""
 
+import json
 import re
 
 import pytest
@@ -106,3 +107,27 @@ def test_sidebar_group_labels_do_not_repeat_item_labels(shell):
     assert groups and items and not set(groups) & set(items)
     assert "Home" in items and "Your TVs" not in items  # the same name as the page title and breadcrumb
     assert "Activity" not in items  # the top bar opens it
+
+
+def test_sidebar_keeps_content_and_settings_apart(tmp_path, monkeypatch):
+    # Two installed layouts, so Layouts lists each one, and one shows artwork, so Artwork shows.
+    for folder, app_id in (("installed", "morning"), ("apps/news", "news")):
+        manifest = tmp_path / "sites" / folder / "layout.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"id": app_id, "name": app_id.title(), "artwork": True}))
+    monkeypatch.setenv("DAYFRAME_LAYOUT_MANIFEST", str(tmp_path / "sites" / "installed" / "layout.json"))
+    monkeypatch.setenv("DAYFRAME_DEFAULT_SITE_SOCKET", "website.sock")
+    monkeypatch.setenv("DAYFRAME_SITES_DIR", str(tmp_path / "sites"))
+    monkeypatch.setenv("DAYFRAME_APPS", "news=news-scope")
+    client = create_app(tmp_path / "data", password=PASSWORD, testing=True).test_client()
+    page = client.get("/tv/main", headers=auth()).text
+    nav = re.search(r'<aside class="sidebar".*?</nav>', page, re.S).group(0)
+    groups = {}
+    for block in nav.split('<div class="sidebar-group">'):
+        label = re.search(r'<p class="sidebar-group-label">([^<]+)</p>', block)
+        if label:
+            groups[label.group(1)] = re.findall(r'class="sidebar-menu-button" href="([^"?]*)', block)
+    assert groups == {
+        "Content": ["/gallery", "/layouts", "/layouts/morning", "/layouts/news"],
+        "Settings": ["/household", "/server"],
+    }

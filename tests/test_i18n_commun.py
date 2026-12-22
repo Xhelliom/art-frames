@@ -152,8 +152,8 @@ def test_the_common_frame_in_french_and_english(tmp_path):
     sidebar = re.search(r"<aside class=\"sidebar\".*?</aside>", french, re.S).group(0)
     words = [word.strip() for word in re.findall(r">([^<>]+)<", sidebar)]
     for word in ("Fermer le menu", "Accueil", "Changer de téléviseur", "Téléviseurs", "Ajouter un téléviseur",
-                 "En ce moment", "Planning", "Réglages d’affichage", "Capteur", "Santé", "Réglages du téléviseur", "Foyer",
-                 "Vues", "Réglages du foyer", "Serveur", "Non associé"):
+                 "En ce moment", "Planning", "Réglages d’affichage", "Capteur", "Santé", "Réglages du téléviseur", "Contenu",
+                 "Vues", "Réglages", "Réglages du foyer", "Serveur", "Non associé"):
         assert word in words
     has(french, 'aria-label="Navigation principale"', "Aller au contenu", "Ouvrir le menu",
         'aria-label="Fil d’Ariane"', ">Activité</h2>", "Tous les téléviseurs", ">Problèmes</button>",
