@@ -1921,7 +1921,7 @@ document.querySelectorAll("[data-explorer-form]").forEach((form) => {
   });
 })();
 
-// Artwork > Playing: a switch saves without leaving the page. Without JavaScript, it is a plain form.
+// Schedule > The rest of the time: a switch saves without leaving the page. Without JavaScript, it is a plain form.
 document.addEventListener("submit", async (event) => {
   const form = event.target.closest("[data-playing-switch]");
   if (!form) return;
@@ -1931,9 +1931,9 @@ document.addEventListener("submit", async (event) => {
   try {
     const response = await fetch(form.action, {method: 'POST', body: data});
     const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-    const fresh = page.getElementById('playing-list');
+    const fresh = page.getElementById('rest-of-time');
     if (!response.ok || !fresh) throw new Error('Save failed');
-    document.getElementById('playing-list').replaceWith(fresh);
+    document.getElementById('rest-of-time').replaceWith(fresh);
   } catch {
     if (event.submitter && event.submitter.name) {
       const field = Object.assign(document.createElement('input'), {type: 'hidden', name: event.submitter.name, value: event.submitter.value});

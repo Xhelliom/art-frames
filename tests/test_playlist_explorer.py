@@ -234,7 +234,6 @@ def test_a_playlist_is_made_from_a_museum_without_a_keyword(filled):
     assert item["id"] in app.extensions["configs"].load().art.daily_sources
     assert len(item["works"]) == 5 and library.playlist_ready(item["id"])  # its first works, at once
     assert "5 works added to your artwork." in read(client, made.headers["Location"].split("#")[0])
-    assert "Museums and themes: Rijksmuseum" in read(client, "/playing")
     card = card_of(client, item["id"], "fr")
     assert card.count("Tirée de «\u00a0Rijksmuseum\u00a0»") == 5 and "/explorer?by=museum&museum=rijks" in card
 

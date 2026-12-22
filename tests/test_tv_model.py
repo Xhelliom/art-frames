@@ -47,17 +47,17 @@ def test_the_schedule_shows_the_daily_artwork_in_the_free_hours_and_what_changes
     library.add(image_bytes, title="Piece")
     plan(app.extensions["configs"], [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
     page = english(client, "/tv/main/schedule")
-    assert [what for _, what in strip(page)][0] == "Playing"
-    assert re.search(r'<a class="segment-text" href="/playing\?tv=main">Playing</a>', page)
+    assert [what for _, what in strip(page)][0] == "The rest of the time"
+    assert re.search(r'<a class="segment-text" href="#rest-of-time">The rest of the time</a>', page)
     box = re.search(r'<section class="card what-changes".*?</section>', page, re.S).group(0)
-    has(box, "What changes, and when", "Outside scheduled layouts, the TV shows what is switched on in",
+    has(box, "What changes, and when", "Outside scheduled layouts, the TV shows what is checked under",
         "Each layout is redrawn every 15 min. This does not change the artwork.",
         "they take turns every 5 min.", "The artwork changes at 12:00 AM.")
     assert re.search(r'href="/household[^"]*#refresh"', box) and 'href="#turns"' in box
     assert re.search(r'href="/household[^"]*#artwork"', box)
     page = french(client, "/tv/main/schedule")
-    assert [what for _, what in strip(page)][0] == "Ce qui tourne"
-    has(page, "Ce qui change, et quand", "Hors des vues prévues, la TV montre ce qui est allumé dans",
+    assert [what for _, what in strip(page)][0] == "Le reste du temps"
+    has(page, "Ce qui change, et quand", "Hors des vues prévues, la TV montre ce qui est coché dans",
         "Chaque vue est redessinée toutes les 15 min. Cela ne change pas l’œuvre affichée.",
         "L’œuvre change à 00:00.")
     has(page, "D’abord le choix à la main, puis le planning, puis ce qui tourne.")
@@ -192,7 +192,7 @@ def test_the_tv_page_says_the_work_comes_from_this_tvs_setting(site, image_bytes
     other = bedroom_on_marines(app, library, image_bytes)
     page = english(client, f"/tv/{other}")
     assert "This TV’s setting · playlist Marines" in page
-    assert re.search(rf'href="/playing\?[^"]*tv={other}[^"]*#tv-exceptions">This TV’s setting</a>', page)
+    assert re.search(rf'href="/tv/{other}/schedule[^"]*#tv-exceptions">This TV’s setting</a>', page)
     assert "This TV’s setting" not in english(client, "/tv/main")
     assert "réglage de cette télé · playlist Marines" in french(client, f"/tv/{other}")
 

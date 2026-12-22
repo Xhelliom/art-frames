@@ -281,8 +281,6 @@ def test_the_pages_count_the_followed_works(site):
     library.add_to_collection(gallery, [add(library, "D")])
     card = re.search(r'id="playlist-.*?</section>', read(client, "/playlists"), re.S).group()
     assert "3 works" in card and "/remove" not in card  # A was chosen too, but the collection brings it anyway
-    row = re.search(r"Salon.*", read(client, "/playing"), re.S).group()
-    assert re.search(r"\d+ works?", row).group() == "3 works"
 
 
 def test_show_now_offers_a_playlist_that_only_follows_a_collection(site):
@@ -434,7 +432,8 @@ def test_a_collection_becomes_a_playlist_that_plays(site):
     assert response.headers["Location"].endswith(f"#playlist-{item['id']}")
     assert (item["name"], item["collections"], len(item["works"])) == ("Ma galerie", [gallery], 1)
     assert item["id"] in app.extensions["configs"].load().art.daily_sources
-    assert 'aria-checked="true"' in card_of(client, item["id"])
+    row = re.search(rf'id="rest-{item["id"]}".*?</li>', read(client, "/tv/main/schedule"), re.S).group()
+    assert 'aria-checked="true"' in row
     assert "Followed by the playlist Ma galerie." in read(client, f"/gallery?collection={gallery}")
 
 

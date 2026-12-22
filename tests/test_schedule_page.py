@@ -84,7 +84,7 @@ def strip(page):
                                                                  html.unescape(part))]
 
 
-BASE_LAYER = "Outside scheduled layouts, the TV shows what is switched on in"
+BASE_LAYER = "Outside scheduled layouts, the TV shows what is checked under"
 
 
 STALE_TEXT = "This schedule changed after the page opened. Here is the latest version."
@@ -101,10 +101,10 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     _, configs, client = site
     plan(configs)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("All day", "Playing")]
+    assert strip(page) == [("All day", "The rest of the time")]
     assert BASE_LAYER in page and "make them take turns.</span> Artwork shows the rest of the day." in page
     # No rest-of-the-time choice: Artwork is always the base layer.
-    assert 'id="usually-shows"' not in page and "The rest of the time" not in page and "Over the day" not in page
+    assert 'id="usually-shows"' not in page and "Over the day" not in page
     assert 'data-app="artwork"' not in page
     # The chips sit in the empty start, and the turns line shows only where apps take turns.
     assert 'class="app-chips"' not in page and "take turns every" not in page
@@ -127,11 +127,11 @@ def test_overlapping_blocks_take_turns_on_the_strip(site):
     _, configs, client = site
     plan(configs, [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("12:00–7:00 AM", "Playing"), ("7:00–9:00 AM", "News"),
+    assert strip(page) == [("12:00–7:00 AM", "The rest of the time"), ("7:00–9:00 AM", "News"),
                            ("9:00–10:00 AM", "News + Photos take turns"), ("10:00 AM–12:00 PM", "Photos"),
-                           ("12:00 PM–12:00 AM", "Playing")]
+                           ("12:00 PM–12:00 AM", "The rest of the time")]
     assert "Over the day" not in page and "they take turns every 5 min" in page
-    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: Playing">', page)
+    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: The rest of the time">', page)
     # A lane for each app with blocks. Each block links to its edit form.
     assert re.search(r'<a class="block hue-\d" href="#block-0" data-left="29\.1667" data-width="12\.5" '
                      r'data-block="0" data-start="07:00" data-end="10:00"', page)

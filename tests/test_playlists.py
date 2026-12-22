@@ -402,11 +402,12 @@ def test_each_playlist_has_a_switch_and_says_what_it_does(app):
     client, library = app.test_client(), app.extensions["library"]
     post(client, "/playlists", {"name": "Plain"})
     (item,) = library.playlists()
-    text = read(client, "/playlists")
-    assert f'/playlists/{item["id"]}/plays' in text and 'aria-checked="true"' in text and "Plays" in text
-    post(client, f"/playlists/{item['id']}/plays", {"back": "playlists"})  # off: no "on" field
-    text = read(client, "/playlists")
-    assert 'aria-checked="false"' in text and "Stopped" in text
+    text = read(client, "/tv/main/schedule")
+    assert f'/playlists/{item["id"]}/plays' in text and "Plays" in playlist_card(read(client, "/playlists"), item["id"])
+    assert 'aria-checked="true"' in rest_row(text, item["id"])
+    post(client, f"/playlists/{item['id']}/plays", {"back": "schedule"})  # off: no "on" field
+    assert 'aria-checked="false"' in rest_row(read(client, "/tv/main/schedule"), item["id"])
+    assert "Stopped" in playlist_card(read(client, "/playlists"), item["id"])
 
 
 def test_a_playlist_made_from_checked_works_plays_at_once(app):
@@ -860,7 +861,7 @@ def test_the_header_says_the_rule_and_points_to_what_plays(app):
     page = read(client, "/playlists")
     assert "plays in Art Mode as soon as it is switched on" in page and "Daily artwork" not in page
     french = read(client, "/playlists", FRENCH)
-    assert "tourne en mode Art dès qu’elle est allumée" in french and "« Ce qui tourne »" in french
+    assert "tourne en mode Art dès qu’elle est allumée" in french and "Régler dans le Planning" in french
     assert "Créer et faire tourner" in french and "Dates (option)" in french and "Tourne en mode Art" in french
 
 
@@ -1038,53 +1039,78 @@ def test_the_app_converts_at_start(tmp_path, museum):
     assert item["name"] == "Prairies" and again.extensions["configs"].load().art.daily_sources == [item["id"]]
 
 
-def test_the_playing_page_lists_my_selection_and_each_playlist_with_a_written_state(app):
+def rest_panel(page):
+    return re.search(r'<section[^>]*id="rest-of-time".*?</section>', page, re.S).group()
+
+
+def rest_row(page, source):
+    return re.search(rf'id="rest-{source}".*?</li>', page, re.S).group()
+
+
+def period_of_today(days=3):
+    today = datetime.now(UTC).date()
+    start, end = today - timedelta(days), today + timedelta(days)
+    return (start.month, start.day), (end.month, end.day)
+
+
+def test_the_schedule_lists_my_selection_and_each_playlist_to_check(app):
     client, library = app.test_client(), app.extensions["library"]
-    plain, _ = playlist(library, "Marines", None, works=4)
-    dated, _ = playlist(library, "Noël")
-    page = read(client, "/playing", FRENCH)
-    assert "En mode Art, vos télés tirent au hasard parmi ce qui est allumé ici." in page
-    assert "Ma sélection" in page and "Marines" in page and "Noël" in page
-    assert page.count('class="playing-row') == 4  # three sources and the new-playlist row
-    assert page.count("/thumb.jpg") == 6  # three each for My selection and Marines, which hold the same four works
-    assert f'action="/playlists/{plain}/plays?tv=main"' in page and 'action="/playlists/selection/plays?tv=main"' in page
-    assert "Arrêtée" in page  # Marines has no dates and is not checked
-    assert "1 décembre" in page and "6 janvier" in page  # the dates are in the state of Noël
-    assert "/household?tv=main#artwork" in page
+    plain, _ = playlist(library, "Marines", None, works=1)
+    panel = rest_panel(read(client, "/tv/main/schedule", FRENCH))  # no layout is installed
+    assert "Le reste du temps" in panel and "Ma sélection" in panel and "Marines" in panel
+    assert f'action="/playlists/{plain}/plays?tv=main"' in panel and 'action="/playlists/selection/plays?tv=main"' in panel
+    assert 'aria-checked="false"' in rest_row(panel, plain) and "Arrêtée" in rest_row(panel, plain)
+    assert 'aria-checked="true"' in rest_row(panel, "selection")
+    assert "/household?tv=main#artwork" in panel and "/playlists?tv=main" in panel
+    assert "Toutes les télés" not in panel and "tv-exceptions" not in panel
 
 
-def test_a_stopped_playlist_reads_stopped_and_the_switch_works_without_javascript(app):
+def test_checking_in_the_schedule_switches_and_comes_back_without_javascript(app):
     client, library, configs = app.test_client(), app.extensions["library"], app.extensions["configs"]
-    dated, _ = playlist(library, "Noël")
-    post(client, f"/playlists/{dated}/plays", {"back": "playing"})
-    response = post(client, f"/playlists/{dated}/plays", {"back": "playing"})
-    assert response.headers["Location"].startswith("/playing")
-    assert "Arrêtée" in read(client, "/playing", FRENCH)
-    post(client, "/playlists/selection/plays", {"on": "1", "back": "playing"})
-    assert playlists.SELECTION in configs.load().art.daily_sources
+    plain, _ = playlist(library, "Marines", None)
+    response = post(client, f"/playlists/{plain}/plays", {"on": "1", "back": "schedule"})
+    assert response.headers["Location"] == "/tv/main/schedule#rest-of-time"
+    assert plain in configs.load().art.daily_sources
 
 
-def test_a_new_playlist_is_made_from_the_playing_page(app, searcher):
-    client = app.test_client()
-    page = read(client, "/playing", FRENCH)
-    assert 'action="/playlists?tv=main"' in page and "Nouvelle playlist" in page
-    assert post(client, "/playlists", {"name": "Marines", "fill": "on", "back": "playing"}).headers["Location"].startswith("/playing")
+def test_the_playlist_in_its_dates_is_named_and_the_others_wait(app):
+    client, library, configs = app.test_client(), app.extensions["library"], app.extensions["configs"]
+    plain, _ = playlist(library, "Marines", None)
+    season, _ = playlist(library, "Noël", period_of_today())
+    stopped, _ = playlist(library, "Vœux", None)
+    playlists.switch(configs, library, plain, True)
+    panel = rest_panel(read(client, "/tv/main/schedule", FRENCH))
+    assert re.search(r"Noël joue seule jusqu’au \d", panel)
+    assert "Joue seule jusqu’au" in rest_row(panel, season)
+    assert "En attente" in rest_row(panel, plain) and "En attente" in rest_row(panel, "selection")
+    assert "Arrêtée" in rest_row(panel, stopped)
 
 
-def test_the_artwork_pages_open_on_the_playing_tab_and_the_menu_stays_active(app):
-    client = app.test_client()
+def test_the_old_tab_leads_to_the_schedule_and_nothing_links_to_it(app):
+    client, library = app.test_client(), app.extensions["library"]
     app.extensions["configs"].mutate(lambda raw: raw["site"].update(providers=["art"]))
-    for path in ("/gallery", "/discover", "/playlists", "/playing"):
-        tabs = re.search(r'<nav class="tabs underline page-tabs".*?</nav>', read(client, path, FRENCH)).group(0)
-        assert tabs.index("Ce qui tourne") < tabs.index("Vos œuvres")
-    assert re.search(r'href="/playing[^"]*" aria-current="page"><svg', read(client, "/playing", FRENCH))
+    playlist(library, "Marines", None)
+    response = client.get("/playing", headers=AUTH)
+    assert response.status_code == 302 and response.headers["Location"].endswith("/tv/main/schedule#rest-of-time")
+    for path in ("/tv/main", "/tv/main/schedule", "/gallery", "/discover", "/playlists", "/household"):
+        page = read(client, path, FRENCH)
+        assert 'href="/playing' not in page and "Ce qui tourne" not in page, path
+    assert re.search(r'href="/gallery[^"]*" aria-current="page"><svg', read(client, "/playlists", FRENCH))
 
 
-def test_household_settings_no_longer_show_the_sources_and_point_to_the_new_page(app):
+def test_the_playlists_page_says_the_state_and_sends_to_the_schedule(app):
+    client, library = app.test_client(), app.extensions["library"]
+    plain, _ = playlist(library, "Marines", None)
+    card = playlist_card(read(client, "/playlists", FRENCH), plain)
+    assert "Arrêtée" in card and "/plays" not in card and 'role="switch"' not in card
+    assert re.search(r'href="/tv/main/schedule[^"]*#rest-of-time">Régler dans le Planning</a>', card)
+
+
+def test_household_settings_point_to_the_schedule(app):
     client, configs = app.test_client(), app.extensions["configs"]
     page = read(client, "/household", FRENCH)
     assert 'id="daily-sources"' not in page and "L’œuvre vient de" not in page
-    assert "Choisir ce qui tourne" in page and "/playing" in page
+    assert "Choisir ce qui tourne" not in page and "#rest-of-time" in page
     plain, _ = playlist(app.extensions["library"], "Marines", None)
     playlists.switch(configs, app.extensions["library"], plain, True)
     post(client, "/household/artwork", {"order": "shuffle", "change_at": "06:00", "enabled": "on"})
@@ -1172,7 +1198,7 @@ def test_playing_says_what_is_this_tvs_setting(configs, library):
         "selection": playlists.STOPPED, marines: playlists.THIS_TV, noel: playlists.STOPPED}
 
 
-BLOCK = "Une télé joue autre chose"
+BLOCK = "Cette télé joue autre chose"
 
 
 def bedroom(app):
@@ -1188,26 +1214,29 @@ def on_tv_now(app, tv):
 def test_one_tv_shows_nothing_new(app):
     client, library = app.test_client(), app.extensions["library"]
     playlist(library, "Marines", None, works=1)
-    page = read(client, "/playing", FRENCH)
+    page = read(client, "/tv/main/schedule", FRENCH)
     assert BLOCK not in page and "tv-exceptions" not in page
 
 
-def test_the_playing_page_gives_each_of_two_tvs_its_sources(app):
+def test_each_of_two_tvs_can_play_something_else_from_its_schedule(app):
     client, library, configs = app.test_client(), app.extensions["library"], app.extensions["configs"]
     marines, _ = playlist(library, "Marines", None, works=1)
     other = bedroom(app)
-    page = read(client, "/playing", FRENCH)
-    block = re.search(r'<details[^>]*id="tv-exceptions".*?</details>', page, re.S).group()
-    assert BLOCK in block and "Comme tout le foyer" in block and " open" not in block.split(">")[0]
-    assert f'action="/tv/{other}/playing"' in block and 'action="/tv/main/playing"' in block
+    for tv in ("main", other):
+        panel = rest_panel(read(client, f"/tv/{tv}/schedule", FRENCH))
+        block = re.search(r'<details[^>]*id="tv-exceptions".*?</details>', panel, re.S).group()
+        assert "Toutes les télés" in panel and BLOCK in block and " open" not in block.split(">")[0]
+        assert re.findall(r'action="/tv/([^/"]+)/playing', block) == [tv]
     response = post(client, f"/tv/{other}/playing", {"mode": "own", "source": [marines]})
-    assert response.status_code == 302 and "tv-exceptions" in response.headers["Location"]
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith(f"/tv/{other}/schedule")
+    assert response.headers["Location"].endswith("#tv-exceptions")
     assert app.extensions["displays"].get(other).configs.load().daily_sources == [marines]
     assert configs.load().daily_sources is None and configs.load().art.daily_sources == ["selection"]
-    # The household's list reads the same from the bedroom: the setting is the TV's, not the home's.
-    household = read(client, f"/playing?tv={other}", FRENCH)
-    row = re.search(rf'id="playing-{marines}".*?</li>', household, re.S).group()
-    assert "Arrêtée" in row and f'value="{marines}" checked' in household
+    # The list of all TVs reads the same from the bedroom: the setting is the TV's, not the home's.
+    panel = rest_panel(read(client, f"/tv/{other}/schedule", FRENCH))
+    assert "Arrêtée" in rest_row(panel, marines) and f'value="{marines}" checked' in panel
+    assert f'value="{marines}" checked' not in rest_panel(read(client, "/tv/main/schedule", FRENCH))
 
 
 @pytest.mark.parametrize("form", [{"mode": "household", "source": ["selection"]}, {"mode": "own"}])

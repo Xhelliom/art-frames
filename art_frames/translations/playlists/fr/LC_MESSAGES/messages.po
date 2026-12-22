@@ -38,10 +38,6 @@ msgstr "Donnez à la période deux dates qui existent, ou aucune"
 msgid "Playlist was not found"
 msgstr "Playlist introuvable"
 
-#: art_frames/templates/_ui.html art_frames/templates/playing.html art_frames/web.py
-msgid "Playing"
-msgstr "Ce qui tourne"
-
 #: art_frames/web.py
 msgid "every hour"
 msgstr "toutes les heures"
@@ -111,31 +107,6 @@ msgid "Stopped"
 msgstr "Arrêtée"
 
 #: art_frames/web.py
-msgid "every 3 hours"
-msgstr "toutes les 3 heures"
-
-#: art_frames/web.py
-msgid "every 6 hours"
-msgstr "toutes les 6 heures"
-
-#: art_frames/web.py
-msgid "once a day"
-msgstr "une fois par jour"
-
-#: art_frames/web.py
-#, python-format
-msgid "Order: %(order)s, the artwork changes %(every)s."
-msgstr "Ordre : %(order)s, l’œuvre change %(every)s."
-
-#: art_frames/web.py
-msgid "in order"
-msgstr "dans l’ordre"
-
-#: art_frames/web.py
-msgid "shuffled"
-msgstr "au hasard"
-
-#: art_frames/web.py
 msgid "You already have this playlist."
 msgstr "Vous avez déjà cette playlist."
 
@@ -180,7 +151,7 @@ msgstr "Nom de la nouvelle playlist"
 msgid "New playlist: its name"
 msgstr "Nouvelle playlist : son nom"
 
-#: art_frames/templates/_playlists.html art_frames/templates/playing.html
+#: art_frames/templates/_playlists.html
 msgid "Create playlist"
 msgstr "Créer une playlist"
 
@@ -229,71 +200,6 @@ msgstr[0] "Suivie par la playlist %(names)s."
 msgstr[1] "Suivie par les playlists %(names)s."
 msgstr[2] "Suivie par les playlists %(names)s."
 
-#: art_frames/templates/playing.html
-msgid "In Art Mode, your TVs pick at random among what is switched on here."
-msgstr "En mode Art, vos télés tirent au hasard parmi ce qui est allumé ici."
-
-#: art_frames/templates/playing.html
-msgid "Change it in Household settings › Artwork rhythm and filters"
-msgstr "À régler dans Réglages du foyer › Rythme et filtres des œuvres"
-
-#: art_frames/templates/playing.html art_frames/templates/playlists.html
-#, python-format
-msgid "Switch on %(name)s"
-msgstr "Allumer %(name)s"
-
-#: art_frames/templates/playing.html art_frames/templates/playlists.html
-#, python-format
-msgid "Switch off %(name)s"
-msgstr "Éteindre %(name)s"
-
-#: art_frames/templates/playing.html
-#, python-format
-msgid "Keywords: %(words)s"
-msgstr "Mots-clés : %(words)s"
-
-#: art_frames/templates/playing.html
-#, python-format
-msgid "Museums and themes: %(names)s"
-msgstr "Musées et thèmes : %(names)s"
-
-#: art_frames/templates/playing.html art_frames/templates/playlists.html
-msgid "New playlist"
-msgstr "Nouvelle playlist"
-
-#: art_frames/templates/playing.html art_frames/templates/playlists.html
-msgid "fir, snow, nativity scene"
-msgstr "sapin, neige, crèche"
-
-#: art_frames/templates/playing.html
-#, python-format
-msgid "Separate keywords with commas, up to %(num)s. The first one names the playlist."
-msgstr "Séparez les mots-clés par des virgules, %(num)s au plus. Le premier donne son nom à la playlist."
-
-#: art_frames/templates/playing.html
-msgid "One TV plays something else"
-msgstr "Une télé joue autre chose"
-
-#: art_frames/templates/playing.html
-msgid "Like the whole household"
-msgstr "Comme tout le foyer"
-
-#: art_frames/templates/playing.html
-msgid "Only what is checked below"
-msgstr "Seulement ce qui est coché ci-dessous"
-
-#: art_frames/templates/playing.html
-msgid "To give a playlist dates, or choose its works, open Playlists."
-msgstr "Pour donner des dates à une playlist ou choisir ses œuvres, ouvrez Playlists."
-
-#: art_frames/templates/playlists.html
-msgid ""
-"A playlist plays in Art Mode as soon as it is switched on; with dates, it replaces everything else during "
-"them. See and switch everything in Playing."
-msgstr ""
-"Une playlist tourne en mode Art dès qu’elle est allumée ; avec des dates, elle remplace tout le reste "
-"pendant ces dates. Voyez et réglez tout dans « Ce qui tourne »."
-
 #: art_frames/templates/playlists.html
 #, python-format
 msgid "Add “%(name)s”"
@@ -324,12 +230,20 @@ msgid "Added"
 msgstr "Ajoutée"
 
 #: art_frames/templates/playlists.html
+msgid "New playlist"
+msgstr "Nouvelle playlist"
+
+#: art_frames/templates/playlists.html
 msgid "Christmas, winter, seascapes…"
 msgstr "Noël, hiver, marines…"
 
 #: art_frames/templates/playlists.html
 msgid "Keywords (optional)"
 msgstr "Mots-clés (facultatif)"
+
+#: art_frames/templates/playlists.html
+msgid "fir, snow, nativity scene"
+msgstr "sapin, neige, crèche"
 
 #: art_frames/templates/playlists.html
 #, python-format
@@ -512,6 +426,24 @@ msgstr "Recherches enregistrées qui l’alimentent"
 #: art_frames/templates/playlists.html
 msgid "Delete this playlist? Its works and searches stay."
 msgstr "Supprimer cette playlist ? Ses œuvres et ses recherches restent."
+
+#: art_frames/templates/schedule.html
+#, python-format
+msgid "Switch on %(name)s"
+msgstr "Allumer %(name)s"
+
+#: art_frames/templates/schedule.html
+#, python-format
+msgid "Switch off %(name)s"
+msgstr "Éteindre %(name)s"
+
+#: art_frames/templates/schedule.html
+msgid "Like the whole household"
+msgstr "Comme tout le foyer"
+
+#: art_frames/templates/schedule.html
+msgid "Only what is checked below"
+msgstr "Seulement ce qui est coché ci-dessous"
 
 #: art_frames/ready_playlists/autumn.toml
 msgctxt "ready playlist"

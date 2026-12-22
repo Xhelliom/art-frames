@@ -6,7 +6,7 @@
 {# The Schedule page: a day timeline (web.schedule_page, web.day_timeline).
    - Tabs: Every day, then Mon to Sun. A day uses every day's plan until it is customized.
    - Lanes: one per layout, with its blocks. Where blocks overlap, the layouts take turns.
-   - The strip "On the TV": what the TV shows over the day. What plays (Playing page), the base layer, fills the gaps.
+   - The strip "On the TV": what the TV shows over the day. What plays (the "rest of the time" panel), the base layer, fills the gaps.
    - Editors: hidden forms that open by their #id (CSS :target), so they work without JS. app.js
      [data-timeline] drags chips, blocks, block edges and the turn-on pin, and submits the same forms. #}
 {% set day_url = url_for('tv_schedule', day=tab) %}
@@ -44,7 +44,7 @@
 {# What changes on this TV, and when: one line for each clock, with the setting that drives it. #}
 <section class="card what-changes" aria-labelledby="what-changes-title">
   <h2 class="card-title" id="what-changes-title">{{ _('What changes, and when') }}</h2>
-  {% if base_layer %}<p class="base-layer"><span class="segment-swatch artwork" aria-hidden="true"></span>{{ _('Outside scheduled layouts, the TV shows what is switched on in %(link)sPlaying%(end)s.', link=('<a href="%s">' | safe) | format(url_for('playing_page')), end='</a>' | safe) }}</p>{% endif %}
+  {% if base_layer %}<p class="base-layer"><span class="segment-swatch artwork" aria-hidden="true"></span>{{ _('Outside scheduled layouts, the TV shows what is checked under %(link)sThe rest of the time%(end)s.', link='<a href="#rest-of-time">' | safe, end='</a>' | safe) }}</p>{% endif %}
   <ul class="plain-list">
     <li>{% if own_site %}{{ _('%(name)s has its own refresh setting, so it is redrawn %(every)s. This does not change the artwork.', name=cfg.tv_name, every=every(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Use household settings') }}</a>{% else %}{{ _('Each layout is redrawn %(every)s. This does not change the artwork.', every=every(cfg.site.refresh_minutes * 60)) }} <a href="{{ url_for('household', _anchor='refresh') }}">{{ _('Change it in Household settings') }}</a>{% endif %}</li>
     {% if base_layer and show_turns %}<li>{{ _('Where two or more layouts share a time, they take turns every %(duration)s.', duration=duration(swap_seconds)) }} <a href="#turns">{{ _('Change') }}</a></li>{% endif %}
@@ -125,7 +125,7 @@
     <div class="lane lane-strip">
       <span class="lane-name">{{ _('On the TV') }}</span>
       <div class="track strip">
-        {% for item in timeline.strip %}<span class="segment {{ item.kind }}{% if item.kind == 'one' %} hue-{{ item.tones[0] }}{% endif %}" data-left="{{ item.left }}" data-width="{{ item.width }}"{% if item.kind == 'turns' %} data-a="{{ item.tones[0] }}" data-b="{{ item.tones[1] }}"{% endif %} title="{{ item.when }}: {{ item.text }}">{% if item.kind == 'artwork' %}<a class="segment-text" href="{{ url_for('playing_page') }}">{{ item.text }}</a>{% else %}<span class="segment-text">{{ item.text }}</span>{% endif %}</span>{% endfor %}
+        {% for item in timeline.strip %}<span class="segment {{ item.kind }}{% if item.kind == 'one' %} hue-{{ item.tones[0] }}{% endif %}" data-left="{{ item.left }}" data-width="{{ item.width }}"{% if item.kind == 'turns' %} data-a="{{ item.tones[0] }}" data-b="{{ item.tones[1] }}"{% endif %} title="{{ item.when }}: {{ item.text }}">{% if item.kind == 'artwork' %}<a class="segment-text" href="#rest-of-time">{{ item.text }}</a>{% else %}<span class="segment-text">{{ item.text }}</span>{% endif %}</span>{% endfor %}
       </div>
     </div>
     {% endif %}
@@ -142,6 +142,42 @@
     <p>{{ _('Turn-on time:') }} <strong>{{ clock(wake) if wake else _('Off') }}</strong>{% if wake_editable %} · <a href="#wake-form">{{ _('Change') if wake else _('Add') }}</a>{% endif %}</p>
     {% if cfg.sensor.host and cfg.sensor.enabled %}<p class="small"><span class="sensor-key"></span>{{ _('Sensor: turns the TV on when someone comes in, %(start)s–%(end)s.', start=cfg.sensor.hours_start, end=cfg.sensor.hours_end) }}{% if cfg.sensor.hours_start != cfg.sensor.hours_end %} {{ _('After %(end)s, the TV turns off 5 min after the room is empty.', end=cfg.sensor.hours_end) }}{% endif %} <a href="{{ url_for('sensors.sensor_page', _anchor='away') }}">{{ _('Change') }}</a></p>{% endif %}
   </div>
+</section>
+
+{# What plays outside the layouts: the same settings for every TV, and this TV's own choice with two or more. #}
+<section class="card rest-of-time" id="rest-of-time" aria-labelledby="rest-of-time-title">
+  <h2 class="card-title" id="rest-of-time-title">{{ _('The rest of the time') }}</h2>
+  <p class="small">{{ _('In Art Mode, outside the layouts, the TV picks at random among what is checked here.') }}</p>
+  {% if tv_choice %}<h3>{{ pgettext('rest of the time', 'All TVs') }}</h3>{% endif %}
+  {% if rest.season %}<p><strong>{{ rest.season }}</strong></p>{% endif %}
+  <ul class="playing-list">
+  {% for row in rest.rows %}
+    <li class="playing-row{% if row.state == 'stopped' %} stopped{% endif %}" id="rest-{{ row.id }}">
+      <form class="playing-switch" method="post" action="{{ row.action }}" data-playing-switch>
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="schedule">
+        {% if row.state == 'stopped' %}<button class="switch-button" type="submit" name="on" value="1" role="switch" aria-checked="false"><span class="sr-only">{{ _('Switch on %(name)s', name=row.name) }}</span></button>
+        {% else %}<button class="switch-button" type="submit" name="on" value="" role="switch" aria-checked="true"><span class="sr-only">{{ _('Switch off %(name)s', name=row.name) }}</span></button>{% endif %}
+      </form>
+      <div class="playing-text"><strong>{{ row.name }}</strong><p class="small">{{ row.words }}</p></div>
+    </li>
+  {% endfor %}
+  </ul>
+  {% if tv_choice %}
+  <details class="playing-exceptions" id="tv-exceptions"{% if tv_choice.own or request.args.get('exceptions') %} open{% endif %}>
+    <summary>{{ _('This TV plays something else') }}</summary>
+    <form method="post" action="{{ url_for('save_tv_playing', tv=tv_choice.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <fieldset>
+        <legend>{{ tv_choice.name }}</legend>
+        <label class="check"><input type="radio" name="mode" value="household"{% if not tv_choice.own %} checked{% endif %}>{{ _('Like the whole household') }}</label>
+        <label class="check"><input type="radio" name="mode" value="own"{% if tv_choice.own %} checked{% endif %}>{{ _('Only what is checked below') }}</label>
+        <div class="playing-own">{% for row in rest.rows %}<label class="check"><input type="checkbox" name="source" value="{{ row.id }}"{% if row.id in tv_choice.own %} checked{% endif %}>{{ row.name }}</label>{% endfor %}</div>
+      </fieldset>
+      <button class="button sm" type="submit">{{ _('Save') }}<span class="sr-only"> {{ tv_choice.name }}</span></button>
+    </form>
+  </details>
+  {% endif %}
+  <p class="small"><a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Rhythm and order: Household settings') }}</a> · <a href="{{ url_for('playlists_page') }}">{{ _('Names, dates and new playlists: Playlists') }}</a></p>
 </section>
 
 {% if editable %}
