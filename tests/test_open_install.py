@@ -353,7 +353,7 @@ def started(monkeypatch, tmp_path):
     monkeypatch.setattr(updates.Updates, "start", lambda self: calls.update(update_thread=True))
     # Left running, these threads would reach the network during later tests, a minute after this one.
     monkeypatch.setattr("art_frames.providers.nga.Refresher.start", lambda self: None)
-    monkeypatch.setattr("art_frames.explorer.filler.Explorer.start", lambda self: None)
+    monkeypatch.setattr("art_frames.explorer.filler.Filler.start", lambda self: None)
     for name in ("HOSTS", "PASSWORD_FILE", "MDNS", "UPDATE_CHECK", "BIND"):
         for key in ("ART_FRAMES_" + name, "DAYFRAME_" + name):
             # setenv first, so monkeypatch also removes what main() sets (DAYFRAME_HOSTS) after the test.
