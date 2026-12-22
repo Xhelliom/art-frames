@@ -15,7 +15,7 @@
 | # | Ce qu'on voit | Pourquoi |
 |---|---|---|
 | 1 | **En automatique, « En ce moment » ne dit pas « automatique »** pendant les œuvres : « À l'écran : … · playlist Noël ». À la main s'ajoutent « choisi à la main » et un bouton. L'œuvre choisie n'est pas marquée dans « Afficher maintenant ». | `web.py` `playing_view` : « Automatique » ne s'écrit que faute de toute autre origine. |
-| 2 | À la main : « puis **le planning reprend** (News & weather) », alors que ce créneau ne commence qu'à 17:00. On revient d'abord aux œuvres. | `playing_view`, `line["after"]` |
+| 2 | À la main, quand le choix finit hors créneau (« 1 heure » choisi à 15:21) : « puis **le planning reprend (Œuvres)** ». Les œuvres passent pour un élément du planning, sans dire lesquelles. Avec « jusqu'au prochain créneau » à 17:00, « (News & weather) » est juste. | `web.py` `now_line` (le plan à la fin du choix), `playing_view` |
 | 3 | Le même geste a deux noms : « Revenir à l'automatique » (En ce moment), « Reprendre le programme maintenant » (Planning). Le choix à la main s'appelle aussi « maintien ». | `_ui.html` `now_banner`, `web.py` `hold_view` |
 | 4 | **Planning : on ne sait pas ce qui passe hors des vues**, ni comment y mettre une playlist. | `day_timeline` : le trou s'appelle « Ce qui tourne », c'est un lien. Un bloc ne porte qu'une vue (`config.Block`). |
 | 5 | Pendant Noël, « Ce qui tourne » dit que Ma sélection et Marines **« Jouent »** alors que Noël joue seule. | `playlists.playing` (voulu et documenté dans le code, illisible à l'écran) |
@@ -38,7 +38,7 @@ Chaque bloc « Œuvres » choisit : **tout ce qui tourne** (défaut) · **mes œ
 - un champ `source` sur le bloc, écrit seulement s'il est choisi. Une version plus ancienne refuserait le réglage (`extra="forbid"`) : pas de retour en arrière sans l'effacer ;
 - porter cette source du plan jusqu'à l'image envoyée, au bandeau et à l'API (la pause à la main le fait, le planning non) ;
 - **aller chercher de nouvelles œuvres** pour une playlist citée par un seul bloc : `artwork.prepare` ne sert que ce qui tourne en général. Sans cela elle ne s'enrichit plus ;
-- l'écran : on ne peut pas dessiner un bloc Œuvres (`add_block` n'accepte que les vues), un bloc enregistré s'afficherait « (non installé) », et `save_block` perdrait la source. Sans vue installée, il n'y a pas de frise du tout.
+- l'écran : on ne peut pas dessiner un bloc Œuvres (`add_block` n'accepte que les vues), un bloc enregistré s'afficherait « (non installé) », et `save_block` perdrait la source. Sans vue installée ou avec un site personnalisé, la frise n'a ni bloc ni ligne « Sur le téléviseur ».
 
 **Priorités proposées** (le plus haut gagne) :
 1. Le choix à la main.
@@ -109,16 +109,16 @@ Base `homelab`. Libellés français et anglais, tests des fichiers touchés.
    Critères : l'ordre du § 4, sur ordinateur et téléphone ; « Œuvres » précède « Vues » ; aucun lien perdu.
 3. **« En ce moment » dit toujours si c'est automatique ou à la main**
    Fichiers : `web.py` (`playing_view`, `hold_view`), `templates/_ui.html`, `schedule.html`, `translations/`.
-   Critères : le bandeau commence par « Automatique » ou « Choisi à la main » ; il dit ce qui vient vraiment ensuite ; un seul libellé pour le bouton de retour, sur toutes les pages ; le choix en cours est marqué dans « Afficher maintenant ».
+   Critères : le bandeau commence par « Automatique » ou « Choisi à la main » ; quand le choix finit hors créneau, il annonce le retour aux œuvres et dit lesquelles (playlist ou ma sélection), sans parler du planning ; quand il finit sur un créneau, il nomme la vue ; un seul libellé pour le bouton de retour, sur toutes les pages ; le choix en cours est marqué dans « Afficher maintenant ».
 4. **Planning : « Le reste du temps », et retrait de l'onglet « Ce qui tourne »**
    Fichiers : `web.py`, `templates/schedule.html`, `playing.html` (supprimé), `playlists.html`, `_ui.html`, `_sidebar.html`, `household.html`, `docs/using.md`.
-   Critères : on coche sur le Planning ce qui tourne ; la playlist en période est nommée et les autres sont dites en attente ; avec deux télés, chacune peut jouer autre chose ; aucun réglage perdu ; plus aucun lien vers l'onglet.
+   Critères : on coche sur le Planning ce qui tourne ; la playlist en période est nommée et les autres sont dites en attente ; avec deux télés, chacune peut jouer autre chose ; le panneau est là aussi sans vue installée et avec un site personnalisé (l'onglet retiré est le seul à tout réunir) ; aucun réglage perdu ; plus aucun lien vers l'onglet.
 5. **Moteur : un bloc Œuvres avec sa source**
    Fichiers : `config.py`, `apps.py`, `controller.py`, `artwork.py`, `site.py`, `playlists.py`, `api_web.py`.
    Critères : les priorités du § 2 ; une playlist citée par un seul bloc reçoit de nouvelles œuvres ; une playlist supprimée est retirée des blocs ; sans source, rien ne change.
 6. **Planning : dessiner un bloc Œuvres et lire son nom** (après 4 et 5)
    Fichiers : `web.py` (`day_timeline`, routes des blocs), `templates/schedule.html`, `static/`, `starters.py`, `docs/using.md`.
-   Critères : on ajoute, déplace et modifie un bloc « Œuvres » avec ses trois choix ; le nom est écrit sur le bloc et sur la ligne « Sur le téléviseur » ; la frise existe aussi sans vue installée.
+   Critères : on ajoute, déplace et modifie un bloc « Œuvres » avec ses trois choix ; le nom est écrit sur le bloc et sur la ligne « Sur le téléviseur » ; la ligne « Sur le téléviseur » et les blocs Œuvres existent aussi sans vue installée.
 7. **Un mot par chose**
    Fichiers : `web.py` (`source_name`), `templates/_ui.html`, `gallery.html`, `translations/`.
    Critères : « Vue » partout (plus d'« Écran » pour une vue) ; chaque vue a le même nom sur toutes les pages ; l'interrupteur par œuvre dit son effet sur les playlists ; le titre du bandeau ne nomme pas une playlist qui n'a rien montré.
