@@ -1098,6 +1098,7 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .swatch { flex-shrink: 0; width: 10px; height: 10px; border-radius: 3px; background: var(--hue); }
 .block { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; min-width: 4px; padding: 0 10px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--hue) 65%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--hue) 22%, var(--card)); color: var(--foreground); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; text-decoration: none; cursor: grab; }
 a.block:hover { background: color-mix(in srgb, var(--hue) 32%, var(--card)); color: var(--foreground); }
+.block[data-name] { padding: 0 6px; }  /* a name, not times: give it the room */
 .block-text { overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .block.tight .block-text { visibility: hidden; }
 .handle { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
