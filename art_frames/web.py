@@ -1567,7 +1567,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     def hold_view(cfg, status, now, available):
         """The hold's words, or None without a hold: {"app", "until"}. A chosen artwork is named by its title,
-        and its banner has its own "text" (on which TV it shows) and "button"."""
+        and its banner has its own "text" (on which TV it shows)."""
         hold = status.hold
         if hold is None:
             return None
@@ -1577,7 +1577,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                     _("Shown on %(tv)s until %(time)s", tv=cfg.tv_name, time=when(hold.until, now)))
             name = library.get_playlist(hold.playlist_id)["name"] if hold.playlist_id else library.get(hold.art_id)["title"]
             return {"app": name, "until": until,
-                    "text": text, "button": _("Resume the schedule now")}
+                    "text": text}
         shown = apps.find(hold.app, available)
         return {"app": source_name(shown) if shown else hold.app, "until": until}
 
@@ -1605,7 +1605,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 name = library.get_playlist(hold.playlist_id)["name"]
                 text = (_("%(name)s plays on %(tv)s until you resume", name=name, tv=cfg.tv_name) if hold.until is None else
                         _("%(name)s plays on %(tv)s until %(time)s", name=name, tv=cfg.tv_name, time=when(hold.until, now)))
-                found.append((screen.id, {"text": text, "button": _("Back to automatic")}))
+                found.append((screen.id, {"text": text}))
         return found
 
     def setup_keys(available):
@@ -1640,7 +1640,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         known = {art["id"] for art in works}
         listed = [{"id": item["id"], "name": item["name"], "period": period_words(item),
                    "works": [art_id for art_id in item["works"] if art_id in known]} for item in library.playlists()]
-        return {"tv": screen.id, "artworks": works, "playlists": listed,
+        hold = screen.controller.rotation_status(now).hold
+        # What was chosen by hand, which "Show now" marks.
+        held = {"artwork": hold and hold.art_id, "playlist": hold and hold.playlist_id,
+                "app": hold.app if hold and not hold.builtin else None}
+        return {"tv": screen.id, "artworks": works, "playlists": listed, "held": held,
                 "apps": [{"id": item.id, "name": source_name(item)} for item in available],
                 # Layouts with an empty private setting cannot show anything yet: the menu links to their settings.
                 "setup": setup_keys(available),
@@ -1797,7 +1801,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "showing": source_name(current) if current and (plan.rotate or status.hold) else "",
             "missing": plan.missing, "fallback": plan.fallback,
             "next": following,
-            "after": names_text(source_name(item) for item in after.apps) if hold else "",
+            "after": after,  # the plan when the hold ends
             "swaps": status.swaps,
             "status": status,  # a rotation.RotationStatus, for pages that show holds, pauses and layout health
         }
@@ -1961,6 +1965,25 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         piece = artwork.todays(cfg, screen.library, now) or {}
         return _("My selection") if piece.get("kind") == "selection" else pgettext("tab", "Artwork")
 
+    def coming_back(screen, cfg, moment, plan):
+        """What shows when a hold ends at `moment`, in the banner's words. `plan` is the schedule's then."""
+        if any(not item.builtin for item in plan.apps):
+            return names_text(source_name(item) for item in plan.apps)
+        if not plan.apps and (plan.custom_site or "art" not in cfg.site.providers):
+            return _("Custom page") if plan.custom_site else _("Starter page")
+        lists = {item["id"]: item for item in screen.library.playlists()}
+        source = slot_source(plan)
+        if source == playlists.SELECTION or source in lists:
+            chosen = [source]
+        elif cfg.art.enabled:
+            chosen, _season = playlists.sources(cfg, screen.library, site.art_period(cfg, moment))
+        else:
+            return _("back to the artwork")
+        # My selection also stands in for a playlist that has no work yet.
+        names = [_("playlist %(name)s", name=lists[item]["name"]) if item in lists and lists[item]["works"]
+                 else _("My selection") for item in chosen or [playlists.SELECTION]]
+        return _("back to the artwork: %(which)s", which=names_text(dict.fromkeys(names)))
+
     def playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen):
         """The Now page's banner: what plays, why, until when, and what comes next. Stored state only.
 
@@ -1975,11 +1998,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             what = (standing_in(screen, cfg, now) if waiting
                     else _("playlist %(name)s", name=hold["app"]) if held.playlist_id
                     else _("« %(title)s »", title=hold["app"]) if held.art_id else hold["app"])
-            if held.until and line["after"]:
-                until = _("%(until)s, then the schedule resumes (%(what)s)", until=hold["until"], what=line["after"])
-            else:
-                until = _("%(until)s, then back to automatic", until=hold["until"]) if held.until else hold["until"]
-            return {"title": _("On screen: %(what)s", what=what) + " · " + _("chosen by hand"), "manual": True,
+            until = hold["until"]
+            if held.until:
+                moment = held.until.astimezone(now.tzinfo)
+                until = _("%(until)s, then %(next)s", until=until, next=coming_back(screen, cfg, moment, line["after"]))
+            return {"title": pgettext("origin", "Chosen by hand") + " · " + _("On screen: %(what)s", what=what), "manual": True,
                     "details": [until], "switch": None, "waiting": waiting,
                     "playlist": bool(held.playlist_id)}
         # Without an installed layout the starter website shows: the day's artwork when it asks for it.
@@ -2015,14 +2038,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             source = _("My selection")
         reasons = (_("on the schedule") if plan.apps and plan.key != "default" else "",
                    _("This TV’s setting") if own else "", source)
-        origin = " · ".join(filter(None, reasons)) or pgettext("origin", "Automatic")
         # A slot that starts first takes the artwork off the TV before it changes.
         if following and (plan.next_change is None or following <= plan.next_change):
             details.append(_("next artwork %(time)s", time=at(following, now)))
         if line["next"]:
             details.append(_("then %(next)s", next=line["next"]))
         title = _("On screen: %(what)s", what=what) if sure else _("Planned: %(what)s", what=what)
-        return {"title": title + " · " + origin, "manual": False, "details": details,
+        return {"title": " · ".join(filter(None, (pgettext("origin", "Automatic"), title, *reasons))), "manual": False, "details": details,
                 "waiting": waiting, "playlist": bool(playlist), "own": own}
 
     def now_summary(screen, available=None):

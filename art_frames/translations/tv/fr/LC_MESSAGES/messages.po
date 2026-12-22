@@ -2315,8 +2315,9 @@ msgid "Planned: %(what)s"
 msgstr "Prévu : %(what)s"
 
 #: art_frames/web.py
-msgid "chosen by hand"
-msgstr "choisi à la main"
+msgctxt "origin"
+msgid "Chosen by hand"
+msgstr "Choisi à la main"
 
 #: art_frames/web.py
 msgctxt "origin"
@@ -2344,11 +2345,6 @@ msgstr "« %(title)s »"
 
 #: art_frames/web.py
 #, python-format
-msgid "%(until)s, then the schedule resumes (%(what)s)"
-msgstr "%(until)s, puis le planning reprend (%(what)s)"
-
-#: art_frames/web.py
-#, python-format
 msgid "next artwork %(time)s"
 msgstr "prochaine œuvre %(time)s"
 
@@ -2369,11 +2365,6 @@ msgstr "Revenir à l’automatique"
 #, python-format
 msgid "redrawn %(every)s"
 msgstr "redessinée %(every)s"
-
-#: art_frames/web.py
-#, python-format
-msgid "%(until)s, then back to automatic"
-msgstr "%(until)s, puis retour à l’automatique"
 
 #: art_frames/web.py
 msgid "Starter page"
@@ -2422,3 +2413,16 @@ msgstr "Gérer les playlists"
 msgid "No layout is installed."
 msgstr "Aucune vue n’est installée."
 
+#: art_frames/web.py
+#, python-format
+msgid "%(until)s, then %(next)s"
+msgstr "%(until)s, puis %(next)s"
+
+#: art_frames/web.py
+msgid "back to the artwork"
+msgstr "retour aux œuvres"
+
+#: art_frames/web.py
+#, python-format
+msgid "back to the artwork: %(which)s"
+msgstr "retour aux œuvres : %(which)s"

@@ -1290,6 +1290,7 @@ main a.app-chip { color: var(--foreground); }
 .pick-work:hover, .pick-row:hover { border-color: var(--accent); }
 .pick-work:focus-visible, .pick-row:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .pick-row:disabled { opacity: .6; cursor: default; border-color: var(--border); }
+.pick-work[aria-current], .pick-row[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 
 /* Health (health.html, _ui.html health_row): one row per check, problems first in tone. */
 .sidebar-count { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--destructive); color: var(--destructive-foreground); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }

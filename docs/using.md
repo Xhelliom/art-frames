@@ -23,7 +23,7 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
 
 Three levels, from the strongest to the weakest. The TV's **Now** page says which one applies.
 
-1. **What you choose by hand.** **Show now** puts an artwork, a playlist or a layout on one TV until the next change of the schedule (or 4 hours), for 1 hour, or until you resume. **Back to automatic** ends it. The banner says **chosen by hand**.
+1. **What you choose by hand.** **Show now** puts an artwork, a playlist or a layout on one TV until the next change of the schedule (or 4 hours), for 1 hour, or until you resume. **Back to automatic** ends it. The banner then starts with **Chosen by hand**, and otherwise with **Automatic**.
 2. **The schedule.** Each TV has its own: in the hours of a block, the TV shows that layout or those works, and two blocks at the same time take turns. The banner says **on the schedule**.
 3. **What plays.** The rest of the time, the TV shows an artwork picked from what is checked in **Schedule**, under **The rest of the time**: **My selection** and your playlists. The banner says **My selection** or **playlist** *name*.
 
@@ -80,7 +80,7 @@ With a mat on, website content stays inside the painting opening. To turn mats o
 
 The **Now** page (`/tv/<id>`) shows, from top to bottom on a phone:
 
-1. One line that says what is on the screen, whether you chose it or it is **Automatic**, until when and what comes next. After a choice by hand, **Back to automatic** ends it.
+1. One line that starts with **Automatic** or **Chosen by hand**, then says what is on the screen, until when and what comes next. After a choice by hand, **Back to automatic** ends it.
 2. The picture.
 3. The **Show now** block. It stands on the right of the picture on a wide screen.
 4. Short lines: **On the TV**, **Room** (with a sensor), **Health** and **Turn-on time**.

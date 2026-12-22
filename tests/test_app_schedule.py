@@ -897,7 +897,7 @@ def test_the_overview_shows_a_hold_on_a_single_app_schedule(three_apps, tmp_path
     configs.mutate(lambda raw: raw.update(app_schedule=rest("morning")))
     Rotation(library, configs.load().tv.identity).set_hold(Hold("news"))
     page = app.test_client().get("/tv/main", headers=auth()).get_data(as_text=True)
-    assert "On screen: News · chosen by hand" in page and "until you resume" in page
+    assert "Chosen by hand · On screen: News" in page and "until you resume" in page
     assert ">Back to automatic</button>" in page
 
 

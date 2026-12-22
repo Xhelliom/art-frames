@@ -144,17 +144,17 @@
     {# Enter on the list or on a duration would send by the first button. This one sends nothing, as in show_block. #}
     <button type="submit" formmethod="dialog" hidden></button>
     <p class="dropdown-label">{{ pgettext('tab', 'Artwork') }}</p>
-    {% if menu.artworks %}<label class="show-now-artwork"><span class="sr-only">{{ _('Pick an artwork') }}</span><select name="artwork">{% for art in menu.artworks %}<option value="{{ art.id }}">{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}</option>{% endfor %}</select></label>
+    {% if menu.artworks %}<label class="show-now-artwork"><span class="sr-only">{{ _('Pick an artwork') }}</span><select name="artwork">{% for art in menu.artworks %}<option value="{{ art.id }}"{% if art.id == menu.held.artwork %} selected{% endif %}>{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}</option>{% endfor %}</select></label>
     <button class="dropdown-item" type="submit" formaction="{{ url_for('show_artwork', tv=menu.tv) }}">{{ icon('collection') }}<span>{{ _('Show this artwork') }}</span></button>
     {% else %}<p class="show-now-help">{{ _('No work in My selection yet.') }}</p>{% endif %}
     <hr class="dropdown-separator">
     <p class="dropdown-label">{{ _('Playlist') }}</p>
-    {% for item in menu.playlists %}<button class="dropdown-item" type="submit" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="{{ item.id }}"{% if not item.works %} disabled{% endif %}>{{ icon('collection') }}<span>{{ item.name }}</span></button>
+    {% for item in menu.playlists %}<button class="dropdown-item" type="submit" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="{{ item.id }}"{% if item.id == menu.held.playlist %} aria-current="true"{% endif %}{% if not item.works %} disabled{% endif %}>{{ icon('collection') }}<span>{{ item.name }}</span>{% if item.id == menu.held.playlist %}{{ icon('check') }}{% endif %}</button>
     {% else %}<p class="show-now-help">{{ _('No playlist yet') }}</p>{% endfor %}
     <hr class="dropdown-separator">
     <p class="dropdown-label">{{ pgettext('tab', 'Layout') }}</p>
     {% for app in menu.apps %}{% if app.id in menu.setup %}<a class="dropdown-item" href="{{ url_for('app_page', app_id=app.id, tv=menu.tv, _anchor='field-' ~ menu.setup[app.id]) }}">{{ icon('app') }}<span>{{ app.name }}</span><span class="dropdown-item-note">{{ _('Set up first') }}</span></a>
-    {% else %}<button class="dropdown-item" type="submit" name="app" value="{{ app.id }}">{{ icon('app') }}<span>{{ app.name }}</span></button>{% endif %}
+    {% else %}<button class="dropdown-item" type="submit" name="app" value="{{ app.id }}"{% if app.id == menu.held.app %} aria-current="true"{% endif %}>{{ icon('app') }}<span>{{ app.name }}</span>{% if app.id == menu.held.app %}{{ icon('check') }}{% endif %}</button>{% endif %}
     {% else %}<p class="show-now-help">{{ _('No layout is installed.') }}</p>{% endfor %}
     <hr class="dropdown-separator">
     {{ hold_choices(menu) }}
@@ -180,19 +180,19 @@
     <div class="pick-panel" data-pick-panel="artwork"{% if pick != 'artwork' %} hidden{% endif %}>
       {% if works %}
       <input type="search" name="q" form="pick-filter" value="{{ query }}" placeholder="{{ _('Filter by title or artist') }}" aria-label="{{ _('Filter by title or artist') }}" autocomplete="off" data-pick-filter>
-      <ul class="pick-works">{% for art in works %}<li data-search="{{ art.title }} {{ art.artist }}"{% if art.id not in matches %} hidden{% endif %}><button type="submit" class="pick-work" formaction="{{ url_for('show_artwork', tv=menu.tv) }}" name="artwork" value="{{ art.id }}" title="{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}"><img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"><span>{{ art.title }}</span></button></li>{% endfor %}</ul>
+      <ul class="pick-works">{% for art in works %}<li data-search="{{ art.title }} {{ art.artist }}"{% if art.id not in matches %} hidden{% endif %}><button type="submit" class="pick-work" formaction="{{ url_for('show_artwork', tv=menu.tv) }}" name="artwork" value="{{ art.id }}"{% if art.id == menu.held.artwork %} aria-current="true"{% endif %} title="{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}"><img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"><span>{{ art.title }}</span></button></li>{% endfor %}</ul>
       <p class="small" data-pick-none{% if works | selectattr('id', 'in', matches) | list %} hidden{% endif %}>{{ _('No work matches.') }}</p>
       <p class="small">{{ _('My selection') }} · {{ ngettext('%(num)s work', '%(num)s works', works | length) }} · <a href="{{ url_for('gallery') }}">{{ _('See all') }}</a></p>
       {% else %}<p class="small">{{ _('No work in My selection yet.') }} {{ find_art_note() }}</p>{% endif %}
     </div><!-- /artwork -->
     <div class="pick-panel" data-pick-panel="playlist"{% if pick != 'playlist' %} hidden{% endif %}>
-      {% for item in menu.playlists %}<button type="submit" class="pick-row" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="{{ item.id }}"{% if not item.works %} disabled{% endif %}>{% if item.works %}<img src="{{ url_for('artwork_image', art_id=item.works[0], variant='thumb') }}" alt="" loading="lazy">{% else %}{{ icon('collection') }}{% endif %}<span><strong>{{ item.name }}</strong><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.works | length) }} · {{ item.period }}{% if item.id == playing_playlist %} · {{ _('playing now') }}{% endif %}</span></span></button>
+      {% for item in menu.playlists %}<button type="submit" class="pick-row" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="{{ item.id }}"{% if item.id == menu.held.playlist %} aria-current="true"{% endif %}{% if not item.works %} disabled{% endif %}>{% if item.works %}<img src="{{ url_for('artwork_image', art_id=item.works[0], variant='thumb') }}" alt="" loading="lazy">{% else %}{{ icon('collection') }}{% endif %}<span><strong>{{ item.name }}</strong><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.works | length) }} · {{ item.period }}{% if item.id == playing_playlist %} · {{ _('playing now') }}{% endif %}</span></span></button>
       {% else %}<p class="small">{{ _('No playlist yet') }}</p>{% endfor %}
       <p class="small"><a href="{{ url_for('playlists_page') }}">{{ _('Manage playlists') }}</a></p>
     </div><!-- /playlist -->
     <div class="pick-panel" data-pick-panel="screen"{% if pick != 'screen' %} hidden{% endif %}>
       {% for app in menu.apps %}{% if app.id in menu.setup %}<a class="pick-row" href="{{ url_for('app_page', app_id=app.id, tv=menu.tv, _anchor='field-' ~ menu.setup[app.id]) }}">{{ icon('app') }}<span><strong>{{ app.name }}</strong><span class="small">{{ _('Set up first') }}</span></span></a>
-      {% else %}<button type="submit" class="pick-row" formaction="{{ url_for('show_app', tv=menu.tv) }}" name="app" value="{{ app.id }}">{{ icon('app') }}<span><strong>{{ app.name }}</strong></span></button>{% endif %}
+      {% else %}<button type="submit" class="pick-row" formaction="{{ url_for('show_app', tv=menu.tv) }}" name="app" value="{{ app.id }}"{% if app.id == menu.held.app %} aria-current="true"{% endif %}>{{ icon('app') }}<span><strong>{{ app.name }}</strong></span></button>{% endif %}
       {% else %}<p class="small">{{ _('No layout is installed.') }}</p>{% endfor %}
     </div><!-- /screen -->
     {{ hold_choices(menu) }}
@@ -242,7 +242,7 @@
 {% if hold %}
 <div class="alert banner hold-banner{{ ' compact' if compact else '' }}" role="status">
   {{ icon('pause') }}<span class="banner-text">{% if hold.text %}{{ hold.text }}{% else %}{{ _('Holding %(app)s %(until)s.', app=hold.app, until=hold.until) }}{% if not compact %} {{ _('The schedule waits.') }}{% endif %}{% endif %}</span>
-  <form method="post" action="{{ url_for('resume_schedule', tv=tv, current=current) }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button outline sm" type="submit">{{ hold.button or _('Resume schedule') }}</button></form>
+  <form method="post" action="{{ url_for('resume_schedule', tv=tv, current=current) }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button outline sm" type="submit">{{ _('Back to automatic') }}</button></form>
 </div>
 {% endif %}
 {% endmacro %}
