@@ -22,6 +22,7 @@ from pathlib import Path
 from . import names
 from .config import (
     APP_ID,
+    ARTWORK_ID,
     DEFAULT_SWAP_SECONDS,
     SCOPE,
     WEEK_MINUTES,
@@ -32,9 +33,8 @@ from .layouts import LayoutStore, Manifest, load_manifest
 log = logging.getLogger(__name__)
 _manifests = {}  # path -> ((mtime_ns, size), Manifest)
 _warned = set()  # failures already logged; installed() runs every 5 s per TV
-# The built-in base layer's ID. An installed layout with this ID is refused (see installed()), so a block,
-# a hold, a stored rotation image or a preview record that names it always means the built-in Artwork.
-ARTWORK_ID = "artwork"
+# An installed layout with ARTWORK_ID is refused (see installed()), so a block, a hold, a stored rotation
+# image or a preview record that names it always means the built-in Artwork.
 
 
 def _warn_once(key, message, *args):
@@ -63,6 +63,7 @@ class App:
     builtin: bool = False  # the built-in Artwork: no website, socket, settings or renderer
     art_id: str | None = None  # the built-in Artwork shows this piece, not the day's (see artwork_piece)
     playlist_id: str | None = None  # ... or takes each change's work from this playlist only
+    source: str | None = None  # ... or from the source its schedule block names (see config.Block)
 
     @property
     def name(self):
@@ -79,9 +80,10 @@ ARTWORK = App(ARTWORK_ID, ARTWORK_ID, Path(), None, Manifest(id=ARTWORK_ID, name
               artwork=True, builtin=True)
 
 
-def artwork_piece(art_id=None, playlist_id=None):
-    """The built-in Artwork showing one chosen piece, or a playlist's works, as a hold keeps it on screen."""
-    return replace(ARTWORK, art_id=art_id, playlist_id=playlist_id)
+def artwork_piece(art_id=None, playlist_id=None, source=None):
+    """The built-in Artwork showing one chosen piece or a playlist's works, as a hold keeps it on screen,
+    or the works of a schedule block's `source`."""
+    return replace(ARTWORK, art_id=art_id, playlist_id=playlist_id, source=source)
 
 
 def _manifest(path, app_id):
@@ -275,36 +277,49 @@ def apps_at(week, minute):
     return week.day(minute // 1440).apps_at(minute % 1440)
 
 
+def source_at(week, minute):
+    """The named source of the Artwork block at `minute` of the week, or None."""
+    minute %= WEEK_MINUTES
+    return week.day(minute // 1440).source_at(minute % 1440)
+
+
+def _shown(week, minute):
+    return apps_at(week, minute), source_at(week, minute)
+
+
 def _edges(week):
     """The minutes of the week where what shows can change: each block edge, and each midnight."""
     return sorted({day * 1440 + edge for day in range(7) for edge in [0, *week.day(day).edges()]} - {WEEK_MINUTES})
 
 
-def stretch(week, now):
-    """(start, next change) of the time around `now` with the same layouts, in minutes of the week from
+def stretch(week, now, shown_at=_shown):
+    """(start, next change) of the time around `now` with the same layouts and source, in minutes of the week from
     `now`'s week. start is None when the layouts never change. next change is None then too."""
     minute = week_minute(now)
-    shown, edges = apps_at(week, minute), _edges(week)
+    shown, edges = shown_at(week, minute), _edges(week)
     later = sorted(((edge - minute) % WEEK_MINUTES or WEEK_MINUTES) for edge in edges)
-    step = next((step for step in later if apps_at(week, minute + step) != shown), None)
+    step = next((step for step in later if shown_at(week, minute + step) != shown), None)
     if step is None:
         return None, None
     earlier = sorted((minute - edge) % WEEK_MINUTES for edge in edges)
-    back = next(back for back in earlier if apps_at(week, minute - back - 1) != shown)
+    back = next(back for back in earlier if shown_at(week, minute - back - 1) != shown)
     return minute - back, minute + step
 
 
-def next_change(schedule, now):
-    """The next time the shown layouts change, or None when they never do."""
-    _, change = stretch(schedule.week, now)
+def next_change(schedule, now, shown_at=_shown):
+    """The next time the shown layouts or source change, or None when they never do."""
+    _, change = stretch(schedule.week, now, shown_at)
     if change is None:
         return None
     return now.replace(second=0, microsecond=0) + timedelta(minutes=change - week_minute(now))
 
 
-def _slot_apps(ids, available):
-    """The installed layouts of these IDs. A missing layout is left out; with none left, the first source (Artwork)."""
+def _slot_apps(ids, available, source=None):
+    """The installed layouts of these IDs. A missing layout is left out; with none left, the first source (Artwork).
+    With `source`, Artwork shows the works of that source."""
     by_id = {app.id: app for app in available}
+    if source:
+        by_id[ARTWORK_ID] = artwork_piece(source=source)
     return [by_id[item] for item in ids if item in by_id] or [available[0]]
 
 
@@ -316,7 +331,9 @@ def _slot_ids(schedule, now):
     ids = apps_at(week, week_minute(now))
     if ids:
         start, _ = stretch(week, now)
-        return ids, week.swap_seconds, f"blocks:{0 if start is None else start % WEEK_MINUTES}:{','.join(ids)}"
+        key = f"blocks:{0 if start is None else start % WEEK_MINUTES}:{','.join(ids)}"
+        source = source_at(week, week_minute(now))
+        return ids, week.swap_seconds, f"{key}:{source}" if source else key
     return [ARTWORK_ID], week.swap_seconds, "default"
 
 
@@ -328,17 +345,34 @@ def plan(cfg, now, available=None):
     """
     available = sources(cfg, available)
     if not available:
-        return Plan([], key="site", custom_site=bool(cfg.site.path))
+        return _plan_without_layouts(cfg, now)
     schedule = cfg.app_schedule
     ids, swap, key = _slot_ids(schedule, now)
-    result = Plan(_slot_apps(ids, available), swap, key=key)
+    result = Plan(_slot_apps(ids, available, source_at(schedule.week, week_minute(now))), swap, key=key)
     installed_ids = {app.id for app in available}
     result.missing = [item for item in ids if item not in installed_ids]
     result.fallback = len(result.missing) == len(ids)
     result.next_change = next_change(schedule, now)
     if result.next_change is not None:
         following, _, _ = _slot_ids(schedule, result.next_change)
-        result.next_apps = _slot_apps(following, available)
+        source = source_at(schedule.week, week_minute(result.next_change))
+        result.next_apps = _slot_apps(following, available, source)
+    return result
+
+
+def _plan_without_layouts(cfg, now):
+    """Without an installed layout, or with a custom website, only an Artwork block with a named source
+    takes the screen from the website."""
+    week = cfg.app_schedule.week
+    source = source_at(week, week_minute(now))
+    if source:
+        result = Plan([artwork_piece(source=source)], key=f"blocks:{ARTWORK_ID}:{source}")
+    else:
+        result = Plan([], key="site", custom_site=bool(cfg.site.path))
+    result.next_change = next_change(cfg.app_schedule, now, source_at)
+    if result.next_change is not None:
+        following = source_at(week, week_minute(result.next_change))
+        result.next_apps = [artwork_piece(source=following)] if following else []
     return result
 
 

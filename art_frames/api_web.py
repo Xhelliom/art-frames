@@ -17,7 +17,7 @@ from flask_babel import lazy_gettext
 from PIL import Image
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from . import apps, artwork, rotation
+from . import apps, artwork, playlists, rotation
 from .jobs import QueueFull
 from .library import COLLECTION_NAME_MAX, TooManyPixels
 
@@ -118,6 +118,14 @@ def state():
     else:
         shown = apps.find(status.current_app, apps.sources(cfg)) if status.current_app else None
     today = _piece(artwork.todays(cfg, screen.library, now))
+    # The source that the schedule's Artwork block names, while Artwork is on screen without a hold.
+    source = None
+    if not held and status.current_app == apps.ARTWORK_ID:
+        source = next((app.source for app in screen.controller.plan(cfg, now).apps if app.builtin), None)
+    if source:
+        shown = apps.ARTWORK
+    in_slot = source and source != playlists.SELECTION and screen.library.has_playlist(source)
+    playing = source if in_slot else held_list
     pause = None
     if status.paused:
         until = status.hold.until if status.hold else None
@@ -130,9 +138,10 @@ def state():
         "screen": {"id": shown.id, "name": shown.name} if shown else None,
         "artwork": (_piece(screen.library.get(chosen)) if chosen
                     else _piece(artwork.todays(cfg, screen.library, now, held_list)) if held_list
+                    else _piece(artwork.todays(cfg, screen.library, now, source=source)) if source
                     else today if shown and shown.artwork else None),
-        "playlist": ({"id": held_list, "name": screen.library.get_playlist(held_list)["name"]}
-                     if held_list else None),
+        "playlist": ({"id": playing, "name": screen.library.get_playlist(playing)["name"]}
+                     if playing else None),
         "pause": pause,
         "artwork_of_day": today,
     }

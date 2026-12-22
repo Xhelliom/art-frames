@@ -394,8 +394,15 @@ def plan_use(week, weekday):
     return _("Not used: %(owners)s", owners=owners[0].lower() + owners[1:])
 
 
-def artwork_note(cfg, library, now):
+def slot_source(plan):
+    """The source that the plan's Artwork block names, or None."""
+    return next((app.source for app in plan.apps if app.source), None)
+
+
+def artwork_note(cfg, library, now, source=None):
     """Why Artwork shows a plain frame on this TV: "off", "empty" or "". Schedule, Health and Now say it."""
+    if source:
+        return "" if artwork.todays(cfg, library, now, source=source) else "empty"
     if not cfg.art.enabled:
         return "off"
     return "" if artwork.todays(cfg, library, now) else "empty"
@@ -1860,15 +1867,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             line = _("Artwork: %(piece)s", piece=", ".join(filter(None, (piece["title"], piece["artist"]))))
         return title, line + " · " + _("changes at %(time)s", time=clock(site.next_art_change(cfg, now)))
 
-    def delivered_piece(screen, cfg, now, status):
-        """The day's artwork when the TV's picture is that piece, else None."""
-        piece = artwork.todays(cfg, screen.library, now)
+    def delivered_piece(screen, cfg, now, status, source=None):
+        """The day's artwork (the block's, with `source`) when the TV's picture is that piece, else None."""
+        piece = artwork.todays(cfg, screen.library, now, source=source)
         if piece is None:
             return None
         record = (rotation.Rotation(screen.library, cfg.tv.identity).images().get(apps.ARTWORK.id) or {}
                   if status and status.rotate else {})
         delivered = record.get("key") or screen.library.state("display_key:" + cfg.tv.identity)
-        return piece if delivered == artwork.revision(cfg, screen.library, now) else None
+        return piece if delivered == artwork.revision(cfg, screen.library, now, source=source) else None
 
     # Why the schedule does not switch layouts now (Rotation.status "paused"), in plain words.
     PAUSED = {
@@ -1889,18 +1896,25 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """Whether the sensor blanked the screen because no one is in the room (sensor_control.AWAY_ACTIONS)."""
         return bool(library is not None and (library.state(sensor_control.CONTROL) or {}).get("blanked"))
 
-    def playlist_now(cfg, library, now, status=None):
-        """The playlist this TV shows now, or None: the playlist held on it, else the daily artwork's.
+    def playlist_now(cfg, library, now, status=None, source=None):
+        """The playlist this TV shows now, or None: the playlist held on it, else the one of the schedule's block
+        (`source`), else the daily artwork's.
 
         "last" is the last day of its period, "" outside a period.
         """
         held = status.hold.playlist_id if status and status.hold else None
         day, last = site.art_period(cfg, now), ""
+        if source and source != playlists.SELECTION and not library.has_playlist(source):
+            source = None
         if held:
             playlist_id = held
+        elif source == playlists.SELECTION:
+            return None
+        elif source:
+            playlist_id, season = source, False
         else:
             playlist_id, season = playlists.of_day(cfg, library, day)
-        piece = artwork.todays(cfg, library, now, held)
+        piece = artwork.todays(cfg, library, now, held, source)
         if playlist_id is None:
             # Switched off since: the work it gave this period stays until the next change.
             turn = library.art_turn(day) if piece else None
@@ -1945,13 +1959,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         current = next((item for item in plan.apps if item.id == status.current_app), None) if plan.rotate else None
         shown = current or (None if plan.rotate else plan.app)
         art = (starter and "art" in cfg.site.providers) or shown is not None and shown.id == apps.ARTWORK.id
+        slot = shown.source if art and shown else None
         playlist = playlist if art or plan.custom_site else None
         details, following = [], None
         if art:
-            piece = delivered_piece(screen, cfg, now, status)
+            piece = delivered_piece(screen, cfg, now, status, slot)
             what = (", ".join(filter(None, (_("« %(title)s »", title=piece["title"]), piece["artist"]))) if piece
                     else pgettext("tab", "Artwork"))
-            if cfg.art.enabled and artwork.todays(cfg, screen.library, now):
+            if (cfg.art.enabled or slot) and artwork.todays(cfg, screen.library, now, source=slot):
                 following = site.next_art_start(cfg, now).replace(tzinfo=now.tzinfo)  # the TV's clock
         elif not plan.apps:
             what = _("Custom page") if plan.custom_site else _("Starter page")
@@ -1961,14 +1976,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if not plan.rotate:
                 details.append(_("redrawn %(every)s", every=every(cfg.site.refresh_minutes * 60)))
         # Why it is on screen, in the words of the Playing page: the schedule's block, then where the work is from.
-        own = bool(art and playlists.exception(cfg, screen.library))
+        own = bool(art and not slot and playlists.exception(cfg, screen.library))
         source = ""
         waiting = playlist["name"] if playlist and playlist["waiting"] else ""
         if playlist and not waiting and playlist["last"]:
             source = _("playlist %(name)s, alone until %(date)s", name=playlist["name"], date=playlist["last"])
         elif playlist and not waiting:
             source = _("playlist %(name)s", name=playlist["name"])
-        elif art and (artwork.todays(cfg, screen.library, now) or {}).get("kind") == "selection":
+        elif art and (artwork.todays(cfg, screen.library, now, source=slot) or {}).get("kind") == "selection":
             source = _("My selection")
         reasons = (_("on the schedule") if plan.apps and plan.key != "default" else "",
                    _("This TV’s setting") if own else "", source)
@@ -2009,14 +2024,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         checks = checks_of(screen, cfg, now, available)
         headline, problems = health_headline(checks)
         # Artwork on screen as a plain frame: say why, so "Artwork" never reads as the day's piece.
-        note = artwork_note(cfg, screen.library, now) if apps.ARTWORK in plan.apps else ""
+        source = None if status.hold else slot_source(plan)
+        shows_artwork = any(item.builtin for item in plan.apps)
+        note = artwork_note(cfg, screen.library, now, source) if shows_artwork else ""
         checked = screen.library.state("tv_status_at")
         # A chosen artwork is held also on a TV without installed layouts.
         hold = hold_view(cfg, status, now, shown) if shown or status.hold and status.hold.builtin else None
         # A chosen piece held on the TV is not the playlist's turn.
-        playlist = (playlist_now(cfg, screen.library, now, status)
-                    if (status.hold and status.hold.playlist_id) or cfg.art.enabled
-                    and (apps.ARTWORK in plan.apps or "art" in cfg.site.providers)
+        playlist = (playlist_now(cfg, screen.library, now, status, source)
+                    if (status.hold and status.hold.playlist_id) or source or cfg.art.enabled
+                    and (shows_artwork or "art" in cfg.site.providers)
                     and not (status.hold and status.hold.art_id) else None)
         on_screen = on_tv(screen, cfg, now, shown, status)
         playing = playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen)
@@ -4606,7 +4623,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 if not chosen:
                     raise ScheduleError(_("Choose an installed layout."))
                 app_id = chosen.id
-            blocks[index] = {"app": app_id, "start": values["start"], "end": values["end"]}
+            kept = {"source": blocks[index]["source"]} if app_id == blocks[index]["app"] and "source" in blocks[index] else {}
+            blocks[index] = {"app": app_id, "start": values["start"], "end": values["end"], **kept}
             values["app"] = app_id
             return saved
         return save_schedule(f"block-{index}", values, change, day=day,

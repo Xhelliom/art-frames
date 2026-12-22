@@ -259,7 +259,7 @@ class Controller:
         which must not move the layout's own state forward). `options` go to site.capture().
         """
         if app is not None and app.builtin:
-            return artwork.compose(cfg, self.library, now, app.art_id, app.playlist_id)
+            return artwork.compose(cfg, self.library, now, app.art_id, app.playlist_id, app.source)
         if not RENDER_LOCK.acquire(timeout=max(wait, getattr(CALLER, "wait", 0))):
             CALLER.timed_out = True
             raise Busy("Another website render is running")
@@ -1349,7 +1349,9 @@ class Controller:
         app = plan.app
         if preview_revision is not None:
             # A preview send shows the layout that made the preview, when it is still installed.
-            app = apps.find(self.preview_app(preview_revision), available) or app
+            made_by = self.preview_app(preview_revision)
+            if app is None or made_by != app.id:  # the plan's own layout keeps its block's source
+                app = apps.find(made_by, available) or app
         self._last_app = app.name if app is not None else None
         cfg = apps.configure(cfg, app)
         key = site.revision(cfg, self.library, now, app=app)

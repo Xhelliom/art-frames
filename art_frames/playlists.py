@@ -65,9 +65,15 @@ def set_exception(configs, tv, chosen):
 
 
 def forget(configs, source):
-    """Take a deleted source out of every TV's own sources."""
+    """Take a deleted source out of every TV's own sources, and out of the blocks that name it: they show
+    everything that plays again."""
     def change(raw):
         for where in (raw, *raw["displays"]):
+            week = where["app_schedule"]["week"]
+            for plan in (week["default"], *filter(None, week["days"].values())):
+                for block in plan["blocks"]:
+                    if block.get("source") == source:
+                        del block["source"]
             if source in (where.get("daily_sources") or []):
                 where["daily_sources"] = [item for item in where["daily_sources"] if item != source] or None
 
