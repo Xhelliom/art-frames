@@ -296,7 +296,7 @@ def show():
     """Queue one artwork or one layout for a TV, then hold it. As "Show now" on the pages, it never wakes
     the TV or leaves a programme; the job says why nothing was shown. With "artMode": true, and only then,
     a TV in TV mode is switched to Art Mode."""
-    from .web import missing_secrets  # web.py imports this module
+    from .web import lazy_source_name, missing_secrets  # web.py imports this module
 
     body = _body()
     if body is None:
@@ -328,7 +328,7 @@ def show():
                 return {"status": "needs-setup"}, 409
             until = hold_end(screen, cfg, hold)
             report = {"art_mode": None} if switch else None
-            job = _queue(screen, chosen.name, ("show-app", chosen.id, hold, switch),
+            job = _queue(screen, lazy_source_name(chosen), ("show-app", chosen.id, hold, switch),
                          lambda ctl: ctl.show_app(chosen.id, until, art_mode=report), report)
     except QueueFull:
         return {"status": "queue-full"}, 429

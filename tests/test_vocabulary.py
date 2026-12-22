@@ -1,6 +1,8 @@
 """One word for each thing on the pages, in English and in French (docs/translating.md, Glossary)."""
 
+import html
 import importlib.util
+import json
 import re
 from pathlib import Path
 
@@ -88,6 +90,35 @@ def test_a_french_layout_is_a_vue_and_ecran_is_the_panel():
     assert words["No layout is scheduled now", ""] == "Aucune vue n’est prévue en ce moment"
     assert words["Turn screen on", ""] == "Allumer l’écran"
     assert "vue" in (ROOT / "docs/translating.md").read_text(encoding="utf-8").split("## Glossary")[1]
+
+
+@pytest.mark.parametrize(("headers", "name", "other", "tab"), [
+    (ENGLISH, "News & weather", "Actualités et météo", "Layout"),
+    (FRENCH, "Actualités et météo", "News & weather", "Vue"),
+])
+def test_a_layout_has_one_name_on_every_page(site, three_apps, headers, name, other, tab):  # noqa: F811
+    app, _, client = site
+    manifest = {"id": "news", "name": "News & weather"}
+    (three_apps / "apps/news/layout.json").write_text(json.dumps(manifest), encoding="utf-8")
+    app.extensions["configs"].mutate(lambda raw: raw.update(app_schedule=rest("news", "photos", swap=600)))
+    for path in ("/", "/tv/main", "/tv/main/schedule", "/tv/main/health", "/layouts", "/layouts/news"):
+        page = html.unescape(read(client, path, headers))
+        assert name in page and other not in page, path
+    now = html.unescape(read(client, "/tv/main", headers))
+    assert f'data-pick-tab="screen">{tab}</a>' in now
+    assert ">Screen</" not in now and ">Écran</" not in now
+
+
+@pytest.mark.parametrize(("headers", "effect"), [
+    (ENGLISH, "Off, it also leaves every playlist."),
+    (FRENCH, "Éteint, elle sort aussi de toutes les playlists."),
+])
+def test_the_artwork_switch_says_it_takes_the_work_out_of_playlists(site, image_bytes, headers, effect):
+    _, library, client = site
+    library.add(image_bytes, title="Piece")
+    card = re.search(r'<input type="checkbox" class="switch" name="selected".*?<details>',
+                     html.unescape(read(client, "/gallery", headers)), re.S).group()
+    assert effect in card
 
 
 def test_a_plan_is_for_a_day_and_a_template_is_a_starter():

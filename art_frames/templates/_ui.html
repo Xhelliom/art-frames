@@ -152,7 +152,7 @@
     {% for item in menu.playlists %}<button class="dropdown-item" type="submit" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="{{ item.id }}"{% if not item.works %} disabled{% endif %}>{{ icon('collection') }}<span>{{ item.name }}</span></button>
     {% else %}<p class="show-now-help">{{ _('No playlist yet') }}</p>{% endfor %}
     <hr class="dropdown-separator">
-    <p class="dropdown-label">{{ pgettext('tab', 'Screen') }}</p>
+    <p class="dropdown-label">{{ pgettext('tab', 'Layout') }}</p>
     {% for app in menu.apps %}{% if app.id in menu.setup %}<a class="dropdown-item" href="{{ url_for('app_page', app_id=app.id, tv=menu.tv, _anchor='field-' ~ menu.setup[app.id]) }}">{{ icon('app') }}<span>{{ app.name }}</span><span class="dropdown-item-note">{{ _('Set up first') }}</span></a>
     {% else %}<button class="dropdown-item" type="submit" name="app" value="{{ app.id }}">{{ icon('app') }}<span>{{ app.name }}</span></button>{% endif %}
     {% else %}<p class="show-now-help">{{ _('No layout is installed.') }}</p>{% endfor %}
@@ -170,7 +170,7 @@
 {% set works = menu.artworks | selectattr('kind', 'equalto', 'selection') | list %}
 <section class="card show-block" id="show-block" aria-labelledby="show-block-title" data-pick>
   <div><h2 class="card-title" id="show-block-title">{{ _('Show now') }}</h2><p class="small">{{ _('Tap one and %(name)s shows it.', name=tv_name) }}</p></div>
-  <nav class="tabs show-tabs" aria-labelledby="show-block-title">{% for value, text in (('artwork', pgettext('tab', 'Artwork')), ('playlist', _('Playlist')), ('screen', pgettext('tab', 'Screen'))) %}<a class="tab" href="{{ url_for('tv_overview', pick=value) }}" data-pick-tab="{{ value }}"{% if value == pick %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}</nav>
+  <nav class="tabs show-tabs" aria-labelledby="show-block-title">{% for value, text in (('artwork', pgettext('tab', 'Artwork')), ('playlist', _('Playlist')), ('screen', pgettext('tab', 'Layout'))) %}<a class="tab" href="{{ url_for('tv_overview', pick=value) }}" data-pick-tab="{{ value }}"{% if value == pick %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}</nav>
   <form id="pick-filter" method="get" action="{{ url_for('tv_overview') }}"><input type="hidden" name="pick" value="artwork"></form>
   <form class="pick-form" method="post" action="{{ url_for('show_artwork', tv=menu.tv) }}" data-pick-form>
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -226,7 +226,7 @@
   <span class="banner-text">
     <strong>{{ playing.title }}</strong>
     <span class="small">{% for detail in playing.details %}{% if not loop.first %} · {% endif %}{{ detail }}{% endfor %}{% set switch = playing.switch %}{% if switch %}{% if playing.details %} · {% endif %}{% if switch.paused %}{{ switch.paused }}{% elif switch.soon %}{{ _('Switching soon') }}{% else %}<span data-countdown="{{ switch.at }}" data-countdown-text="{{ _('Switches to %(app)s in {left}', app=switch.app) }}" data-countdown-done="{{ _('Switching to %(app)s', app=switch.app) }}">{{ _('Switches to %(app)s at %(time)s', app=switch.app, time=switch.time) }}</span>{% endif %}{% endif %}</span>
-    {% if playing.waiting %}<span class="small">{{ _('Nothing is ready in it yet, so My selection shows.') }}</span>{% endif %}
+    {% if playing.waiting %}<span class="small">{{ _('Nothing is ready in the playlist %(name)s yet, so My selection shows.', name=playing.waiting) }}</span>{% endif %}
     {% if now.artwork_hint and not playing.manual %}<span class="small">{{ now.artwork_hint }}. {% if now.artwork == 'empty' %}<a href="{{ url_for('gallery') }}">{{ _('Add artwork') }}</a>{% else %}<a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>{% endif %}</span>{% endif %}
     {% if fallback %}<span class="small">{{ fallback }}</span>{% endif %}
     <span class="small now-links">{% if playing.own %}<a href="{{ url_for('playing_page', exceptions=1, _anchor='tv-exceptions') }}">{{ _('This TV’s setting') }}</a>{% endif %}{% if playing.playlist %}<a href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a>{% endif %}<a href="{{ url_for('tv_schedule') }}">{{ _('Schedule') }}</a></span>
@@ -274,9 +274,9 @@
       {% elif fix == 'artwork-on' %}<a class="button outline sm" href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>
       {% elif fix == 'sensor' %}<a class="button outline sm" href="{{ url_for('sensors.sensor_page') }}">{{ _('Open sensor settings') }}</a>
       {% elif fix == 'sensor-key' %}<a class="button sm" href="{{ url_for('sensors.sensor_page', _anchor='connection') }}">{{ _('Remove the key') if check.error == 'key-not-used' else _('Enter the key') }}</a>
-      {% elif fix == 'app' %}<a class="button {{ 'sm' if loop.first else 'outline sm' }}" href="{{ url_for('app_page', app_id=check.app) }}">{{ _('Open %(name)s settings', name=(installed_apps | selectattr('id', 'equalto', check.app) | first).name) }}</a>
-      {% elif fix == 'setup' %}<a class="button sm" href="{{ url_for('app_page', app_id=check.app, _anchor='field-' ~ check.field) }}">{{ _('Set up %(name)s', name=(installed_apps | selectattr('id', 'equalto', check.app) | first).name) }}</a>
-      {% elif fix == 'test' %}<form method="post" action="{{ url_for('preview_site') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="app" value="{{ check.app }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">{{ _('Test %(name)s', name=(installed_apps | selectattr('id', 'equalto', check.app) | first).name) }}</button></form>
+      {% elif fix == 'app' %}<a class="button {{ 'sm' if loop.first else 'outline sm' }}" href="{{ url_for('app_page', app_id=check.app) }}">{{ _('Open %(name)s settings', name=source_name(installed_apps | selectattr('id', 'equalto', check.app) | first)) }}</a>
+      {% elif fix == 'setup' %}<a class="button sm" href="{{ url_for('app_page', app_id=check.app, _anchor='field-' ~ check.field) }}">{{ _('Set up %(name)s', name=source_name(installed_apps | selectattr('id', 'equalto', check.app) | first)) }}</a>
+      {% elif fix == 'test' %}<form method="post" action="{{ url_for('preview_site') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="app" value="{{ check.app }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">{{ _('Test %(name)s', name=source_name(installed_apps | selectattr('id', 'equalto', check.app) | first)) }}</button></form>
       {% elif fix == 'check' %}<form method="post" action="{{ url_for('check_tv') }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button outline sm" type="submit">{{ _('Check TV') }}</button></form>
       {% elif fix == 'wake' %}<form method="post" action="{{ url_for('wake_now') }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button class="button {{ 'sm' if loop.first else 'outline sm' }}" type="submit">{{ _('Turn on now') }}</button></form>
       {% elif fix == 'docs' %}<a class="button outline sm" href="{{ check.docs }}" target="_blank" rel="noopener noreferrer">{{ _('Hosting docs ↗') }}</a>

@@ -213,8 +213,9 @@ msgid "Playlists"
 msgstr "Playlists"
 
 #: art_frames/templates/_ui.html
-msgid "Nothing is ready in it yet, so My selection shows."
-msgstr "Rien n’y est encore prêt : Ma sélection s’affiche."
+#, python-format
+msgid "Nothing is ready in the playlist %(name)s yet, so My selection shows."
+msgstr "Rien n’est encore prêt dans la playlist %(name)s : Ma sélection s’affiche."
 
 #: art_frames/templates/gallery.html
 msgid "Make it a playlist"

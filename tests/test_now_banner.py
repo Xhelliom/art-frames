@@ -102,6 +102,21 @@ def test_a_season_says_until_which_day(app_with_art):
     assert f"playlist Noël, seule jusqu’au {end.day}" in words(banner(read(client, FRENCH)))
 
 
+def test_a_playlist_that_showed_nothing_is_not_in_the_title(app_with_art):
+    app, client, library = app_with_art
+    period, _ = around_today(app)
+    playlist_id, _ = playlist(library, period=period)  # nothing in it yet
+    for held in (False, True):
+        if held:
+            hold(app, Hold(apps.ARTWORK_ID, playlist_id=playlist_id))
+        for headers, mine, waits in ((None, "My selection", "Nothing is ready in the playlist Noël yet"),
+                                     (FRENCH, "Ma sélection", "Rien n’est encore prêt dans la playlist Noël")):
+            block = banner(read(client, headers))
+            title = words(re.search(r"<strong>(.*?)</strong>", block, re.S).group(1))
+            assert "Noël" not in title and mine in title, title
+            assert waits in words(block)
+
+
 def test_a_held_layout_says_chosen_by_hand_and_offers_the_way_back(site):  # noqa: F811
     app, library, client = site
     paired(library)

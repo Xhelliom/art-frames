@@ -301,7 +301,7 @@ def test_show_now_offers_a_playlist_that_only_follows_a_collection(site):
 
 def test_the_banner_names_the_playlist_for_a_followed_work(site):
     app, client, library = site
-    waits = "Nothing is ready in it yet, so My selection shows."
+    waits = "yet, so My selection shows."
     add(library, "Mine")
     playlist_id, gallery, _ = salon(library)
     tv = app.extensions["displays"].get("main")

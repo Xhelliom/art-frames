@@ -740,6 +740,10 @@ msgid "Plays on the TV"
 msgstr "Tourne sur la télé"
 
 #: art_frames/templates/gallery.html
+msgid "Off, it also leaves every playlist."
+msgstr "Éteint, elle sort aussi de toutes les playlists."
+
+#: art_frames/templates/gallery.html
 msgid "Framing"
 msgstr "Cadrage"
 

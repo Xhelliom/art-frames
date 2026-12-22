@@ -2391,8 +2391,8 @@ msgstr "Œuvre"
 
 #: art_frames/templates/_ui.html
 msgctxt "tab"
-msgid "Screen"
-msgstr "Écran"
+msgid "Layout"
+msgstr "Vue"
 
 #: art_frames/templates/_ui.html
 msgid "Filter by title or artist"
