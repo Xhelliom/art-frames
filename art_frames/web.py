@@ -1083,6 +1083,24 @@ def no_network():
     raise RuntimeError("Tests and the demo never call GitHub")
 
 
+def discovery_line(art, library):
+    """Why a discovery is on the TV, as one line. The banner already says what a radio started from."""
+    if art["search_id"] == playlists.RADIO:
+        try:
+            return similar.reason_text(art["reason"])
+        except KeyError:
+            return ""
+    start = next((one for one in library.all() if art["close_to"] and one["id"] == art["close_to"]), None)
+    if start and art["reason"] == "artist":
+        return _("Discovery: close to the works by %(artist)s that you kept", artist=start["artist"])
+    try:
+        why = similar.reason_text(art["reason"]) if art["reason"] else ""
+    except KeyError:  # a label that another version of Art Frames wrote
+        why = ""
+    said = _("Discovery: close to “%(title)s”, which you kept", title=start["title"]) if start else _("Discovery")
+    return " · ".join(filter(None, (said, why)))
+
+
 def create_app(root: Path, *, config_path=None, password=None, demo=False, testing=False, reach=None, updates=None):
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     # A password file must be long. Without one, auth.json holds the password, or first-run setup makes it.
@@ -2011,7 +2029,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             state = "kept"
         return {"id": piece["id"], "title": piece["title"], "state": state,
                 "by": ", ".join(filter(None, (piece["artist"], str(piece["year"] or "")))),
-                "reason": discovery_line(piece) if state != "selection" else ""}
+                "reason": discovery_line(piece, library) if state != "selection" else ""}
 
     # Why the schedule does not switch layouts now (Rotation.status "paused"), in plain words.
     PAUSED = {
@@ -3008,23 +3026,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             found[art["id"]] = " · ".join(filter(None, (_("Close to “%(title)s”", title=start) if start else "", why)))
         return found
 
-    def discovery_line(art):
-        """Why a discovery is on the TV, as one line. The banner already says what a radio started from."""
-        if art["search_id"] == playlists.RADIO:
-            try:
-                return similar.reason_text(art["reason"])
-            except KeyError:
-                return ""
-        start = next((one for one in library.all() if art["close_to"] and one["id"] == art["close_to"]), None)
-        if start and art["reason"] == "artist":
-            return _("Discovery: close to the works by %(artist)s that you kept", artist=start["artist"])
-        try:
-            why = similar.reason_text(art["reason"]) if art["reason"] else ""
-        except KeyError:  # a label that another version of Art Frames wrote
-            why = ""
-        said = _("Discovery: close to “%(title)s”, which you kept", title=start["title"]) if start else _("Discovery")
-        return " · ".join(filter(None, (said, why)))
-
     def filed_in(collections):
         """{artwork ID: the collections it is in}."""
         filed = {}
@@ -3320,6 +3321,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         TV that has it goes on to another work of the same source at once."""
         if request.form.get("back") != "now":
             return discovery_action(lambda: library.reject(art_id))
+        try:
+            sent = hide_work(art_id)
+        except ValueError:
+            return work_gone()
+        watched = next((job for job in sent if job.tv == g.screen.id), None)
+        if watched is None or not watched.finished:
+            flash(_("It will never show again."), "info queued" if watched else "success")
+        return now_page(job=watched.id if watched else None)
+
+    def hide_work(art_id):
+        """Never show a discovery again, and queue another work on every TV that has it: this page and the API
+        (api_web.py). Returns those jobs. Raises ValueError for a work that is kept or unknown."""
         screens = []
         for item in displays.items():
             try:
@@ -3329,20 +3342,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 continue
             if piece and piece["id"] == art_id:
                 screens.append((screen, screen.library.turns_of(art_id)))
-        try:
-            library.reject(art_id)
-        except ValueError:
-            return work_gone()
-        watched = None
+        app.extensions["library"].reject(art_id)  # an API request has no TV's page (g.screen)
+        sent = []
         for screen, turns in screens:
             try:
-                job = replace_work(screen, turns)
+                sent.append(replace_work(screen, turns))
             except QueueFull:
                 continue  # the scheduler's next pass changes the picture
-            watched = job if screen.id == g.screen.id else watched
-        if watched is None or not watched.finished:
-            flash(_("It will never show again."), "info queued" if watched else "success")
-        return now_page(job=watched.id if watched else None)
+        return sent
+    app.extensions["hide_work"] = hide_work
 
     def change_words(name, result, text, category):
         """What a command that asks for another work says, by the delivery's result: (text, category)."""
@@ -3364,6 +3372,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             text, category, extra = send()
             if extra["result"] in {"same-image", "unchanged"}:
                 text, category = lazy_gettext("The picture on %(name)s has changed.", name=name), "success"
+                extra = {**extra, "result": "same-image"}  # done, for the API: a scheduler pass was faster
             else:
                 text, category = change_words(name, extra["result"], text, category)
             return joined(lazy_gettext("It will never show again."), text), category, extra
@@ -4379,37 +4388,42 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if every not in map(str, radio.EVERY) or until not in radio.ENDS:
             abort(400)
         start, _picture = radio_start(request.form)
-        searcher, catalogue = app.extensions["searcher"], app.extensions["explorer"].catalogue
-        now = datetime.now(ZoneInfo(screen.configs.load().timezone))
         try:
-            planned = radio.plan(start, catalogue, now, kept=request.form.getlist("tag"), every=int(every), until=until)
-        except ValueError as error:  # no label is kept, or the work has none
-            return radio_page(request.form, error=str(error), code=400)
-        item, report = planned[0], {"art_mode": None}
-        name = lazy_gettext("More like “%(title)s”", title=start["title"])
-        try:
-            job = tv_command(screen, lazy_gettext("Show %(app)s now", app=name),
-                             ("start-radio", item["start"]["id"], *item["tags"], every, until),
-                             lambda ctl: ctl.start_radio(planned, searcher, catalogue, art_mode=report), report, place="artwork")
+            job = api_web.queue_radio(screen, start, True, kept=request.form.getlist("tag"), every=int(every), until=until,
+                                      place="artwork")
         except QueueFull as error:
             return radio_page(request.form, error=str(error), code=409)
+        except ValueError as error:  # no label is kept, or the work has none
+            return radio_page(request.form, error=str(error), code=400)
         if not job.finished:
             flash(_("Looking for a first work…"), "info queued")
         return redirect(url_for("tv_overview", tv=screen.id, view="tv", job=job.id))
 
-    @app.post("/screen/radio/next")
-    def next_in_radio():
-        """The radio's next work, now."""
-        screen, searcher, catalogue = g.screen, app.extensions["searcher"], app.extensions["explorer"].catalogue
+    def radio_next(screen):
+        """What the job of a radio's next work is made of, for the page and the API: (label, key, run)."""
+        searcher, catalogue = app.extensions["searcher"], app.extensions["explorer"].catalogue
         name = screen.configs.load().tv_name
         send = delivery_run(screen.controller, lambda ctl: ctl.next_in_radio(searcher, catalogue), "next_in_radio")
 
         def run():
             text, category, extra = send()
             if extra["result"] in {"same-image", "unchanged"}:
-                return lazy_gettext("No other work is ready yet. Try again in a few minutes."), "info", extra
+                return (lazy_gettext("No other work is ready yet. Try again in a few minutes."), "info",
+                        {**extra, "result": "not-ready"})
             return *change_words(name, extra["result"], text, category), extra
-        return queue(lazy_gettext("Next work of the radio"), ("radio-next",), run, staged=True, place="artwork")
+        return lazy_gettext("Next work of the radio"), ("radio-next",), run
+
+    def queue_radio_next(screen):
+        """Queue the radio's next work for a request without a page (api_web.py). Returns the job; raises QueueFull."""
+        label, key, run = radio_next(screen)
+        return jobs.submit(Job(screen.id, screen.configs.load().tv_name, label, (screen.id, *key), run=run,
+                               controller=screen.controller, staged=True, place="artwork"))[0]
+    app.extensions["queue_radio_next"] = queue_radio_next
+
+    @app.post("/screen/radio/next")
+    def next_in_radio():
+        """The radio's next work, now."""
+        return queue(*radio_next(g.screen), staged=True, place="artwork")
 
     @app.post("/screen/radio/playlist")
     def radio_playlist():
@@ -4734,6 +4748,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                     outcome["result"] = action(ctl)
                 except WebsitePending:
                     outcome["result"] = "pending"
+                    raise
+                except radio.NoRadio:
+                    outcome["result"] = "no-radio"
+                    raise
+                except radio.NothingClose as error:
+                    outcome["result"] = {"catalogue": "no-catalogue", "failed": "museum-failed"}.get(error.miss, "nothing-close")
                     raise
                 return outcome["result"]
 

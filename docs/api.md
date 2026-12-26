@@ -1,6 +1,6 @@
 # JSON API
 
-Devices and scripts on your home network can read Art Frames, add an image and choose what a TV shows through a small JSON API under `/api/v1`. No route changes a setting. One route adds to Your artwork: [`POST /artworks`](#post-apiv1artworks). Two routes act on a TV's schedule: [`show`](#post-apiv1show) and [`resume`](#post-apiv1resume).
+Devices and scripts on your home network can read Art Frames, add an image and choose what a TV shows through a small JSON API under `/api/v1`. No route changes a setting. One route adds to Your artwork: [`POST /artworks`](#post-apiv1artworks). These routes act on what a TV shows: [`show`](#post-apiv1show), [`radio`](#post-apiv1radio), [`radio/next`](#post-apiv1radionext) and [`resume`](#post-apiv1resume), and [`hide`](#post-apiv1artworksidhide) for a work that is on screen.
 
 ## Authentication
 
@@ -45,9 +45,17 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
   "art_mode": true,
   "checked_at": "2026-12-05T08:00:00+01:00",
   "screen": {"id": "artwork", "name": "Artwork"},
-  "artwork": {"id": "…", "title": "Water Lilies", "artist": "Claude Monet", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0"},
-  "pause": null,
-  "artwork_of_day": {"id": "…", "title": "Water Lilies", "artist": "Claude Monet", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0"}
+  "artwork": {
+    "id": "…", "title": "Wheat Field with Cypresses", "artist": "Vincent van Gogh", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0",
+    "kind": "discovery", "reason": "Same artist"
+  },
+  "playlist": null,
+  "radio": {"name": "More like “Roses”", "until": "2026-12-05T10:00:00+01:00"},
+  "pause": {"reason": "hold", "until": "2026-12-05T10:00:00+01:00"},
+  "artwork_of_day": {
+    "id": "…", "title": "Water Lilies", "artist": "Claude Monet", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0",
+    "kind": "selection", "reason": null
+  }
 }
 ```
 
@@ -58,13 +66,16 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
 | `checked_at` | When that status was saved, or `null`. An unchanged status is saved again every 5 minutes |
 | `screen` | The layout the TV has on screen by Art Frames' records (`artwork` is the built-in Artwork), or `null`: no layout installed, a custom website, or a rotation that has shown nothing yet. With `art_mode` not `true`, the TV does not show it now |
 | `artwork` | The artwork on that screen (the chosen one during an artwork hold, a work of the playlist during a playlist hold), or `null` when the screen shows no artwork |
+| `artwork.kind` | `"discovery"`: a work found for the household, which `keep` or `hide` can settle. `"selection"`: a work of My selection, kept or added by hand |
+| `artwork.reason` | Why this discovery was chosen, one line in the household's language, such as "Discovery: close to the works by Vincent van Gogh that you kept". `null` for a work of My selection, or when the reason is not known |
+| `radio` | `null`, or the radio "More like this" that plays: `{"name", "until"}`. `name` is in the household's language. `until` is `null` when it plays until someone stops it |
 | `playlist` | `{"id", "name"}` of the playlist held on that TV, or named by the Artwork block on screen, or `null`. Discovery has the `id` `discovery` |
 | `pause` | `null`, or why the schedule does not change the screen: `{"reason": …, "until": …}` |
-| `artwork_of_day` | Today's artwork for this TV, or `null`: none selected, or daily artwork is off |
+| `artwork_of_day` | Today's artwork for this TV, with the same fields as `artwork`, or `null`: none selected, or daily artwork is off |
 
 `pause.reason` is one of:
 
-- `hold`: one layout, one chosen artwork or one playlist stays on screen until `until` (`null`: until you resume),
+- `hold`: one layout, one chosen artwork, one playlist or a radio stays on screen until `until` (`null`: until you resume),
 - `wake`: the morning wake is running or about to,
 - `blanked`: the screen is blank (a test, or the room sensor),
 - `screen-off`: the screen was just turned off,
@@ -149,7 +160,15 @@ Moves a discovery to **My selection**, as **Keep** on the Artwork page. The answ
 
 As **Never show again** on the Artwork page: deletes a discovery and blacklists its source, so it does not come back. The answer is `{"status": "hidden"}`. There is no undo. It only works on a discovery: a kept artwork stays, and gets 404 `{"status": "unknown-artwork"}`, as does an unknown one.
 
-Neither request needs a body, and neither sends anything to a TV.
+**A work on screen is replaced at once**, as on the TV's page: every TV that has it goes on to another work of the same source, or of its radio. The answer then also has `jobs`, one command for each of these TVs. Follow them with [`jobs`](#get-apiv1jobsid):
+
+```json
+{"status": "hidden", "jobs": [{"tv": "main", "job": "…"}]}
+```
+
+Without `jobs`, nothing is sent to a TV. A TV that is off or shows a programme is left alone: its job is `refused`, and the picture changes when the TV is back in Art Mode.
+
+Neither request needs a body. `keep` never sends anything to a TV.
 
 ### `GET /api/v1/layouts`
 
@@ -202,9 +221,48 @@ It never sends a remote key. A TV in standby, off or in an unknown state gets no
 
 Selecting a picture turns the TV's own artwork rotation off (seen on a 2019 Frame: `auto_rotation_changed: off`).
 
+### `POST /api/v1/radio`
+
+Starts the radio **More like this** on a TV: new works close to one artwork, one after the other. Send a JSON object:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"tv": "main", "artwork": "…"}' http://192.0.2.10:8765/api/v1/radio
+```
+
+| Field | Meaning |
+| --- | --- |
+| `tv` | The TV's ID, `main` by default |
+| `artwork` | The `id` of the artwork to start from: a discovery or a work of My selection |
+| `artMode` | As for [`show`](#artmode): `false` by default |
+
+The choices are those the form starts with: every label of the work except its period, a new work every 15 minutes, for 2 hours. The household's filters, museums and "Never show again" list apply, as everywhere.
+
+The answer is 202 `{"job": "…"}`. The job looks for a first work, then shows it, so it takes longer than `show`. The radio starts only when the TV takes the picture. It replaces any other choice by hand on that TV. A radio is then in [`state`](#get-apiv1statetvmain) as `radio`:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" http://192.0.2.10:8765/api/v1/jobs/…       # until "state" is "shown"
+curl -H "Authorization: Bearer $TOKEN" "http://192.0.2.10:8765/api/v1/state?tv=main"
+```
+
+| Code | `status` | Why |
+| --- | --- | --- |
+| 400 | `bad-request` | Not a JSON object, no `artwork`, or `artMode` that is not `true` or `false` |
+| 404 | `unknown-tv`, `unknown-artwork` | No such TV or artwork |
+| 409 | `too-little-known` | Too little is known about this artwork to find others like it. Has a `message` in the household's language |
+| 429 | `queue-full` | This TV already has too many commands waiting |
+
+### `POST /api/v1/radio/next`
+
+Goes on to the radio's next work now: `{"tv": "main"}` gets 202 `{"job": "…"}`. It never wakes the TV or leaves a programme: the work then changes when the TV is back in Art Mode. When nothing close is left, the radio ends and the schedule shows.
+
+Without a radio on that TV, the answer is 409 `{"status": "no-radio"}`. `unknown-tv`, `bad-request` and `queue-full` are as for `radio`.
+
+To stop the radio, send [`resume`](#post-apiv1resume).
+
 ### `POST /api/v1/resume`
 
-Ends the hold of a TV: `{"tv": "main"}` gets `{"status": "resumed"}`. It sends nothing itself; the next scheduler pass shows what the schedule says, such as the artwork of the day. A `show` that is still queued or running holds its picture afterwards, so wait for its job first.
+Ends the hold of a TV, a radio included: `{"tv": "main"}` gets `{"status": "resumed"}`. It sends nothing itself; the next scheduler pass shows what the schedule says, such as the artwork of the day. A `show` or a `radio` that is still queued or running holds its picture afterwards, so wait for its job first.
 
 ### `GET /api/v1/jobs/<id>`
 
@@ -237,6 +295,12 @@ A finished command that asked for `artMode` also has `art_mode`:
 | `busy` | Another update ran for too long |
 | `unconfirmed` | The picture was sent and the hold started, but the TV did not confirm the switch |
 | `pending` | The website is still preparing data |
+| `not-ready` | `radio/next`: no other work is ready yet. The one on screen stays |
+| `no-radio` | `radio/next`: the radio ended before the command ran |
+| `nothing-close` | `radio`: nothing new is close to this artwork for now |
+| `no-catalogue` | `radio`: Explore has gathered no work to offer yet |
+| `museum-failed` | `radio`: a museum did not answer. Try again in a few minutes |
+| `backoff` | The last update failed. The scheduler tries again in a few minutes |
 | `cancelled` | The command was cancelled before it started |
 | `failed` | The update failed |
 
