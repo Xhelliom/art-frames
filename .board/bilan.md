@@ -17,6 +17,11 @@ Issue : codé
 10 fichiers liés au bandeau et aux libellés, ruff propre. Captures dans Chromium (avant le correctif), aucun
 débordement, page Planning aussi sans JavaScript. La suite complète revient à la CI.
 
+**Après l’échec de la CI (PR 65)** : un seul test tombait, `test_now_and_home_name_the_daily_artwork_and_when_it_changes`.
+Il attendait l’ancien bandeau, sans « Œuvres en continu », et je n’avais pas lancé son fichier. Attentes mises à
+jour ; `tests/test_tv_model.py` : 11 verts, ruff propre. Commit sur la branche de la carte, non poussé : la CI ne
+repassera qu’une fois le commit repris dans la branche du lot.
+
 **Écarts avec la maquette, laissés**
 - Le titre « Planning » et sa phrase restent, comme sur les autres pages.
 - Le lien « Noms, dates et nouvelles playlists » reste sous la liste, et la note sur minuit dans le formulaire.
