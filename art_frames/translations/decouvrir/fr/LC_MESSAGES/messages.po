@@ -22,27 +22,27 @@ msgstr ""
 msgid "Discovery"
 msgstr "Découverte"
 
-#: art_frames/radio.py
+#: art_frames/radio.py art_frames/web.py
 msgid "Explore has no work to offer yet."
 msgstr "Explorer n’a pas encore d’œuvre à proposer."
 
-#: art_frames/radio.py
+#: art_frames/radio.py art_frames/web.py
 msgid "A museum did not answer. Try again in a few minutes."
 msgstr "Un musée n’a pas répondu. Réessayez dans quelques minutes."
 
-#: art_frames/radio.py
+#: art_frames/radio.py art_frames/web.py
 msgid "Nothing new is close to this work for now."
 msgstr "Rien de nouveau n’est proche de cette œuvre pour le moment."
 
-#: art_frames/radio.py
+#: art_frames/radio.py art_frames/templates/radio.html
 msgid "Too little is known about this work to find others like it."
 msgstr "On en sait trop peu sur cette œuvre pour en trouver d’autres qui lui ressemblent."
 
-#: art_frames/radio.py
+#: art_frames/radio.py art_frames/templates/radio.html
 msgid "Keep at least one label."
 msgstr "Gardez au moins une étiquette."
 
-#: art_frames/radio.py
+#: art_frames/radio.py art_frames/web.py
 #, python-format
 msgid "More like “%(title)s”"
 msgstr "Plus comme « %(title)s »"
@@ -250,6 +250,15 @@ msgstr "Un musée n’a pas répondu : Ma sélection passe à la place. Art Fram
 
 #: art_frames/web.py
 #, python-format
+msgid "Radio playing: %(what)s, %(until)s, then %(next)s."
+msgstr "Radio en cours : %(what)s, %(until)s, puis %(next)s."
+
+#: art_frames/web.py
+msgid "until you stop it"
+msgstr "jusqu’à ce que vous l’arrêtiez"
+
+#: art_frames/web.py
+#, python-format
 msgid "%(name)s has stopped: nothing else is close to it. Back to automatic."
 msgstr "%(name)s s’est arrêtée : plus rien d’autre n’en est proche. Retour à l’automatique."
 
@@ -313,12 +322,88 @@ msgid "Discovery switched off."
 msgstr "Découverte éteinte."
 
 #: art_frames/web.py
+msgid "Looking for a first work…"
+msgstr "Recherche d’une première œuvre…"
+
+#: art_frames/web.py
+msgid "No other work is ready yet. Try again in a few minutes."
+msgstr "Aucune autre œuvre n’est encore prête. Réessayez dans quelques minutes."
+
+#: art_frames/web.py
+msgid "Next work of the radio"
+msgstr "Œuvre suivante de la radio"
+
+#: art_frames/web.py
+#, python-format
+msgid "Playlist ready: %(name)s. It holds the works you kept and goes on filling in the same spirit."
+msgstr ""
+"Playlist prête : %(name)s. Elle contient les œuvres que vous avez gardées et continue de se remplir dans le"
+" même esprit."
+
+#: art_frames/web.py
+msgid "The radio is already over. Nothing was done."
+msgstr "La radio est déjà terminée. Rien n’a été fait."
+
+#: art_frames/web.py
 msgid "Discovery found no work, and My selection is empty. Add artwork first."
 msgstr "Découverte n’a rien trouvé, et Ma sélection est vide. Ajoutez d’abord une œuvre."
+
+#: art_frames/templates/_explorer_works.html art_frames/templates/gallery.html art_frames/templates/radio.html
+#: art_frames/templates/screen.html
+msgid "More like this"
+msgstr "Plus comme celle-ci"
 
 #: art_frames/templates/_ui.html
 msgid "Discovery is still looking for a new work, so My selection shows."
 msgstr "Découverte cherche encore une nouvelle œuvre : Ma sélection passe en attendant."
+
+#: art_frames/templates/radio.html
+msgid "In the same spirit"
+msgstr "Dans le même esprit"
+
+#: art_frames/templates/radio.html
+msgid "A new work"
+msgstr "Une nouvelle œuvre"
+
+#: art_frames/templates/radio.html
+msgid "Every 15 min"
+msgstr "Toutes les 15 min"
+
+#: art_frames/templates/radio.html
+msgctxt "radio"
+msgid "Until"
+msgstr "Jusqu’à"
+
+#: art_frames/templates/radio.html
+msgid "In 2 hours"
+msgstr "Dans 2 h"
+
+#: art_frames/templates/radio.html
+msgid "Midnight"
+msgstr "Minuit"
+
+#: art_frames/templates/radio.html
+msgid "I stop it"
+msgstr "J’arrête"
+
+#: art_frames/templates/radio.html
+msgid "On which TV"
+msgstr "Sur quelle télé"
+
+#: art_frames/templates/radio.html
+#, python-brace-format
+msgid "Start on {tv}"
+msgstr "Lancer sur {tv}"
+
+#: art_frames/templates/radio.html
+#, python-format
+msgid "Start on %(name)s"
+msgstr "Lancer sur %(name)s"
+
+#: art_frames/templates/radio.html
+msgctxt "radio"
+msgid "Start"
+msgstr "Lancer"
 
 #: art_frames/templates/screen.html
 msgctxt "work"
@@ -328,4 +413,31 @@ msgstr "Gardée"
 #: art_frames/templates/screen.html
 msgid "Another work is on its way."
 msgstr "Une autre œuvre arrive."
+
+#: art_frames/templates/screen.html
+msgctxt "radio"
+msgid "Next"
+msgstr "Suivante"
+
+#: art_frames/templates/screen.html
+msgctxt "radio"
+msgid "Stop"
+msgstr "Arrêter"
+
+#: art_frames/templates/screen.html
+#, python-format
+msgid "In your playlists: %(name)s"
+msgstr "Dans vos playlists : %(name)s"
+
+#: art_frames/templates/screen.html
+msgid "See it"
+msgstr "La voir"
+
+#: art_frames/templates/screen.html
+msgid "Add the works kept since"
+msgstr "Y ajouter les œuvres gardées depuis"
+
+#: art_frames/templates/screen.html
+msgid "Turn it into a playlist"
+msgstr "En faire une playlist"
 

@@ -1623,3 +1623,34 @@ main a.more-row { color: inherit; }
 .switch-button[aria-checked='true'] { background: var(--primary); border-color: var(--primary); }
 .switch-button[aria-checked='true']::after { transform: translateX(18px); }
 @media (prefers-reduced-motion: reduce) { .switch-button::after { transition: none; } }
+
+/* The radio "More like this" (radio.html, screen.html):
+   - .radio-form    its form, on its own page or in dialog.radio-dialog. Its choices are chips over real inputs.
+   - .radio-button  what opens it under the picture of the Now page. .radio-playing says that one plays. */
+.radio-button, .radio-button:hover { width: 100%; max-width: 30rem; min-height: 44px; margin-top: var(--space-2); border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: color-mix(in srgb, var(--accent) 65%, var(--foreground)); box-shadow: none; }
+.radio-button:hover { border-color: var(--accent); }
+.radio-playing { display: grid; gap: 2px; border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.radio-playing .small { color: var(--muted-foreground); }
+.now-radio { display: grid; gap: var(--space-2); max-width: 30rem; min-width: 0; overflow-wrap: anywhere; }
+.now-radio > .now-work-actions { margin-top: calc(-1 * var(--space-1)); }
+.now-radio p, .now-radio form { margin: 0; text-align: center; }
+.now-radio .text-button { min-height: 44px; color: var(--accent); }
+.radio-link { margin: var(--space-2) 0 0; }
+.card.radio-form { width: 100%; max-width: 30rem; margin: 0 auto; }
+.radio-form h1 { margin: 0 0 var(--space-1); font-size: var(--text-xl); }
+.radio-form .radio-start { margin: 0 0 var(--space-4); color: var(--muted-foreground); overflow-wrap: anywhere; }
+.radio-picture { overflow: hidden; border: 7px solid #0c0a09; border-radius: 12px; background: #0c0a09; }
+.radio-picture img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+.radio-form fieldset { margin: var(--space-4) 0 0; }
+.radio-form legend { margin-bottom: var(--space-2); }
+.radio-none { margin: 0; color: var(--danger-foreground); }
+.radio-none:not(:empty) { margin-top: var(--space-2); }
+.choice { position: relative; flex-direction: row; min-height: 42px; max-width: 100%; color: var(--muted-foreground); white-space: normal; overflow-wrap: anywhere; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--foreground); }
+.choice:has(:focus-visible) { box-shadow: 0 0 0 3px var(--ring-soft); }
+@media (forced-colors: active) { .choice:has(:checked) { outline: 2px solid Highlight; } }
+.radio-go { width: 100%; min-height: 46px; height: auto; margin-top: var(--space-6); white-space: normal; overflow-wrap: anywhere; }
+.radio-cancel { width: 100%; min-height: 44px; margin-top: var(--space-1); }
+.radio-dialog { width: min(30rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; }
+.radio-dialog > .radio-form { border: 0; box-shadow: none; }

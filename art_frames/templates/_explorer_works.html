@@ -14,6 +14,7 @@
       <button class="button sm" type="submit" name="only" value="{{ key }}" data-work-add{% if mine %} hidden{% endif %}>{{ icon('plus') }}{{ _('Add to My selection') }}<span class="sr-only"> {{ art.title }}</span></button>
       <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('add_to_playlist', page=page, **values) }}" data-work-preview>{{ _('Add to a playlist') }}<span class="sr-only"> {{ art.title }}</span></button>
       <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('show_artwork', page=page, **values) }}"{% if screens | length > 1 %} data-work-preview{% endif %}>{{ icon('play') }}{{ _('Show now') }}<span class="sr-only"> {{ art.title }}</span></button>
+      <a class="button outline sm" href="{{ url_for('radio_form', work=key) }}" data-radio-open>{{ _('More like this') }}<span class="sr-only"> {{ art.title }}</span></a>
     </div>
     <p class="rights"><span data-work-facts>{{ art.width }} × {{ art.height }} · {{ art.rights }}</span> · <a href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-record>{{ _('Museum record ↗') }}</a></p>
   </div>

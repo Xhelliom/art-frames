@@ -225,7 +225,7 @@ PAGE_OF = {
                     "sensors.sensor_page"),
     **dict.fromkeys(("server.change_password", "server.save_updates", "server.check_updates", "server.import_settings"),
                     "server.server_page"),
-    "delete_artworks": "gallery",
+    "delete_artworks": "gallery", "radio_form": "gallery", "launch_radio": "gallery",
 }
 
 
@@ -1630,14 +1630,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         hold = status.hold
         if hold is None:
             return None
-        until = _("until you resume") if hold.until is None else _("until %(time)s", time=when(hold.until, now))
+        moment = when(hold.until, now) if hold.until else ""
+        if hold.radio and hold.until and hold.until - now < timedelta(days=1):  # its clock is enough, also after midnight
+            moment = clock(hold.until.astimezone(now.tzinfo).strftime("%H:%M"))
+        until = _("until you resume") if hold.until is None else _("until %(time)s", time=moment)
         if hold.builtin:
             text = (_("Shown on %(tv)s until you resume", tv=cfg.tv_name) if hold.until is None else
-                    _("Shown on %(tv)s until %(time)s", tv=cfg.tv_name, time=when(hold.until, now)))
+                    _("Shown on %(tv)s until %(time)s", tv=cfg.tv_name, time=moment))
             name = held_name(hold) if hold.playlist_id or hold.radio else library.get(hold.art_id)["title"]
             if hold.radio:
                 text = (_("%(name)s plays on %(tv)s until you resume", name=name, tv=cfg.tv_name) if hold.until is None else
-                        _("%(name)s plays on %(tv)s until %(time)s", name=name, tv=cfg.tv_name, time=when(hold.until, now)))
+                        _("%(name)s plays on %(tv)s until %(time)s", name=name, tv=cfg.tv_name, time=moment))
             return {"app": name, "until": until,
                     "text": text}
         shown = apps.find(hold.app, available)
@@ -2123,6 +2126,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 else _("« %(title)s »", title=hold["app"]) if held.art_id and not held.radio else hold["app"])
         moment = held.until.astimezone(now.tzinfo) if held.until else now
         until = hold["until"] if held.until else _("until you go back to automatic")
+        if held.radio:
+            return _("Radio playing: %(what)s, %(until)s, then %(next)s.", what=what, until=until,
+                     next=following_names(screen, cfg, moment, line["after"]))
         return _("On screen: %(what)s, %(until)s, then %(next)s.", what=what, until=until,
                  next=following_names(screen, cfg, moment, line["after"]))
 
@@ -2141,6 +2147,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return {"discovery": plays, "note": discovery_note(screen, cfg, item["waiting"]) if plays else "",
                     "playlist": bool(item) and not plays}
 
+        if hold and status.hold.radio:
+            until = status.hold.until
+            moment = until.astimezone(now.tzinfo) if until else now
+            return {"title": hold["app"], "manual": True, "radio": radio_view(screen, status.hold.radio),
+                    "details": [first_upper(_("%(until)s, then %(next)s", until=hold["until"] if until else _("until you stop it"),
+                                              next=following_names(screen, cfg, moment, line["after"])))],
+                    "switch": None, "waiting": "", **discovery(None)}
         if hold:
             held = status.hold
             waiting = playlist["name"] if playlist_waits and held.playlist_id else ""
@@ -2200,6 +2213,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         title = _("On screen: %(what)s", what=what) if sure else _("Planned: %(what)s", what=what)
         return {"title": " · ".join(filter(None, (pgettext("origin", "Automatic"), title, *reasons))), "manual": False, "details": details,
                 "waiting": waiting, **discovery(playlist), "own": own}
+
+    def radio_view(screen, item):
+        """The playlist that a radio became, for the Now page: {"playlist": its name or "", "more": whether works kept
+        since are not in it yet}."""
+        made = next((one for one in screen.library.playlists() if one["id"] == item["playlist"]), None)
+        kept = [art["id"] for art in radio.works(screen.library, item["shown"]) if art["kind"] == "selection" and art["selected"]]
+        return {"playlist": made["name"] if made else "", "more": bool(made) and not set(kept) <= set(made["works"])}
 
     def radio_over_line(screen, cfg, now):
         """That a radio ended before its time, and why, or ""."""
@@ -3324,6 +3344,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(_("It will never show again."), "info queued" if watched else "success")
         return now_page(job=watched.id if watched else None)
 
+    def change_words(name, result, text, category):
+        """What a command that asks for another work says, by the delivery's result: (text, category)."""
+        if result in {"published", "selected"}:
+            return lazy_gettext("The picture on %(name)s has changed.", name=name), "success"
+        if result in {"asleep", "watching", "changed", "unknown"}:
+            return lazy_gettext("%(name)s is left as it is. It changes when it is back in Art Mode.", name=name), category
+        if result in {"busy", "backoff"}:
+            return lazy_gettext("The picture on %(name)s changes in a few minutes.", name=name), category
+        return text, category
+
     def replace_work(screen, turns):
         """Queue another work on a TV whose picture was just deleted. Returns the job; raises QueueFull."""
         searcher, catalogue = app.extensions["searcher"], app.extensions["explorer"].catalogue
@@ -3332,12 +3362,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         def run():
             text, category, extra = send()
-            if extra["result"] in {"published", "selected", "same-image", "unchanged"}:
+            if extra["result"] in {"same-image", "unchanged"}:
                 text, category = lazy_gettext("The picture on %(name)s has changed.", name=name), "success"
-            elif extra["result"] in {"asleep", "watching", "changed", "unknown"}:
-                text = lazy_gettext("%(name)s is left as it is. It changes when it is back in Art Mode.", name=name)
-            elif extra["result"] in {"busy", "backoff"}:
-                text = lazy_gettext("The picture on %(name)s changes in a few minutes.", name=name)
+            else:
+                text, category = change_words(name, extra["result"], text, category)
             return joined(lazy_gettext("It will never show again."), text), category, extra
 
         job = Job(screen.id, name, lazy_gettext("Show another artwork"), (screen.id, REPLACE, *(turn["day"] for turn in turns)),
@@ -4296,6 +4324,106 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(_("Queued: %(label)s", label=job.label), "info queued")
         return redirect(url_for(endpoint, job=job.id, **values))
 
+    # The radio "More like this" (radio.py): its form, then its buttons on the TV's page.
+
+    def radio_start(source):
+        """The work a radio starts from, named by "artwork" (an ID of Your artwork) or "work" (Explorer's
+        "source:id") in the address or the form, as (work, its picture's address). 404 for an unknown one."""
+        if "work" not in source:
+            try:
+                start = library.get(source.get("artwork", ""))
+            except ValueError:
+                abort(404)
+            return start, url_for("artwork_image", art_id=start["id"], variant="thumb")
+        museum, _colon, ident = source["work"].partition(":")
+        start = None
+        if museum in configs.load().art.sources:
+            try:
+                start = app.extensions["explorer"].catalogue.get(museum, ident)
+            except sqlite3.Error as error:
+                app.logger.warning("The Explorer catalogue could not be read: %s", failure(error))
+        if start is None:
+            abort(404)
+        return start, url_for("explorer_thumb", source=museum, source_id=ident)
+
+    def radio_page(source, *, error="", code=200):
+        """The form of "More like this". After an error, ``source`` is the posted form and its choices show again."""
+        start, picture = radio_start(source)
+        posted = code != 200
+        came = urlsplit(request.referrer or "")
+        back = source.get("cancel", "") if posted else (
+            f"{came.path}?{came.query}" if came.netloc == request.host and came.path != request.path else "")
+        offers = [{"tag": tag, "text": similar.tag_text(tag, start["artist"] or ""),
+                   "on": tag in source.getlist("tag") if posted else on}
+                  for tag, on in radio.tags(start, app.extensions["explorer"].catalogue)]
+        return render_template(
+            "radio.html", start=start, picture=picture, offers=offers, error=error,
+            by=", ".join(filter(None, (start["title"], start["artist"], str(start["year"] or "")))),
+            named={key: source[key] for key in ("artwork", "work") if key in source},
+            every=source.get("every", str(radio.EVERY[0])), until=source.get("until", radio.ENDS[0]),
+            chosen_tv=source.get("tv", g.screen.id), cancel=safe_next(back) if back else url_for("tv_overview")), code
+
+    @app.get("/radio")
+    def radio_form():
+        """What a radio starts from and looks for, to choose before it starts. app.js opens it as a dialog."""
+        return radio_page(request.args)
+
+    @app.post("/radio")
+    def launch_radio():
+        """Start the radio on the TV chosen ("tv"), with the labels kept ("tag"), a new work "every" 15 or 60 minutes,
+        "until" one of radio.ENDS. The first work is looked for in the job."""
+        screen = api_web.find_screen(request.form.get("tv", g.screen.id))
+        if screen is None:
+            abort(404, UNKNOWN_TV)
+        every, until = request.form.get("every", ""), request.form.get("until", "")
+        if every not in map(str, radio.EVERY) or until not in radio.ENDS:
+            abort(400)
+        start, _picture = radio_start(request.form)
+        searcher, catalogue = app.extensions["searcher"], app.extensions["explorer"].catalogue
+        now = datetime.now(ZoneInfo(screen.configs.load().timezone))
+        try:
+            planned = radio.plan(start, catalogue, now, kept=request.form.getlist("tag"), every=int(every), until=until)
+        except ValueError as error:  # no label is kept, or the work has none
+            return radio_page(request.form, error=str(error), code=400)
+        item, report = planned[0], {"art_mode": None}
+        name = lazy_gettext("More like “%(title)s”", title=start["title"])
+        try:
+            job = tv_command(screen, lazy_gettext("Show %(app)s now", app=name),
+                             ("start-radio", item["start"]["id"], *item["tags"], every, until),
+                             lambda ctl: ctl.start_radio(planned, searcher, catalogue, art_mode=report), report, place="artwork")
+        except QueueFull as error:
+            return radio_page(request.form, error=str(error), code=409)
+        if not job.finished:
+            flash(_("Looking for a first work…"), "info queued")
+        return redirect(url_for("tv_overview", tv=screen.id, view="tv", job=job.id))
+
+    @app.post("/screen/radio/next")
+    def next_in_radio():
+        """The radio's next work, now."""
+        screen, searcher, catalogue = g.screen, app.extensions["searcher"], app.extensions["explorer"].catalogue
+        name = screen.configs.load().tv_name
+        send = delivery_run(screen.controller, lambda ctl: ctl.next_in_radio(searcher, catalogue), "next_in_radio")
+
+        def run():
+            text, category, extra = send()
+            if extra["result"] in {"same-image", "unchanged"}:
+                return lazy_gettext("No other work is ready yet. Try again in a few minutes."), "info", extra
+            return *change_words(name, extra["result"], text, category), extra
+        return queue(lazy_gettext("Next work of the radio"), ("radio-next",), run, staged=True, place="artwork")
+
+    @app.post("/screen/radio/playlist")
+    def radio_playlist():
+        """Make the radio a playlist, or add the works kept since to the one it became."""
+        try:
+            playlist_id = g.screen.controller.radio_playlist()
+            flash(_("Playlist ready: %(name)s. It holds the works you kept and goes on filling in the same spirit.",
+                    name=library.get_playlist(playlist_id)["name"]), "success")
+        except radio.NoRadio:
+            flash(_("The radio is already over. Nothing was done."), "info")
+        except ValueError as error:
+            flash(str(error), "error")
+        return now_page()
+
     def settings_app(app_id, available=None):
         """The installed layout whose page this request is for. 404 for another ID, or for a TV with a custom website."""
         chosen = apps.find(app_id, available)
@@ -4546,6 +4674,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                                                          "network settings.")), "error"
         except artwork.NothingToDiscover:
             return lazy_gettext("Discovery found no work, and My selection is empty. Add artwork first."), "error"
+        except radio.NothingClose as error:  # its own text was written outside the page's language
+            return {"catalogue": lazy_gettext("Explore has no work to offer yet."),
+                    "failed": lazy_gettext("A museum did not answer. Try again in a few minutes."),
+                    }.get(error.miss, lazy_gettext("Nothing new is close to this work for now.")), "error"
+        except radio.NoRadio:
+            return lazy_gettext("The radio is already over. Nothing was done."), "info", SKIPPED
         except WebsitePending:
             return lazy_gettext("The layout is preparing data. The scheduled update will retry "
                                 "automatically."), "info"
@@ -4892,10 +5026,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             errors[edit["card"]] = edit["error"]
         tabs = [{"key": "every", "label": _("Every day"), "custom": False}] + [
             {"key": key, "label": DAY_LABELS[index], "custom": week.custom(index)} for index, key in enumerate(DAY_KEYS)]
-        plan, status, line = now_line(cfg, now, available) if available else (None, None, None)
+        _plan, status, line = now_line(cfg, now, available)
         shown = apps.sources(cfg, available)
         rest = rest_of_time(cfg, now)
-        hold = hold_view(cfg, status, now, shown) if status else None
+        # An artwork, a playlist or a radio is held also on a TV without installed layouts.
+        hold = hold_view(cfg, status, now, shown) if available or status.hold and status.hold.builtin else None
         # A choice by hand shows instead of the schedule: then no block is "on now".
         on_now = now.hour * 60 + now.minute if shows_now else None
         if hold:

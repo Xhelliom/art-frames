@@ -223,7 +223,9 @@
 {# NowBanner: the Now page's one status line. playing = web.playing_view(). Only a hold can be undone. #}
 {% macro now_banner(now, tv, fallback='') %}
 {% set playing = now.playing %}
-{% if playing %}
+{% if playing and playing.radio %}
+<div class="alert radio-playing" id="now-playing"><strong>{{ playing.title }}</strong><span class="small">{{ playing.details[0] }}</span></div>
+{% elif playing %}
 <div class="alert banner now-playing{% if playing.manual %} manual{% endif %}" id="now-playing">
   <span class="banner-text">
     <strong>{{ playing.title }}</strong>

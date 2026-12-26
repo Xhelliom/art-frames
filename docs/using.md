@@ -23,7 +23,7 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
 
 Three levels, from the strongest to the weakest. The TV's **Now** page says which one applies.
 
-1. **What you choose by hand.** **Show now** puts an artwork, a playlist or a layout on one TV until the next change of the schedule (or 4 hours), for 1 hour, or until you resume. **Back to automatic** ends it. The banner then starts with **Chosen by hand**, and otherwise with **Automatic**.
+1. **What you choose by hand.** **Show now** puts an artwork, a playlist or a layout on one TV until the next change of the schedule (or 4 hours), for 1 hour, or until you resume. **Back to automatic** ends it. The banner then starts with **Chosen by hand**, and otherwise with **Automatic**. **More like this** is a choice by hand too: see [Discovery and “More like this”](#discovery-and-more-like-this).
 2. **At set times.** Each TV has its own schedule: during a moment, the TV shows that layout or that playlist, and two layouts at the same time take turns. The banner says **on the schedule**.
 3. **Continuous artwork.** The rest of the day, the TV shows an artwork picked from what is switched on in **Schedule**, under **Continuous artwork**: **My selection**, **Discovery** and your playlists. The banner says **Continuous artwork**, then **My selection**, **Discovery** or **playlist** *name*.
 
@@ -39,6 +39,36 @@ Within the third level:
 - **Plays on the TV**, on each artwork, takes that one work out without deleting it. Off, no playlist plays it either.
 
 None of this wakes a TV. A TV that is off, or that the room sensor turned off or blanked, shows nothing of it.
+
+### Discovery and “More like this”
+
+Two ways to find new works from one you like. In French they are « Découverte » and « Plus comme celle-ci », and **Keep** is « Garder ».
+
+| | Discovery (« Découverte ») | More like this (« Plus comme celle-ci ») |
+| --- | --- | --- |
+| Starts from | All the works you kept | One work, and the labels you leave on |
+| Where | A switch in **Schedule**, under **Continuous artwork** | A button on a work: under the picture on **Now**, in **Your artwork** and in **Explore** |
+| Plays | At its turns, on every TV | At once, on one TV, for a while |
+| A new work | At the household’s rhythm | Every 15 minutes or every hour |
+
+**More like this** opens a form:
+
+1. **In the same spirit**: the artist, the subjects, the themes and the period of the work. Tap a label to take it off or put it back; at least one must stay. The period starts off, because it says little by itself.
+2. **A new work**: **Every 15 min** or **Every hour**. The household’s rhythm does not change.
+3. **Until**: **In 2 hours**, **Midnight** or **I stop it**.
+4. **On which TV**, with two TVs or more. Then **Start on** *name*.
+
+Art Frames looks for a first work, then shows it. The TV must be on. While this radio plays, the TV’s **Now** page says **More like “Roses”**, until when, and what comes back after. Under the picture:
+
+- **Keep** (« Garder ») files the work in **My selection**, and the radio goes on. **Undo** takes it back.
+- **Never show again** (« Ne plus montrer ») deletes it for good and goes on to another.
+- **Next** (« Suivante ») shows another work now. If a museum does not answer, the picture stays.
+- **Stop** (« Arrêter ») goes back to automatic within about 30 seconds.
+- **Turn it into a playlist** (« En faire une playlist ») makes a playlist with the works you kept, switched on, that goes on filling with the same labels. The radio goes on too. If you keep more works after that, **Add the works kept since** puts them in.
+
+**Schedule** says **Radio playing** in its banner. When nothing close is left, Art Frames widens its search, then stops, goes back to automatic and says so on **Now**. A work that you do not keep stays 30 days in **Discoveries**.
+
+Both take their works from what **Explore** has gathered, with your museums and content filters, wider than high and in 4K. Neither shows again a work you already had or refused, and neither turns a TV on. When too little is known about a work, the form says so and offers nothing to start.
 
 ### The Schedule page
 
@@ -60,7 +90,7 @@ Each layout has its own page with the fields that the layout declares. After you
 - **Your artwork** has two tabs. **My selection** holds the pieces you added. **Discoveries** holds the pieces that Art Frames finds on its own. **Keep** moves a discovery to **My selection**. **Never show again** deletes it and remembers not to take it again. Art Frames deletes a discovery 30 days after a TV showed it, unless you keep it or a playlist holds it.
 - **Collections** file the pieces of **My selection**. The chips at the top show all of them, one collection, or those with **No collection**; **+ New** makes a collection. To file pieces, check them, then choose **File in…** at the bottom: they stay checked, so you can add them to a playlist next. A piece can be in several collections. Open a collection to rename or delete it, or to take a piece out with **Remove from**. None of these deletes a piece: it stays in **Your artwork**. You can also choose the collection as you add: **File in**, next to the button that adds, is in **Import images**, in the bar of **Find art** and **Explore** and in their larger view. Choose one, or **New collection…** and its name. The choice then holds for every work you add from that page, also with the button of a card, until you choose **No collection**. A collection does not play by itself: open it and press **Make it a playlist** to get a playlist of the same name, switched on, that follows it.
 - **Delete**, at the foot of a piece of **My selection**, removes it and erases its image file for good. To delete several, check them, then choose **Delete…** at the bottom of the page. Art Frames asks first and names the playlists and collections they leave. A deleted piece is not found again by a saved search or a playlist; you can still add it back yourself.
-- **Explore** browses works that Art Frames gathers from the museums at night: **By museum**, **By category** or by **Themes**, ready-made groups such as The Impressionists. Inside one, choose a **Museum department** or a **Period**; more works load as you scroll. On each work: **Add to My selection**, **Add to a playlist** or **Show now**. It shows the museums turned on in Household settings, with your content filters, and stays empty until the first night has passed.
+- **Explore** browses works that Art Frames gathers from the museums at night: **By museum**, **By category** or by **Themes**, ready-made groups such as The Impressionists. Inside one, choose a **Museum department** or a **Period**; more works load as you scroll. On each work: **Add to My selection**, **Add to a playlist**, **Show now** or [**More like this**](#discovery-and-more-like-this). It shows the museums turned on in Household settings, with your content filters, and stays empty until the first night has passed.
 - **Find art** imports public-domain images from museums.
 - **Find art** searches every museum turned on in Household settings. The filter chips above the results choose the **Museums**, the type (**Painting**, **Photo**), the **Period** (from and to a year), **Artist name**, **4K**, the **Orientation** and the **Content**. By default, only 4K landscape works show. A cross takes one filter off, **Clear all** goes back to the defaults, and the filters stay in the page address. A work whose size, date, type or artist is unknown is left out by a filter that needs it. Cleveland and Chicago have no 4K images. With no type chosen, the Rijksmuseum and Wikimedia Commons show paintings only: choose **Photo** to see their photographs. On a phone, **Filters** folds the chips into one line that says what is chosen.
 - **Find art** shows the results as a **Grid**, a **Mosaic** or a **List**. A line of badges says how each museum answered: how many works, **slow** or **unavailable**. Tap a picture to check it. The icon on the picture, or a long press, opens it larger with its facts. Once a work is checked, a bar at the bottom offers **Add … works to your artwork**, and **Show on TV** when only one is checked. The works are added in the background, one at a time, with their progress; one that fails does not stop the others. Each card also has its own **Add** button, or says **Already in your artwork**. Added works go to **My selection**. The checks stay on the page you see: add them before you change page, view or filter.
@@ -81,8 +111,8 @@ With a mat on, website content stays inside the painting opening. To turn mats o
 
 The **Now** page (`/tv/<id>`) shows, from top to bottom on a phone:
 
-1. One line that starts with **Automatic** or **Chosen by hand**, then says what is on the screen, until when and what comes next. After a choice by hand, **Back to automatic** ends it.
-2. The picture.
+1. One line that starts with **Automatic** or **Chosen by hand**, then says what is on the screen, until when and what comes next. After a choice by hand, **Back to automatic** ends it. During **More like this**, it names the radio, until when and what comes back.
+2. The picture, then the work it shows, with **More like this**, or the buttons of the radio that plays.
 3. The **Show now** block. It stands on the right of the picture on a wide screen.
 4. Short lines: **On the TV**, **Room** (with a sensor), **Health** and **Turn-on time**.
 
