@@ -7,10 +7,12 @@
    - Tabs: Every day, then Mon to Sun. A day uses every day's plan until it is customized.
    - One strip: the continuous artwork (#rest-of-time) covers the whole day and is named by its sources. The
      blocks lie on top of it, on rows of their own where they overlap. An Artwork block needs no installed layout.
+   - One button adds a moment. Its form and each moment's editor offer one list: My selection and the
+     playlists, then the installed layouts. A sentence (app.js, from #moments-data) says what follows.
    - Under the strip, the list of blocks in hour order: each opens its editor. It works without JS.
    - Then two rows: the turn-on time and the templates.
    - Editors: hidden forms that open by their #id (CSS :target), so they work without JS. app.js
-     [data-timeline] drags chips, blocks and block edges, and submits the same forms. #}
+     [data-timeline] drags blocks and block edges, and submits the same forms. #}
 {% set day_url = url_for('tv_schedule', day=tab) %}
 {% macro version_field() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="schedule_version" value="{{ schedule_version }}">{% endmacro %}
 {% macro cancel_button() %}<a class="button outline" href="{{ day_url }}#timeline" data-cancel>{{ _('Cancel') }}</a>{% endmacro %}
@@ -27,8 +29,25 @@
 {% endmacro %}
 {% macro times(values) %}<div class="form-grid time-fields"><label>{{ _('From') }}<input type="time" name="start" step="900" value="{{ values.start }}" required></label><label>{{ _('To') }}<input type="time" name="end" step="900" value="{{ '00:00' if values.end == '24:00' else values.end }}" required></label></div>
 <p class="small">{{ _('A block ends at midnight at the latest. Pick 12:00 AM for midnight.') }}</p>{% endmacro %}
-{% macro chips() %}<div class="chips">{% for item in placeable %}<a class="app-chip" href="#add-{{ item.id }}" data-app="{{ item.id }}" draggable="false"><span class="swatch hue-{{ 'art' if item.builtin else (loop.index0 - 1) % 6 }}"></span>{{ source_name(item) }}</a>{% endfor %}</div>{% endmacro %}
-{% macro source_select(value) %}<label>{{ _('What it shows') }}<select name="source">{% for key, name in source_choices %}<option value="{{ key }}"{% if key == value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>{% endmacro %}
+{# One choice of what a moment shows: a layout's ID, or "artwork:" and a source. #}
+{% macro pick(value, name, tone, chosen, empty=false) %}<label class="pick hue-{{ tone }}"><input type="radio" name="show" value="{{ value }}" data-name="{{ name }}"{% if empty %} data-empty{% endif %}{% if value == chosen %} checked{% endif %} required><span class="swatch" aria-hidden="true"></span><span class="pick-name">{{ name }}</span></label>{% endmacro %}
+{# The one list of choices, then the times and the sentence that sums them up. Only an older block without a
+   source, or one whose playlist or layout is gone, is offered what it already is. #}
+{% macro moment_fields(values, missing=none) %}
+{% set source = values.get('source', '') %}
+{% set chosen = 'artwork:' ~ (source if source in work_choices | map('first') else '') if values.app == 'artwork' else values.app %}
+<fieldset class="pick-group"><legend>{{ _('Artwork') }}</legend>
+  {% if chosen == 'artwork:' %}<label class="pick hue-art"><input type="radio" name="show" value="artwork:" data-name="{{ _('the continuous artwork') }}" checked required><span class="swatch" aria-hidden="true"></span><span class="pick-name">{{ _('Continuous artwork') }}</span></label>{% endif %}
+  {% for key, name in work_choices %}{{ pick('artwork:' ~ key, name, 'art', chosen, key in empty_lists) }}{% endfor %}
+</fieldset>
+{% if layouts or missing %}<fieldset class="pick-group"><legend>{{ _('Layouts') }}</legend>
+  {% for item in layouts %}{{ pick(item.id, source_name(item), loop.index0 % 6, chosen) }}{% endfor %}
+  {% if missing %}{{ pick(missing.app, missing.name ~ ' ' ~ _('(not installed)'), 'missing', chosen) }}{% endif %}
+</fieldset>{% endif %}
+{% if source in empty_lists %}<p class="small">{{ _('Nothing is in this playlist yet, so My selection shows.') }}</p>{% endif %}
+<fieldset class="pick-group"><legend>{{ pgettext('moment', 'Times') }}</legend>{{ times(values) }}</fieldset>
+<p class="moment-summary" data-summary aria-live="polite" hidden></p>
+{% endmacro %}
 {% block content %}
 {{ page_header(_('Schedule'), _('What %(name)s shows, and when. Times are in %(zone)s.', name=cfg.tv_name, zone=cfg.timezone)) }}
 {{ hold_banner(hold, screen_id, 'schedule') }}
@@ -143,17 +162,7 @@
   </ul>
   {% endif %}
 
-  {% if editable and not timeline.moments %}
-  <div class="empty-start">
-    <p>{% if placeable | length > 1 %}<span class="hint-pointer">{{ _('Drag a layout onto the day. Overlap two layouts to make them take turns.') }}</span><span class="hint-touch">{{ _('Select a layout to add it at set times. Add two layouts at the same time to make them take turns.') }}</span> {{ _('Artwork shows the rest of the day.') }}{% else %}<span class="hint-pointer">{{ _('Drag Artwork onto the day, or select it to pick times and what it shows.') }}</span><span class="hint-touch">{{ _('Select Artwork to pick times and what it shows.') }}</span>{% endif %}</p>
-    {{ chips() }}
-  </div>
-  {% elif editable %}
-  <div class="app-chips">
-    <p class="small chip-hint"><span class="hint-pointer">{{ _('Drag onto the day, or select to pick times.') }}</span><span class="hint-touch">{{ _('Select to add at set times.') }}</span></p>
-    {{ chips() }}
-  </div>
-  {% endif %}
+  {% if editable %}<a class="button add-moment" href="#add-moment"><span aria-hidden="true">+</span> {{ _('Add a moment') }}</a>{% endif %}
 
   {% if installed_apps and not custom_site and show_turns %}
   <div class="timeline-footer"><p class="small">{{ _('Where two or more layouts share a time, they take turns every %(duration)s.', duration=duration(swap_seconds)) }} <a href="#turns">{{ _('Change') }}</a></p></div>
@@ -168,29 +177,23 @@
 
 {% if editable %}
 {% for block in timeline.moments | sort(attribute='index') %}{% set id = 'block-' ~ block.index %}
-{% call editor(id, _('Edit %(name)s block', name=source_name(placeable[0]) if block.artwork else block.name), block.text[:1] | upper ~ block.text[1:] ~ ', ' ~ day_name ~ '.') %}
-  <form method="post" action="{{ url_for('save_block', day=tab, index=block.index) }}#{{ id }}" class="stack" data-block-form="{{ block.index }}">
+{% call editor(id, _('Edit %(name)s block', name=block.name), block.text[:1] | upper ~ block.text[1:] ~ ', ' ~ day_name ~ '.') %}
+  <form method="post" action="{{ url_for('save_block', day=tab, index=block.index) }}#{{ id }}" class="stack moment-form" data-block-form="{{ block.index }}" data-moment-form="{{ block.index }}">
     {{ version_field() }}
-    {% if block.artwork %}<input type="hidden" name="app" value="artwork">
-    {{ source_select(cards[id].get('source', '')) }}
-    {% if cards[id].get('source') in empty_lists %}<p class="small">{{ _('Nothing is in this playlist yet, so My selection shows.') }}</p>{% endif %}
-    {% else %}<label>{{ _('Layout') }}<select name="app">{% for item in installed_apps %}<option value="{{ item.id }}" {% if item.id == cards[id].app %}selected{% endif %}>{{ source_name(item) }}</option>{% endfor %}{% if block.missing %}<option value="{{ block.app }}" selected>{{ block.name }} {{ _('(not installed)') }}</option>{% endif %}</select></label>{% endif %}
-    {{ times(cards[id]) }}
+    {{ moment_fields(cards[id], block if block.missing else none) }}
     <div class="card-footer"><button class="button" type="submit">{{ _('Save') }}</button>{{ cancel_button() }}{{ remove_button('remove-' ~ id, _('Remove this block?')) }}</div>
   </form>
   <form id="remove-{{ id }}" method="post" action="{{ url_for('delete_block', day=tab, index=block.index) }}">{{ version_field() }}</form>
 {% endcall %}
 {% endfor %}
-{% for item in placeable %}{% set id = 'add-' ~ item.id %}
-{% call editor(id, _('Add %(name)s', name=source_name(item)), _('Show %(name)s at set times, %(day)s.', name=source_name(item), day=day_name)) %}
-  <form method="post" action="{{ url_for('add_block', day=tab) }}#{{ id }}" class="stack" data-block-form="add" data-app="{{ item.id }}">
-    {{ version_field() }}<input type="hidden" name="app" value="{{ item.id }}">
-    {% if item.builtin %}{{ source_select(cards[id].get('source', '')) }}{% endif %}
-    {{ times(cards[id]) }}
+{% call editor('add-moment', _('Add a moment'), day_name[:1] | upper ~ day_name[1:]) %}
+  <form method="post" action="{{ url_for('add_block', day=tab) }}#add-moment" class="stack moment-form" data-moment-form="">
+    {{ version_field() }}
+    {{ moment_fields(cards['add-moment']) }}
     <div class="card-footer"><button class="button" type="submit">{{ _('Add') }}</button>{{ cancel_button() }}</div>
   </form>
 {% endcall %}
-{% endfor %}
+<script type="application/json" id="moments-data">{{ moments_data | tojson }}</script>
 {% endif %}
 {% if weekday is not none and not custom %}
 {% call editor('customize', _('Customize %(day)s', day=day_name), _("Each picked day gets its own plan. It starts as a copy of every day's plan. Days with their own plan already keep it.")) %}

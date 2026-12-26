@@ -14,7 +14,7 @@
         <span class="badge {{ 'destructive' if tone == 'failing' else 'success' if tone == 'ok' else 'outline' }} app-state">{% if tone == 'ok' %}{{ icon('check') }}{% elif tone in ('setup', 'failing') %}{{ icon('alert') }}{% endif %}{{ row.state.word }}</span></div>
       {% if row.state.text %}<p class="small app-row-note">{{ row.state.text }}</p>{% endif %}
       {% set used %}{% for tv in row.on %}{{ tv.name }}{% if tv.places %} ({% for place in tv.places %}{{ place }}{{ ', ' if not loop.last }}{% endfor %}){% endif %}{{ ', ' if not loop.last }}{% endfor %}{% endset %}
-      <p class="small app-row-on">{% if row.on %}{{ _('Used on %(tvs)s', tvs=used) }}{% else %}{{ _('Not on any TV yet.') }} <a href="{{ url_for('tv_schedule', _anchor='add-' ~ row.app.id) }}">{{ _('Add it to %(name)s’s schedule', name=cfg.tv_name) }}</a>{% endif %}</p>
+      <p class="small app-row-on">{% if row.on %}{{ _('Used on %(tvs)s', tvs=used) }}{% else %}{{ _('Not on any TV yet.') }} <a href="{{ url_for('tv_schedule', show=row.app.id, _anchor='add-moment') }}">{{ _('Add it to %(name)s’s schedule', name=cfg.tv_name) }}</a>{% endif %}</p>
       {% if row.source %}<p class="small app-row-source">{{ _('From %(source)s', source=row.source.text) }}{% if row.source.installed %} · {{ _('installed %(date)s', date=row.source.installed) }}{% endif %}</p>{% endif %}
     </div>
     {% if tone == 'setup' %}<a class="button sm app-row-action" href="{{ url_for('app_page', app_id=row.app.id, _anchor='field-' ~ row.state.missing_keys[0]) }}">{{ pgettext('layouts page', 'Set up') }}<span class="sr-only"> {{ name }}</span></a>

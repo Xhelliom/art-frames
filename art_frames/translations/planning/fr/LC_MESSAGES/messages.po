@@ -135,18 +135,14 @@ msgstr "Utilisé : %(days)s. %(owners)s"
 msgid "Not used: %(owners)s"
 msgstr "Non utilisé : %(owners)s"
 
-#: art_frames/web.py
-msgid "Everything that plays"
-msgstr "Tout ce qui tourne"
+#: art_frames/templates/schedule.html art_frames/web.py
+msgid "Continuous artwork"
+msgstr "Œuvres en continu"
 
 #: art_frames/web.py
 #, python-format
 msgid "%(name)s (empty)"
 msgstr "%(name)s (vide)"
-
-#: art_frames/templates/schedule.html art_frames/web.py
-msgid "Continuous artwork"
-msgstr "Œuvres en continu"
 
 #: art_frames/web.py
 #, python-format
@@ -207,6 +203,11 @@ msgstr "%(day)s utilise le planning de tous les jours. Personnalisez-le d’abor
 #: art_frames/web.py
 msgid "Choose My selection or a playlist."
 msgstr "Choisissez Ma sélection ou une playlist."
+
+#: art_frames/web.py
+#, python-format
+msgid "Two Artwork blocks cannot share a time. %(name)s is already set, %(times)s."
+msgstr "Deux blocs Œuvres ne peuvent pas partager un horaire. %(name)s est déjà prévu : %(times)s."
 
 #: art_frames/web.py
 #, python-format
@@ -518,8 +519,21 @@ msgid "A block ends at midnight at the latest. Pick 12:00 AM for midnight."
 msgstr "Un bloc se termine à minuit au plus tard. Choisissez 00:00 pour minuit."
 
 #: art_frames/templates/schedule.html
-msgid "What it shows"
-msgstr "Ce qu’il montre"
+msgid "the continuous artwork"
+msgstr "les œuvres en continu"
+
+#: art_frames/templates/schedule.html
+msgid "(not installed)"
+msgstr "(non installé)"
+
+#: art_frames/templates/schedule.html
+msgid "Nothing is in this playlist yet, so My selection shows."
+msgstr "Cette playlist est encore vide : Ma sélection s’affiche."
+
+#: art_frames/templates/schedule.html
+msgctxt "moment"
+msgid "Times"
+msgstr "Horaires"
 
 #: art_frames/templates/schedule.html
 #, python-format
@@ -656,10 +670,6 @@ msgid "Customize %(day)s…"
 msgstr "Personnaliser le %(day)s…"
 
 #: art_frames/templates/schedule.html
-msgid "(not installed)"
-msgstr "(non installé)"
-
-#: art_frames/templates/schedule.html
 #, python-format
 msgid "%(times)s, now"
 msgstr "%(times)s, en ce moment"
@@ -670,34 +680,8 @@ msgid "Takes turns with %(names)s"
 msgstr "En alternance avec %(names)s"
 
 #: art_frames/templates/schedule.html
-msgid "Drag a layout onto the day. Overlap two layouts to make them take turns."
-msgstr "Faites glisser une vue sur la journée. Superposez deux vues pour les faire alterner."
-
-#: art_frames/templates/schedule.html
-msgid "Select a layout to add it at set times. Add two layouts at the same time to make them take turns."
-msgstr ""
-"Sélectionnez une vue pour l’ajouter à heures fixes. Ajoutez deux vues au même moment pour les faire "
-"alterner."
-
-#: art_frames/templates/schedule.html
-msgid "Artwork shows the rest of the day."
-msgstr "Les œuvres s’affichent le reste de la journée."
-
-#: art_frames/templates/schedule.html
-msgid "Drag Artwork onto the day, or select it to pick times and what it shows."
-msgstr "Faites glisser Œuvres sur la journée, ou sélectionnez-le pour choisir les heures et ce qu’il montre."
-
-#: art_frames/templates/schedule.html
-msgid "Select Artwork to pick times and what it shows."
-msgstr "Sélectionnez Œuvres pour choisir les heures et ce qu’il montre."
-
-#: art_frames/templates/schedule.html
-msgid "Drag onto the day, or select to pick times."
-msgstr "Faites glisser sur la journée, ou sélectionnez pour choisir les heures."
-
-#: art_frames/templates/schedule.html
-msgid "Select to add at set times."
-msgstr "Sélectionnez pour ajouter à heures fixes."
+msgid "Add a moment"
+msgstr "Ajouter un moment"
 
 #: art_frames/templates/schedule.html
 #, python-format
@@ -728,26 +712,8 @@ msgid "Edit %(name)s block"
 msgstr "Modifier le bloc %(name)s"
 
 #: art_frames/templates/schedule.html
-msgid "Nothing is in this playlist yet, so My selection shows."
-msgstr "Cette playlist est encore vide : Ma sélection s’affiche."
-
-#: art_frames/templates/schedule.html
-msgid "Layout"
-msgstr "Vue"
-
-#: art_frames/templates/schedule.html
 msgid "Remove this block?"
 msgstr "Retirer ce bloc ?"
-
-#: art_frames/templates/schedule.html
-#, python-format
-msgid "Add %(name)s"
-msgstr "Ajouter %(name)s"
-
-#: art_frames/templates/schedule.html
-#, python-format
-msgid "Show %(name)s at set times, %(day)s."
-msgstr "Afficher %(name)s à des heures fixes, %(day)s."
 
 #: art_frames/templates/schedule.html
 #, python-format
@@ -827,4 +793,67 @@ msgstr "Intervalle de changement"
 #: art_frames/templates/schedule.html
 msgid "The TV shows the next layout's last picture. It does not refresh it."
 msgstr "Le téléviseur affiche la dernière image de la vue suivante. Il ne l’actualise pas."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "{names} and {name}"
+msgstr "{names} et {name}"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Two Artwork blocks cannot share a time. {name} is already set from {start} to {end}."
+msgstr "Deux blocs Œuvres ne peuvent pas partager un horaire. {name} est déjà prévu de {start} à {end}."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "From {start} to {end}, the TV shows {name}, taking turns with {others}."
+msgstr "De {start} à {end}, la télé montre {name}, en alternance avec {others}."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "From {start} to {end}, the TV shows {name}."
+msgstr "De {start} à {end}, la télé montre {name}."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Then {names}, taking turns."
+msgstr "Ensuite, {names}, à tour de rôle."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Then {name}."
+msgstr "Ensuite, {name}."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Then back to your custom page."
+msgstr "Ensuite, retour à votre page personnalisée."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Then back to the continuous artwork."
+msgstr "Ensuite, retour aux œuvres en continu."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Then back to {names}, taking turns."
+msgstr "Ensuite, retour à {names}, à tour de rôle."
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Then back to {name}."
+msgstr "Ensuite, retour à {name}."
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Nothing is in this playlist yet, so My selection shows."
+msgstr "Cette playlist est encore vide : Ma sélection s’affiche."
 

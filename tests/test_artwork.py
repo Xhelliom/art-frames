@@ -184,8 +184,8 @@ def test_the_one_strip_and_every_day_needs_no_note(page):
     text = schedule()
     assert text.count('class="band-label"') == 1 and "Over the day" not in text
     assert "Used on every day." not in text and 'id="usually-shows"' not in text
-    # Artwork can be placed like a layout, but is not one of the layouts to pick from.
-    assert 'data-app="artwork"' in text and '<option value="artwork"' not in text
+    # Artwork is picked by what it shows, never as one of the layouts.
+    assert 'value="artwork:selection"' in text and 'name="show" value="artwork"' not in text
     # A day's tab still says whose plan it uses.
     assert "Monday uses every day's plan." in schedule("mon")
 

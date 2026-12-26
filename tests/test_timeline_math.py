@@ -36,12 +36,6 @@ def test_hhmm_matches_the_server():
 
 
 @pytest.mark.skipif(NODE is None, reason="Node is not installed")
-def test_a_dropped_block_starts_at_the_pointer_inside_the_day():
-    # At 2:00 PM, at 2:07 PM (snaps back), at 2:08 PM (snaps on), before the day, and too late for 2 hours.
-    assert run("[840, 847, 848, -30, 1400].map(timelineMath.dropStart)") == [840, 840, 855, 0, 1320]
-
-
-@pytest.mark.skipif(NODE is None, reason="Node is not installed")
 def test_block_labels_match_the_server():
     spans = [(360, 540), (690, 780), (1320, 1440), (0, 1440), (465, 1215)]
 
@@ -57,3 +51,52 @@ def test_block_labels_match_the_server():
 def test_a_narrow_block_label_steps_down_to_the_start_hour():
     found = run('["7–9 AM", "11:30 AM–1 PM", "10 PM–12 AM"].map(timelineMath.labelSteps)')
     assert found == [["7–9 AM", "7–9", "7"], ["11:30 AM–1 PM", "11:30–1", "11:30"], ["10 PM–12 AM", "10–12", "10"]]
+
+
+def sentence(start, end, choice=("fleurs", True, "f"), index=None, empty=False, **data):
+    """The sentence of a moment's form, without the marks around the bold names."""
+    data = {"moments": [], "midnight": None, "rest": "My selection", "several": False, "custom": False, **data}
+    name, artwork, source = choice
+    form = {"start": start, "end": end, "index": index, "name": name, "artwork": artwork, "source": source,
+            "empty": empty}
+    return run(f"timelineMath.momentSummary({json.dumps(data)}, {json.dumps(form)})").replace("\ue000", "")
+
+
+def moment(name, start, end, artwork=False, source="", index=0):
+    return {"index": index, "name": name, "start": start, "end": end, "artwork": artwork, "source": source}
+
+
+@pytest.mark.skipif(NODE is None, reason="Node is not installed")
+def test_the_sentence_says_what_shows_and_what_follows():
+    shows = "From 8:00 PM to 11:00 PM, the TV shows fleurs. "
+    assert sentence("20:00", "23:00") == shows + "Then back to My selection."
+    assert sentence("20:00", "23:00", rest="My selection and Noel", several=True) == (
+        shows + "Then back to My selection and Noel, taking turns.")
+    assert sentence("20:00", "23:00", custom=True) == shows + "Then back to your custom page."
+    assert sentence("20:00", "23:00", moments=[moment("News", "23:00", "24:00")]) == shows + "Then News."
+    # An older block without a source shows the continuous artwork.
+    older = moment("Continuous artwork", "23:00", "24:00", artwork=True)
+    assert sentence("20:00", "23:00", moments=[older]) == shows + "Then back to My selection."
+    # The moment being edited does not follow itself.
+    assert sentence("20:00", "23:00", index=0, moments=[moment("News", "20:00", "23:30")]) == (
+        shows + "Then back to My selection.")
+
+
+@pytest.mark.skipif(NODE is None, reason="Node is not installed")
+def test_the_sentence_at_midnight_and_over_other_moments():
+    first = moment("News", "00:00", "01:00")
+    assert sentence("23:00", "00:00", moments=[first]).endswith("Then News.")
+    assert sentence("23:00", "00:00", moments=[first], midnight=[]).endswith("Then back to My selection.")
+    assert sentence("00:00", "00:00") == "From 12:00 AM to 12:00 AM, the TV shows fleurs."
+    assert sentence("08:00", "09:00", moments=[moment("News", "07:00", "12:00")]) == (
+        "From 8:00 AM to 9:00 AM, the TV shows fleurs, taking turns with News. Then News.")
+
+
+@pytest.mark.skipif(NODE is None, reason="Node is not installed")
+def test_the_sentence_refuses_two_artwork_moments_at_once():
+    other = moment("Noel", "21:00", "22:00", artwork=True, source="n")
+    assert sentence("20:00", "23:00", moments=[other]) == (
+        "Two Artwork blocks cannot share a time. Noel is already set from 9:00 PM to 10:00 PM.")
+    assert sentence("23:00", "20:00") == ""
+    assert sentence("20:00", "23:00", empty=True).endswith(
+        "Nothing is in this playlist yet, so My selection shows.")
