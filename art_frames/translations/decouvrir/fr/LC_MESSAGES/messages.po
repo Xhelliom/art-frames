@@ -22,6 +22,31 @@ msgstr ""
 msgid "Discovery"
 msgstr "Découverte"
 
+#: art_frames/radio.py
+msgid "Explore has no work to offer yet."
+msgstr "Explorer n’a pas encore d’œuvre à proposer."
+
+#: art_frames/radio.py
+msgid "A museum did not answer. Try again in a few minutes."
+msgstr "Un musée n’a pas répondu. Réessayez dans quelques minutes."
+
+#: art_frames/radio.py
+msgid "Nothing new is close to this work for now."
+msgstr "Rien de nouveau n’est proche de cette œuvre pour le moment."
+
+#: art_frames/radio.py
+msgid "Too little is known about this work to find others like it."
+msgstr "On en sait trop peu sur cette œuvre pour en trouver d’autres qui lui ressemblent."
+
+#: art_frames/radio.py
+msgid "Keep at least one label."
+msgstr "Gardez au moins une étiquette."
+
+#: art_frames/radio.py
+#, python-format
+msgid "More like “%(title)s”"
+msgstr "Plus comme « %(title)s »"
+
 #: art_frames/similar.py
 msgctxt "subject of works"
 msgid "Flowers"
@@ -222,6 +247,11 @@ msgstr "Rien de nouveau n’est proche de vos œuvres pour le moment : Ma sélec
 #: art_frames/web.py
 msgid "A museum did not answer, so My selection shows instead. Art Frames will try again."
 msgstr "Un musée n’a pas répondu : Ma sélection passe à la place. Art Frames réessaiera."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s has stopped: nothing else is close to it. Back to automatic."
+msgstr "%(name)s s’est arrêtée : plus rien d’autre n’en est proche. Retour à l’automatique."
 
 #: art_frames/web.py
 #, python-format

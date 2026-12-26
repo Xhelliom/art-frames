@@ -228,6 +228,7 @@
   <span class="banner-text">
     <strong>{{ playing.title }}</strong>
     <span class="small">{% for detail in playing.details %}{% if not loop.first %} · {% endif %}{{ detail }}{% endfor %}{% set switch = playing.switch %}{% if switch %}{% if playing.details %} · {% endif %}{% if switch.paused %}{{ switch.paused }}{% elif switch.soon %}{{ _('Switching soon') }}{% else %}<span data-countdown="{{ switch.at }}" data-countdown-text="{{ _('Switches to %(app)s in {left}', app=switch.app) }}" data-countdown-done="{{ _('Switching to %(app)s', app=switch.app) }}">{{ _('Switches to %(app)s at %(time)s', app=switch.app, time=switch.time) }}</span>{% endif %}{% endif %}</span>
+    {% if now.radio_over %}<span class="small">{{ now.radio_over }}</span>{% endif %}
     {% if playing.note %}<span class="small">{{ playing.note }}</span>
     {% elif playing.waiting and playing.discovery %}<span class="small">{{ _('Discovery is still looking for a new work, so My selection shows.') }}</span>
     {% elif playing.waiting %}<span class="small">{{ _('Nothing is ready in the playlist %(name)s yet, so My selection shows.', name=playing.waiting) }}</span>{% endif %}

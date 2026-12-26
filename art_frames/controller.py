@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from flask_babel import gettext
 from flask_babel.speaklater import LazyString
 
-from . import analytics, apps, artwork, playlists, site
+from . import analytics, apps, artwork, playlists, radio, site
 from .config import APP_ID, private_write, wake_time
 from .rotation import KEYS as ROTATION_KEYS
 from .rotation import Hold, Rotation, held_plan, hold_until_next_change, screen_off
@@ -240,6 +240,7 @@ class Controller:
         self._last_app = None  # the layout the last delivery pass rendered, for the activity record (see last_app)
         self._swapping = threading.Event()  # set while a rotation swap tries or holds the TV lock
         self._replacing = threading.Event()  # set while replace_artwork looks for a work; see tick
+        self._radio_lock = threading.Lock()  # one playlist for a radio, however often it is asked
         self._swap_failed = False  # log a failed rotation swap once, until a swap works again
         self.tv_factory = tv_factory or (
             lambda cfg: DemoTelevision(self._demo_display) if demo else Television(cfg.tv, configs.root)
@@ -272,10 +273,11 @@ class Controller:
 
     def prepare_artwork(self, searcher, now=None, *, catalogue=None):
         """Hours before the next change, make this TV's artwork from a saved search or from Explorer ready
-        (artwork.prepare). It never talks to the TV, so it takes no TV lock."""
+        (artwork.prepare), and at any time the next work of its radio. It never talks to the TV, so it takes no TV lock."""
         cfg = self.configs.load()
         if not self.demo:
             now = now or datetime.now(ZoneInfo(cfg.timezone))
+            self._fill_radio(cfg, searcher, catalogue, now)
             artwork.prepare(cfg, self.library, searcher, now, catalogue=catalogue,
                             hold=Rotation(self.library, self._identity(cfg)).active_hold(now))
 
@@ -372,15 +374,102 @@ class Controller:
             raise artwork.NothingToDiscover("Discovery found no artwork to show.")
         return self._show_now(Hold(apps.ARTWORK_ID, until, playlist_id=playlists.DISCOVERY), now, art_mode)
 
+    def start_radio(self, planned, searcher, catalogue, now=None, art_mode=None):
+        """Start a radio (`planned`: what radio.plan() gave) with its first work, found and imported here. Like
+        show_playlist, it starts once the TV takes the picture, and never wakes the TV; it leaves a programme only
+        with `art_mode` (see show_app). Raises radio.NothingClose without a first work."""
+        cfg = self.configs.load()
+        (item, until), at = planned, now or datetime.now(ZoneInfo(cfg.timezone))
+        if self.demo:
+            raise radio.NothingClose("close")
+        with artwork.discovering:
+            art_id, step, miss = radio.find(cfg, self.library, searcher, catalogue, item)
+        if art_id is None:
+            raise radio.NothingClose(miss)
+        started = False
+        try:
+            result = self._show_now(Hold(apps.ARTWORK_ID, until, art_id, radio={**item, "step": step}), now, art_mode)
+            hold = self._radio_hold(cfg, at)
+            started = hold is not None and hold.radio["id"] == item["id"]
+            return result
+        finally:
+            if not started:
+                self.library.discard_ahead([art_id])
+
+    def next_in_radio(self, searcher, catalogue, now=None):
+        """Show the radio's next work at once, found here when none is ready. As a scheduler pass, it never wakes the
+        TV or leaves a programme: the TV then changes when it is back in Art Mode. When nothing close is left, the radio
+        ends and the schedule shows (Rotation.radio_over). Raises radio.NoRadio."""
+        cfg = self.configs.load()
+        at = now or datetime.now(ZoneInfo(cfg.timezone))
+        hold = self._radio_hold(cfg, at)
+        if hold is None or not Rotation(self.library, self._identity(cfg)).change_radio(
+                hold.radio["id"], next_at=at.isoformat()):
+            raise radio.NoRadio("No radio plays on this TV.")
+        return self.replace_artwork((), searcher, catalogue, now)
+
+    def radio_playlist(self):
+        """Make the radio on this TV a playlist: the works kept during it, and the themes and searches that go on
+        filling it (radio.feeds), switched on for the household like any new playlist. The radio goes on. Asked
+        again, it adds the works kept since. Returns the playlist's ID. Raises radio.NoRadio.
+
+        Call it in a request: the names are in the language of the page."""
+        cfg = self.configs.load()
+        with self._radio_lock:
+            hold = self._radio_hold(cfg, datetime.now(ZoneInfo(cfg.timezone)))
+            if hold is None:
+                raise radio.NoRadio("No radio plays on this TV.")
+            item, library = hold.radio, self.library
+            kept = [art["id"] for art in radio.works(library, item["shown"]) if art["kind"] == "selection"]
+            playlist_id = item["playlist"]
+            if playlist_id and library.has_playlist(playlist_id):
+                library.add_to_playlist(playlist_id, kept)
+                return playlist_id
+            themes, searches = radio.feeds(cfg, item)
+            title = radio.name(item)
+            playlist_id = library.add_playlist(title)
+            library.update_playlist(playlist_id, title, None, [library.add_search(name, [], criteria)
+                                                               for name, criteria in searches])
+            library.follow_explorer(playlist_id, themes)
+            library.add_to_playlist(playlist_id, kept)
+            playlists.switch(self.configs, library, playlist_id, True)
+            Rotation(library, self._identity(cfg)).change_radio(item["id"], playlist=playlist_id)
+            return playlist_id
+
+    def _radio_hold(self, cfg, now):
+        """The hold of the radio that plays on this TV, or None."""
+        hold = Rotation(self.library, self._identity(cfg)).active_hold(now)
+        return hold if hold is not None and hold.radio is not None else None
+
+    def _fill_radio(self, cfg, searcher, catalogue, now, *, at_once=False):
+        """Make one more work ready for this TV's radio, up to radio.AHEAD; with `at_once`, only when none is, but
+        without waiting after a search that failed."""
+        rotation = Rotation(self.library, self._identity(cfg))
+        with artwork.discovering:
+            hold = self._radio_hold(cfg, now)
+            if hold is None or hold.radio["dry"]:
+                return
+            item = hold.radio
+            tried = item["tried_at"] and now - datetime.fromisoformat(item["tried_at"]) < radio.RETRY
+            if len(rotation.radio_ready(item)) >= (1 if at_once else radio.AHEAD) or tried and not at_once:
+                return
+            art_id, step, miss = radio.find(cfg, self.library, searcher, catalogue, item)
+            found = {"ready": art_id} if art_id else {}
+            if not rotation.change_radio(item["id"], step=step, dry=miss in ("close", "catalogue"),
+                                         tried_at=now.isoformat() if miss == "failed" else None, **found) and art_id:
+                self.library.discard_ahead([art_id])  # the radio ended meanwhile
+
     def replace_artwork(self, turns, searcher, catalogue, now=None):
         """After the household deleted the work on this TV: find another of the same source for its ``turns``
-        (artwork.refill), then show what the schedule or the hold says now. As a scheduler pass, it never wakes the
+        (artwork.refill), and the next one of its radio, then show what the schedule or the hold says now. As a scheduler pass, it never wakes the
         TV or leaves a programme: the TV then changes at its first pass back in Art Mode."""
         cfg = self.configs.load()
         if not self.demo:
             self._replacing.set()
             try:
-                artwork.refill(cfg, self.library, searcher, now or datetime.now(ZoneInfo(cfg.timezone)), turns, catalogue)
+                at = now or datetime.now(ZoneInfo(cfg.timezone))
+                artwork.refill(cfg, self.library, searcher, at, turns, catalogue)
+                self._fill_radio(cfg, searcher, catalogue, at, at_once=True)
             finally:
                 self._replacing.clear()
 
@@ -1361,6 +1450,9 @@ class Controller:
         rotation = Rotation(self.library, device)
         available = apps.sources(cfg)
         rotation.end_hold(now, available)  # a hold ended at its time, or its layout was removed
+        # The radio's next work, when it is due: like a work chosen by hand, but at the scheduler's pace.
+        going_on = rotation.radio_next(now) if show is None and preview_revision is None else None
+        show = show or going_on
         schedule = self.plan(cfg, now, available)
         plan = rotation.apply_hold(schedule, now, available)
         if show is not None:
@@ -1430,7 +1522,12 @@ class Controller:
         elif ready is not None:
             image = ready[1]
         else:
-            image = self._render(cfg, now, app, rotation, wait=wait)
+            try:
+                image = self._render(cfg, now, app, rotation, wait=wait)
+            except (OSError, ValueError):
+                if going_on is not None:
+                    rotation.drop_ready(going_on.radio["id"], going_on.art_id)
+                raise
         started = monotonic()  # delivery time covers the upload and selection, not the render
         # Right after a scheduled wake the image is new and the TV still shows yesterday's,
         # so skip the check for an image the TV already shows: it costs one more connection.
@@ -1451,7 +1548,8 @@ class Controller:
         if in_window and result in {"published", "unconfirmed", "same-image"}:
             self._prewake_used(device)
         if show is not None and result in {"published", "unconfirmed", "same-image"}:
-            rotation.set_hold(show)
+            if going_on is None or rotation.change_radio(going_on.radio["id"]):  # not stopped during the upload
+                rotation.set_hold(show, now)
             if show.art_id:
                 self.library.mark_shown(show.art_id)
         elif preview_revision is not None and app is not None and result in {"published", "same-image"}:

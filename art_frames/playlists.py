@@ -15,6 +15,8 @@ from datetime import date
 SELECTION = "selection"
 # Discovery, off by default: at each of its turns, a new work close to those the household keeps (artwork.py).
 DISCOVERY = "discovery"
+# The search_id of the works a radio brings (radio.py). A radio is chosen by hand on one TV: it is no source.
+RADIO = "radio"
 RESERVED = (SELECTION, DISCOVERY)  # the sources that are no playlist
 WORKS = "works"  # a playlist's turn that shows a work it already has; its other turns name a saved search or a feed of Explorer
 
