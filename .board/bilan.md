@@ -1,18 +1,28 @@
 Issue : codé
 
-Tag `v0.1.2` d'upstream fusionné par une vraie fusion (commit f42751a).
-
 **Fait**
-- `app.js` n'appelle plus `crypto.randomUUID` (seul un commentaire le nomme).
-- Version 0.1.2, dépendances d'upstream reprises, `pytest-xdist` gardé. `uv lock --check` et les fichiers
-  `requirements*.lock` concordent avec `uv.lock`.
-- `libatomic1` dans `renderer/Dockerfile`, actions de `release.yml` à jour.
-- Conflits : `web.py` affiche « The layout is preparing data », toujours traduit (FR : « La vue prépare des
-  données ») ; `test_app_install.py` garde la version de homelab, qui avait déjà la garde du kill (avec `ps -ww`).
+- Planning : la carte « Œuvres en continu » est la première carte réglable, sous « En ce moment ». Un interrupteur
+  par source (sur place, ou formulaire simple sans JavaScript), l'état seulement s'il apporte quelque chose, la ligne
+  « Nouvelle œuvre » vers le réglage du rythme, les alertes quand elles s'appliquent, la phrase « vaut pour toutes
+  les télés » et « Cette télé joue autre chose ». Ancre `#rest-of-time` gardée.
+- « Ce qui change, et quand », la phrase d'ordre de priorité et le délai de redessin ont disparu. L'alternance
+  se dit sous la frise, seulement si des blocs se chevauchent.
+- Choix à la main : le bandeau nomme ce qui est affiché, jusqu'à quand et ce qui suit.
+- Reprise : la frise ne dit plus « Le reste du temps ». Les plages libres disent « En continu : … » avec les sources
+  de cette télé, et changent aussi quand on bascule un interrupteur. `.board/bilan.md` avait été supprimé sans
+  commit : restauré puis réécrit.
 
-**Vérifications (sous `unshare`)**
-- test_static_hooks 2, test_app_install 152, test_web 54, test_i18n_tv 24, test_i18n 19 : tous passent ; ruff propre.
-- `rsync` n'est pas installé sur la machine : sans lui, 5 tests de test_app_install échouent, sur la base
-  comme après la fusion. Les 152 passent avec `nix shell nixpkgs#rsync`.
+**Vérifications (sous `unshare`, fichiers touchés ou liés seulement)** : verts, ruff propre. La suite complète revient
+à la CI de la PR. La mise à jour de la frise sans rechargement a été essayée dans Chromium (pas de test automatique).
 
-**Non vérifié** : l'image du renderer n'a pas été construite ; la suite complète revient à la CI de la PR.
+**Limites**
+- Sur l'onglet d'un autre jour, la frise nomme les sources qui jouent aujourd'hui (les saisons ne sont pas projetées).
+- À 390 px, les textes longs de la frise sont coupés ; le texte entier reste dans l'infobulle.
+
+**Pas dans cette carte** : frise unique « À heures fixes », « Ajouter un moment », les autres pages et `docs/using.md`.
+
+**Écarts avec la maquette** : interrupteurs à la couleur du composant existant (pas jaunes) ; lien vers les playlists
+en bas de la carte.
+
+**Constaté, non corrigé** : sur une télé sans aucune vue installée, pas de bandeau pendant un choix à la main
+(c'était déjà le cas).

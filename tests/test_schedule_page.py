@@ -86,8 +86,6 @@ def strip(page):
                                                                  html.unescape(part))]
 
 
-BASE_LAYER = "Outside scheduled layouts, the TV shows what is checked under"
-
 
 STALE_TEXT = "This schedule changed after the page opened. Here is the latest version."
 
@@ -103,8 +101,8 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     _, configs, client = site
     plan(configs)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("All day", "The rest of the time")]
-    assert BASE_LAYER in page and "make them take turns.</span> Artwork shows the rest of the day." in page
+    assert strip(page) == [("All day", "Continuous: My selection")]
+    assert "make them take turns.</span> Artwork shows the rest of the day." in page
     # No rest-of-the-time choice: Artwork is always the base layer.
     assert 'id="usually-shows"' not in page and "Over the day" not in page
     # The chips sit in the empty start, and the turns line shows only where apps take turns.
@@ -128,11 +126,11 @@ def test_overlapping_blocks_take_turns_on_the_strip(site):
     _, configs, client = site
     plan(configs, [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("12:00–7:00 AM", "The rest of the time"), ("7:00–9:00 AM", "News"),
+    assert strip(page) == [("12:00–7:00 AM", "Continuous: My selection"), ("7:00–9:00 AM", "News"),
                            ("9:00–10:00 AM", "News + Photos take turns"), ("10:00 AM–12:00 PM", "Photos"),
-                           ("12:00 PM–12:00 AM", "The rest of the time")]
+                           ("12:00 PM–12:00 AM", "Continuous: My selection")]
     assert "Over the day" not in page and "they take turns every 5 min" in page
-    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: The rest of the time">', page)
+    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: Continuous: My selection">', page)
     # A lane for each app with blocks. Each block links to its edit form.
     assert re.search(r'<a class="block hue-\d" href="#block-0" data-left="29\.1667" data-width="12\.5" '
                      r'data-block="0" data-start="07:00" data-end="10:00"', page)
@@ -334,7 +332,7 @@ def test_a_custom_website_has_no_timeline_to_change(tmp_path):
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert "Frame 1 shows your custom page. Only an Artwork block with My selection or a playlist takes its place." in page
     assert re.search(r'<a href="/household[^"]*#website">Change it in the advanced settings</a>', page)
-    assert 'id="usually-shows"' not in page and 'data-app="morning"' not in page and BASE_LAYER not in page
+    assert 'id="usually-shows"' not in page and 'data-app="morning"' not in page
     response = post(client, "/tv/main/schedule/every/blocks",
                     {"app": "morning", "start": "07:00", "end": "09:00", "schedule_version": version(client)})
     assert response.status_code == 400 and "Choose an installed layout." in response.text
@@ -369,18 +367,15 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
         assert 'name="app" value="news"' in menu and "/screen/show-app?tv=main" in menu
         assert "hold-banner" not in page
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos"))
-    for path in ("/", "/tv/main/schedule"):
+    for path, words in (("/", "Holding Photos until you resume."), ("/tv/main/schedule", "On screen: Photos, until you go back")):
         page = client.get(path, headers=auth()).text
-        assert "Holding Photos until you resume." in page and ">Back to automatic</button>" in page, path
+        assert words in page and ">Back to automatic</button>" in page, path
     page = client.get("/tv/main", headers=auth()).text
     assert "Chosen by hand · On screen: Photos" in page and "until you resume" in page and "Back to automatic" in page
     # A choice with no end: what comes next is the return to automatic.
     french = {**auth(), "Accept-Language": "fr"}
     assert "<dd>When you go back to automatic</dd>" in client.get("/", headers=auth()).text
     assert "<dd>Quand vous reviendrez à l’automatique</dd>" in client.get("/", headers=french).text
-    # The banner names the hold, so the schedule line says what comes after it.
-    page = client.get("/tv/main/schedule", headers=auth()).text
-    assert re.search(r'<span class="label-inline">Then</span> [^<]+, back to automatic\.</p>', page)
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos", datetime(2099, 1, 1, tzinfo=UTC)))
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(r"until \w{3} [^<]+, then [^<]+", page)
@@ -429,7 +424,7 @@ def test_a_timed_hold_names_the_plan_at_its_end_on_now_and_schedule(site):
     page = html.unescape(client.get("/tv/main", headers=auth()).text)
     assert re.search(rf"until \w{{3}} 12:00 PM, then {photos}", page)
     page = html.unescape(client.get("/tv/main/schedule", headers=auth()).text)
-    assert f'<span class="label-inline">Then</span> {photos}, back to automatic.</p>' in page
+    assert re.search(rf"On screen: News, until \w{{3}} 12:00 PM, then {photos}\.", page)
 
 
 def test_an_unpaired_tv_has_no_show_now_and_home_says_how_to_pair(site):
@@ -748,7 +743,7 @@ def test_the_timeline_takes_artwork_blocks_without_any_layout(tmp_path, monkeypa
     app = create_app(tmp_path / "data", password=PASSWORD, testing=True)
     configs, client = app.extensions["configs"], app.test_client()
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("All day", "The rest of the time")]
+    assert strip(page) == [("All day", "Continuous: My selection")]
     assert 'data-app="artwork"' in page and 'id="add-artwork"' in page
     response = post(client, "/tv/main/schedule/every/blocks", {
         "app": "artwork", "source": "selection", "start": "18:00", "end": "20:00",
@@ -779,3 +774,94 @@ def test_a_template_preview_names_the_artwork_blocks(site):
     plan(configs, [{"app": "artwork", "start": "18:00", "end": "20:00", "source": marines(app)}])
     page = html.unescape(client.get("/tv/main/plans?plan=art", headers=auth()).text)
     assert "Marines" in page and "artwork " not in page.split("Marines")[0][-80:]
+
+
+# « Continuous artwork »: the first card to set, and the banner of a choice by hand.
+
+def continuous(page):
+    return re.search(r'<section[^>]*id="rest-of-time".*?</section>', page, re.S).group()
+
+
+def shown(client, headers=ENGLISH):
+    return html.unescape(client.get("/tv/main/schedule", headers={**auth(), **headers}).text)
+
+
+def test_continuous_artwork_comes_first_and_replaces_what_changes(site):
+    _, configs, client = site
+    plan(configs, [block("news", "07:00", "10:00")])
+    for headers, title, rhythm in ((ENGLISH, "Continuous artwork", "New artwork"),
+                                   (FRENCH, "Œuvres en continu", "Nouvelle œuvre")):
+        page = shown(client, headers)
+        card = continuous(page)
+        assert title in card and rhythm in card
+        assert page.index('class="schedule-now"') < page.index('id="rest-of-time"') < page.index('class="tabs day-tabs"')
+        assert "what-changes" not in page and "play-order" not in page
+        assert "What changes" not in page and "Ce qui change" not in page
+        assert "First what you choose" not in page and "D’abord le choix" not in page
+        assert "redrawn" not in page and "redessinée" not in page
+
+
+@pytest.mark.parametrize(("change_every", "english", "french"), [
+    ("day", "every day at 12:00 AM", "chaque jour à 00:00"),
+    ("1h", "every hour", "chaque heure"),
+    ("3h", "every 3 h", "toutes les 3 h"),
+])
+def test_the_card_says_how_often_the_artwork_changes_and_links_to_it(site, change_every, english, french):
+    _, configs, client = site
+    plan(configs)
+    configs.mutate(lambda raw: raw["art"].update(change_every=change_every))
+    for headers, words in ((ENGLISH, english), (FRENCH, french)):
+        row = re.search(r'<a class="rhythm-row" href="/household[^"]*#artwork">.*?</a>', continuous(shown(client, headers)), re.S)
+        assert row and words in row.group()
+
+
+def test_a_source_row_says_a_state_only_when_it_helps(site):
+    app, _, client = site
+    plain = app.extensions["library"].add_playlist("Marines")
+    card = continuous(shown(client))
+    for source in ("selection", plain):
+        row = re.search(rf'id="rest-{source}".*?</li>', card, re.S).group()
+        assert 'role="switch"' in row and 'class="small"' not in row
+
+
+def test_the_card_warns_only_when_artwork_is_off_or_missing(site, image_bytes):
+    app, configs, client = site
+    assert "No artwork is included yet." in continuous(shown(client))
+    app.extensions["library"].add(image_bytes, title="Piece")
+    card = continuous(shown(client))
+    assert "No artwork is included yet." not in card and "Artwork is off" not in card
+    configs.mutate(lambda raw: raw["art"].update(enabled=False))
+    assert "Artwork is off, so the TV shows a plain frame." in continuous(shown(client))
+
+
+def test_the_strip_names_what_rotates_in_the_free_hours(site):
+    app, configs, client = site
+    plan(configs)
+    flowers = app.extensions["library"].add_playlist("Flowers")
+    configs.mutate(lambda raw: raw["art"].update(daily_sources=["selection", flowers]))
+    assert strip(shown(client)) == [("All day", "Continuous: My selection and Flowers, taking turns")]
+    assert strip(shown(client, FRENCH))[0][1] == "En continu : Ma sélection et Flowers, à tour de rôle"
+    assert "rest of the time" not in shown(client).lower() and "reste du temps" not in shown(client, FRENCH).lower()
+
+
+def banner(page):
+    return re.search(r'class="alert banner hold-banner".*?</form>', page, re.S).group()
+
+
+def test_the_banner_names_what_is_on_until_when_and_what_follows(site):
+    app, configs, client = site
+    plan(configs)
+    library = app.extensions["library"]
+    rotation = Rotation(library, configs.load().tv.identity)
+    rotation.set_hold(Hold("photos"))
+    page = shown(client)
+    assert "On screen: Photos, until you go back to automatic, then My selection." in banner(page)
+    assert 'class="schedule-now"' not in page and ">Back to automatic</button>" in banner(page)
+    assert "À l’écran : Photos, " in banner(shown(client, FRENCH))
+    assert ", puis Ma sélection." in banner(shown(client, FRENCH))
+    marine = library.add_playlist("Marines")
+    zone = ZoneInfo(configs.load().timezone)
+    end = datetime.combine(datetime.now(zone).date() + timedelta(days=1), time(12, 0), zone)
+    plan(configs, [block("news", "11:00", "13:00")])
+    rotation.set_hold(Hold(apps.ARTWORK.id, end, playlist_id=marine))
+    assert re.search(r"On screen: playlist Marines, until \w{3} 12:00 PM, then News\.", banner(shown(client)))

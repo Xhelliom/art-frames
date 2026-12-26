@@ -26,23 +26,22 @@ def test_the_schedule_page_in_french_and_english(site):  # noqa: F811
     french = main(read(client, "/tv/main/schedule"))
     has(french, "<h1>Planning</h1>", "Ce que Frame 1 affiche, et quand. Les heures sont celles du fuseau ",
         'aria-label="Jours"', 'aria-label="Frise : tous les jours"',
-        "Hors des vues prévues, la TV montre ce qui est coché dans", ">Sur le téléviseur</span>",
+        "Œuvres en continu", ">Sur le téléviseur</span>",
         "Heure d’allumage : <strong>06:30</strong>", ">Modifier</a>", "elles alternent à intervalle de 5 min.",
         "Modifier le bloc News", "07:00 à 10:00, tous les jours.", "<label>Vue<select", "<label>De<input",
         "<label>À<input", "Choisissez 00:00 pour minuit.", ">Annuler</a>", "Retirer ce bloc ?", ">Retirer</summary>",
         "Ajouter News", "Afficher News à des heures fixes, tous les jours.", "En alternance", "Intervalle de changement",
         "Art Frames allume Frame 1 en mode Art à cette heure, tous les jours.", "Ce qu’il faut au téléviseur",
-        "Retirer l’heure d’allumage ?", "Faites glisser sur la journée",
-        "Chaque vue est redessinée toutes les")
+        "Retirer l’heure d’allumage ?", "Faites glisser sur la journée")
     french_strip = strip(read(client, "/tv/main/schedule"))
-    assert french_strip[:3] == [("00:00–07:00", "Le reste du temps"), ("07:00–09:00", "News"),
+    assert french_strip[:3] == [("00:00–07:00", "En continu : Ma sélection"), ("07:00–09:00", "News"),
                                 ("09:00–10:00", "News + Photos en alternance")]
     english = main(read(client, "/tv/main/schedule", ENGLISH))
     has(english, "<h1>Schedule</h1>", "What Frame 1 shows, and when. Times are in ", 'aria-label="Timeline of every day"',
-        "Outside scheduled layouts, the TV shows what is checked under", "Turn-on time: <strong>6:30 AM</strong>", "Edit News block",
+        "Continuous artwork", "Turn-on time: <strong>6:30 AM</strong>", "Edit News block",
         "7:00 to 10:00 AM, every day.", "Pick 12:00 AM for midnight.", "Remove this block?",
         "Show News at set times, every day.", "Art Frames turns Frame 1 on in Art Mode at this time, every day.",
-        "Each layout is redrawn every", "News + Photos take turns")
+        "News + Photos take turns")
 
 
 def test_a_days_tab_and_its_editors_in_french(site):  # noqa: F811
@@ -154,6 +153,12 @@ def now_paragraph(page):
     return " ".join(re.sub(r"<[^>]+>", "", found).split())
 
 
+def banner_words(page):
+    """The Schedule page's hold banner, as plain words. It replaces the now line."""
+    assert 'class="schedule-now"' not in page
+    return html.unescape(re.search(r'<span class="banner-text">(.*?)</span>', page, re.S).group(1))
+
+
 def freeze(monkeypatch, configs):
     """The web pages read Monday 12:00 in Zurich."""
     noon = datetime(2026, 12, 7, 12, 0, tzinfo=ZoneInfo("Europe/Zurich"))
@@ -188,7 +193,7 @@ def test_the_now_line_names_the_artwork_blocks_playlist(site, monkeypatch):  # n
     # After a timed hold, the schedule's block at that time is named too.
     rotation = Rotation(app.extensions["library"], configs.load().tv.identity)
     rotation.set_hold(Hold("news", noon + timedelta(hours=2, minutes=30)))
-    assert line() == "Ensuite Marines, au retour à l’automatique."
+    assert banner_words(read(client, "/tv/main/schedule")).endswith(", puis Marines.")
     has(main(read(client, "/")), "Marines à 14:30 (retour à l’automatique)")
 
 
@@ -210,17 +215,18 @@ def test_the_now_line_names_artwork_in_french_and_english(site, monkeypatch):  #
     # A timed hold ends when Artwork shows: the after-hold text, and Home and the live page's "Next".
     rotation = Rotation(app.extensions["library"], configs.load().tv.identity)
     rotation.set_hold(Hold("news", noon + timedelta(hours=2)))
-    assert line() == "Ensuite Œuvres, au retour à l’automatique."
-    assert line(ENGLISH) == "Then Artwork, back to automatic."
+    assert banner_words(read(client, "/tv/main/schedule")) == "À l’écran : News, jusqu’à 14:00, puis Ma sélection."
+    assert banner_words(read(client, "/tv/main/schedule", ENGLISH)) == "On screen: News, until 2:00 PM, then My selection."
     has(main(read(client, "/")), "Œuvres à 14:00 (retour à l’automatique)")
     has(main(read(client, "/", ENGLISH)), "Artwork at 2:00 PM (back to automatic)")
     has(main(read(client, "/tv/main")), "jusqu’à 14:00, puis retour aux œuvres : Ma sélection")
     has(main(read(client, "/tv/main", ENGLISH)), "until 2:00 PM, then back to the artwork: My selection")
     # Artwork itself is held: the banner, on the three pages that draw it.
     rotation.set_hold(Hold(apps.ARTWORK.id))
-    for path in ("/tv/main/schedule", "/"):
-        has(main(read(client, path)), "Œuvres reste affiché jusqu’à la reprise.")
-        has(main(read(client, path, ENGLISH)), "Holding Artwork until you resume.")
+    has(main(read(client, "/")), "Œuvres reste affiché jusqu’à la reprise.")
+    has(main(read(client, "/", ENGLISH)), "Holding Artwork until you resume.")
+    assert banner_words(read(client, "/tv/main/schedule")) == (
+        "À l’écran : Œuvres, jusqu’au retour à l’automatique, puis News.")
     has(main(read(client, "/tv/main")), "Choisi à la main · À l’écran : Œuvres")
     has(main(read(client, "/tv/main", ENGLISH)), "Chosen by hand · On screen: Artwork")
     assert apps.ARTWORK.name == "Artwork"

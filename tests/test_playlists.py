@@ -1072,12 +1072,12 @@ def test_the_schedule_lists_my_selection_and_each_playlist_to_check(app):
     client, library = app.test_client(), app.extensions["library"]
     plain, _ = playlist(library, "Marines", None, works=1)
     panel = rest_panel(read(client, "/tv/main/schedule", FRENCH))  # no layout is installed
-    assert "Le reste du temps" in panel and "Ma sélection" in panel and "Marines" in panel
+    assert "Œuvres en continu" in panel and "Ma sélection" in panel and "Marines" in panel
     assert f'action="/playlists/{plain}/plays?tv=main"' in panel and 'action="/playlists/selection/plays?tv=main"' in panel
-    assert 'aria-checked="false"' in rest_row(panel, plain) and "Arrêtée" in rest_row(panel, plain)
+    assert 'aria-checked="false"' in rest_row(panel, plain)
     assert 'aria-checked="true"' in rest_row(panel, "selection")
     assert "/household?tv=main#artwork" in panel and "/playlists?tv=main" in panel
-    assert "Toutes les télés" not in panel and "tv-exceptions" not in panel
+    assert "pour toutes les télés" not in panel and "tv-exceptions" not in panel
 
 
 def test_checking_in_the_schedule_switches_and_comes_back_without_javascript(app):
@@ -1098,7 +1098,7 @@ def test_the_playlist_in_its_dates_is_named_and_the_others_wait(app):
     assert re.search(r"Noël joue seule jusqu’au \d", panel)
     assert "Joue seule jusqu’au" in rest_row(panel, season)
     assert "En attente" in rest_row(panel, plain) and "En attente" in rest_row(panel, "selection")
-    assert "Arrêtée" in rest_row(panel, stopped)
+    assert 'aria-checked="false"' in rest_row(panel, stopped)
 
 
 def test_the_old_tab_leads_to_the_schedule_and_nothing_links_to_it(app):
@@ -1240,7 +1240,7 @@ def test_each_of_two_tvs_can_play_something_else_from_its_schedule(app):
     for tv in ("main", other):
         panel = rest_panel(read(client, f"/tv/{tv}/schedule", FRENCH))
         block = re.search(r'<details[^>]*id="tv-exceptions".*?</details>', panel, re.S).group()
-        assert "Toutes les télés" in panel and BLOCK in block and " open" not in block.split(">")[0]
+        assert "Cette liste vaut pour toutes les télés." in panel and BLOCK in block and " open" not in block.split(">")[0]
         assert re.findall(r'action="/tv/([^/"]+)/playing', block) == [tv]
     response = post(client, f"/tv/{other}/playing", {"mode": "own", "source": [marines]})
     assert response.status_code == 302
@@ -1250,7 +1250,7 @@ def test_each_of_two_tvs_can_play_something_else_from_its_schedule(app):
     assert configs.load().daily_sources is None and configs.load().art.daily_sources == ["selection"]
     # The list of all TVs reads the same from the bedroom: the setting is the TV's, not the home's.
     panel = rest_panel(read(client, f"/tv/{other}/schedule", FRENCH))
-    assert "Arrêtée" in rest_row(panel, marines) and f'value="{marines}" checked' in panel
+    assert 'aria-checked="false"' in rest_row(panel, marines) and f'value="{marines}" checked' in panel
     assert f'value="{marines}" checked' not in rest_panel(read(client, "/tv/main/schedule", FRENCH))
 
 
