@@ -239,6 +239,7 @@ class Controller:
         self._demo_display = {}  # in-memory demo Art Mode settings for this TV
         self._last_app = None  # the layout the last delivery pass rendered, for the activity record (see last_app)
         self._swapping = threading.Event()  # set while a rotation swap tries or holds the TV lock
+        self._replacing = threading.Event()  # set while replace_artwork looks for a work; see tick
         self._swap_failed = False  # log a failed rotation swap once, until a swap works again
         self.tv_factory = tv_factory or (
             lambda cfg: DemoTelevision(self._demo_display) if demo else Television(cfg.tv, configs.root)
@@ -370,6 +371,23 @@ class Controller:
         if artwork.todays(cfg, self.library, at, playlists.DISCOVERY) is None:
             raise artwork.NothingToDiscover("Discovery found no artwork to show.")
         return self._show_now(Hold(apps.ARTWORK_ID, until, playlist_id=playlists.DISCOVERY), now, art_mode)
+
+    def replace_artwork(self, turns, searcher, catalogue, now=None):
+        """After the household deleted the work on this TV: find another of the same source for its ``turns``
+        (artwork.refill), then show what the schedule or the hold says now. As a scheduler pass, it never wakes the
+        TV or leaves a programme: the TV then changes at its first pass back in Art Mode."""
+        cfg = self.configs.load()
+        if not self.demo:
+            self._replacing.set()
+            try:
+                artwork.refill(cfg, self.library, searcher, now or datetime.now(ZoneInfo(cfg.timezone)), turns, catalogue)
+            finally:
+                self._replacing.clear()
+
+        def run():
+            self.library.delete_state("render_backoff")  # someone is waiting for this one
+            return self._tick(now, force=False, scheduled_wake=False)
+        return self._exclusive(run)
 
     def _show_now(self, hold, now, art_mode):
         def run():
@@ -844,6 +862,8 @@ class Controller:
             raise Busy("Another display operation is running")
 
     def tick(self, now=None, *, force=False, preview_revision=None):
+        if not force and self._replacing.is_set():
+            return "busy"  # the work that replaces a deleted one comes in a moment: no stand-in before it
         return self._exclusive(lambda: self._tick(now, force=force, preview_revision=preview_revision),
                                wait=None if force else self._pass_wait())
 

@@ -416,6 +416,17 @@ class Library:
             if not db.execute("UPDATE artwork SET kind='selection' WHERE id=?", (art_id,)).rowcount:
                 raise ValueError(_("Artwork was not found"))
 
+    def unkeep(self, art_id):
+        """Undo keep(): a work found automatically goes back to the discoveries, and purge() counts from now. One
+        added by hand, or filed in a collection since, stays in the selection: ValueError, as for an unknown one."""
+        with self.connection() as db:
+            if not db.execute("UPDATE artwork SET kind='discovery' WHERE id=? AND kind='selection' "
+                              "AND COALESCE(search_id,'')!='' "
+                              "AND NOT EXISTS (SELECT 1 FROM collection_artworks c WHERE c.artwork_id=artwork.id)",
+                              (art_id,)).rowcount:
+                raise ValueError(_("Artwork was not found"))
+            self._mark_shown(db, art_id)
+
     def mark_shown(self, art_id, now=None):
         """Record when a TV last showed this artwork. purge() counts from there."""
         with self.connection() as db:
@@ -917,6 +928,12 @@ class Library:
             row = db.execute("SELECT * FROM art_turns WHERE display_id=? AND day=?", (display_id, day)).fetchone()
             return dict(row) if row else None
 
+    def turns_of(self, art_id, *, display_id="main"):
+        """The turns of this TV that this artwork was made ready for."""
+        with self.connection() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT * FROM art_turns WHERE display_id=? AND artwork_id=? ORDER BY day", (display_id, art_id))]
+
     def previous_art_source(self, day, *, display_id="main"):
         """The source of the last turn before this day, or None."""
         query = "SELECT source FROM art_turns WHERE display_id=? AND day<? ORDER BY day DESC LIMIT 1"
@@ -982,6 +999,12 @@ class Library:
             db.execute(f"DELETE FROM {table} AS d WHERE d.day>=? AND d.day NOT LIKE 'hold:%'{scope}", args)
             db.execute("DELETE FROM art_turns WHERE display_id=? AND day>=? AND day NOT LIKE 'hold:%'",
                        (display_id, day))
+
+    def drop_choice(self, day, *, display_id="main"):
+        """Forget the artwork chosen for this one day, not its turn: choose() then takes the work made ready for it."""
+        table, scope, args = self._days(day, display_id)
+        with self.connection() as db:
+            db.execute(f"DELETE FROM {table} AS d WHERE d.day=?{scope}", args)
 
     def set_art_turn(self, day, source, *, via=None, artwork_id=None, done=False, tried_at=None,
                      display_id="main"):

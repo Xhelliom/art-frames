@@ -50,7 +50,7 @@ class DisplayLibrary:
                         "set_search_cursor",
                         "add_playlist", "add_to_playlist", "delete_playlist", "get_playlist", "playlist_ready", "playlists",
                         "remove_from_playlist", "update_playlist", "has_playlist", "set_playlist_stopped",
-                        "follow_collections", "follow_explorer", "spare_discovery", "suggested", "has_selection", "discard_unshown", "import_image",
+                        "follow_collections", "follow_explorer", "spare_discovery", "suggested", "unkeep", "has_selection", "discard_unshown", "import_image",
                         "add_collection", "add_to_collection", "collection_works", "collections",
                         "delete_collection", "remove_from_collection", "rename_collection"})
 
@@ -70,6 +70,12 @@ class DisplayLibrary:
 
     def art_turn(self, day):
         return self.library.art_turn(day, display_id=self.display_id)
+
+    def turns_of(self, art_id):
+        return self.library.turns_of(art_id, display_id=self.display_id)
+
+    def drop_choice(self, day):
+        self.library.drop_choice(day, display_id=self.display_id)
 
     def previous_art_source(self, day):
         return self.library.previous_art_source(day, display_id=self.display_id)
