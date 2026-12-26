@@ -2713,7 +2713,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             try:
                 image = render(app_id=app_id, test=test)
             except WebsitePending:
-                return (lazy_gettext("Your page is preparing data. Try again in a moment."), "info",
+                return (lazy_gettext("The layout is preparing data. Try again in a moment."), "info",
                         {"pending": True, **SKIPPED})
             except Busy:
                 return lazy_gettext("Another update is running. Try again in a moment."), "info", SKIPPED
@@ -4273,7 +4273,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return messages.get(str(error), lazy_gettext("The wake request could not be confirmed. Check the TV’s "
                                                          "network settings.")), "error"
         except WebsitePending:
-            return lazy_gettext("Your page is preparing data. The scheduled update will retry "
+            return lazy_gettext("The layout is preparing data. The scheduled update will retry "
                                 "automatically."), "info"
         except Exception as error:
             app.logger.warning("%s failed: %s", name, failure(error))

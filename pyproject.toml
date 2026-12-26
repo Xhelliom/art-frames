@@ -1,7 +1,7 @@
 [project]
 name = "art-frames"
-version = "0.1.0"
-description = "Your website, on your screen."
+version = "0.1.2"
+description = "Art, layouts and room-sensor control for Samsung The Frame TVs. Self-hosted."
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
@@ -12,8 +12,8 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "pytest-xdist>=3.6,<4", "ruff>=0.12,<1"]
-renderer = ["playwright==1.64.1"]
-static-renderer = ["weasyprint==70.0", "pypdfium2==5.14.0"]
+renderer = ["playwright==1.65.2"]
+static-renderer = ["weasyprint==70.0", "pypdfium2==5.15.2"]
 
 [project.scripts]
 art-frames = "art_frames.__main__:main"
