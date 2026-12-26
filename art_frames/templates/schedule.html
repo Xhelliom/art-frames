@@ -7,8 +7,8 @@
    - Tabs: Every day, then Mon to Sun. A day uses every day's plan until it is customized.
    - One strip: the continuous artwork (#rest-of-time) covers the whole day and is named by its sources. The
      blocks lie on top of it, on rows of their own where they overlap. An Artwork block needs no installed layout.
-   - One button adds a moment. Its form and each moment's editor offer one list: My selection and the
-     playlists, then the installed layouts. A sentence (app.js, from #moments-data) says what follows.
+   - One button adds a moment. Its form and each moment's editor offer one list: My selection, Discovery and
+     the playlists, then the installed layouts. A sentence (app.js, from #moments-data) says what follows.
    - Under the strip, the list of blocks in hour order: each opens its editor. It works without JS.
    - Then two rows: the turn-on time and the templates.
    - Editors: hidden forms that open by their #id (CSS :target), so they work without JS. app.js
@@ -44,6 +44,7 @@
   {% for item in layouts %}{{ pick(item.id, source_name(item), loop.index0 % 6, chosen) }}{% endfor %}
   {% if missing %}{{ pick(missing.app, missing.name ~ ' ' ~ _('(not installed)'), 'missing', chosen) }}{% endif %}
 </fieldset>{% endif %}
+{% if source == 'discovery' and discovery_note %}<p class="small">{{ discovery_note }}</p>{% endif %}
 {% if source in empty_lists %}<p class="small">{{ _('Nothing is in this playlist yet, so My selection shows.') }}</p>{% endif %}
 <fieldset class="pick-group"><legend>{{ pgettext('moment', 'Times') }}</legend>{{ times(values) }}</fieldset>
 <p class="moment-summary" data-summary aria-live="polite" hidden></p>
@@ -66,7 +67,7 @@
   <ul class="playing-list">
   {% for row in rest.rows %}
     <li class="playing-row{% if row.state == 'stopped' %} stopped{% endif %}" id="rest-{{ row.id }}">
-      <div class="playing-text"><strong>{{ row.name }}</strong><p class="small playing-origin">{{ row.origin }}{% if row.note %} · <span>{{ row.note }}</span>{% endif %}</p></div>
+      <div class="playing-text"><strong>{{ row.name }}</strong><p class="small playing-origin">{{ row.origin }}{% if row.note %} · <span>{{ row.note }}</span>{% endif %}</p>{% if row.id == 'discovery' and discovery_note %}<p class="small playing-alert">{{ discovery_note }}</p>{% endif %}</div>
       <form class="playing-switch" method="post" action="{{ row.action }}" data-playing-switch>
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="schedule">
         {% if row.state == 'stopped' %}<button class="switch-button" type="submit" name="on" value="1" role="switch" aria-checked="false"><span class="sr-only">{{ _('Switch on %(name)s', name=row.name) }}</span></button>

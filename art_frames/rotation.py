@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass, fields
 from datetime import UTC, datetime, timedelta
 
 from . import apps
+from .playlists import DISCOVERY
 
 # Per-TV state keys; each ends with the TV's device identity (see Controller._device).
 KEYS = ("app_images:", "rotation:", "swaps:", "app_health:")
@@ -45,7 +46,7 @@ class Hold:
 
     With `art_id`, `app` is the built-in Artwork and it shows that piece. This also works on a TV
     without installed layouts. With `playlist_id`, it is the built-in Artwork too, and every change of
-    work takes one of that playlist (a pause of its own, like a season).
+    work takes one of that playlist (a pause of its own, like a season), or a new one with DISCOVERY.
     """
 
     app: str
@@ -179,9 +180,7 @@ class Rotation:
     def held_app(self, hold, available=None):
         """The apps.App that `hold` keeps on screen, or None: not installed, or no such artwork."""
         if hold.playlist_id is not None:
-            try:
-                self.library.get_playlist(hold.playlist_id)
-            except ValueError:
+            if hold.playlist_id != DISCOVERY and not self.library.has_playlist(hold.playlist_id):
                 return None
             return apps.artwork_piece(playlist_id=hold.playlist_id)
         if hold.art_id is None:

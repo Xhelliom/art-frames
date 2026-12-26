@@ -190,7 +190,7 @@ UI = """{% from '_ui.html' import settings_card, advanced_section, advanced_row,
 {% call advanced_row('r', changed=2) %}{% endcall %}
 {{ timezone_field('timezone', 'UTC') }}
 {{ day_toggle('days', []) }}
-{{ show_now({'tv': 'main', 'next': 'n', 'setup': {'a': 'k'}, 'apps': [{'id': 'a', 'name': 'A'}], 'artworks': [], 'playlists': []}) }}
+{{ show_now({'tv': 'main', 'next': 'n', 'held': {}, 'setup': {'a': 'k'}, 'apps': [{'id': 'a', 'name': 'A'}], 'artworks': [], 'playlists': []}) }}
 {{ hold_banner({'app': 'News', 'until': 'X'}, 'main') }}
 {{ health_line({'id': 'a', 'title': 'T'}, 3, tv='main') }}{{ health_line(none, 0, tv='main') }}
 {% call fold_card('f', 'F') %}{% endcall %}

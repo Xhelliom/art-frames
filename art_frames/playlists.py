@@ -11,8 +11,11 @@ import re
 import unicodedata
 from datetime import date
 
-# My selection among cfg.art.daily_sources; the others are saved searches and playlists.
+# My selection among cfg.art.daily_sources; the others are Discovery, saved searches and playlists.
 SELECTION = "selection"
+# Discovery, off by default: at each of its turns, a new work close to those the household keeps (artwork.py).
+DISCOVERY = "discovery"
+RESERVED = (SELECTION, DISCOVERY)  # the sources that are no playlist
 WORKS = "works"  # a playlist's turn that shows a work it already has; its other turns name a saved search or a feed of Explorer
 
 
@@ -51,7 +54,7 @@ def exception(cfg, library):
     household. It wins over seasons and switches. With one TV there is no such thing."""
     if not (cfg.displays and cfg.daily_sources):
         return []
-    known = {SELECTION, *(item["id"] for item in library.playlists())}
+    known = {*RESERVED, *(item["id"] for item in library.playlists())}
     return [source for source in cfg.daily_sources if source in known]
 
 
@@ -81,16 +84,16 @@ def forget(configs, source):
 
 
 def playing(cfg, library, day: str):
-    """What each of My selection and the playlists does on the change ``day``, by ID: one of PLAYING,
+    """What each of My selection, Discovery and the playlists does on the change ``day``, by ID: one of PLAYING,
     DATES_ONLY, ALL_YEAR, ALONE or STOPPED; on a TV with its own sources, THIS_TV or STOPPED. My selection, checked while another playlist is alone, still
     reads PLAYING: it comes back when that one's dates end."""
     on = date.fromisoformat(day[:10])
     own = exception(cfg, library)
     if own:
         return {source: THIS_TV if source in own else STOPPED
-                for source in (SELECTION, *(item["id"] for item in library.playlists()))}
+                for source in (*RESERVED, *(item["id"] for item in library.playlists()))}
     checked = set(cfg.art.daily_sources)
-    states = {SELECTION: PLAYING if SELECTION in checked else STOPPED}
+    states = {source: PLAYING if source in checked else STOPPED for source in RESERVED}
     for item in library.playlists():
         if item["stopped"]:
             state = STOPPED
@@ -105,10 +108,10 @@ def playing(cfg, library, day: str):
 
 
 def switch(configs, library, source, on: bool):
-    """Switch My selection or a playlist on or off for the whole household. A playlist without dates is
+    """Switch My selection, Discovery or a playlist on or off for the whole household. A playlist without dates is
     checked among the daily sources or not; one with dates is stopped or not. The list is never left empty:
     My selection comes back."""
-    if source != SELECTION:
+    if source not in RESERVED:
         item = library.get_playlist(source)
         dated = item["starts"] is not None
     else:
@@ -117,7 +120,7 @@ def switch(configs, library, source, on: bool):
         library.set_playlist_stopped(source, not on)
         if on:
             return
-    elif source != SELECTION:
+    elif source not in RESERVED:
         library.set_playlist_stopped(source, False)
 
     def change(raw):
@@ -168,18 +171,25 @@ def convert_searches(configs, library):
 def sources(cfg, library, day: str):
     """What the daily artwork takes turns from on the change ``day`` (an art period), and whether that is a
     season: the playlists whose period it is in, else the checked sources that still exist. A TV with its
-    own sources takes turns from those, season or not."""
+    own sources takes turns from those, season or not. With Discovery on, My selection has no turn while it has
+    no work to show: Discovery then brings masterpieces."""
     own = exception(cfg, library)
     if own:
-        return own, False
+        return _worth_a_turn(library, own), False
     on = date.fromisoformat(day[:10])
     lists = library.playlists()
     season = [item["id"] for item in lists if in_season(item, on) and not item["stopped"]]
     if season:
         return season, True
-    known = {SELECTION, *(item["id"] for item in lists if not item["stopped"]),
+    known = {*RESERVED, *(item["id"] for item in lists if not item["stopped"]),
              *(item["id"] for item in library.searches())}
-    return [source for source in cfg.art.daily_sources if source in known], False
+    return _worth_a_turn(library, [source for source in cfg.art.daily_sources if source in known]), False
+
+
+def _worth_a_turn(library, checked):
+    if DISCOVERY in checked and SELECTION in checked and not library.has_selection():
+        return [source for source in checked if source != SELECTION]
+    return checked
 
 
 def following(items, previous):
@@ -188,7 +198,14 @@ def following(items, previous):
 
 
 def of_day(cfg, library, day: str):
-    """The playlist the change ``day`` shows on this TV, or None, and whether it is in its season.
+    """The playlist the change ``day`` shows on this TV, or None, and whether it is in its season."""
+    source, season = source_of_day(cfg, library, day)
+    return (None if source in RESERVED else source), season
+
+
+def source_of_day(cfg, library, day: str):
+    """The source of the change ``day`` on this TV: a playlist, DISCOVERY, else None (or SELECTION), and whether
+    it is a playlist in its season.
 
     It gives the day its source when it has none yet, so that the sources keep taking turns. A day that
     already shows a work keeps its source, unless a season started.
@@ -198,12 +215,12 @@ def of_day(cfg, library, day: str):
     turn = library.art_turn(day)
     if turn and turn["source"] in checked:
         source = turn["source"]
-    elif not lists.intersection(checked) or not season and library.is_chosen(day):
+    elif not {DISCOVERY, *lists}.intersection(checked) or not season and library.is_chosen(day):
         return None, False
     else:
         source = following(checked, library.previous_art_source(day))
         library.set_art_turn(day, source, done=source == SELECTION)
-    return (source if source in lists else None), season
+    return (source if source in lists or source in RESERVED else None), season
 
 
 # The museums describe their works in English: the theme words a household is likely to type in French.

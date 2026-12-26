@@ -63,6 +63,7 @@ from . import (
     ready,
     rotation,
     sensor_control,
+    similar,
     site,
     starters,
     timezones,
@@ -440,6 +441,8 @@ def works_name(source, lists):
     """What an Artwork block shows, as written on it. `lists` are the playlists by ID (Library.playlists)."""
     if source == playlists.SELECTION:
         return _("My selection")
+    if source == playlists.DISCOVERY:
+        return _("Discovery")
     item = lists.get(source)
     if item is None:  # no source, or a playlist deleted meanwhile
         return _("Continuous artwork")
@@ -496,8 +499,8 @@ def day_timeline(day, available, lists, custom_site=False, rotating=(), now_minu
 
 def rotating_names(rotating, lists):
     """The names of the sources that the continuous artwork takes turns from."""
-    return [_("My selection") if source == playlists.SELECTION else lists[source]["name"]
-            for source in rotating if source == playlists.SELECTION or source in lists]
+    return [works_name(source, lists) if source in playlists.RESERVED else lists[source]["name"]
+            for source in rotating if source in playlists.RESERVED or source in lists]
 
 
 def continuous_text(rotating, lists):
@@ -1587,6 +1590,36 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return {"status": "unavailable"}, 503
         return {"status": "ok"}
 
+    def held_name(hold):
+        """The name of the playlist, or of Discovery, that a hold keeps on a TV."""
+        return (_("Discovery") if hold.playlist_id == playlists.DISCOVERY
+                else library.get_playlist(hold.playlist_id)["name"])
+
+    def named(playlist):
+        """A playlist in a sentence that says what plays, by its "id" and "name"; Discovery goes by its name alone."""
+        return playlist["name"] if playlist["id"] == playlists.DISCOVERY else _("playlist %(name)s", name=playlist["name"])
+
+    def discovery_note(screen, cfg, stands_in=True):
+        """What Discovery does instead of bringing works close to those kept, and why, or "". Stored state and a
+        count of Explorer's catalogue only. Without ``stands_in``, a work of Discovery is on screen: only what
+        kind of work it brings is worth saying."""
+        empty = not any(art["kind"] == "selection" for art in library.all())
+        if not stands_in:
+            return _("My selection is empty, so Discovery brings museum masterpieces.") if empty else ""
+        miss = screen.library.state(artwork.DISCOVERY_MISS)
+        if miss in (None, "catalogue"):  # never tried, or the catalogue may have been filled since
+            try:
+                miss = "" if artwork.works_to_discover(cfg, app.extensions["explorer"].catalogue) else "catalogue"
+            except (OSError, sqlite3.Error):
+                miss = "catalogue"
+        if empty:
+            return (_("My selection is empty, and Explore has no masterpiece to offer yet.") if miss in ("catalogue", "close")
+                    else _("My selection is empty, so Discovery brings museum masterpieces."))
+        return {"catalogue": _("Explore has no work to offer yet, so My selection shows instead."),
+                "close": _("Nothing new is close to your works for now, so My selection shows instead."),
+                "failed": _("A museum did not answer, so My selection shows instead. Art Frames will try again."),
+                }.get(miss, "")
+
     def hold_view(cfg, status, now, available):
         """The hold's words, or None without a hold: {"app", "until"}. A chosen artwork is named by its title,
         and its banner has its own "text" (on which TV it shows)."""
@@ -1597,7 +1630,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if hold.builtin:
             text = (_("Shown on %(tv)s until you resume", tv=cfg.tv_name) if hold.until is None else
                     _("Shown on %(tv)s until %(time)s", tv=cfg.tv_name, time=when(hold.until, now)))
-            name = library.get_playlist(hold.playlist_id)["name"] if hold.playlist_id else library.get(hold.art_id)["title"]
+            name = held_name(hold) if hold.playlist_id else library.get(hold.art_id)["title"]
             return {"app": name, "until": until,
                     "text": text}
         shown = apps.find(hold.app, available)
@@ -1624,7 +1657,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             now = datetime.now(ZoneInfo(cfg.timezone))
             hold = screen.controller.rotation_status(now).hold
             if hold and hold.playlist_id:
-                name = library.get_playlist(hold.playlist_id)["name"]
+                name = held_name(hold)
                 text = (_("%(name)s plays on %(tv)s until you resume", name=name, tv=cfg.tv_name) if hold.until is None else
                         _("%(name)s plays on %(tv)s until %(time)s", name=name, tv=cfg.tv_name, time=when(hold.until, now)))
                 found.append((screen.id, {"text": text}))
@@ -1952,15 +1985,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return bool(library is not None and (library.state(sensor_control.CONTROL) or {}).get("blanked"))
 
     def playlist_now(cfg, library, now, status=None, source=None):
-        """The playlist this TV shows now, or None: the playlist held on it, else the one of the schedule's block
+        """The playlist this TV shows now, or Discovery, or None: the playlist held on it, else the one of the schedule's block
         (`source`), else the daily artwork's.
 
         "last" is the last day of its period, "" outside a period.
         """
         held = status.hold.playlist_id if status and status.hold else None
         day, last = site.art_period(cfg, now), ""
-        if source and source != playlists.SELECTION and not library.has_playlist(source):
+        if source and source not in playlists.RESERVED and not library.has_playlist(source):
             source = None
+        if playlists.DISCOVERY in (held, not held and source,
+                                   not held and not source and playlists.source_of_day(cfg, library, day)[0]):
+            return {"id": playlists.DISCOVERY, "name": _("Discovery"), "last": "",
+                    "waiting": artwork.discovery_waits(cfg, library, now, held=bool(held), block=bool(source))}
         if held:
             playlist_id = held
         elif source == playlists.SELECTION:
@@ -1996,8 +2033,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return _("Custom page") if plan.custom_site else _("Starter page")
         lists = {item["id"]: item for item in screen.library.playlists()}
         source = slot_source(plan)
-        continuous = not (source == playlists.SELECTION or source in lists)
-        if source == playlists.SELECTION or source in lists:
+        continuous = not (source in playlists.RESERVED or source in lists)
+        if not continuous:
             chosen = [source]
         elif cfg.art.enabled:
             chosen, _season = playlists.sources(cfg, screen.library, site.art_period(cfg, moment))
@@ -2005,7 +2042,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return _("back to the continuous artwork")
         # My selection also stands in for a playlist that has no work yet.
         names = [_("playlist %(name)s", name=lists[item]["name"]) if item in lists and lists[item]["works"]
-                 else _("My selection") for item in chosen or [playlists.SELECTION]]
+                 else _("Discovery") if item == playlists.DISCOVERY else _("My selection")
+                 for item in chosen or [playlists.SELECTION]]
         which = names_text(dict.fromkeys(names))
         if continuous:
             return _("back to the continuous artwork: %(which)s", which=which)
@@ -2021,21 +2059,22 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if not item.builtin:
                 names.append(source_name(item))
                 continue
-            if item.source == playlists.SELECTION or item.source in lists:
+            if item.source in playlists.RESERVED or item.source in lists:
                 chosen = [item.source]
             elif cfg.art.enabled:
                 chosen, _season = playlists.sources(cfg, screen.library, site.art_period(cfg, moment))
             else:
                 names.append(_("Continuous artwork"))
                 continue
-            names += [lists[one]["name"] if one in lists and lists[one]["works"] else _("My selection")
+            names += [lists[one]["name"] if one in lists and lists[one]["works"]
+                      else _("Discovery") if one == playlists.DISCOVERY else _("My selection")
                       for one in chosen or [playlists.SELECTION]]
         return names_text(dict.fromkeys(names))
 
     def hold_sentence(screen, cfg, now, status, line, hold):
         """The Schedule's banner: what a choice by hand shows, until when, and what follows it."""
         held = status.hold
-        what = (_("playlist %(name)s", name=hold["app"]) if held.playlist_id
+        what = (named({"id": held.playlist_id, "name": hold["app"]}) if held.playlist_id
                 else _("« %(title)s »", title=hold["app"]) if held.art_id else hold["app"])
         moment = held.until.astimezone(now.tzinfo) if held.until else now
         until = hold["until"] if held.until else _("until you go back to automatic")
@@ -2050,11 +2089,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         # Without a confirmed or sent picture, or after the remote, the page says what is planned, not what shows.
         sure = demo or on_screen is not None and on_screen["state"] != "changed"
         playlist_waits = bool(playlist and playlist["waiting"])
+
+        def discovery(item):
+            """What the banner adds while Discovery plays: whether it does, and discovery_note()."""
+            plays = bool(item and item["id"] == playlists.DISCOVERY)
+            return {"discovery": plays, "note": discovery_note(screen, cfg, item["waiting"]) if plays else "",
+                    "playlist": bool(item) and not plays}
+
         if hold:
             held = status.hold
             waiting = playlist["name"] if playlist_waits and held.playlist_id else ""
             what = (standing_in(screen, cfg, now) if waiting
-                    else _("playlist %(name)s", name=hold["app"]) if held.playlist_id
+                    else named({"id": held.playlist_id, "name": hold["app"]}) if held.playlist_id
                     else _("« %(title)s »", title=hold["app"]) if held.art_id else hold["app"])
             until = hold["until"]
             if held.until:
@@ -2062,7 +2108,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 until = _("%(until)s, then %(next)s", until=until, next=coming_back(screen, cfg, moment, line["after"]))
             return {"title": pgettext("origin", "Chosen by hand") + " · " + _("On screen: %(what)s", what=what), "manual": True,
                     "details": [until], "switch": None, "waiting": waiting,
-                    "playlist": bool(held.playlist_id)}
+                    **discovery(playlist if held.playlist_id else None)}
         # Without an installed layout the starter website shows: the day's artwork when it asks for it.
         starter = not plan.apps and not plan.custom_site
         current = next((item for item in plan.apps if item.id == status.current_app), None) if plan.rotate else None
@@ -2091,7 +2137,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if playlist and not waiting and playlist["last"]:
             source = _("playlist %(name)s, alone until %(date)s", name=playlist["name"], date=playlist["last"])
         elif playlist and not waiting:
-            source = _("playlist %(name)s", name=playlist["name"])
+            source = named(playlist)
         elif art and (artwork.todays(cfg, screen.library, now, source=slot) or {}).get("kind") == "selection":
             source = _("My selection")
         # In the free hours, the Schedule page's name for what rotates.
@@ -2108,7 +2154,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             details.append(_("then %(next)s", next=line["next"]))
         title = _("On screen: %(what)s", what=what) if sure else _("Planned: %(what)s", what=what)
         return {"title": " · ".join(filter(None, (pgettext("origin", "Automatic"), title, *reasons))), "manual": False, "details": details,
-                "waiting": waiting, "playlist": bool(playlist), "own": own}
+                "waiting": waiting, **discovery(playlist), "own": own}
 
     def now_summary(screen, available=None):
         """What one TV shows, why, until when, what comes next, and whether it is healthy.
@@ -2159,7 +2205,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             "plan": plan, "status": status, "line": line, "switch": switch, "playing": playing,
             "on_tv": on_screen, "hold": hold,
             "show": show_menu(screen, cfg, now, shown),
-            "playlist_id": playlist["id"] if playlist and playing and playing["playlist"] and not playlist["waiting"] else None,
+            "playlist_id": playlist["id"] if playlist and playing and (playing["playlist"] or playing["discovery"])
+            and not playlist["waiting"] else None,
             "headline": headline, "problems": problems,
             "wake": wake_words(cfg.app_schedule.week, " · "),
             "artwork": note, "artwork_hint": str(ARTWORK_HINTS.get(note, "")),
@@ -2869,12 +2916,26 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         lists = library.playlists()
         followers = [item["name"] for item in lists if chosen and chosen["id"] in item["collections"]]
         touched = {art["id"]: deletion_places([art["id"]], lists, filed) for art in artworks} if view == "selection" else {}
-        return render_template("gallery.html", view=view, holds=artwork_holds(), playlists=lists,
+        return render_template("gallery.html", view=view, reasons=discovery_reasons(artworks, everything), holds=artwork_holds(), playlists=lists,
                                followers=len(followers), follower_names=names_text(followers), collections=listed, filed=filed, chosen=chosen,
                                opened=chosen if chosen and chosen["id"] != UNFILED else None, unfiled_key=UNFILED,
                                unfiled=len(unfiled) if view == "selection" else 0, checked=checked,
                                artworks=[shown_framing(art) for art in artworks],
                                counts=Counter(art["kind"] for art in everything), touched=touched)
+
+    def discovery_reasons(artworks, everything):
+        """{artwork ID: why Discovery chose it, in words}, for those it brought."""
+        titles, found = {art["id"]: art["title"] for art in everything}, {}
+        for art in artworks:
+            if art["kind"] != "discovery" or not art["reason"]:
+                continue
+            start = titles.get(art["close_to"])  # gone when the household deleted it since
+            try:
+                why = similar.reason_text(art["reason"])
+            except KeyError:  # a label that another version of Art Frames wrote
+                why = ""
+            found[art["id"]] = " · ".join(filter(None, (_("Close to “%(title)s”", title=start) if start else "", why)))
+        return found
 
     def filed_in(collections):
         """{artwork ID: the collections it is in}."""
@@ -3265,7 +3326,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return redirect(url_for("playlists_page", _anchor=anchor, **watch))
 
     def state_words(item, state):
-        """What a source does, in words, with its dates when it has some. item is None for My selection."""
+        """What a source does, in words, with its dates when it has some. item is None for My selection and Discovery."""
         dates = (_("from %(start)s to %(end)s", start=month_day(item["starts"]), end=month_day(item["ends"]))
                  if item and item["starts"] else "")
         words = {playlists.PLAYING: _("Plays"),
@@ -3281,8 +3342,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return playlists.playing(home, library, site.art_period(cfg, now))
 
     def rest_of_time(cfg, now):
-        """What plays outside the layouts, for the whole home: My selection and each playlist with its state in
-        words, and "season", the sentence naming the playlists alone in their dates (the others then wait)."""
+        """What plays outside the layouts, for the whole home: My selection, Discovery and each playlist with its state
+        in words, and "season", the sentence naming the playlists alone in their dates (the others then wait)."""
         states = household_states(cfg, now)
         lists = library.playlists()
         on = date.fromisoformat(site.art_period(cfg, now)[:10])
@@ -3295,8 +3356,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             season = (_("%(name)s plays alone until %(date)s", name=names, date=until) if len(alone) == 1
                       else _("%(names)s play alone, in turns, until %(date)s", names=names, date=until))
         rows = []
-        for item in (None, *lists):
-            source = item["id"] if item else playlists.SELECTION
+        for source, item in (*((source, None) for source in playlists.RESERVED), *((item["id"], item) for item in lists)):
             state = states[source]
             if state == playlists.ALONE:
                 end = playlists.season_end(item, on)
@@ -3307,16 +3367,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 words = state_words(item, state)
             # The Schedule page says a state only when it tells more than the switch: dates, alone, waiting.
             plain = state == playlists.PLAYING and not alone or state == playlists.STOPPED and not (item and item["starts"])
-            if item is None:
+            if source == playlists.DISCOVERY:
+                origin = _("New works, close to those you keep")
+            elif item is None:
                 origin = _("Only the works you kept")
             elif item["searches"] or item["explorer"]:  # keywords and saved searches, museums and themes
                 origin = _("Fills by itself")
             else:
                 origin = _("Works chosen by hand")
-            rows.append({"id": source, "name": item["name"] if item else _("My selection"), "state": state,
+            rows.append({"id": source, "name": item["name"] if item else works_name(source, {}), "state": state,
                          "origin": origin,
                          "words": words, "note": "" if plain else words,
-                         "action": url_for("switch_playlist", playlist_id=source) if item else url_for("switch_selection")})
+                         "action": url_for("switch_selection") if source == playlists.SELECTION
+                         else url_for("switch_playlist", playlist_id=source)})
         return {"rows": rows, "season": season}
 
     def tv_choice(rows):
@@ -3346,7 +3409,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         _day, before = turns()
         chosen = request.form.getlist("source") if request.form.get("mode") == "own" else []
-        known = {playlists.SELECTION, *(item["id"] for item in library.playlists())}
+        known = {*playlists.RESERVED, *(item["id"] for item in library.playlists())}
         playlists.set_exception(displays.configs, tv, [source for source in chosen if source in known])
         day, after = turns()
         if after != before:  # at once: what this TV was given for now no longer counts
@@ -3665,7 +3728,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return change_playlists(follow, _("Playlist saved."), "playlist-" + playlist_id)
 
     def play_switch(source):
-        """Switch My selection or a playlist on or off for the household, then return to where "back" says."""
+        """Switch My selection, Discovery or a playlist on or off for the household, then return to where "back" says."""
         on = bool(request.form.get("on"))
         back = request.form.get("back", "playlists")
         try:
@@ -3673,7 +3736,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         except ValueError as error:
             flash(str(error), "error")
         else:
-            flash(_("Playlist switched on.") if on else _("Playlist switched off."), "success")
+            if source == playlists.DISCOVERY:
+                flash(_("Discovery switched on.") if on else _("Discovery switched off."), "success")
+            else:
+                flash(_("Playlist switched on.") if on else _("Playlist switched off."), "success")
         if back == "schedule":
             return redirect(url_for("tv_schedule", _anchor="rest-of-time"))
         return redirect(url_for("household" if back == "household" else "playlists_page"))
@@ -4336,6 +4402,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             }
             return messages.get(str(error), lazy_gettext("The wake request could not be confirmed. Check the TV’s "
                                                          "network settings.")), "error"
+        except artwork.NothingToDiscover:
+            return lazy_gettext("Discovery found no work, and My selection is empty. Add artwork first."), "error"
         except WebsitePending:
             return lazy_gettext("The layout is preparing data. The scheduled update will retry "
                                 "automatically."), "info"
@@ -4662,7 +4730,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                  "wake-form": {"at": plan_day.wake or "07:00"},
                  "customize": {"days": [5, 6] if weekend else [] if weekday is None else [weekday]},
                  "copy-plan": {"days": []}}
-        # What a moment can show: My selection, each playlist, and the installed layouts unless a custom website
+        # What a moment can show: My selection, Discovery, each playlist, and the installed layouts unless a custom website
         # shows instead. A link from another page picks a layout with ?show=.
         layouts = [] if cfg.site.path else available
         asked_show = request.args.get("show")
@@ -4673,6 +4741,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             cards[f"block-{index}"] = {"app": block.app, "start": block.start, "end": block.end,
                                        "source": block.source or ""}
         lists = {item["id"]: item for item in library.playlists()}
+        # Discovery says why it cannot bring what its line promises, once it plays somewhere on this TV.
+        discovers = (playlists.DISCOVERY in (cfg.daily_sources or cfg.art.daily_sources)
+                     or any(block.source == playlists.DISCOVERY for block in plan_day.blocks))
         errors = {}
         if edit:
             cards[edit["card"]] = edit["values"]
@@ -4698,7 +4769,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             timeline=timeline, wake=plan_day.wake,
             moments_data=moments_data(timeline, week, weekday, available, lists, rotating, bool(cfg.site.path)),
             work_choices=[(source, works_name(source, lists))
-                          for source in (playlists.SELECTION, *lists)],
+                          for source in (*playlists.RESERVED, *lists)],
+            discovery_note=discovery_note(g.screen, cfg) if discovers else "",
             layouts=layouts,
             empty_lists={key for key, item in lists.items() if not item["works"]},
             now_minute=on_now, swap_seconds=week.swap_seconds,
@@ -4770,8 +4842,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return save_schedule("turns", values, change, day=day_tab(request.form.get("day")))
 
     def check_source(source):
-        """An Artwork block's source: "" (everything that plays), My selection or a playlist that still exists."""
-        if source and source != playlists.SELECTION and not library.has_playlist(source):
+        """An Artwork block's source: "" (everything that plays), My selection, Discovery or a playlist that still exists."""
+        if source and source not in playlists.RESERVED and not library.has_playlist(source):
             raise ScheduleError(_("Choose My selection or a playlist."))
 
     def placed(app_id, available):
@@ -5227,7 +5299,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     def daily_choices():
         """Everything the Daily artwork card can check, in its order."""
-        return ["selection", *(item["id"] for item in library.playlists())]
+        return [*playlists.RESERVED, *(item["id"] for item in library.playlists())]
 
     def household_page(edit=None, code=200):
         shared = displays.configs.load()

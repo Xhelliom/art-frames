@@ -19,6 +19,7 @@ from flask_babel import gettext as _
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
 from .config import private_write
+from .playlists import DISCOVERY  # also the search_id of the works it brings
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
@@ -182,6 +183,10 @@ class Library:
                            "CHECK(kind IN ('selection', 'discovery'))")
             if "search_id" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN search_id TEXT")
+            if "reason" not in columns:  # why Discovery chose it: similar.reason_text() puts it in words
+                db.execute("ALTER TABLE artwork ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
+            if "close_to" not in columns:  # the ID of the kept artwork it is close to, which may be gone since
+                db.execute("ALTER TABLE artwork ADD COLUMN close_to TEXT NOT NULL DEFAULT ''")
             if "shown_at" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN shown_at TEXT")
             if "via" not in {row["name"] for row in db.execute("PRAGMA table_info(art_turns)")}:
@@ -243,7 +248,11 @@ class Library:
         kind="selection",
         search_id: str | None = None,
         credit_url="",
+        reason="",
+        close_to="",
     ) -> str:
+        """Add an artwork. ``reason`` and ``close_to`` say why Discovery chose it: a key for
+        similar.reason_text(), and the ID of the kept artwork it is close to."""
         if not title.strip() or len(title) > 300 or len(artist) > 300:
             raise ValueError(_("Give the artwork a title up to 300 characters"))
         source_id = source_id or str(uuid.uuid4())
@@ -270,10 +279,10 @@ class Library:
         try:
             with self.connection() as db:
                 db.execute(
-                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights,kind,search_id,credit_url)
-                              VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights,kind,search_id,credit_url,reason,close_to)
+                              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (art_id, title.strip(), artist, year, source, source_id, source_url, rights, kind, search_id,
-                     credit_url),
+                     credit_url, reason, close_to),
                 )
         except Exception:
             for variant in ("original", "display", "thumb", "plain"):
@@ -448,15 +457,15 @@ class Library:
                              "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)")
 
     def purge(self, now=None):
-        """Delete the discoveries last shown more than KEEP_DISCOVERY ago, except those in a playlist.
-        Returns their IDs."""
+        """Delete the discoveries last shown more than KEEP_DISCOVERY ago, except those in a playlist, and those
+        Discovery made ready as long ago that no TV showed. Returns their IDs."""
         cutoff = ((now or datetime.now(UTC)) - KEEP_DISCOVERY).astimezone(UTC).strftime(SHOWN_FORMAT)
-        expired = ("kind='discovery' AND shown_at<? "
+        expired = (f"kind='discovery' AND (shown_at<? OR shown_at IS NULL AND search_id='{DISCOVERY}' AND created_at<?) "
                    "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)")
         with self.connection() as db:
-            found = [row[0] for row in db.execute(f"SELECT id FROM artwork WHERE {expired} ORDER BY shown_at,id", (cutoff,))]
+            found = [row[0] for row in db.execute(f"SELECT id FROM artwork WHERE {expired} ORDER BY shown_at,id", (cutoff, cutoff))]
         # _delete checks again: the owner can keep a discovery meanwhile.
-        return [art_id for art_id in found if self._delete(art_id, expired, (cutoff,))]
+        return [art_id for art_id in found if self._delete(art_id, expired, (cutoff, cutoff))]
 
     def _delete(self, art_id, condition="1", args=(), *, blacklist=None):
         """``blacklist``, the labels of the artwork, also keeps its source out for ever."""
@@ -932,6 +941,33 @@ class Library:
             row = db.execute(query, (display_id, day, search_id)).fetchone()
             return row[0] if row else None
 
+    def spare_discovery(self, now: str):
+        """A work Discovery made ready that no TV showed, and that no change from ``now`` (an art period) on waits
+        for, on any TV; or None. The oldest first, but none that purge() is about to delete."""
+        limit = (datetime.now(UTC) - KEEP_DISCOVERY + timedelta(days=2)).strftime(SHOWN_FORMAT)
+        with self.connection() as db:
+            # A turn's key ends with its period: "2026-12-27", "block:discovery:2026-12-27T06:00".
+            waited = {row["artwork_id"] for row in db.execute(
+                "SELECT day, artwork_id FROM art_turns WHERE source=? AND artwork_id IS NOT NULL", (DISCOVERY,))
+                if row["day"].rpartition(f":{DISCOVERY}:")[2] >= now}
+            return next((row["id"] for row in db.execute(
+                "SELECT id FROM artwork WHERE search_id=? AND kind='discovery' AND selected=1 AND shown_at IS NULL "
+                "AND created_at>? ORDER BY rowid", (DISCOVERY, limit)) if row["id"] not in waited), None)
+
+    def suggested(self, limit=100):
+        """The last works Discovery brought that are still here, the last one at the end, as similar.near() takes
+        them in ``after``."""
+        with self.connection() as db:
+            rows = db.execute("SELECT * FROM artwork WHERE search_id=? ORDER BY rowid DESC LIMIT ?",
+                              (DISCOVERY, limit)).fetchall()
+        return [{**dict(row), "start": row["close_to"], "aside": row["reason"].startswith("aside:")}
+                for row in reversed(rows)]
+
+    def has_selection(self):
+        """Whether My selection has a work that can show."""
+        with self.connection() as db:
+            return db.execute("SELECT 1 FROM artwork WHERE selected=1 AND kind='selection' LIMIT 1").fetchone() is not None
+
     def is_chosen(self, day, *, display_id="main"):
         """True once this day has its artwork on this TV."""
         table, scope, args = self._days(day, display_id)
@@ -965,21 +1001,29 @@ class Library:
             return "art_days", "", (day,)
         return "display_art_days", " AND d.display_id=?", (day, display_id)
 
-    def choose(self, day: str, order="shuffle", *, display_id="main", playlist=None, season=False):
+    def choose(self, day: str, order="shuffle", *, display_id="main", playlist=None, season=False,
+               discovery=False):
         """The day's artwork for a TV: the discovery made ready for it, else a work of My selection.
         A discovery shows only on the day it was made ready for.
 
         With ``playlist``, the day's work is one of that playlist's: the one made ready, else one of its own
         works, else one of its discoveries already shown; My selection only while it has none. In its
         ``season``, a work chosen earlier for the day gives way to the playlist's.
+
+        With ``discovery``, the day is Discovery's: the work made ready for it shows as soon as it is there, also
+        in place of the one that stood in. Without any and with My selection empty, a discovery already shown does.
         """
         table, scope, args = self._days(day, display_id)
         query = f"SELECT a.* FROM {table} d JOIN artwork a ON a.id=d.artwork_id WHERE d.day=? AND a.selected=1{scope}"
         ready = ("SELECT a.* FROM art_turns t JOIN artwork a ON a.id=t.artwork_id WHERE t.display_id=? AND t.day=? "
                  "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NULL)")
         pool_query = "SELECT * FROM artwork WHERE selected=1 AND kind='selection'"
+        shown_before = f"SELECT * FROM artwork WHERE selected=1 AND search_id='{DISCOVERY}' AND shown_at IS NOT NULL"
         with self.connection() as db:
             def stands(current):
+                if current and discovery:
+                    waiting = db.execute(ready, (display_id, day)).fetchone()
+                    return waiting is None or waiting["id"] == current["id"]
                 if not (current and playlist and season):
                     return bool(current)
                 mine = {row["id"] for row in self._playlist_rows(db, playlist)}
@@ -990,7 +1034,7 @@ class Library:
             if stands(current):
                 return dict(current)
             if not (db.execute(ready, (display_id, day)).fetchone() or db.execute(pool_query).fetchone()
-                    or playlist and self._playlist_rows(db, playlist)):
+                    or playlist and self._playlist_rows(db, playlist) or discovery and db.execute(shown_before).fetchone()):
                 return None
             db.execute("BEGIN IMMEDIATE")
             current = db.execute(query, args).fetchone()
@@ -1007,6 +1051,8 @@ class Library:
                 if candidates:
                     cycle_key = "art_cycle:" + playlist
             candidates = candidates or db.execute(pool_query + " ORDER BY created_at,id").fetchall()
+            if not candidates and discovery:
+                candidates = db.execute(shown_before + " ORDER BY created_at,id").fetchall()
             if not candidates:
                 return None
             previous = db.execute(

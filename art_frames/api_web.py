@@ -124,7 +124,8 @@ def state():
         source = next((app.source for app in screen.controller.plan(cfg, now).apps if app.builtin), None)
     if source:
         shown = apps.ARTWORK
-    in_slot = source and source != playlists.SELECTION and screen.library.has_playlist(source)
+    in_slot = source and (source == playlists.DISCOVERY
+                          or source != playlists.SELECTION and screen.library.has_playlist(source))
     playing = source if in_slot else held_list
     pause = None
     if status.paused:
@@ -140,7 +141,8 @@ def state():
                     else _piece(artwork.todays(cfg, screen.library, now, held_list)) if held_list
                     else _piece(artwork.todays(cfg, screen.library, now, source=source)) if source
                     else today if shown and shown.artwork else None),
-        "playlist": ({"id": playing, "name": screen.library.get_playlist(playing)["name"]}
+        "playlist": ({"id": playing, "name": _("Discovery") if playing == playlists.DISCOVERY
+                      else screen.library.get_playlist(playing)["name"]}
                      if playing else None),
         "pause": pause,
         "artwork_of_day": today,
@@ -285,7 +287,14 @@ class EmptyPlaylist(ValueError):
 def queue_playlist(screen, playlist_id, hold, switch, **options):
     """Queue a playlist for a TV, then hold it: POST /show with "playlist", and "Show on TV" for a playlist on
     the pages (web.py). Every change of work on that TV takes one of its works until the hold ends. Returns
-    the job. Raises ValueError for an unknown playlist, EmptyPlaylist for one with no work ready, and QueueFull."""
+    the job. Raises ValueError for an unknown playlist, EmptyPlaylist for one with no work ready, and QueueFull.
+    playlists.DISCOVERY is taken too: the job finds a new work first, so it takes longer."""
+    if playlist_id == playlists.DISCOVERY:
+        until = hold_end(screen, screen.configs.load(), hold)
+        report = {"art_mode": None} if switch else None
+        searcher, catalogue = current_app.extensions["searcher"], current_app.extensions["explorer"].catalogue
+        return _queue(screen, lazy_gettext("Discovery"), ("show-playlist", playlist_id, hold, switch),
+                      lambda ctl: ctl.show_discovery(searcher, catalogue, until, art_mode=report), report, **options)
     name = screen.library.get_playlist(playlist_id)["name"]
     if not screen.library.playlist_ready(playlist_id):
         raise EmptyPlaylist(_("This playlist has no artwork ready to show."))

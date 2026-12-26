@@ -261,8 +261,9 @@ def wake_clock(value):
     return None if value is None else clock(value)
 
 
-# A source of the daily artwork: "selection" (My selection) or the ID of a saved search or playlist.
-SourceId = Annotated[str, Field(pattern=r"^(selection|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]
+# A source of the daily artwork: "selection" (My selection), "discovery" (Discovery: new works close to those kept)
+# or the ID of a saved search or playlist.
+SourceId = Annotated[str, Field(pattern=r"^(selection|discovery|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]
 
 # The built-in Artwork's ID in a block, a hold and the TV's records (see apps.ARTWORK).
 ARTWORK_ID = "artwork"
@@ -271,8 +272,8 @@ ARTWORK_ID = "artwork"
 class Block(Model):
     """One layout on a day's timeline. Blocks never cross midnight. Where blocks overlap, their layouts take turns.
 
-    A block of the built-in Artwork may name what it shows: "selection" (My selection) or a playlist's ID. Without
-    a `source` it shows everything that plays, as outside the blocks.
+    A block of the built-in Artwork may name what it shows: "selection" (My selection), "discovery" (Discovery) or a
+    playlist's ID. Without a `source` it shows everything that plays, as outside the blocks.
     """
 
     app: str = Field(pattern=f"^{APP_ID}$")
@@ -527,8 +528,8 @@ class Art(Model):
     sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels", "smk", "bhl", "europeana"]] = Field(
         default_factory=lambda: ["met", "cleveland", "artic", "nga", "commons", "rijks"]
     )
-    # What the daily artwork takes turns from: "selection" (My selection) and the IDs of saved searches
-    # and playlists.
+    # What the daily artwork takes turns from: "selection" (My selection), "discovery" (Discovery) and the IDs of
+    # saved searches and playlists.
     daily_sources: list[SourceId] = Field(default_factory=lambda: ["selection"], min_length=1, max_length=50)
     # Categories of sensitive content left out of searches, for paintings, photographs, illustrations and prints.
     exclude_painting: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
