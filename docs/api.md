@@ -58,7 +58,7 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
 | `checked_at` | When that status was saved, or `null`. An unchanged status is saved again every 5 minutes |
 | `screen` | The layout the TV has on screen by Art Frames' records (`artwork` is the built-in Artwork), or `null`: no layout installed, a custom website, or a rotation that has shown nothing yet. With `art_mode` not `true`, the TV does not show it now |
 | `artwork` | The artwork on that screen (the chosen one during an artwork hold, a work of the playlist during a playlist hold), or `null` when the screen shows no artwork |
-| `playlist` | `{"id", "name"}` of the playlist held on that TV, or named by the Artwork block on screen, or `null` |
+| `playlist` | `{"id", "name"}` of the playlist held on that TV, or named by the Artwork block on screen, or `null`. Discovery has the `id` `discovery` |
 | `pause` | `null`, or why the schedule does not change the screen: `{"reason": …, "until": …}` |
 | `artwork_of_day` | Today's artwork for this TV, or `null`: none selected, or daily artwork is off |
 
@@ -175,7 +175,7 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 | `tv` | The TV's ID, `main` by default |
 | `artwork` | An artwork's `id`. Send one of `artwork`, `layout` and `playlist`, not several |
 | `layout` | A layout's `id`, as "Show now" on the pages |
-| `playlist` | A playlist's `id`. A work of it shows at once, and until the hold ends every change of work on this TV takes one of its works, at the artwork rhythm of Household settings. Other TVs and what is switched on in **Playing** do not change. `resume`, or the end of the hold, gives the automatic choice back |
+| `playlist` | A playlist's `id`, or `discovery`: a new work is then found first, so the job takes longer. A work of it shows at once, and until the hold ends every change of work on this TV takes one of its works, at the artwork rhythm of Household settings. Other TVs and what is switched on in **Playing** do not change. `resume`, or the end of the hold, gives the automatic choice back |
 | `hold` | `next-change` (default: until the schedule changes next, 4 hours at most), `hour`, or `resumed` (until you resume) |
 | `artMode` | `false` (default), or `true`: switch a TV in TV mode to Art Mode to show the choice |
 

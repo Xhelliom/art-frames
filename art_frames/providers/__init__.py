@@ -127,9 +127,9 @@ def import_artwork(library, source: str, object_id):
     return _add(library, item, image)
 
 
-def import_discovery(library, source: str, object_id, content=STRICT, *, search_id=None):
-    """Import a work nobody looked at, as the saved search ``search_id`` does: a discovery. Raises Filtered
-    for a flag or a doubt."""
+def import_discovery(library, source: str, object_id, content=STRICT, *, search_id=None, reason="", close_to=""):
+    """Import a work nobody looked at, as the saved search ``search_id`` does: a discovery. ``reason`` and
+    ``close_to`` are kept with it (Library.add). Raises Filtered for a flag or a doubt."""
     adapter = _adapter(source)
     item = adapter.artwork(object_id)
 
@@ -147,7 +147,7 @@ def import_discovery(library, source: str, object_id, content=STRICT, *, search_
             pass
     check(screen(item, content))
     _imported(adapter, item)
-    return _add(library, item, image, kind="discovery", search_id=search_id)
+    return _add(library, item, image, kind="discovery", search_id=search_id, reason=reason, close_to=close_to)
 
 
 __all__ = [

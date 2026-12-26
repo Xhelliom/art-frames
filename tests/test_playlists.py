@@ -892,7 +892,8 @@ def test_playing_gives_each_source_one_state(configs, library):
     library.set_playlist_stopped(yearly, True)
     cfg = configs.mutate(lambda raw: raw["art"].update(daily_sources=["selection", plain])).art
     assert playlists.playing(configs.load(), library, IN_JULY) == {
-        "selection": playlists.PLAYING, plain: playlists.PLAYING, dated: playlists.DATES_ONLY,
+        "selection": playlists.PLAYING, "discovery": playlists.STOPPED, plain: playlists.PLAYING,
+        dated: playlists.DATES_ONLY,
         yearly: playlists.STOPPED}
     assert cfg.daily_sources == ["selection", plain]
     assert playlists.playing(configs.load(), library, IN_DECEMBER)[dated] == playlists.ALONE
@@ -1210,7 +1211,7 @@ def test_playing_says_what_is_this_tvs_setting(configs, library):
     own_sources(configs, other, marines)
     screen = displays.get(other)
     assert playlists.playing(screen.configs.load(), screen.library, IN_DECEMBER) == {
-        "selection": playlists.STOPPED, marines: playlists.THIS_TV, noel: playlists.STOPPED}
+        "selection": playlists.STOPPED, "discovery": playlists.STOPPED, marines: playlists.THIS_TV, noel: playlists.STOPPED}
 
 
 BLOCK = "Cette télé joue autre chose"

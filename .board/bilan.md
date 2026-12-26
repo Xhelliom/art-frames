@@ -1,28 +1,28 @@
 Issue : codé
 
 **Fait**
-- `art_frames/similar.py` : `labels(art, catalogue)` lit la fiche du catalogue, sinon titre, artiste et année (titres
-  français compris). `near(library, catalogue, musées, start=…)` part d’une œuvre ou de toutes celles gardées ;
-  `reason_text()` met la raison en mots.
-- Sujets, genre et époque d’abord ; même artiste en plus. Noms rapprochés malgré nationalité, dates et ordre ;
-  Unknown, Anonymous, « American 19th Century », « after… » ne comptent pas.
-- Peinture vers peinture, photo vers photo. Les musées qui ont une œuvre proche ont la même chance : Commons ne noie rien.
-- Une œuvre sur cinq est un pas de côté, dit dans la raison. Jamais deux fois de suite le même artiste, ni la même
-  œuvre de départ s’il y en a une autre. `after` garde cette variété d’un appel à l’autre.
-- « Ne plus montrer » retient les étiquettes (colonne `labels` de `blacklist`, ajoutée seule aux bases existantes).
-- Français dans translations/decouvrir (.po et .mo).
+- Source réservée `discovery` (« Découverte »), éteinte par défaut, écrite dans les réglages seulement si on la choisit.
+- À son tour, une œuvre nouvelle proche de Ma sélection, préparée à l’avance, rangée dans Découvertes avec sa raison
+  (« Proche de « Roses » · Même artiste »). Colonnes `reason` et `close_to` de la table `artwork`, ajoutées seules.
+- Effacée 30 jours après son affichage si elle n’est pas gardée ; 30 jours après sa préparation si aucune télé ne l’a montrée.
+- Allumée avec Ma sélection, elle alterne. Elle se pose à heures fixes, se choisit par télé et dans « Afficher maintenant »
+  (page de la télé, accueil, et `"playlist": "discovery"` dans l’API).
+- Ma sélection vide : chefs-d’œuvre du catalogue, et l’écran le dit. Rien à proposer : Ma sélection passe, et l’écran dit
+  pourquoi (catalogue vide, rien de proche, musée sans réponse). Nouvel essai au bout de 30 minutes.
+- docs/configuration.md dit quoi faire avant de revenir à une version plus ancienne. using, api et architecture à jour.
 
-**Vérifications (sous `unshare`)** : 308 tests verts sur 11 fichiers, ruff propre. La suite complète revient à la CI.
-Sur 30 000 œuvres (les vraies, recopiées) : 1,4 s quand le catalogue a changé, moins de 0,1 s ensuite.
-Essai sur la carte : essai-oeuvres-proches.png et .html.
+**Choix à connaître**
+- Allumée, elle prend son tour au prochain changement. Pour un moment, un réglage de télé ou un choix à la main, son œuvre
+  est cherchée tout de suite et remplace Ma sélection dès qu’elle est prête.
+- Avec très peu d’œuvres gardées, la règle de variété du moteur pouvait bloquer Découverte pour toujours : si elle ne
+  laisse rien, une œuvre proche vient quand même (peut-être du même artiste que la précédente).
 
-**Limites**
-- L’essai n’utilise pas le catalogue de l’app déployée, absent d’ici, mais environ 4 300 œuvres lues ce jour chez la
-  NGA, le Rijksmuseum et Commons. Le Met manque : le téléchargement de sa liste a été refusé (« image host is not
-  approved »), sans doute une redirection. À vérifier dans l’app, hors de cette carte.
-- La recherche Unsplash n’est testée qu’avec un faux Unsplash : pas de clé ici. La photo Unsplash de l’essai est fictive.
-- Une œuvre absente du catalogue dont rien ne dit si c’est une photo est prise pour une peinture, sauf si son artiste
-  est surtout connu pour des photos.
-- Une image sans titre parlant, ni artiste, ni année (« IMG 2034 ») ne donne rien.
-- Les œuvres écartées avant cette version n’ont pas d’étiquettes.
-- Rien à l’écran : pas de recette.
+**Vérifications (sous `unshare`)** : 28 tests dans tests/test_discovery_source.py, fichiers touchés verts, ruff et
+traductions propres. La suite complète revient à la CI. Neuf captures sur la carte ; aucun débordement à 360 px sur cinq
+écrans ; Planning capturé sans JavaScript, en clair et en sombre.
+
+**Pas vérifié**
+- Rien n’a été essayé avec le vrai catalogue, de vrais musées ou une vraie télé : œuvres et musées des tests sont simulés.
+- Les chefs-d’œuvre ne viennent que du Met et du Rijksmuseum, seuls à les marquer. Sans eux, et Ma sélection vide, la télé
+  garde son cadre uni et l’écran le dit.
+- La raison se lit dans Découvertes. L’afficher sur « En ce moment » revient à la carte « Garder et Ne plus montrer ».

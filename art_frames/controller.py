@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from flask_babel import gettext
 from flask_babel.speaklater import LazyString
 
-from . import analytics, apps, artwork, site
+from . import analytics, apps, artwork, playlists, site
 from .config import APP_ID, private_write, wake_time
 from .rotation import KEYS as ROTATION_KEYS
 from .rotation import Hold, Rotation, held_plan, hold_until_next_change, screen_off
@@ -274,8 +274,9 @@ class Controller:
         (artwork.prepare). It never talks to the TV, so it takes no TV lock."""
         cfg = self.configs.load()
         if not self.demo:
-            artwork.prepare(cfg, self.library, searcher, now or datetime.now(ZoneInfo(cfg.timezone)),
-                            catalogue=catalogue)
+            now = now or datetime.now(ZoneInfo(cfg.timezone))
+            artwork.prepare(cfg, self.library, searcher, now, catalogue=catalogue,
+                            hold=Rotation(self.library, self._identity(cfg)).active_hold(now))
 
     def preview_site(self, *, app_id=None, test=False):
         """Render a preview of the layout this TV shows now, or of the installed layout `app_id`.
@@ -357,6 +358,18 @@ class Controller:
         if not self.library.playlist_ready(playlist_id):
             raise ValueError("This playlist has no artwork ready to show.")
         return self._show_now(Hold(apps.ARTWORK_ID, until, playlist_id=playlist_id), now, art_mode)
+
+    def show_discovery(self, searcher, catalogue, until, now=None, art_mode=None):
+        """Like show_playlist, for Discovery: a new work is found and imported first, then each change of work
+        brings another (artwork.prepare). My selection shows while there is none. Raises NothingToDiscover when
+        there is nothing at all to show."""
+        cfg = self.configs.load()
+        at = now or datetime.now(ZoneInfo(cfg.timezone))
+        if not self.demo:
+            artwork.discover_now(cfg, self.library, searcher, at, catalogue)
+        if artwork.todays(cfg, self.library, at, playlists.DISCOVERY) is None:
+            raise artwork.NothingToDiscover("Discovery found no artwork to show.")
+        return self._show_now(Hold(apps.ARTWORK_ID, until, playlist_id=playlists.DISCOVERY), now, art_mode)
 
     def _show_now(self, hold, now, art_mode):
         def run():

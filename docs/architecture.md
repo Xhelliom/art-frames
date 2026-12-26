@@ -8,7 +8,7 @@ Art Frames has a Python controller with a Flask management UI and one scheduler,
 | `library.py` | Catalog schema, image normalization, framing, selection flags, collections, daily rotation history, saved searches, seen and blacklisted works |
 | `providers/` | One adapter per museum or image library, same contract (`base.py`): search, metadata, image size, rights checks, approved image hosts |
 | `search.py` | One search over several providers: parallel requests with a time limit, paging, criteria checked afterwards, duplicates, cache |
-| `similar.py` | New works close to one the household keeps, or to all of them, each with its reason: labels, an in-memory index of Explorer's catalogue, variety. No screen uses it yet |
+| `similar.py` | New works close to one the household keeps, or to all of them, each with its reason: labels, an in-memory index of Explorer's catalogue, variety. Discovery uses it (`artwork.suggest`) |
 | `explorer/` | Explorer's local catalogue: an SQLite index and WebP thumbnails under `explorer/` in the data folder, filled and refreshed at night from each museum's whole collection (see below) |
 | `network.py` | Bounded HTTPS, public-address validation, redirect revalidation, DNS-pinned TLS |
 | `layouts.py` | Generic layout manifests and private per-layout settings |

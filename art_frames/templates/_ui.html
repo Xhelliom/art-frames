@@ -149,6 +149,7 @@
     {% else %}<p class="show-now-help">{{ _('No work in My selection yet.') }}</p>{% endif %}
     <hr class="dropdown-separator">
     <p class="dropdown-label">{{ _('Playlist') }}</p>
+    <button class="dropdown-item" type="submit" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="discovery"{% if menu.held.playlist == 'discovery' %} aria-current="true"{% endif %}>{{ icon('search') }}<span>{{ _('Discovery') }}</span>{% if menu.held.playlist == 'discovery' %}{{ icon('check') }}{% endif %}</button>
     {% for item in menu.playlists %}<button class="dropdown-item" type="submit" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="{{ item.id }}"{% if item.id == menu.held.playlist %} aria-current="true"{% endif %}{% if not item.works %} disabled{% endif %}>{{ icon('collection') }}<span>{{ item.name }}</span>{% if item.id == menu.held.playlist %}{{ icon('check') }}{% endif %}</button>
     {% else %}<p class="show-now-help">{{ _('No playlist yet') }}</p>{% endfor %}
     <hr class="dropdown-separator">
@@ -186,6 +187,7 @@
       {% else %}<p class="small">{{ _('No work in My selection yet.') }} {{ find_art_note() }}</p>{% endif %}
     </div><!-- /artwork -->
     <div class="pick-panel" data-pick-panel="playlist"{% if pick != 'playlist' %} hidden{% endif %}>
+      <button type="submit" class="pick-row" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="discovery"{% if menu.held.playlist == 'discovery' %} aria-current="true"{% endif %}>{{ icon('search') }}<span><strong>{{ _('Discovery') }}</strong><span class="small">{{ _('New works, close to those you keep') }}{% if playing_playlist == 'discovery' %} · {{ _('playing now') }}{% endif %}</span></span></button>
       {% for item in menu.playlists %}<button type="submit" class="pick-row" formaction="{{ url_for('show_playlist', tv=menu.tv) }}" name="playlist" value="{{ item.id }}"{% if item.id == menu.held.playlist %} aria-current="true"{% endif %}{% if not item.works %} disabled{% endif %}>{% if item.works %}<img src="{{ url_for('artwork_image', art_id=item.works[0], variant='thumb') }}" alt="" loading="lazy">{% else %}{{ icon('collection') }}{% endif %}<span><strong>{{ item.name }}</strong><span class="small">{{ ngettext('%(num)s work', '%(num)s works', item.works | length) }} · {{ item.period }}{% if item.id == playing_playlist %} · {{ _('playing now') }}{% endif %}</span></span></button>
       {% else %}<p class="small">{{ _('No playlist yet') }}</p>{% endfor %}
       <p class="small"><a href="{{ url_for('playlists_page') }}">{{ _('Manage playlists') }}</a></p>
@@ -226,7 +228,9 @@
   <span class="banner-text">
     <strong>{{ playing.title }}</strong>
     <span class="small">{% for detail in playing.details %}{% if not loop.first %} · {% endif %}{{ detail }}{% endfor %}{% set switch = playing.switch %}{% if switch %}{% if playing.details %} · {% endif %}{% if switch.paused %}{{ switch.paused }}{% elif switch.soon %}{{ _('Switching soon') }}{% else %}<span data-countdown="{{ switch.at }}" data-countdown-text="{{ _('Switches to %(app)s in {left}', app=switch.app) }}" data-countdown-done="{{ _('Switching to %(app)s', app=switch.app) }}">{{ _('Switches to %(app)s at %(time)s', app=switch.app, time=switch.time) }}</span>{% endif %}{% endif %}</span>
-    {% if playing.waiting %}<span class="small">{{ _('Nothing is ready in the playlist %(name)s yet, so My selection shows.', name=playing.waiting) }}</span>{% endif %}
+    {% if playing.note %}<span class="small">{{ playing.note }}</span>
+    {% elif playing.waiting and playing.discovery %}<span class="small">{{ _('Discovery is still looking for a new work, so My selection shows.') }}</span>
+    {% elif playing.waiting %}<span class="small">{{ _('Nothing is ready in the playlist %(name)s yet, so My selection shows.', name=playing.waiting) }}</span>{% endif %}
     {% if now.artwork_hint and not playing.manual %}<span class="small">{{ now.artwork_hint }}. {% if now.artwork == 'empty' %}<a href="{{ url_for('gallery') }}">{{ _('Add artwork') }}</a>{% else %}<a href="{{ url_for('household', _anchor='artwork') }}">{{ _('Turn it on') }}</a>{% endif %}</span>{% endif %}
     {% if fallback %}<span class="small">{{ fallback }}</span>{% endif %}
     <span class="small now-links">{% if playing.own %}<a href="{{ url_for('tv_schedule', _anchor='tv-exceptions') }}">{{ _('This TV’s setting') }}</a>{% endif %}{% if playing.playlist %}<a href="{{ url_for('playlists_page') }}">{{ _('Playlists') }}</a>{% endif %}<a href="{{ url_for('tv_schedule') }}">{{ _('Schedule') }}</a></span>

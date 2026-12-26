@@ -376,6 +376,8 @@ def reason_text(reason):
     name, _colon, key = reason.partition(":")
     if name == "artist":
         return _("Same artist")
+    if name == "masterpiece":
+        return _("A museum masterpiece")
     if name == "epoch":
         return _("Same period")
     if name == "search":
