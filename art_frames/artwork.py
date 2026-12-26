@@ -175,6 +175,22 @@ def discover_now(cfg, library, searcher, now, catalogue):
     _discover_for(cfg, library, searcher, _hold_day(cfg, now, DISCOVERY), now, catalogue, again=True)
 
 
+def refill(cfg, library, searcher, now, turns, catalogue):
+    """Find another work of the same source for each of the running ``turns`` (Library.turns_of) whose work the
+    household has just deleted. Without one, Library.choose takes a work already there."""
+    for turn in turns:
+        day, source, via = turn["day"], turn["source"], turn["via"]
+        if day not in (art_period(cfg, now), _block_day(cfg, now, source), _hold_day(cfg, now, source)):
+            continue
+        library.set_art_turn(day, source, via=via)  # deleting its work left the turn done
+        if source == DISCOVERY:
+            _discover_for(cfg, library, searcher, day, now, catalogue, again=True)
+            continue
+        _feed(cfg, library, searcher, source, day, {"via": via}, now, day, catalogue)
+        if library.art_turn(day)["artwork_id"]:
+            library.drop_choice(day)  # a page may have chosen a stand-in meanwhile
+
+
 def discovery_waits(cfg, library, now, *, held=False, block=False):
     """Whether another work stands in for Discovery's now, on the hold, in the block or in the rotation it plays in."""
     day = (_hold_day if held else _block_day)(cfg, now, DISCOVERY) if held or block else art_period(cfg, now)

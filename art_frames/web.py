@@ -144,6 +144,7 @@ STARTER_UNDO = "starter_undo"  # library state: the values before the last start
 UNDO_SECONDS = 24 * 3600  # Undo for a starter plan lasts a day
 SETUP_PAIRED = "setup_paired"  # library state: the address the setup's Pair step paired
 PLAN_CHOSEN = "plan_chosen"  # library state: a starter plan was applied (the Home checklist)
+REPLACE = "replace-artwork"  # the job that follows "Never show again" on a TV's page
 CHECKLIST_DISMISSED = "checklist_dismissed"  # library state: Home hides the setup list
 CHECKLIST_DONE_AT = "checklist_done_at"  # library state: when every step was done; the list shows one more day
 TIMEZONE_OK = "timezone_ok"  # library state: UTC is the right timezone
@@ -1886,7 +1887,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         name = source_name(made_by) if made_by else ""
         result = {"revision": upload.get("image_sha256", ""), "app": name, "sent_app": name,
                   "sent": ago(sent_at, now), "state": "unconfirmed", "note": _("Not confirmed by the TV yet."),
-                  "tv_revision": "", "switched": "", "app_id": "", "app_revision": "", "since": ""}
+                  "tv_revision": "", "switched": "", "app_id": "", "app_revision": "", "since": "", "shows": ""}
 
         def switched():
             note = (_("The TV now shows %(app)s's stored picture.", app=source_name(current)) if current
@@ -1920,6 +1921,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             else:
                 switched()
         shown_app = current if result["state"] == "switched" else made_by if result["state"] != "changed" else None
+        result["shows"] = shown_app.id if shown_app else ""
         result["title"], result["label"] = showing(screen, cfg, now, shown_app, result["app"], status)
         chosen = chosen_piece(screen, cfg, now, shown_app, status)
         if chosen:
@@ -1964,6 +1966,43 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                   if status and status.rotate else {})
         delivered = record.get("key") or screen.library.state("display_key:" + cfg.tv.identity)
         return piece if delivered == artwork.revision(cfg, screen.library, now, source=source) else None
+
+    def work_on_tv(screen):
+        """The artwork row whose picture this TV has: the day's, the block's or the held one. None when a layout
+        shows, after the remote, or while the TV still has another picture. Stored state only."""
+        cfg = screen.configs.load()
+        now = datetime.now(ZoneInfo(cfg.timezone))
+        available = apps.sources(cfg, apps.usable(cfg))
+        plan, status, _line = now_line(cfg, now, available, screen)
+        picture = on_tv(screen, cfg, now, available, status)
+        hold = status.hold
+        if picture and picture["state"] != "changed" and not (plan.apps or plan.custom_site or hold) and "art" in cfg.site.providers:
+            # Without an installed layout the starter website draws the day's artwork. Its revision also counts the
+            # refresh periods, so it is that of the last delivery.
+            shown_at = rotation.stored_time((screen.library.state("last_display") or {}).get("at"))
+            if shown_at is None or site.art_period(cfg, shown_at := shown_at.astimezone(now.tzinfo)) != site.art_period(cfg, now):
+                return None
+            piece = artwork.todays(cfg, screen.library, now)
+            key = screen.library.state("display_key:" + cfg.tv.identity)
+            return piece if piece and key == site.revision(cfg, screen.library, shown_at) else None
+        if not picture or picture["shows"] != apps.ARTWORK.id:
+            return None
+        shown = (hold.art_id, hold.playlist_id, None) if hold else (None, None, slot_source(plan))
+        piece = artwork.piece(cfg, screen.library, now, *shown)
+        record = (rotation.Rotation(screen.library, cfg.tv.identity).images().get(apps.ARTWORK.id) or {}
+                  if status.rotate and not hold else {})
+        delivered = record.get("key") or screen.library.state("display_key:" + cfg.tv.identity)
+        return piece if piece and delivered == artwork.revision(cfg, screen.library, now, *shown) else None
+
+    def work_view(piece):
+        """The work under the picture of the Now page. "state" says what can be done with it: "discovery" (keep it
+        or never show it again), "kept" (just kept from this page: undo) or "selection"."""
+        state = piece["kind"]
+        if state == "selection" and piece["search_id"] and request.args.get("kept") == piece["id"]:
+            state = "kept"
+        return {"id": piece["id"], "title": piece["title"], "state": state,
+                "by": ", ".join(filter(None, (piece["artist"], str(piece["year"] or "")))),
+                "reason": discovery_line(piece) if state != "selection" else ""}
 
     # Why the schedule does not switch layouts now (Rotation.status "paused"), in plain words.
     PAUSED = {
@@ -2237,7 +2276,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return render_template(
             "screen.html", pick=pick if pick in ("playlist", "screen") else "artwork", query=query,
             matches={art["id"] for art in works if folded(query.strip()) in folded(f"{art['title']} {art['artist']}")},
-            now=summary, schedule=summary["line"], apps_supported=apps.supported(),
+            now=summary, work=work_view(piece) if (piece := work_on_tv(g.screen)) else None,
+            schedule=summary["line"], apps_supported=apps.supported(),
             status=library.state("tv_status", {}),
             preview_revision=revision, preview_name=preview_app.name if preview_app else "",
             preview_choice=choice.id if choice else "", setup_apps=setup,
@@ -2937,6 +2977,18 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             found[art["id"]] = " · ".join(filter(None, (_("Close to “%(title)s”", title=start) if start else "", why)))
         return found
 
+    def discovery_line(art):
+        """Why a discovery is on the TV, as one line."""
+        start = next((one for one in library.all() if art["close_to"] and one["id"] == art["close_to"]), None)
+        if start and art["reason"] == "artist":
+            return _("Discovery: close to the works by %(artist)s that you kept", artist=start["artist"])
+        try:
+            why = similar.reason_text(art["reason"]) if art["reason"] else ""
+        except KeyError:  # a label that another version of Art Frames wrote
+            why = ""
+        said = _("Discovery: close to “%(title)s”, which you kept", title=start["title"]) if start else _("Discovery")
+        return " · ".join(filter(None, (said, why)))
+
     def filed_in(collections):
         """{artwork ID: the collections it is in}."""
         filed = {}
@@ -3194,13 +3246,87 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         flash(str(text), category)
         return redirect(url_for("gallery", view="discoveries"))
 
+    def now_page(**values):
+        return redirect(url_for("tv_overview", view="tv", **values))
+
+    def work_gone():
+        flash(_("This work changed or was removed meanwhile. Nothing was done."), "info")
+        return now_page()
+
     @app.post("/artwork/<art_id>/keep")
     def keep_artwork(art_id):
-        return discovery_action(lambda: library.keep(art_id))
+        """Keep a discovery, from Discoveries or, with back=now, from the TV's page, which then offers to undo it."""
+        if request.form.get("back") != "now":
+            return discovery_action(lambda: library.keep(art_id))
+        try:
+            library.keep(art_id)
+            title = library.get(art_id)["title"]
+        except ValueError:
+            return work_gone()
+        piece = work_on_tv(g.screen)
+        if piece is None or piece["id"] != art_id:  # the TV changed since the page was drawn
+            flash(_("“%(title)s” is in My selection.", title=title), "success")
+            return now_page()
+        return now_page(kept=art_id, _anchor="now-picture")
+
+    @app.post("/artwork/<art_id>/unkeep")
+    def unkeep_artwork(art_id):
+        """Undo "Keep" on the TV's page."""
+        try:
+            library.unkeep(art_id)
+        except ValueError:
+            return work_gone()
+        return now_page(_anchor="now-picture")
 
     @app.post("/artwork/<art_id>/reject")
     def reject_artwork(art_id):
-        return discovery_action(lambda: library.reject(art_id))
+        """Never show a discovery again, from Discoveries or, with back=now, from the TV's page. From there, every
+        TV that has it goes on to another work of the same source at once."""
+        if request.form.get("back") != "now":
+            return discovery_action(lambda: library.reject(art_id))
+        screens = []
+        for item in displays.items():
+            try:
+                screen = displays.get(item["id"])
+                piece = work_on_tv(screen)
+            except ValueError:  # removed meanwhile
+                continue
+            if piece and piece["id"] == art_id:
+                screens.append((screen, screen.library.turns_of(art_id)))
+        try:
+            library.reject(art_id)
+        except ValueError:
+            return work_gone()
+        watched = None
+        for screen, turns in screens:
+            try:
+                job = replace_work(screen, turns)
+            except QueueFull:
+                continue  # the scheduler's next pass changes the picture
+            watched = job if screen.id == g.screen.id else watched
+        if watched is None or not watched.finished:
+            flash(_("It will never show again."), "info queued" if watched else "success")
+        return now_page(job=watched.id if watched else None)
+
+    def replace_work(screen, turns):
+        """Queue another work on a TV whose picture was just deleted. Returns the job; raises QueueFull."""
+        searcher, catalogue = app.extensions["searcher"], app.extensions["explorer"].catalogue
+        name = screen.configs.load().tv_name
+        send = delivery_run(screen.controller, lambda ctl: ctl.replace_artwork(turns, searcher, catalogue), "reject_artwork")
+
+        def run():
+            text, category, extra = send()
+            if extra["result"] in {"published", "selected", "same-image", "unchanged"}:
+                text, category = lazy_gettext("The picture on %(name)s has changed.", name=name), "success"
+            elif extra["result"] in {"asleep", "watching", "changed", "unknown"}:
+                text = lazy_gettext("%(name)s is left as it is. It changes when it is back in Art Mode.", name=name)
+            elif extra["result"] in {"busy", "backoff"}:
+                text = lazy_gettext("The picture on %(name)s changes in a few minutes.", name=name)
+            return joined(lazy_gettext("It will never show again."), text), category, extra
+
+        job = Job(screen.id, name, lazy_gettext("Show another artwork"), (screen.id, REPLACE, *(turn["day"] for turn in turns)),
+                  run=run, controller=screen.controller, staged=True, place="artwork")
+        return jobs.submit(job)[0]
 
     @app.get("/discover/thumbnail/<source>")
     def discover_thumbnail(source):

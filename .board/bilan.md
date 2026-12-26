@@ -1,28 +1,30 @@
 Issue : codé
 
 **Fait**
-- Source réservée `discovery` (« Découverte »), éteinte par défaut, écrite dans les réglages seulement si on la choisit.
-- À son tour, une œuvre nouvelle proche de Ma sélection, préparée à l’avance, rangée dans Découvertes avec sa raison
-  (« Proche de « Roses » · Même artiste »). Colonnes `reason` et `close_to` de la table `artwork`, ajoutées seules.
-- Effacée 30 jours après son affichage si elle n’est pas gardée ; 30 jours après sa préparation si aucune télé ne l’a montrée.
-- Allumée avec Ma sélection, elle alterne. Elle se pose à heures fixes, se choisit par télé et dans « Afficher maintenant »
-  (page de la télé, accueil, et `"playlist": "discovery"` dans l’API).
-- Ma sélection vide : chefs-d’œuvre du catalogue, et l’écran le dit. Rien à proposer : Ma sélection passe, et l’écran dit
-  pourquoi (catalogue vide, rien de proche, musée sans réponse). Nouvel essai au bout de 30 minutes.
-- docs/configuration.md dit quoi faire avant de revenir à une version plus ancienne. using, api et architecture à jour.
+- « En ce moment » : sous l’image, le titre, l’artiste, l’année et la raison (« Découverte : proche des œuvres de Vincent
+  van Gogh que vous avez gardées », ou « proche de « Roses », que vous avez gardée · Fleurs »), puis « Garder » et
+  « Ne plus montrer ».
+- Garder : l’œuvre entre dans Ma sélection, la page dit « Gardée » avec « Annuler ». Annuler refuse une œuvre ajoutée à la
+  main ou rangée depuis dans une collection.
+- Ne plus montrer : œuvre supprimée et mise en liste noire, puis une autre de la même source est cherchée (Découverte, ou la
+  même recherche de la même playlist) et envoyée tout de suite. Chaque télé qui la montre change aussi.
+- Télé éteinte ou en mode TV : ni allumée ni interrompue. L’œuvre suivante est préparée et passe au retour en mode Art.
+- Œuvre de Ma sélection : « Dans Ma sélection », sans bouton. Vue à l’écran, ou image mise à la télécommande : rien.
+- docs/using.md et traductions à jour. Les filtres sont ceux de l’import existant, inchangés.
 
 **Choix à connaître**
-- Allumée, elle prend son tour au prochain changement. Pour un moment, un réglage de télé ou un choix à la main, son œuvre
-  est cherchée tout de suite et remplace Ma sélection dès qu’elle est prête.
-- Avec très peu d’œuvres gardées, la règle de variété du moteur pouvait bloquer Découverte pour toujours : si elle ne
-  laisse rien, une œuvre proche vient quand même (peut-être du même artiste que la précédente).
+- « Ne plus montrer » agit en un geste, sans confirmation, comme sur la maquette. Il ne s’annule pas.
+- « Annuler » est proposé juste après « Garder » ; en revenant plus tard sur la page, l’œuvre se lit « Dans Ma sélection ».
+- Si rien d’autre n’est trouvé, Ma sélection passe et le bandeau dit pourquoi.
+- Depuis l’onglet Découvertes et l’API, « Ne plus montrer » n’a pas changé : la télé change à son passage suivant
+  (30 secondes environ), avec Ma sélection jusqu’au prochain changement.
+- Si la télé n’a pas encore reçu l’œuvre de la période en cours (éteinte depuis la veille, par exemple), la page ne
+  propose pas les boutons.
 
-**Vérifications (sous `unshare`)** : 28 tests dans tests/test_discovery_source.py, fichiers touchés verts, ruff et
-traductions propres. La suite complète revient à la CI. Neuf captures sur la carte ; aucun débordement à 360 px sur cinq
-écrans ; Planning capturé sans JavaScript, en clair et en sombre.
+**Vérifications (sous `unshare`)** : 17 tests dans tests/test_now_work.py et les fichiers de tests voisins, verts ; ruff et
+traductions propres. La suite complète revient à la CI. Captures sur la carte, prises avec une télé simulée : clair, sombre,
+sans JavaScript ; aucun débordement à 390, 360, 320 et 1280 px.
 
 **Pas vérifié**
-- Rien n’a été essayé avec le vrai catalogue, de vrais musées ou une vraie télé : œuvres et musées des tests sont simulés.
-- Les chefs-d’œuvre ne viennent que du Met et du Rijksmuseum, seuls à les marquer. Sans eux, et Ma sélection vide, la télé
-  garde son cadre uni et l’écran le dit.
-- La raison se lit dans Découvertes. L’afficher sur « En ce moment » revient à la carte « Garder et Ne plus montrer ».
+- Rien n’a été essayé sur une vraie télé, ni avec le vrai catalogue ou de vrais musées : le temps réel entre le geste et la
+  nouvelle image n’est pas mesuré.

@@ -204,12 +204,12 @@ msgid "A step aside: same period, %(genre)s"
 msgstr "Un pas de côté : même époque, %(genre)s"
 
 #: art_frames/web.py
-msgid "My selection is empty, and Explore has no masterpiece to offer yet."
-msgstr "Ma sélection est vide, et Explorer n’a pas encore de chef-d’œuvre à proposer."
-
-#: art_frames/web.py
 msgid "My selection is empty, so Discovery brings museum masterpieces."
 msgstr "Ma sélection est vide : Découverte apporte des chefs-d’œuvre de musées."
+
+#: art_frames/web.py
+msgid "My selection is empty, and Explore has no masterpiece to offer yet."
+msgstr "Ma sélection est vide, et Explorer n’a pas encore de chef-d’œuvre à proposer."
 
 #: art_frames/web.py
 msgid "Explore has no work to offer yet, so My selection shows instead."
@@ -227,6 +227,48 @@ msgstr "Un musée n’a pas répondu : Ma sélection passe à la place. Art Fram
 #, python-format
 msgid "Close to “%(title)s”"
 msgstr "Proche de « %(title)s »"
+
+#: art_frames/web.py
+#, python-format
+msgid "Discovery: close to the works by %(artist)s that you kept"
+msgstr "Découverte : proche des œuvres de %(artist)s que vous avez gardées"
+
+#: art_frames/web.py
+#, python-format
+msgid "Discovery: close to “%(title)s”, which you kept"
+msgstr "Découverte : proche de « %(title)s », que vous avez gardée"
+
+#: art_frames/web.py
+msgid "This work changed or was removed meanwhile. Nothing was done."
+msgstr "Cette œuvre a changé ou a été retirée entre-temps. Rien n’a été fait."
+
+#: art_frames/web.py
+#, python-format
+msgid "“%(title)s” is in My selection."
+msgstr "« %(title)s » est dans Ma sélection."
+
+#: art_frames/web.py
+msgid "It will never show again."
+msgstr "Cette œuvre ne sera plus montrée."
+
+#: art_frames/web.py
+#, python-format
+msgid "The picture on %(name)s has changed."
+msgstr "L’image de %(name)s a changé."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s is left as it is. It changes when it is back in Art Mode."
+msgstr "%(name)s reste comme elle est : l’image changera à son retour en mode Art."
+
+#: art_frames/web.py
+#, python-format
+msgid "The picture on %(name)s changes in a few minutes."
+msgstr "L’image de %(name)s changera dans quelques minutes."
+
+#: art_frames/web.py
+msgid "Show another artwork"
+msgstr "Montrer une autre œuvre"
 
 #: art_frames/templates/_ui.html art_frames/web.py
 msgid "New works, close to those you keep"
@@ -247,4 +289,13 @@ msgstr "Découverte n’a rien trouvé, et Ma sélection est vide. Ajoutez d’a
 #: art_frames/templates/_ui.html
 msgid "Discovery is still looking for a new work, so My selection shows."
 msgstr "Découverte cherche encore une nouvelle œuvre : Ma sélection passe en attendant."
+
+#: art_frames/templates/screen.html
+msgctxt "work"
+msgid "Kept"
+msgstr "Gardée"
+
+#: art_frames/templates/screen.html
+msgid "Another work is on its way."
+msgstr "Une autre œuvre arrive."
 
