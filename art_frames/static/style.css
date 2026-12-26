@@ -1039,9 +1039,8 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .schedule-next { color: var(--muted-foreground); }
 .settings-moved { margin-top: var(--space-5); max-width: 760px; }
 
-/* Schedule timeline (schedule.html). Day tabs, then a card with one lane per layout: a name column and a track
-   of 24 hours. Blocks sit on the tracks. The strip "On the TV" shows what the TV shows; stripes mark layouts
-   that take turns. Each layout keeps one hue (.hue-0 to .hue-5) on the lanes, the strip and the chips. */
+/* Schedule timeline (schedule.html). A card with day tabs, one strip of 24 hours and the list of its blocks.
+   Each layout keeps one hue (.hue-0 to .hue-5) on the strip, the list and the chips; the artwork has its own. */
 .hue-0 { --hue: #6366f1; }
 .hue-1 { --hue: #0d9488; }
 .hue-2 { --hue: #ea580c; }
@@ -1049,6 +1048,7 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .hue-4 { --hue: #65a30d; }
 .hue-5 { --hue: #0284c7; }
 .hue-art { --hue: #ca8a04; }
+.hue-missing { --hue: var(--muted-foreground); }
 :root { --hue-art: #ca8a04; --hue-0: #6366f1; --hue-1: #0d9488; --hue-2: #ea580c; --hue-3: #db2777; --hue-4: #65a30d; --hue-5: #0284c7; }
 @media (prefers-color-scheme: dark) {
   .hue-0 { --hue: #818cf8; } .hue-1 { --hue: #2dd4bf; } .hue-2 { --hue: #fb923c; }
@@ -1056,44 +1056,36 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
   .hue-art { --hue: #facc15; }
   :root { --hue-art: #facc15; --hue-0: #818cf8; --hue-1: #2dd4bf; --hue-2: #fb923c; --hue-3: #f472b6; --hue-4: #a3e635; --hue-5: #38bdf8; }
 }
-.day-tabs { display: flex; width: 100%; margin-bottom: var(--space-4); }
+.day-tabs { display: flex; width: 100%; }
 .day-tabs .tab { flex: 1 0 auto; gap: 6px; }
 .custom-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .timeline-card { display: grid; gap: var(--space-5); }
 .timeline-card > .alert { margin: 0; }
 .timeline-card.saving { opacity: .6; pointer-events: none; }
-.segment a { text-decoration: underline; text-underline-offset: 3px; }
-.segment a { color: inherit; }
-.segment-swatch { flex-shrink: 0; width: 12px; height: 12px; border-radius: 3px; }
-.segment-swatch.artwork { background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
 .day-plan { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--muted); font-size: var(--text-base); }
 .day-plan p, .day-plan form { margin: 0; }
 .day-plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .turns-note { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .turns-note-actions { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
-/* Without the script the lanes can't be placed: only the empty start (its text and chips) shows. */
-.timeline:not(.placed) > .lane:not(.lane-empty) { display: none; }
-.timeline:not(.placed) .lane-empty { grid-template-columns: minmax(0, 1fr); }
-.timeline:not(.placed) .lane-empty .lane-name { display: none; }
-.timeline { --name: 140px; --gap: var(--space-3); position: relative; display: grid; gap: var(--space-2); -webkit-user-select: none; user-select: none; }
-.lane { display: grid; grid-template-columns: var(--name) minmax(0, 1fr); align-items: center; gap: var(--gap); }
-.lane-name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; overflow: hidden; font-size: var(--text-sm); font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.lane-name .icon { flex-shrink: 0; color: var(--muted-foreground); }
-.track { position: relative; height: 36px; border-radius: var(--radius-md); background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px calc(100% / 8)), color-mix(in srgb, var(--muted) 55%, transparent); box-shadow: inset -1px 0 0 var(--border); }
-.scale .track { height: 16px; background: none; box-shadow: none; }
+/* Without the script, the blocks have no places: the strip shows its name, and the list under it says the rest. */
+.timeline:not(.placed) :is(.scale, .band .track) { display: none; }
+.timeline:not(.placed) .band-label { padding-top: 6px; }
+.timeline { display: grid; gap: 4px; -webkit-user-select: none; user-select: none; }
+/* One strip: the continuous artwork over the whole day, the blocks on it, its name at the bottom. */
+.band { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); border-radius: var(--radius-md); background: color-mix(in srgb, var(--hue-art) 38%, var(--card)); }
+.band.custom { background: var(--muted); }
+.band .track { position: relative; height: calc(var(--rows, 1) * 32px + 6px); }
+.band-label { position: relative; z-index: 1; min-width: 0; padding: 2px 10px 6px; overflow-wrap: anywhere; font-size: var(--text-xs); font-weight: 500; }
+main a.band-label { color: var(--foreground); }
+.scale .track { position: relative; height: 16px; }
 .tick { position: absolute; top: 0; transform: translateX(-50%); color: var(--muted-foreground); font-size: 11px; line-height: 16px; white-space: nowrap; }
 .tick:first-child { transform: none; }
 .tick.last { transform: translateX(-100%); }
-/* The now line: on each track, so it never crosses a lane's name. It sits under the blocks, the pin and
-   the buttons on the track, so it never crosses their text. */
-.has-now .lane:not(.scale) .track { isolation: isolate; }
-.has-now .lane:not(.scale) .track::before { content: ""; position: absolute; top: -4px; bottom: -4px; left: calc(var(--now) * 100%); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--destructive); pointer-events: none; z-index: 0; }
-.track > * { z-index: 1; }
-.has-now .lane-strip .track::before { top: 0; bottom: 0; }
-.has-now .lane-wake:has(.add-wake) .track::before { display: none; }
+/* The now line sits under the blocks and the strip's name, so it never crosses their text. */
+.has-now.placed .band::before { content: ""; position: absolute; top: -4px; bottom: -4px; left: calc(var(--now) * 100%); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--destructive); pointer-events: none; z-index: 0; }
 .swatch { flex-shrink: 0; width: 10px; height: 10px; border-radius: 3px; background: var(--hue); }
-.block { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; min-width: 4px; padding: 0 10px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--hue) 65%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--hue) 22%, var(--card)); color: var(--foreground); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; text-decoration: none; cursor: grab; }
-a.block:hover { background: color-mix(in srgb, var(--hue) 32%, var(--card)); color: var(--foreground); }
+.block { position: absolute; z-index: 1; top: calc(6px + var(--row, 0) * 32px); height: 28px; display: flex; align-items: center; min-width: 4px; padding: 0 10px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--hue) 65%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--hue) 45%, var(--card)); color: var(--foreground); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; text-decoration: none; cursor: grab; }
+a.block:hover { background: color-mix(in srgb, var(--hue) 58%, var(--card)); color: var(--foreground); }
 .block[data-name] { padding: 0 6px; }  /* a name, not times: give it the room */
 .block-text { overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .block.tight .block-text { visibility: hidden; }
@@ -1105,28 +1097,25 @@ a.block:hover .handle::after, .block.dragging .handle::after { opacity: 1; }
 .block.dragging { z-index: 2; box-shadow: var(--shadow-sm); cursor: grabbing; }
 .block.ghost { border-style: dashed; pointer-events: none; }
 .readonly .block { cursor: default; opacity: .8; }
-.lane-new .track { background: none; box-shadow: none; outline: 1px dashed var(--border); outline-offset: -1px; }
-.timeline.dropping .lane-new .track { outline: 2px dashed var(--ring); }
 .empty-start { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px dashed var(--border); border-radius: var(--radius-md); }
 .empty-start p { margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); }
-.timeline.dropping .empty-start { border: 2px dashed var(--ring); }
-.lane-wake .track { background: none; box-shadow: inset 0 -1px 0 var(--border); }
-.wake-pin { position: absolute; top: 4px; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); color: var(--foreground); text-decoration: none; cursor: ew-resize; }
-.wake-pin::before { content: ""; position: absolute; top: -2px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
-.pin-label { position: absolute; top: 50%; left: 8px; transform: translateY(-50%); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, var(--card)); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
-.wake-pin.late .pin-label { left: auto; right: 8px; }
-span.wake-pin { cursor: default; }
-.add-wake { position: absolute; top: 50%; left: 0; transform: translateY(-50%); }
-.button.ghost.add-wake { background: var(--card); }
-.button.ghost.add-wake:hover { background: var(--muted); }
-.lane-off { padding-left: var(--space-2); color: var(--muted-foreground); }
-.lane-strip .lane-name { font-weight: 600; }
-.lane-strip .track { height: 30px; overflow: hidden; background: none; box-shadow: none; }
-.segment { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 8px; overflow: hidden; border-right: 2px solid var(--card); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; }
-.segment-text { overflow: hidden; text-overflow: ellipsis; }
-.segment.artwork { background: var(--muted); color: var(--muted-foreground); }
-.segment.one { background: color-mix(in srgb, var(--hue) 45%, var(--card)); }
-.segment.turns { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--a) 45%, var(--card)) 0 6px, color-mix(in srgb, var(--b) 45%, var(--card)) 6px 12px); }
+.timeline.dropping .band { outline: 2px dashed var(--ring); }
+/* The list under the strip, then the rows of the second card: the turn-on time and the templates. */
+.moments { list-style: none; margin: 0; padding: 0; }
+.moments li { border-top: 1px solid var(--border); }
+.moment-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 48px; padding: var(--space-2) 0; color: inherit; text-decoration: none; }
+main .moments a.moment-row { color: inherit; }
+a.moment-row:hover { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+.moment-mark { align-self: stretch; width: 10px; border-radius: 4px; background: var(--hue); }
+.moment-main { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.moment-name { font-weight: 500; }
+.moment-when, .moment-turns { color: var(--muted-foreground); font-size: var(--text-sm); }
+.schedule-more { margin-top: var(--space-4); padding-block: 0; gap: 0; }
+.more-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: 52px; color: inherit; text-decoration: none; }
+main a.more-row { color: inherit; }
+.schedule-more > * + .more-row { border-top: 1px solid var(--border); }
+.more-value { margin-left: auto; }
+.more-note { margin: 0; padding-bottom: var(--space-3); }
 .app-chips { display: grid; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .app-chips .small { margin: 0; }
 .hint-touch { display: none; }
@@ -1142,13 +1131,11 @@ main a.app-chip { color: var(--foreground); }
 .editor:not(:target):not(.open), .editor.closed { display: none; }
 .editor .small { margin: var(--space-2) 0 0; }
 @media (max-width: 767px) {
-  .timeline { --name: 0px; --gap: 0px; }
-  .lane { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .lane-name:empty, .scale .lane-name { display: none; }
   .tick.minor { display: none; }
-  .day-tabs .tab { padding: var(--space-1) 4px; font-size: var(--text-sm); }
+  .timeline-card { padding-inline: 12px; }
+  .day-tabs { gap: 0; }
+  .day-tabs .tab { gap: 3px; padding: var(--space-1) 2px; font-size: var(--text-xs); }
   .block { padding: 0 6px; }
-  .segment { padding: 0 4px; }
   .day-plan { padding: var(--space-3); }
 }
 
@@ -1476,8 +1463,6 @@ main a.app-chip { color: var(--foreground); }
 .plan-diff thead th { color: var(--muted-foreground); font-weight: 500; }
 .plan-undo { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .plan-undo a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.plan-start { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
-.plan-links { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 @media (max-width: 640px) { .plan-diff thead { display: none; } .plan-diff tr { display: grid; padding: var(--space-2) 0; border-bottom: 1px solid var(--border); } .plan-diff th, .plan-diff td { padding: 2px 0; border: 0; } }
 @media (max-width: 640px) { .plan-diff td::before { content: attr(data-label) ": "; color: var(--muted-foreground); } }
 /* Guided setup (setup.html). */
@@ -1570,11 +1555,6 @@ main a.app-chip { color: var(--foreground); }
 .health-ok > summary::-webkit-details-marker { display: none; }
 .health-ok[open] > summary .button { visibility: hidden; }
 .health-list + .health-ok { margin-top: var(--space-2); border-top: 1px solid var(--border); }
-
-/* Schedule: the sensor's hours under the turn-on pin, read only. */
-.sensor-band { position: absolute; bottom: 2px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.sensor-band:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
-.sensor-key { display: inline-block; width: 16px; height: 6px; margin-right: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 22%, transparent); vertical-align: middle; }
 
 /* Now: what the sensor or the TV did to the screen, on the picture itself. */
 .picture-frame.has-overlay { position: relative; }

@@ -1,28 +1,27 @@
 Issue : codé
 
 **Fait**
-- Planning : la carte « Œuvres en continu » est la première carte réglable, sous « En ce moment ». Un interrupteur
-  par source (sur place, ou formulaire simple sans JavaScript), l'état seulement s'il apporte quelque chose, la ligne
-  « Nouvelle œuvre » vers le réglage du rythme, les alertes quand elles s'appliquent, la phrase « vaut pour toutes
-  les télés » et « Cette télé joue autre chose ». Ancre `#rest-of-time` gardée.
-- « Ce qui change, et quand », la phrase d'ordre de priorité et le délai de redessin ont disparu. L'alternance
-  se dit sous la frise, seulement si des blocs se chevauchent.
-- Choix à la main : le bandeau nomme ce qui est affiché, jusqu'à quand et ce qui suit.
-- Reprise : la frise ne dit plus « Le reste du temps ». Les plages libres disent « En continu : … » avec les sources
-  de cette télé, et changent aussi quand on bascule un interrupteur. `.board/bilan.md` avait été supprimé sans
-  commit : restauré puis réécrit.
+- Planning, carte « À heures fixes » : une seule frise. Les œuvres en continu couvrent la journée et sont nommées
+  (« En continu : … », « Page personnalisée » pour un site perso), les blocs sont posés par-dessus, sur deux rangs
+  ou plus quand ils se chevauchent. Les lignes par vue et « Sur le téléviseur » ont disparu.
+- Sous la frise, la liste des moments par heure : couleur, nom, horaires, « en ce moment » (pas pendant un choix à
+  la main), « En alternance avec … », « (non installé) ». Un appui ouvre l’éditeur, sans JavaScript aussi.
+- Un bloc Œuvres sans source se lit « Œuvres en continu » (frise et liste).
+- Sur ordinateur : déplacer un bloc, ses deux bords et glisser une pastille sur la frise marchent (essayé dans
+  Chromium).
+- « Allumer la télé » (avec les heures du capteur) et « Partir d’un modèle » en lignes sous la carte. L’épingle
+  d’allumage et son trait ont disparu : l’heure se change par la ligne, plus en la faisant glisser.
+- 360 px : rien ne déborde ; captures 360, 390 et ordinateur, clair et sombre, publiées sur la carte.
+- Recettes « à faire » de deux autres cartes réécrites (« Tout ce qui tourne », « Sur le téléviseur »).
 
-**Vérifications (sous `unshare`, fichiers touchés ou liés seulement)** : verts, ruff propre. La suite complète revient
-à la CI de la PR. La mise à jour de la frise sans rechargement a été essayée dans Chromium (pas de test automatique).
+**Vérifications (sous `unshare`, fichiers touchés ou liés)** : verts, ruff et traductions propres. La suite
+complète revient à la CI de la PR.
+- Un test de `tests/test_artwork.py` était déjà rouge depuis 9719e0c (phrase retirée de la page) : mis à jour.
 
-**Limites**
-- Sur l'onglet d'un autre jour, la frise nomme les sources qui jouent aujourd'hui (les saisons ne sont pas projetées).
-- À 390 px, les textes longs de la frise sont coupés ; le texte entier reste dans l'infobulle.
+**Pas dans cette carte**
+- « + Ajouter un moment » (carte suivante) : les pastilles restent sous la liste en attendant.
+- L’éditeur d’un bloc Œuvres sans source propose encore « Tout ce qui tourne » ; docs/using.md n’est pas à jour
+  (cartes suivantes).
 
-**Pas dans cette carte** : frise unique « À heures fixes », « Ajouter un moment », les autres pages et `docs/using.md`.
-
-**Écarts avec la maquette** : interrupteurs à la couleur du composant existant (pas jaunes) ; lien vers les playlists
-en bas de la carte.
-
-**Constaté, non corrigé** : sur une télé sans aucune vue installée, pas de bandeau pendant un choix à la main
-(c'était déjà le cas).
+**Écarts avec la maquette**
+- Les blocs gardent leurs heures écrites sur ordinateur ; repères toutes les 3 h sur ordinateur.

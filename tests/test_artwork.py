@@ -167,22 +167,22 @@ def page(three_apps, tmp_path):  # noqa: F811
 def test_the_schedule_says_artwork_is_the_base_layer_and_how_to_fix_a_placeholder(page, image_bytes):
     app, schedule = page
     text = schedule()
-    assert "Outside scheduled layouts, the TV shows what is checked under" in text and "No artwork is included yet." in text
+    assert "No artwork is included yet." in text
     assert re.search(r'Add artwork from <a href="/discover[^"]*">Find art</a>', text)
     app.extensions["library"].add(image_bytes, title="Piece")
     text = schedule()
-    assert "Outside scheduled layouts, the TV shows what is checked under" in text and "Add artwork from" not in text
+    assert "No artwork is included yet." not in text and "Add artwork from" not in text
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(enabled=False))
     text = schedule()
     assert "Artwork is off" in text and re.search(r'<a href="/household[^"]*#artwork">Turn it on</a>', text)
 
 
-def test_the_strip_merges_artwork_and_every_day_needs_no_note(page):
+def test_the_one_strip_and_every_day_needs_no_note(page):
     app, schedule = page
     app.extensions["configs"].mutate(lambda raw: raw.update(app_schedule={"week": {"default": {"blocks": [
         {"app": "news", "start": "07:00", "end": "09:00"}]}}}))
     text = schedule()
-    assert text.count('class="segment artwork"') == 2 and "Over the day" not in text
+    assert text.count('class="band-label"') == 1 and "Over the day" not in text
     assert "Used on every day." not in text and 'id="usually-shows"' not in text
     # Artwork can be placed like a layout, but is not one of the layouts to pick from.
     assert 'data-app="artwork"' in text and '<option value="artwork"' not in text

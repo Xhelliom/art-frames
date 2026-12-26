@@ -123,7 +123,7 @@ def test_the_artwork_switch_says_it_takes_the_work_out_of_playlists(site, image_
 
 def test_a_plan_is_for_a_day_and_a_template_is_a_starter():
     texts = [text for text, _ in marked()]
-    assert {"Templates", "Choose a template", "Apply template", "Change template", "All templates"} <= set(texts)
+    assert {"Templates", "Choose a template", "Apply template", "Change template", "Start from a template"} <= set(texts)
     assert [text for text in texts if re.search(r"ready-made plan|from a plan|apply (the )?plan|\bplans\b(?!\.)", text, re.I)
             and "own plans" not in text] == []
 

@@ -1016,29 +1016,26 @@ const fitLabel = (block, label) => {
   block.classList.add('tight');
 };
 
-// Schedule timeline places (schedule.html data-left, data-width, data-now, data-a and data-b, in percent of the
-// day). The Content-Security-Policy blocks style attributes, so the script sets them. Without the script, CSS
+// Schedule timeline places (schedule.html data-left, data-width and data-now, in percent of the day; data-row and
+// data-rows for blocks that overlap). The Content-Security-Policy blocks style attributes, so the script sets them. Without the script, CSS
 // hides the timeline; the list under it and the forms still work.
 document.querySelectorAll('[data-timeline] .timeline').forEach((timeline) => {
   timeline.querySelectorAll('[data-left]').forEach((node) => {
     node.style.left = `${node.dataset.left}%`;
     if (node.dataset.width) node.style.width = `${node.dataset.width}%`;
+    if (node.dataset.row) node.style.setProperty('--row', node.dataset.row);
   });
+  timeline.querySelectorAll('[data-rows]').forEach((node) => node.style.setProperty('--rows', node.dataset.rows));
   if (timeline.dataset.now) timeline.style.setProperty('--now', timeline.dataset.now);
   timeline.classList.add('placed');
   const fitAll = () => timeline.querySelectorAll('.block').forEach((block) => fitLabel(block));
   fitAll();
   window.addEventListener('resize', fitAll);
 });
-document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
-  node.style.setProperty('--a', `var(--hue-${node.dataset.a})`);
-  node.style.setProperty('--b', `var(--hue-${node.dataset.b})`);
-});
 
 // The Schedule timeline (schedule.html [data-timeline]). With a mouse or a pen:
 // - Drag a layout chip onto the timeline: a 2-hour block that starts at the pointer.
 // - Drag a block to move it, or its edges to change its times.
-// - Drag the turn-on pin.
 // Times snap to 15 minutes, and a block stays in the day. Each drop fills the matching editor's form and
 // submits it, so the server checks and saves it as it does the form. A click without a move opens the
 // editor. Touch uses the forms, so the page still scrolls.
@@ -1050,7 +1047,8 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
   const {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, tightSpan} = timelineMath;
   const toMinutes = (value) => { const [hour, minute] = value.split(':').map(Number); return hour * 60 + minute; };
   const percent = (minute) => `${(minute / DAY) * 100}%`;
-  const box = () => timeline.querySelector('.lane-wake .track').getBoundingClientRect();  // every track has the same width
+  const track = timeline.querySelector('[data-track]');
+  const box = () => track.getBoundingClientRect();
   const minuteAt = (x) => { const area = box(); return clamp(((x - area.left) / area.width) * DAY, 0, DAY); };
   const perMinute = () => box().width / DAY;
   // A form's end of 12:00 AM is midnight, the end of the day (web.block_values).
@@ -1129,29 +1127,20 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
     });
   });
 
-  // A layout chip: a new 2-hour block, in the layout's lane. A layout without a lane gets one while it is dragged.
-  const wakeLane = timeline.querySelector('.lane-wake');
+  // A layout chip: a new 2-hour block on the strip.
   document.querySelectorAll('.app-chip[data-app]').forEach((chip) => {
     chip.addEventListener('pointerdown', (event) => {
       const app = chip.dataset.app;
       const swatch = chip.querySelector('.swatch');
       const hue = swatch ? [...swatch.classList].find(name => name.startsWith('hue-')) : 'hue-0';
-      let lane = timeline.querySelector(`[data-lane="${CSS.escape(app)}"]`), added = null, ghost = null, start = null;
+      let ghost = null, start = null;
       follow(chip, event, {
         begin: () => {
-          if (!lane) {
-            added = document.createElement('div');
-            added.className = 'lane lane-new';
-            added.innerHTML = '<span class="lane-name"></span><div class="track" data-track></div>';
-            added.querySelector('.lane-name').textContent = chip.textContent.trim();
-            timeline.insertBefore(added, timeline.querySelector('.lane-empty') || wakeLane);
-            lane = added;
-          }
           ghost = document.createElement('span');
           ghost.className = `block ghost ${hue}`;
           ghost.innerHTML = '<span class="block-text"></span>';
           ghost.hidden = true;
-          lane.querySelector('[data-track]').append(ghost);
+          track.append(ghost);
           timeline.classList.add('dropping');
           chip.classList.add('dragging');
         },
@@ -1171,8 +1160,6 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
           timeline.classList.remove('dropping');
           if (cancelled || start === null) {
             ghost.remove();
-            if (added) added.remove();
-            if (added) lane = null;
             return;
           }
           const form = document.querySelector(`form[data-block-form="add"][data-app="${CSS.escape(app)}"]`);
@@ -1182,29 +1169,6 @@ document.querySelectorAll('[data-timeline] [data-a]').forEach((node) => {
     });
   });
 
-  // The turn-on pin.
-  const pin = timeline.querySelector('a[data-wake]');
-  if (pin) {
-    const label = pin.querySelector('.pin-label');
-    pin.addEventListener('pointerdown', (event) => {
-      const at = toMinutes(pin.dataset.wake);
-      let next = at;
-      const draw = (minute) => {
-        pin.style.left = percent(minute);
-        pin.classList.toggle('late', minute > DAY * 0.85);
-        label.textContent = clockText(minute);
-      };
-      follow(pin, event, {
-        begin: () => pin.classList.add('dragging'),
-        move: (_, shift) => { next = clamp(snap(at + shift), 0, DAY - STEP); draw(next); },
-        end: (_, cancelled) => {
-          pin.classList.remove('dragging');
-          if (cancelled || next === at) { draw(at); return; }
-          submit(document.querySelector('form[data-wake-form]'), {at: hhmm(next)});
-        },
-      });
-    });
-  }
 })();
 
 // Unsaved changes ([data-card-form]). A card shows "Unsaved" while its form differs from the form as the
@@ -1943,12 +1907,9 @@ document.addEventListener("submit", async (event) => {
     const fresh = page.getElementById('rest-of-time');
     if (!response.ok || !fresh) throw new Error('Save failed');
     document.getElementById('rest-of-time').replaceWith(fresh);
-    // The strip names what rotates: the same stretches, with new words.
-    const words = page.querySelectorAll('.strip .segment.artwork');
-    document.querySelectorAll('.strip .segment.artwork').forEach((segment, index) => {
-      segment.title = words[index].title;
-      segment.firstElementChild.textContent = words[index].textContent;
-    });
+    // The timeline's strip names what rotates.
+    const label = document.querySelector('.band-label');
+    if (label) label.textContent = page.querySelector('.band-label').textContent;
   } catch {
     if (event.submitter && event.submitter.name) {
       const field = Object.assign(document.createElement('input'), {type: 'hidden', name: event.submitter.name, value: event.submitter.value});

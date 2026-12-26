@@ -137,10 +137,10 @@ def test_the_schedule_timeline_in_french_and_english(three_apps, tmp_path):  # n
     french = page(client, "/tv/main/schedule?day=every", FRENCH)
     tabs = re.search(r'<nav class="tabs day-tabs".*?</nav>', french, re.S).group(0)
     assert re.findall(r">([^<>]+)</a>", tabs) == ["Tous les jours", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
-    scale = re.search(r'<div class="lane scale".*?</div></div>', french, re.S).group(0)
+    scale = re.search(r'<div class="scale".*?</div></div>', french, re.S).group(0)
     assert re.findall(r'<span class="tick[^>]*>([^<]*)</span>', scale) == [f"{hour} h" for hour in range(0, 25, 3)]
     assert 'title="News, 07:00 à 09:00"' in french and ">7–9 h</span>" in french
-    assert '<span class="pin-label">06:45</span>' in french
+    assert '<span class="more-value">06:45</span>' in french
     assert "<span>Lun</span>" in page(client, "/tv/main/schedule?day=sat", FRENCH)  # the day buttons of a form
     english = page(client, "/tv/main/schedule?day=every", ENGLISH)
     tabs = re.search(r'<nav class="tabs day-tabs".*?</nav>', english, re.S).group(0)

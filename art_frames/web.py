@@ -438,64 +438,53 @@ def works_name(source, lists):
     return item["name"] if item["works"] else _("%(name)s (empty)", name=item["name"])
 
 
-def day_timeline(day, available, lists, custom_site=False, rotating=()):
-    """A day's timeline for schedule.html: a lane of blocks for Artwork and each layout, and the strip of what the
-    TV shows.
+def day_timeline(day, available, lists, custom_site=False, rotating=(), now_minute=None):
+    """A day's timeline for schedule.html: one strip where the continuous artwork covers the whole day, the blocks
+    laid over it, and the list of those blocks in hour order.
 
-    `available` are the installed layouts, `lists` the playlists by ID and `rotating` the sources the continuous
-    artwork takes turns from (playlists.sources). The Artwork lane comes first, then the
-    layouts in their order. Each layout keeps one tone (0-5) on every page. A custom website has no layout lanes.
-    Where no block is, or where every block's layout is missing, the strip shows the continuous artwork. Neighbours that
-    show the same thing join into one segment.
+    `available` are the installed layouts, `lists` the playlists by ID, `rotating` the sources the continuous
+    artwork takes turns from (playlists.sources) and `now_minute` the minute of the day, or None where the list
+    marks no block as on now. Each layout keeps one tone (0-5) on every page. A custom website has no layout
+    blocks. Blocks that overlap sit on rows of their own, so each stays visible; those of installed layouts and
+    Artwork take turns (apps.plan).
     """
     if custom_site:
         available = []
     names = {apps.ARTWORK_ID: source_name(apps.ARTWORK), **{item.id: source_name(item) for item in available}}
-    order = list(names)
     tones = {apps.ARTWORK_ID: "art", **{item.id: index % 6 for index, item in enumerate(available)}}
-    used = {block.app for block in day.blocks if not custom_site or block.app == apps.ARTWORK_ID}
-    lanes = []
-    for app_id in sorted(used, key=lambda item: (order.index(item) if item in order else len(order), item)):
-        blocks = []
-        for index, block in enumerate(day.blocks):
-            if block.app != app_id:
-                continue
-            name = works_name(block.source, lists) if app_id == apps.ARTWORK_ID else ""
-            span = span_text(block.start, block.end)
-            blocks.append({"index": index, "start": block.start, "end": block.end, "text": span, "name": name,
-                           "title": f"{name}, {span}" if name else span,
-                           "label": name or tight_span(block.start, block.end), "left": percent(minutes(block.start)),
-                           "width": percent(minutes(block.end) - minutes(block.start))})
-        lanes.append({"app": app_id, "name": names.get(app_id, app_id), "tone": tones.get(app_id, 0),
-                      "missing": app_id not in names, "blocks": blocks})
-    continuous = continuous_text(rotating, lists)
-    edges = sorted({0, 1440, *day.edges()})
-    stretches = []
-    for begin, finish in zip(edges, edges[1:], strict=False):
-        # What the TV shows: the installed layouts and Artwork of the blocks here, else the continuous artwork
-        # (apps.plan does the same). Without a layout, only a block that names its works changes anything.
-        source = day.source_at(begin)
-        ids = [app_id for app_id in day.apps_at(begin) if app_id in names]
-        if not available:
-            ids = [apps.ARTWORK_ID] if source else []
-        shown = [works_name(source, lists) if app_id == apps.ARTWORK_ID else names[app_id] for app_id in ids]
-        if stretches and (stretches[-1]["ids"], stretches[-1]["shown"]) == (ids, shown):
-            stretches[-1]["end"] = finish
-        else:
-            stretches.append({"ids": ids, "shown": shown, "start": begin, "end": finish})
-    strip = []
-    for item in stretches:
-        ids, shown = item["ids"], item["shown"]
-        kind = "artwork" if not ids else "turns" if len(ids) > 1 else "one"
-        if kind == "turns":
-            text = _("%(names)s take turns", names=" + ".join(shown))
-        else:
-            text = names_text(shown) if ids else _("Custom page") if custom_site else continuous
-        strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
-                      "when": _("All day") if item["end"] - item["start"] == 1440 else
-                      dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
-                      "left": percent(item["start"]), "width": percent(item["end"] - item["start"])})
-    return {"lanes": lanes, "strip": strip}
+    shown = [(index, block) for index, block in enumerate(day.blocks)
+             if not custom_site or block.app == apps.ARTWORK_ID]
+    shown.sort(key=lambda item: (minutes(item[1].start), minutes(item[1].end), item[0]))
+
+    def title(block):
+        if block.app != apps.ARTWORK_ID:
+            return names.get(block.app, block.app)
+        # A block from an older version names no source: it shows what plays all day.
+        if block.source == playlists.SELECTION or block.source in lists:
+            return works_name(block.source, lists)
+        return _("Continuous artwork")
+
+    ends = []  # where the last block of each row ends
+    moments = []
+    for index, block in shown:
+        begin, finish = minutes(block.start), minutes(block.end)
+        row = next((row for row, end in enumerate(ends) if end <= begin), len(ends))
+        ends[row:row + 1] = [finish]
+        others = [title(other) for _index, other in shown
+                  if block.app in names and other.app in names and other.app != block.app
+                  and minutes(other.start) < finish and begin < minutes(other.end)]
+        app_id = block.app
+        artwork = app_id == apps.ARTWORK_ID
+        moments.append({
+            "index": index, "app": app_id, "name": title(block), "missing": app_id not in names,
+            "tone": tones.get(app_id, "missing"), "artwork": artwork, "start": block.start, "end": block.end,
+            "text": span_text(block.start, block.end), "times": first_upper(dash_span(block.start, block.end)),
+            "label": title(block) if artwork else tight_span(block.start, block.end), "row": row,
+            "left": percent(begin), "width": percent(finish - begin),
+            "now": now_minute is not None and begin <= now_minute < finish,
+            "turns": names_text(list(dict.fromkeys(others))) if others else ""})
+    return {"moments": moments, "rows": max(len(ends), 1),
+            "continuous": _("Custom page") if custom_site else continuous_text(rotating, lists)}
 
 
 def continuous_text(rotating, lists):
@@ -4641,6 +4630,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         shown = apps.sources(cfg, available)
         rest = rest_of_time(cfg, now)
         hold = hold_view(cfg, status, now, shown) if status else None
+        # A choice by hand shows instead of the schedule: then no block is "on now".
+        on_now = now.hour * 60 + now.minute if shows_now else None
         if hold:
             hold["text"] = hold_sentence(g.screen, cfg, now, status, line, hold)
         return render_template(
@@ -4649,12 +4640,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             editable=editable,
             wake_editable=wake_editable,
             timeline=day_timeline(plan_day, available, lists, bool(cfg.site.path),
-                                  playlists.sources(cfg, library, site.art_period(cfg, now))[0]), wake=plan_day.wake,
+                                  playlists.sources(cfg, library, site.art_period(cfg, now))[0],
+                                  None if hold else on_now), wake=plan_day.wake,
             placeable=placeable,
             source_choices=[("", works_name(None, lists)), (playlists.SELECTION, _("My selection")),
                             *((key, item["name"]) for key, item in lists.items())],
             empty_lists={key for key, item in lists.items() if not item["works"]},
-            now_minute=now.hour * 60 + now.minute if shows_now else None, swap_seconds=week.swap_seconds,
+            now_minute=on_now, swap_seconds=week.swap_seconds,
             hold=hold,
             schedule_version=schedule_version(schedule.model_dump()),
             plan_use=plan_use(week, weekday), weekday=weekday, turns_note=schedule.turns_note,
