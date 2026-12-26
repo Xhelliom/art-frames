@@ -86,7 +86,7 @@ def test_a_french_layout_is_a_vue_and_ecran_is_the_panel():
     assert [done for text, _, done in french() if "layout" in text.lower() and layout_as_screen.search(done)] == []
     words = {(text, context): done for text, context, done in french()}
     assert words["Layouts", ""] == words["Layouts", "layouts page"] == "Vues"
-    assert words["Layout", ""] == "Vue"
+    assert words["Layout", "tab"] == "Vue"
     assert words["No layout is scheduled now", ""] == "Aucune vue n’est prévue en ce moment"
     assert words["Turn screen on", ""] == "Allumer l’écran"
     assert "vue" in (ROOT / "docs/translating.md").read_text(encoding="utf-8").split("## Glossary")[1]

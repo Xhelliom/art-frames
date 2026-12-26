@@ -1,27 +1,27 @@
 Issue : codé
 
 **Fait**
-- Planning, carte « À heures fixes » : une seule frise. Les œuvres en continu couvrent la journée et sont nommées
-  (« En continu : … », « Page personnalisée » pour un site perso), les blocs sont posés par-dessus, sur deux rangs
-  ou plus quand ils se chevauchent. Les lignes par vue et « Sur le téléviseur » ont disparu.
-- Sous la frise, la liste des moments par heure : couleur, nom, horaires, « en ce moment » (pas pendant un choix à
-  la main), « En alternance avec … », « (non installé) ». Un appui ouvre l’éditeur, sans JavaScript aussi.
-- Un bloc Œuvres sans source se lit « Œuvres en continu » (frise et liste).
-- Sur ordinateur : déplacer un bloc, ses deux bords et glisser une pastille sur la frise marchent (essayé dans
-  Chromium).
-- « Allumer la télé » (avec les heures du capteur) et « Partir d’un modèle » en lignes sous la carte. L’épingle
-  d’allumage et son trait ont disparu : l’heure se change par la ligne, plus en la faisant glisser.
-- 360 px : rien ne déborde ; captures 360, 390 et ordinateur, clair et sombre, publiées sur la carte.
-- Recettes « à faire » de deux autres cartes réécrites (« Tout ce qui tourne », « Sur le téléviseur »).
+- Planning : un seul bouton « + Ajouter un moment » et un seul formulaire : Œuvres (Ma sélection, chaque playlist,
+  « (vide) » signalé), Vues (chaque vue installée), Horaires De / À, puis la phrase « De … à …, la télé montre … .
+  Ensuite, retour à … ». Les pastilles et leurs formulaires ont disparu.
+- La phrase suit ce qui vient vraiment (autre moment, ou œuvres en continu, à tour de rôle s’il y en a plusieurs),
+  dit l’alternance sur un chevauchement et annonce le refus de deux blocs d’œuvres au même moment. Le serveur
+  refuse avec le nom et les heures du moment qui gêne, dans le formulaire.
+- L’éditeur d’un moment a la même liste, avec Retirer. « Tout ce qui tourne » n’est plus proposé ; un ancien bloc
+  sans source se choisit « Œuvres en continu » dans son seul éditeur et reste sans source.
+- Les liens « Ajouter au planning » (Vues, réglages du foyer) ouvrent le formulaire avec la vue cochée.
+- Moteur et format enregistré inchangés. Captures 390 px et ordinateur sur la carte ; recettes de cette carte et de
+  deux autres cartes (pastille Œuvres) écrites.
 
-**Vérifications (sous `unshare`, fichiers touchés ou liés)** : verts, ruff et traductions propres. La suite
-complète revient à la CI de la PR.
-- Un test de `tests/test_artwork.py` était déjà rouge depuis 9719e0c (phrase retirée de la page) : mis à jour.
+**Vérifications (sous `unshare`, fichiers touchés ou liés)** : verts, ruff et traductions propres ; essai dans
+Chromium avec et sans JavaScript. La suite complète revient à la CI de la PR.
+
+**Choix à connaître**
+- Sans JavaScript, la phrase est masquée (elle ne suivrait pas la saisie) ; tout le reste marche.
+- Ma sélection est cochée d’avance dans le formulaire d’ajout.
+- Glisser une pastille sur la frise n’existe plus (plus de pastilles) ; glisser un bloc marche toujours.
+- Les pastilles de couleur des playlists sont toutes à la teinte des œuvres, comme sur la frise (la maquette en
+  montre une rose pour « fleurs »).
 
 **Pas dans cette carte**
-- « + Ajouter un moment » (carte suivante) : les pastilles restent sous la liste en attendant.
-- L’éditeur d’un bloc Œuvres sans source propose encore « Tout ce qui tourne » ; docs/using.md n’est pas à jour
-  (cartes suivantes).
-
-**Écarts avec la maquette**
-- Les blocs gardent leurs heures écrites sur ordinateur ; repères toutes les 3 h sur ordinateur.
+- `docs/using.md` décrit encore « Everything that plays » et la ligne « On the TV ».

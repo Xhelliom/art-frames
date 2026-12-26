@@ -1095,11 +1095,7 @@ a.block:hover { background: color-mix(in srgb, var(--hue) 58%, var(--card)); col
 .handle::after { content: ""; position: absolute; top: 30%; bottom: 30%; left: 3px; width: 2px; border-radius: 1px; background: var(--hue); opacity: 0; }
 a.block:hover .handle::after, .block.dragging .handle::after { opacity: 1; }
 .block.dragging { z-index: 2; box-shadow: var(--shadow-sm); cursor: grabbing; }
-.block.ghost { border-style: dashed; pointer-events: none; }
 .readonly .block { cursor: default; opacity: .8; }
-.empty-start { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px dashed var(--border); border-radius: var(--radius-md); }
-.empty-start p { margin: 0; color: var(--muted-foreground); font-size: var(--text-sm); }
-.timeline.dropping .band { outline: 2px dashed var(--ring); }
 /* The list under the strip, then the rows of the second card: the turn-on time and the templates. */
 .moments { list-style: none; margin: 0; padding: 0; }
 .moments li { border-top: 1px solid var(--border); }
@@ -1116,16 +1112,23 @@ main a.more-row { color: inherit; }
 .schedule-more > * + .more-row { border-top: 1px solid var(--border); }
 .more-value { margin-left: auto; }
 .more-note { margin: 0; padding-bottom: var(--space-3); }
-.app-chips { display: grid; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--border); }
-.app-chips .small { margin: 0; }
-.hint-touch { display: none; }
-@media (pointer: coarse) { .hint-pointer { display: none; } .hint-touch { display: inline; } }
-.app-chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 34px; padding: 6px 14px; border: 1px solid var(--control-border, var(--input)); border-radius: 999px; background: var(--card); color: var(--foreground); font-size: var(--text-base); text-decoration: none; cursor: grab; -webkit-user-select: none; user-select: none; }
-main a.app-chip { color: var(--foreground); }
-.app-chip:hover { background: var(--muted); }
-.app-chip.dragging { cursor: grabbing; opacity: .6; }
 .timeline-footer { display: grid; gap: 4px; padding-top: var(--space-4); border-top: 1px solid var(--border); font-size: var(--text-base); }
 .timeline-footer p { margin: 0; }
+/* A moment's form: one list of choices (the picked one is framed and ticked), the times and a sentence. */
+.add-moment { width: 100%; min-height: 44px; }
+.pick-group { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.pick-group legend { margin-bottom: var(--space-2); padding: 0; font-size: var(--text-base); font-weight: 600; }
+.pick-group p { margin: 0; }
+.moment-form .pick { position: relative; flex-direction: row; align-items: center; gap: var(--space-3); min-height: 48px; margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-lg); font-weight: 400; overflow-wrap: anywhere; cursor: pointer; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pick-name { flex: 1; min-width: 0; }
+.pick:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.pick:has(input:checked)::after { content: "✓"; color: var(--accent); }
+.pick:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.moment-form .time-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.moment-form .time-fields label { min-width: 0; margin: 0; }
+.moment-form .time-fields input { min-width: 0; }
+.moment-summary { margin: 0; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--muted); font-size: var(--text-base); overflow-wrap: anywhere; }
 /* Editors open by their #id (:target), or after a failed save (.open). Cancel closes one (.closed). */
 .editor { margin-top: var(--space-5); }
 .editor:not(:target):not(.open), .editor.closed { display: none; }

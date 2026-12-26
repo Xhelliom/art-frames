@@ -184,11 +184,11 @@ def test_used_on_links_the_app_s_add_form(site):
     second = displays.add("Den", "192.168.1.51")
     page = html.unescape(client.get("/layouts/photos", headers=auth()).text)
     assert "6:00 to 10:00 PM every day" in page and "Not in its schedule" in page
-    link = f'href="/tv/{second}/schedule#add-photos">Use on Den…</a>'
+    link = f'href="/tv/{second}/schedule?show=photos#add-moment">Use on Den…</a>'
     assert link in page
     # The link opens the Add form of Photos on Den's timeline (CSS :target).
     schedule = client.get(f"/tv/{second}/schedule", headers=auth()).text
-    assert 'id="add-photos"' in schedule and 'name="app" value="photos"' in schedule
+    assert 'id="add-moment"' in schedule and 'value="photos"' in schedule
 
 
 def test_options_on_each_tv_list_every_tv_and_refuse_an_unknown_one(site):
@@ -200,7 +200,7 @@ def test_options_on_each_tv_list_every_tv_and_refuse_an_unknown_one(site):
     assert page.count('name="tvs"') == 2 and '<li class="tv-use-row muted">' in page  # Den does not show Morning yet
     # One card lists each TV, its places, its options and one action, with one Save.
     assert 'id="used-on"' not in page and "settings-nav" not in page
-    assert 'href="/tv/main/schedule">Schedule ›</a>' in page and f'href="/tv/{second}/schedule#add-morning">Use on Den…</a>' in page
+    assert 'href="/tv/main/schedule">Schedule ›</a>' in page and f'href="/tv/{second}/schedule?show=morning#add-moment">Use on Den…</a>' in page
     assert page.count('<button class="button" type="submit">Save</button>') == 1
     response = client.post("/site/tv-settings", headers=auth(), data={
         "csrf": csrf(client), "manifest": "morning", "options": options_fingerprint(apps.find("morning").manifest), "tvs": ["main", second], f"tv.{second}.show_calendar": "on"})

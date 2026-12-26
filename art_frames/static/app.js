@@ -947,14 +947,12 @@ document.querySelectorAll('[data-confirm]').forEach((confirm) => {
 // Schedule timeline math, with no page access. tests/test_timeline_math.py runs the part between the markers under Node.
 // BEGIN timeline-math
 const timelineMath = (() => {
-  const DAY = 1440, STEP = 15, NEW_BLOCK = 120;
+  const DAY = 1440, STEP = 15;
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   // The nearest 15 minutes.
   const snap = (minute) => Math.round(minute / STEP) * STEP;
   // Minutes of the day as "HH:MM".
   const hhmm = (minute) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-  // Where a dropped layout's 2-hour block starts: at the pointer, snapped, and inside the day.
-  const dropStart = (minute) => clamp(snap(minute), 0, DAY - NEW_BLOCK);
   // A time as [time, "AM" or "PM"], or ["07:00", ""] on a 24-hour clock (config._twelve_hour).
   const twelve = (minute) => {
     if (i18n.hour24) return [hhmm(minute), ''];
@@ -985,7 +983,50 @@ const timelineMath = (() => {
     const bare = label.replace(/ (?:[AP]M|h\b)/g, '');
     return [...new Set([label, bare, bare.split('–')[0]])];
   };
-  return {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, spanText, tightSpan, labelSteps};
+  // The sentence of a moment's form (schedule.html): what the TV shows then, and what follows. `data` is the
+  // day (web moments_data) and `form` the typed times and the picked choice. Names to show in bold are between
+  // two BOLD marks. A form without good times says nothing.
+  const BOLD = '\uE000';
+  const bold = (name) => `${BOLD}${name}${BOLD}`;
+  const listed = (names) => [...new Set(names)].map(bold)
+    .reduce((text, name, index, all) => (!index ? name
+      : index < all.length - 1 ? `${text}, ${name}` : t('{names} and {name}', {names: text, name})), '');
+  const toMinutes = (value) => { const [hour, minute] = value.split(':').map(Number); return hour * 60 + minute; };
+  const momentSummary = (data, form) => {
+    if (!form.start || !form.end) return '';
+    const start = toMinutes(form.start), end = toMinutes(form.end) || DAY;
+    if (end <= start) return '';
+    const others = data.moments.filter((item) => item.index !== form.index);
+    const during = others.filter((item) => toMinutes(item.start) < end && start < toMinutes(item.end));
+    const clash = form.artwork && during.find((item) => item.artwork && (form.source || item.source));
+    if (clash) {
+      return t('Two Artwork blocks cannot share a time. {name} is already set from {start} to {end}.',
+        {name: bold(clash.name), start: clockText(toMinutes(clash.start)), end: clockText(toMinutes(clash.end))});
+    }
+    const values = {start: clockText(start), end: clockText(end), name: bold(form.name)};
+    // An older Artwork block shows what rotates anyway, so it takes no turn of its own name.
+    const turns = during.filter((item) => item.name !== form.name && (!item.artwork || item.source))
+      .map((item) => item.name);
+    const sentences = [turns.length
+      ? t('From {start} to {end}, the TV shows {name}, taking turns with {others}.', {...values, others: listed(turns)})
+      : t('From {start} to {end}, the TV shows {name}.', values)];
+    // At midnight the next day's plan goes on. A moment that lasts all day every day is followed by itself.
+    const sameDay = end < DAY, next = sameDay ? end : 0;
+    const plan = sameDay || data.midnight === null ? others : data.midnight;
+    const following = plan.filter((item) => toMinutes(item.start) <= next && next < toMinutes(item.end)
+      && (!item.artwork || item.source)).map((item) => item.name);
+    if (following.length > 1) sentences.push(t('Then {names}, taking turns.', {names: listed(following)}));
+    else if (following.length) sentences.push(t('Then {name}.', {name: bold(following[0])}));
+    else if (!(end === DAY && start === 0 && data.midnight === null)) {
+      if (data.custom) sentences.push(t('Then back to your custom page.'));
+      else if (!data.rest) sentences.push(t('Then back to the continuous artwork.'));
+      else if (data.several) sentences.push(t('Then back to {names}, taking turns.', {names: bold(data.rest)}));
+      else sentences.push(t('Then back to {name}.', {name: bold(data.rest)}));
+    }
+    if (form.empty) sentences.push(t('Nothing is in this playlist yet, so My selection shows.'));
+    return sentences.join(' ');
+  };
+  return {DAY, STEP, clamp, snap, hhmm, clockText, spanText, tightSpan, labelSteps, momentSummary};
 })();
 // END timeline-math
 
@@ -1033,8 +1074,39 @@ document.querySelectorAll('[data-timeline] .timeline').forEach((timeline) => {
   window.addEventListener('resize', fitAll);
 });
 
+// The sentence under a moment's times (schedule.html [data-summary]). Without the script it stays hidden.
+(() => {
+  const forms = [...document.querySelectorAll('[data-moment-form]')];
+  if (!forms.length) return;
+  const write = (form) => {
+    const data = JSON.parse(document.getElementById('moments-data').textContent);
+    const picked = form.querySelector('input[name="show"]:checked');
+    const summary = form.querySelector('[data-summary]');
+    const [app, source] = picked ? picked.value.split(':') : [];
+    const text = picked ? timelineMath.momentSummary(data, {
+      start: form.elements.start.value, end: form.elements.end.value, name: picked.dataset.name,
+      index: form.dataset.momentForm === '' ? null : Number(form.dataset.momentForm),
+      artwork: app === 'artwork', source: source || '', empty: picked.hasAttribute('data-empty'),
+    }) : '';
+    // Odd parts are names: textContent only, as they are what a person typed.
+    summary.replaceChildren(...text.split('\uE000').map((part, index) => {
+      if (!(index % 2)) return document.createTextNode(part);
+      return Object.assign(document.createElement('strong'), {textContent: part});
+    }));
+    summary.hidden = !text;
+  };
+  const writeAll = () => forms.forEach(write);
+  forms.forEach((form) => {
+    form.addEventListener('input', () => write(form));
+    form.addEventListener('change', () => write(form));
+    form.addEventListener('reset', () => setTimeout(() => write(form), 0));
+  });
+  writeAll();
+  // A switch of the continuous artwork changes what follows a moment.
+  document.addEventListener('art-frames:moments', writeAll);
+})();
+
 // The Schedule timeline (schedule.html [data-timeline]). With a mouse or a pen:
-// - Drag a layout chip onto the timeline: a 2-hour block that starts at the pointer.
 // - Drag a block to move it, or its edges to change its times.
 // Times snap to 15 minutes, and a block stays in the day. Each drop fills the matching editor's form and
 // submits it, so the server checks and saves it as it does the form. A click without a move opens the
@@ -1044,12 +1116,11 @@ document.querySelectorAll('[data-timeline] .timeline').forEach((timeline) => {
   const timeline = root && root.querySelector('.timeline');
   if (!timeline) return;
   const MOVED = 4;
-  const {DAY, STEP, NEW_BLOCK, clamp, snap, hhmm, dropStart, clockText, tightSpan} = timelineMath;
+  const {DAY, STEP, clamp, snap, hhmm, tightSpan} = timelineMath;
   const toMinutes = (value) => { const [hour, minute] = value.split(':').map(Number); return hour * 60 + minute; };
   const percent = (minute) => `${(minute / DAY) * 100}%`;
   const track = timeline.querySelector('[data-track]');
   const box = () => track.getBoundingClientRect();
-  const minuteAt = (x) => { const area = box(); return clamp(((x - area.left) / area.width) * DAY, 0, DAY); };
   const perMinute = () => box().width / DAY;
   // A form's end of 12:00 AM is midnight, the end of the day (web.block_values).
   const timeValue = (minute) => (minute >= DAY ? '00:00' : hhmm(minute));
@@ -1126,49 +1197,6 @@ document.querySelectorAll('[data-timeline] .timeline').forEach((timeline) => {
       });
     });
   });
-
-  // A layout chip: a new 2-hour block on the strip.
-  document.querySelectorAll('.app-chip[data-app]').forEach((chip) => {
-    chip.addEventListener('pointerdown', (event) => {
-      const app = chip.dataset.app;
-      const swatch = chip.querySelector('.swatch');
-      const hue = swatch ? [...swatch.classList].find(name => name.startsWith('hue-')) : 'hue-0';
-      let ghost = null, start = null;
-      follow(chip, event, {
-        begin: () => {
-          ghost = document.createElement('span');
-          ghost.className = `block ghost ${hue}`;
-          ghost.innerHTML = '<span class="block-text"></span>';
-          ghost.hidden = true;
-          track.append(ghost);
-          timeline.classList.add('dropping');
-          chip.classList.add('dragging');
-        },
-        move: (next) => {
-          const area = timeline.getBoundingClientRect();
-          const over = next.clientY >= area.top - 24 && next.clientY <= area.bottom + 24
-            && next.clientX >= area.left && next.clientX <= area.right;
-          ghost.hidden = !over;
-          start = over ? dropStart(minuteAt(next.clientX)) : null;
-          if (start === null) return;
-          ghost.style.left = percent(start);
-          ghost.style.width = percent(NEW_BLOCK);
-          fitLabel(ghost, tightSpan(start, start + NEW_BLOCK));
-        },
-        end: (_, cancelled) => {
-          chip.classList.remove('dragging');
-          timeline.classList.remove('dropping');
-          if (cancelled || start === null) {
-            ghost.remove();
-            return;
-          }
-          const form = document.querySelector(`form[data-block-form="add"][data-app="${CSS.escape(app)}"]`);
-          submit(form, {start: hhmm(start), end: timeValue(start + NEW_BLOCK)});
-        },
-      });
-    });
-  });
-
 })();
 
 // Unsaved changes ([data-card-form]). A card shows "Unsaved" while its form differs from the form as the
@@ -1907,6 +1935,11 @@ document.addEventListener("submit", async (event) => {
     const fresh = page.getElementById('rest-of-time');
     if (!response.ok || !fresh) throw new Error('Save failed');
     document.getElementById('rest-of-time').replaceWith(fresh);
+    const moments = document.getElementById('moments-data');
+    if (moments) {
+      moments.textContent = page.getElementById('moments-data').textContent;
+      document.dispatchEvent(new Event('art-frames:moments'));
+    }
     // The timeline's strip names what rotates.
     const label = document.querySelector('.band-label');
     if (label) label.textContent = page.querySelector('.band-label').textContent;

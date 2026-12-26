@@ -329,11 +329,19 @@ def full_day_names(days):
 
 
 def block_values(form):
-    """A block's posted layout, source and times, unvalidated. An end of 00:00 is midnight, the end of the day."""
+    """A block's posted layout, source and times, unvalidated. An end of 00:00 is midnight, the end of the day.
+
+    The forms post one choice, `show`: a layout's ID, or "artwork:" and the source. `app` and `source` still
+    work."""
     end = form.get("end", "")
     values = {"app": form.get("app", ""), "start": form.get("start", ""), "end": "24:00" if end == "00:00" else end}
     if "source" in form:  # only an Artwork block has one
         values["source"] = form["source"]
+    app_id, is_artwork, source = form.get("show", "").partition(":")
+    if app_id:
+        values["app"] = app_id
+        if is_artwork:
+            values["source"] = source
     return values
 
 
@@ -434,7 +442,7 @@ def works_name(source, lists):
         return _("My selection")
     item = lists.get(source)
     if item is None:  # no source, or a playlist deleted meanwhile
-        return _("Everything that plays")
+        return _("Continuous artwork")
     return item["name"] if item["works"] else _("%(name)s (empty)", name=item["name"])
 
 
@@ -460,9 +468,7 @@ def day_timeline(day, available, lists, custom_site=False, rotating=(), now_minu
         if block.app != apps.ARTWORK_ID:
             return names.get(block.app, block.app)
         # A block from an older version names no source: it shows what plays all day.
-        if block.source == playlists.SELECTION or block.source in lists:
-            return works_name(block.source, lists)
-        return _("Continuous artwork")
+        return works_name(block.source, lists)
 
     ends = []  # where the last block of each row ends
     moments = []
@@ -478,6 +484,7 @@ def day_timeline(day, available, lists, custom_site=False, rotating=(), now_minu
         moments.append({
             "index": index, "app": app_id, "name": title(block), "missing": app_id not in names,
             "tone": tones.get(app_id, "missing"), "artwork": artwork, "start": block.start, "end": block.end,
+            "source": block.source or "",
             "text": span_text(block.start, block.end), "times": first_upper(dash_span(block.start, block.end)),
             "label": title(block) if artwork else tight_span(block.start, block.end), "row": row,
             "left": percent(begin), "width": percent(finish - begin),
@@ -487,10 +494,15 @@ def day_timeline(day, available, lists, custom_site=False, rotating=(), now_minu
             "continuous": _("Custom page") if custom_site else continuous_text(rotating, lists)}
 
 
+def rotating_names(rotating, lists):
+    """The names of the sources that the continuous artwork takes turns from."""
+    return [_("My selection") if source == playlists.SELECTION else lists[source]["name"]
+            for source in rotating if source == playlists.SELECTION or source in lists]
+
+
 def continuous_text(rotating, lists):
     """What plays in the free hours, as the strip says it: "Continuous: My selection and Flowers, taking turns"."""
-    names = [_("My selection") if source == playlists.SELECTION else lists[source]["name"]
-             for source in rotating if source == playlists.SELECTION or source in lists]
+    names = rotating_names(rotating, lists)
     if not names:
         return _("Continuous artwork")
     if len(names) == 1:
@@ -4612,10 +4624,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                  "wake-form": {"at": plan_day.wake or "07:00"},
                  "customize": {"days": [5, 6] if weekend else [] if weekday is None else [weekday]},
                  "copy-plan": {"days": []}}
-        # What the timeline can place: Artwork, and the installed layouts unless a custom website shows instead.
-        placeable = [apps.ARTWORK, *([] if cfg.site.path else available)]
-        for item in placeable:
-            cards[f"add-{item.id}"] = {"app": item.id, "start": "07:00", "end": "09:00"}
+        # What a moment can show: My selection, each playlist, and the installed layouts unless a custom website
+        # shows instead. A link from another page picks a layout with ?show=.
+        layouts = [] if cfg.site.path else available
+        asked_show = request.args.get("show")
+        cards["add-moment"] = {"app": asked_show, "start": "07:00", "end": "09:00"} \
+            if any(item.id == asked_show for item in layouts) else \
+            {"app": apps.ARTWORK_ID, "source": playlists.SELECTION, "start": "07:00", "end": "09:00"}
         for index, block in enumerate(plan_day.blocks):
             cards[f"block-{index}"] = {"app": block.app, "start": block.start, "end": block.end,
                                        "source": block.source or ""}
@@ -4634,17 +4649,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         on_now = now.hour * 60 + now.minute if shows_now else None
         if hold:
             hold["text"] = hold_sentence(g.screen, cfg, now, status, line, hold)
+        rotating = playlists.sources(cfg, library, site.art_period(cfg, now))[0]
+        timeline = day_timeline(plan_day, available, lists, bool(cfg.site.path), rotating,
+                                None if hold else on_now)
         return render_template(
             "schedule.html", rest=rest, tv_choice=tv_choice(rest["rows"]), cards=cards, errors=errors, now_line=line, tab=tab, tabs=tabs, custom=custom,
             day_name=day_words(weekday), day_title="" if weekday is None else DAY_FULL_LABELS[weekday],
             editable=editable,
             wake_editable=wake_editable,
-            timeline=day_timeline(plan_day, available, lists, bool(cfg.site.path),
-                                  playlists.sources(cfg, library, site.art_period(cfg, now))[0],
-                                  None if hold else on_now), wake=plan_day.wake,
-            placeable=placeable,
-            source_choices=[("", works_name(None, lists)), (playlists.SELECTION, _("My selection")),
-                            *((key, item["name"]) for key, item in lists.items())],
+            timeline=timeline, wake=plan_day.wake,
+            moments_data=moments_data(timeline, week, weekday, available, lists, rotating, bool(cfg.site.path)),
+            work_choices=[(source, works_name(source, lists))
+                          for source in (playlists.SELECTION, *lists)],
+            layouts=layouts,
             empty_lists={key for key, item in lists.items() if not item["works"]},
             now_minute=on_now, swap_seconds=week.swap_seconds,
             hold=hold,
@@ -4657,6 +4674,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             apps_supported=apps.supported(),
             custom_site=bool(cfg.site.path),
         ), code
+
+    def moments_data(timeline, week, weekday, available, lists, rotating, custom_site):
+        """What app.js writes a moment's sentence from: the day's moments that take the screen, what rotates
+        outside them, and what is on at midnight when the next day has another plan (else None)."""
+        def entry(moment):
+            return {key: moment[key] for key in ("index", "name", "start", "end", "artwork", "source")}
+        midnight = None
+        if weekday is not None:
+            after = day_timeline(week.day((weekday + 1) % 7), available, lists, custom_site)["moments"]
+            midnight = [entry(item) for item in after if item["start"] == "00:00" and not item["missing"]]
+        names = rotating_names(rotating, lists)
+        return {"moments": [entry(item) for item in timeline["moments"] if not item["missing"]],
+                "midnight": midnight, "rest": names_text(names), "several": len(names) > 1, "custom": custom_site}
 
     @app.get("/tv/<tv>/schedule")
     def tv_schedule(tv):
@@ -4710,13 +4740,24 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """The layout or the built-in Artwork that a block can show."""
         return apps.find(app_id, [apps.ARTWORK, *available])
 
+    def check_apart(blocks, new):
+        """Say which moment is in the way, before the schedule refuses two Artwork blocks at one time."""
+        if new["app"] != apps.ARTWORK_ID:
+            return
+        for other in blocks:
+            if (other["app"] == apps.ARTWORK_ID and (new.get("source") or other.get("source"))
+                    and minutes(other["start"]) < minutes(new["end"])
+                    and minutes(new["start"]) < minutes(other["end"])):
+                lists = {item["id"]: item for item in library.playlists()}
+                raise CardError(_("Two Artwork blocks cannot share a time. %(name)s is already set, %(times)s.",
+                                  name=works_name(other.get("source"), lists),
+                                  times=span_text(other["start"], other["end"])))
+
     @app.post("/tv/<tv>/schedule/<day>/blocks")
     def add_block(tv, day):
         day = day_tab(day)
         values = block_values(request.form)
-        # The error shows in the layout's Add form. A layout that is not installed has none: it shows on the timeline.
         chosen = placed(values["app"], apps.usable(configs.load()))
-        card = f"add-{chosen.id}" if chosen else "timeline"
 
         def change(saved, available):
             same_version(saved)
@@ -4732,11 +4773,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if len(blocks) >= MAX_BLOCKS:
                 raise CardError(_("This day has %(count)s blocks. Use at most %(max)s. Remove a block first.",
                                   count=len(blocks), max=MAX_BLOCKS))
+            check_apart(blocks, block)
             blocks.append(block)
             return saved
-        return save_schedule(card, values, change, day=day, needs_apps=False,
-                             message=lambda: _("Added %(name)s, %(times)s.", name=source_name(chosen),
-                                               times=span_text(values["start"], values["end"])))
+
+        def added():
+            name = source_name(chosen)
+            if chosen.id == apps.ARTWORK_ID:
+                name = works_name(values.get("source"), {item["id"]: item for item in library.playlists()})
+            return _("Added %(name)s, %(times)s.", name=name, times=span_text(values["start"], values["end"]))
+        return save_schedule("add-moment", values, change, day=day, needs_apps=False, message=added)
 
     @app.post("/tv/<tv>/schedule/<day>/blocks/<int:index>")
     def save_block(tv, day, index):
@@ -4749,7 +4795,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             blocks = day_of(saved, day)["blocks"]
             if index >= len(blocks):
                 raise StaleForm("timeline")
-            # The editor's layout select can move the block to another installed layout. A form without a layout keeps it.
+            # The editor can move the block to a playlist or another installed layout. A form without a choice keeps it.
             app_id = blocks[index]["app"]
             if values["app"]:
                 chosen = placed(values["app"], available)
@@ -4761,8 +4807,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if app_id != apps.ARTWORK_ID:
                 source = ""
             check_source(source)
-            blocks[index] = {"app": app_id, "start": values["start"], "end": values["end"],
-                             **({"source": source} if source else {})}
+            block = {"app": app_id, "start": values["start"], "end": values["end"],
+                     **({"source": source} if source else {})}
+            check_apart([*blocks[:index], *blocks[index + 1:]], block)
+            blocks[index] = block
             values["app"] = app_id
             return saved
         return save_schedule(f"block-{index}", values, change, day=day, needs_apps=False,

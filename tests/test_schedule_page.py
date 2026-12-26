@@ -2,6 +2,7 @@
 
 import html
 import io
+import json
 import re
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -78,6 +79,24 @@ def editor(page, card):
     return rest[:rest.index("</section>")]
 
 
+def choices(form):
+    """The groups of the one list of choices: {legend: [(value, name)]}."""
+    return {html.unescape(legend): [(value, html.unescape(name)) for value, name in re.findall(
+        r'<input type="radio" name="show" value="([^"]*)"[^>]*>.*?<span class="pick-name">([^<]*)</span>', body, re.S)]
+        for legend, body in re.findall(r'<fieldset class="pick-group">\s*<legend>([^<]*)</legend>(.*?)</fieldset>', form, re.S) if 'name="show"' in body}
+
+
+def picked(form):
+    found = re.findall(r'<input type="radio" name="show" value="([^"]*)"[^>]* checked', form)
+    assert len(found) < 2
+    return found[0] if found else None
+
+
+def moment_data(page):
+    """What app.js writes the sentence of a moment's form from."""
+    return json.loads(re.search(r'<script type="application/json" id="moments-data">(.*?)</script>', page, re.S).group(1))
+
+
 def moments(page, now=False):
     """The list under the timeline, as (when, what) pairs in its order. Without `now`, what depends on the clock
     ("on now") is left out."""
@@ -106,18 +125,20 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     plan(configs)
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert band(page) == "Continuous: My selection" and moments(page) == []
-    assert "make them take turns.</span> Artwork shows the rest of the day." in page
+    assert re.search(r'<a class="button add-moment" href="#add-moment"><span aria-hidden="true">\+</span> Add a moment</a>', page)
     # No rest-of-the-time choice: Artwork is always the base layer.
     assert 'id="usually-shows"' not in page and "Over the day" not in page
-    # The chips sit in the empty start, and the turns line shows only where apps take turns.
-    assert 'class="app-chips"' not in page and "take turns every" not in page
+    # The turns line shows only where apps take turns.
+    assert "take turns every" not in page
     assert "Turn on the TV" in page and 'href="#wake-form"' in page
-    # A chip and an Add form for each app. The forms work without JS: they open by their #id.
-    for app_id in ("morning", "news", "photos"):
-        assert f'href="#add-{app_id}" data-app="{app_id}"' in page
-        form = editor(page, f"add-{app_id}")
-        assert f'action="/tv/main/schedule/every/blocks#add-{app_id}"' in form
-        assert 'name="start" step="900" value="07:00"' in form and "data-cancel>Cancel</a>" in form
+    # One button and one form for every moment, with no chips. It works without JS: it opens by its #id.
+    assert page.count('href="#add-moment"') == 1 and "app-chip" not in page
+    form = editor(page, "add-moment")
+    assert 'action="/tv/main/schedule/every/blocks#add-moment"' in form
+    assert 'name="start" step="900" value="07:00"' in form and "data-cancel>Cancel</a>" in form
+    assert choices(form) == {"Artwork": [("artwork:selection", "My selection")],
+                             "Layouts": [("morning", "Morning"), ("news", "News"), ("photos", "Photos")]}
+    assert picked(form) == "artwork:selection"
     assert "editor open" not in page
     # The tabs: Every day, then each day. No day has its own plan yet.
     assert re.search(r'href="/tv/main/schedule\?day=every#timeline" aria-current="page">Every day', page)
@@ -146,7 +167,7 @@ def test_one_timeline_and_the_list_says_that_overlapping_blocks_take_turns(site)
     assert '<span class="block-text">7–10 AM</span>' in page
     form = editor(page, "block-1")
     assert 'id="block-1-title">Edit News block</h2>' in form
-    assert '<option value="news" selected>News</option>' in form and '<option value="photos" >Photos</option>' in form
+    assert picked(form) == "news" and choices(form)["Layouts"][2] == ("photos", "Photos")
     assert 'action="/tv/main/schedule/every/blocks/1#block-1"' in form
     assert 'name="start" step="900" value="07:00"' in form and 'name="end" step="900" value="10:00"' in form
     assert "Remove this block?" in form and "data-cancel>Cancel</a>" in form
@@ -235,8 +256,8 @@ def test_a_wrong_block_keeps_the_typed_times(site):
     response = post(client, "/tv/main/schedule/every/blocks",
                     {"app": "photos", "start": "10:00", "end": "09:00", "schedule_version": drawn})
     assert response.status_code == 400
-    assert 'class="card settings-panel editor open" id="add-photos"' in response.text
-    form = editor(response.text, "add-photos")
+    assert 'class="card settings-panel editor open" id="add-moment"' in response.text
+    form = editor(response.text, "add-moment")
     assert "Pick an end time after the start time." in form and 'value="10:00"' in form and 'value="09:00"' in form
     for data, text in (({"app": "photos", "start": "", "end": "09:00"}, "Pick a start time."),
                        ({"app": "photos", "start": "08:00", "end": "25:00"}, "Pick an end time."),
@@ -291,7 +312,7 @@ def test_a_day_uses_every_days_plan_until_it_is_customized(site):
     assert "Saturday uses every day's plan." in page and 'href="#customize">Customize Saturday…' in page
     assert ("7:00–10:00 AM", "News") in moments(page)
     # Its timeline shows every day's plan, but cannot change it: no chips, no editors.
-    assert 'class="app-chip"' not in page and 'id="block-0"' not in page and "timeline readonly" in page
+    assert 'href="#add-moment"' not in page and 'id="block-0"' not in page and "timeline readonly" in page
     # A change from an older page says what to do first.
     before = configs.load()
     response = post(client, "/tv/main/schedule/sat/blocks",
@@ -708,15 +729,6 @@ def test_a_block_moves_only_to_an_installed_app(site):
     assert [item.app for item in configs.load().app_schedule.week.default.blocks] == ["photos"]
 
 
-def test_the_empty_day_text_fits_touch_and_pointer(site):
-    _, configs, client = site
-    plan(configs)
-    page = client.get("/tv/main/schedule?day=every", headers=auth()).text
-    empty = page[page.index('class="empty-start"'):]
-    assert '<span class="hint-pointer">Drag a layout onto the day.' in empty
-    assert '<span class="hint-touch">Select a layout to add it at set times. Add two layouts at the same time' in empty
-
-
 # Artwork blocks
 
 def marines(app, works=True):
@@ -739,55 +751,95 @@ def block_text(page, index):
     return html.unescape(re.search(rf'data-block="{index}".*?<span class="block-text">([^<]*)</span>', page).group(1))
 
 
-@pytest.mark.parametrize("choice, name", [("", "Continuous artwork"), ("selection", "My selection"),
-                                          ("playlist", "Marines")])
-def test_an_artwork_block_is_added_moved_and_edited(site, choice, name):
+@pytest.mark.parametrize("choice, name", [("selection", "My selection"), ("playlist", "Marines")])
+def test_a_playlist_is_added_moved_and_changed(site, choice, name):
     app, configs, client = site
     playlist_id = marines(app)
     source = playlist_id if choice == "playlist" else choice
-    stored = {"source": source} if source else {}
+    stored = {"app": "artwork", "source": source}
     plan(configs)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert 'href="#add-artwork" data-app="artwork"' in page
-    form = editor(page, "add-artwork")
-    for value, label in (("", "Everything that plays"), ("selection", "My selection"), (playlist_id, "Marines")):
-        assert re.search(rf'<option value="{value}"[^>]*>{label}</option>', form)
+    assert choices(editor(page, "add-moment"))["Artwork"] == [("artwork:selection", "My selection"),
+                                                             (f"artwork:{playlist_id}", "Marines")]
+    assert "Everything that plays" not in page
 
     response = post(client, "/tv/main/schedule/every/blocks", {
-        "app": "artwork", "source": source, "start": "18:00", "end": "20:00", "schedule_version": version(client)})
+        "show": f"artwork:{source}", "start": "18:00", "end": "20:00", "schedule_version": version(client)})
     assert response.status_code == 302
-    assert saved_blocks(configs) == [{"app": "artwork", "start": "18:00", "end": "20:00", **stored}]
-    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert saved_blocks(configs) == [{"start": "18:00", "end": "20:00", **stored}]
+    page = client.get(response.location, headers=auth()).text
+    assert f"Added {name}, 6:00 to 8:00 PM." in html.unescape(page)
     assert block_text(page, 0) == name and ("6:00–8:00 PM", name) in moments(page)
-    assert "(not installed)" not in page
-    assert re.search(rf'<option value="{source}" selected>', editor(page, "block-0"))
+    assert picked(editor(page, "block-0")) == f"artwork:{source}"
 
-    # Moving it (the drag posts the editor's form), then a form without a source: the source stays.
-    for data in ({"app": "artwork", "source": source}, {}):
+    # Moving it (the drag posts the editor's form), then a form without a choice: the source stays.
+    for data in ({"show": f"artwork:{source}"}, {}):
         response = post(client, "/tv/main/schedule/every/blocks/0",
                         {**data, "start": "19:00", "end": "21:00", "schedule_version": version(client)})
         assert response.status_code == 302
-        assert saved_blocks(configs) == [{"app": "artwork", "start": "19:00", "end": "21:00", **stored}]
+        assert saved_blocks(configs) == [{"start": "19:00", "end": "21:00", **stored}]
 
-    # Editing changes what it shows.
-    other = "" if source == "selection" else "selection"
-    post(client, "/tv/main/schedule/every/blocks/0",
-         {"app": "artwork", "source": other, "start": "19:00", "end": "21:00", "schedule_version": version(client)})
-    assert saved_blocks(configs)[0].get("source", "") == other
+    # An existing moment changes to a layout, then back to a playlist.
+    for show, saved in (("news", {"app": "news"}), ("artwork:selection", {"app": "artwork", "source": "selection"})):
+        post(client, "/tv/main/schedule/every/blocks/0",
+             {"show": show, "start": "19:00", "end": "21:00", "schedule_version": version(client)})
+        assert saved_blocks(configs) == [{"start": "19:00", "end": "21:00", **saved}]
     post(client, "/tv/main/schedule/every/blocks/0/delete", {"schedule_version": version(client)})
     assert saved_blocks(configs) == []
+
+
+def test_an_older_artwork_block_keeps_no_source_until_it_is_changed(site):
+    app, configs, client = site
+    marines(app)
+    plan(configs, [{"app": "artwork", "start": "07:00", "end": "09:00"}])
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    form = editor(page, "block-0")
+    # Only this block's editor offers what it already is.
+    assert picked(form) == "artwork:" and choices(form)["Artwork"][0] == ("artwork:", "Continuous artwork")
+    assert 'value="artwork:"' not in editor(page, "add-moment") and "Everything that plays" not in page
+    post(client, "/tv/main/schedule/every/blocks/0",
+         {"show": "artwork:", "start": "08:00", "end": "10:00", "schedule_version": version(client)})
+    assert saved_blocks(configs) == [{"app": "artwork", "start": "08:00", "end": "10:00"}]
+
+
+def test_the_sentence_knows_what_follows(site):
+    app, configs, client = site
+    playlist_id = marines(app)
+    plan(configs, [block("news", "07:00", "10:00"), {"app": "artwork", "start": "11:00", "end": "12:00"}],
+         days={"tue": {"blocks": [block("photos", "00:00", "01:00")], "wake": None},
+               "mon": {"blocks": [], "wake": None}})
+    page = client.get("/tv/main/schedule?day=every", headers=auth()).text
+    data = moment_data(page)
+    assert data["rest"] == "My selection" and data["several"] is False and data["midnight"] is None
+    assert data["moments"] == [
+        {"index": 0, "name": "News", "start": "07:00", "end": "10:00", "artwork": False, "source": ""},
+        {"index": 1, "name": "Continuous artwork", "start": "11:00", "end": "12:00", "artwork": True, "source": ""}]
+    assert 'data-summary' in editor(page, "add-moment") and 'data-summary' in editor(page, "block-0")
+    # A day with its own plan is followed by the next day's.
+    data = moment_data(client.get("/tv/main/schedule?day=mon", headers=auth()).text)
+    assert [item["name"] for item in data["midnight"]] == ["Photos"]
+    configs.mutate(lambda raw: raw["art"].update(daily_sources=["selection", playlist_id]))
+    data = moment_data(client.get("/tv/main/schedule?day=every", headers=auth()).text)
+    assert data["rest"] == "My selection and Marines" and data["several"] is True
+
+
+def test_a_link_from_another_page_picks_its_layout(site):
+    _, configs, client = site
+    plan(configs)
+    page = client.get("/tv/main/schedule?show=photos", headers=auth()).text
+    assert picked(editor(page, "add-moment")) == "photos"
 
 
 def test_an_artwork_block_refuses_a_missing_playlist_and_a_shared_time(site):
     _, configs, client = site
     plan(configs, [{"app": "artwork", "start": "07:00", "end": "09:00", "source": "selection"}])
     before = configs.load()
-    for data, text in (({"source": "00000000-0000-0000-0000-000000000000", "start": "10:00", "end": "11:00"},
+    for data, text in (({"show": "artwork:00000000-0000-0000-0000-000000000000", "start": "10:00", "end": "11:00"},
                         "Choose My selection or a playlist."),
-                       ({"source": "", "start": "08:00", "end": "10:00"}, "Two Artwork blocks cannot share a time.")):
-        response = post(client, "/tv/main/schedule/every/blocks",
-                        {"app": "artwork", **data, "schedule_version": version(client)})
-        assert response.status_code == 400 and text in editor(response.text, "add-artwork"), text
+                       ({"show": "artwork:selection", "start": "08:00", "end": "10:00"},
+                        "Two Artwork blocks cannot share a time. My selection is already set, 7:00 to 9:00 AM.")):
+        response = post(client, "/tv/main/schedule/every/blocks", {**data, "schedule_version": version(client)})
+        assert response.status_code == 400 and text in editor(response.text, "add-moment"), text
     assert configs.load() == before
 
 
@@ -800,6 +852,7 @@ def test_an_artwork_block_and_a_layout_take_turns_and_an_empty_playlist_says_so(
     assert block_text(page, 1) == "Marines (empty)"
     assert "Takes turns with Marines (empty)" in page
     assert "Nothing is in this playlist yet, so My selection shows." in editor(page, "block-1")
+    assert (f"artwork:{playlist_id}", "Marines (empty)") in choices(editor(page, "add-moment"))["Artwork"]
 
 
 def test_the_timeline_takes_artwork_blocks_without_any_layout(tmp_path, monkeypatch):
@@ -808,7 +861,7 @@ def test_the_timeline_takes_artwork_blocks_without_any_layout(tmp_path, monkeypa
     configs, client = app.extensions["configs"], app.test_client()
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert band(page) == "Continuous: My selection"
-    assert 'data-app="artwork"' in page and 'id="add-artwork"' in page
+    assert choices(editor(page, "add-moment")) == {"Artwork": [("artwork:selection", "My selection")]}
     response = post(client, "/tv/main/schedule/every/blocks", {
         "app": "artwork", "source": "selection", "start": "18:00", "end": "20:00",
         "schedule_version": version(client)})
@@ -827,7 +880,7 @@ def test_a_custom_website_has_artwork_blocks_only(site):
                    {"app": "artwork", "start": "18:00", "end": "20:00", "source": "selection"}])
     configs.mutate(lambda raw: raw["site"].update(path="my-site"))
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert 'data-app="artwork"' in page and 'data-app="news"' not in page and band(page) == "Custom page"
+    assert list(choices(editor(page, "add-moment"))) == ["Artwork"] and band(page) == "Custom page"
     # Only a block that names its works takes the screen from the website.
     assert moments(page) == [("11:00 AM–12:00 PM", "Continuous artwork"), ("6:00–8:00 PM", "My selection")]
 

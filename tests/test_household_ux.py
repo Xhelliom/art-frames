@@ -358,4 +358,4 @@ def test_quiet_footer_and_plain_app_rows(three_apps, tmp_path):  # noqa: F811
     _, client = make(tmp_path)
     page = client.get("/layouts", headers=auth()).text
     assert "Scheduler running" not in page
-    assert 'Not on any TV yet. <a href="/tv/main/schedule#add-news">Add it to' in page
+    assert 'Not on any TV yet. <a href="/tv/main/schedule?show=news#add-moment">Add it to' in page
