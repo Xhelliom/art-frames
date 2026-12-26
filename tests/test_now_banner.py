@@ -15,7 +15,7 @@ from test_now_page import sent, site  # noqa: F401  (a fixture)
 from test_playlists import around_today, on_artwork, picture, playlist  # noqa: F401  (fixtures)
 from test_web import PASSWORD, auth
 
-from art_frames import apps
+from art_frames import apps, artwork
 from art_frames.rotation import Hold, Rotation
 from art_frames.web import create_app
 
@@ -80,7 +80,7 @@ def test_automatic_names_the_artwork_s_playlist_and_when_it_changes(app_with_art
 
 def test_without_a_playlist_the_work_comes_from_my_selection(app_with_art):
     _, client, _ = app_with_art
-    assert "« Mine » · My selection" in words(banner(read(client))) or "Artwork · My selection" in words(banner(read(client)))
+    assert "« Mine » · My selection" in words(banner(read(client))) or "Continuous artwork · My selection" in words(banner(read(client)))
     assert "· Ma sélection" in words(banner(read(client, FRENCH)))
 
 
@@ -167,21 +167,30 @@ def test_a_tv_without_installed_layouts_has_the_banner_too(tmp_path):
     assert block.startswith("Automatic · Planned: Starter page") and "redrawn every 15 min" in block
     app.extensions["configs"].mutate(lambda raw: raw["site"].update(providers=["art"]))
     block = words(banner(read(client)))
-    assert "Artwork · playlist Marines" in block and "next artwork" in block
+    assert "Planned: Continuous artwork · playlist Marines" in block and "next artwork" in block
+    assert "Prévu : Œuvres en continu · playlist Marines" in words(banner(read(client, FRENCH)))
+    cfg = app.extensions["configs"].load()  # the day's artwork, delivered to the TV
+    now = datetime.now(ZoneInfo(cfg.timezone))
+    library.set_state("display_key:" + cfg.tv.identity, artwork.revision(cfg, library, now))
+    piece = artwork.todays(cfg, library, now)["title"]
+    block = words(banner(read(client)))
+    assert f"Planned: « {piece} »" in block and "· Continuous artwork · playlist Marines" in block
+    block = words(banner(read(client, FRENCH)))
+    assert f"Prévu : « {piece} »" in block and "· Œuvres en continu · playlist Marines" in block
     hold(app, Hold(apps.ARTWORK_ID, soon(app), art_id=library.add(picture(), title="Impression")))
-    assert re.search(r"until [^,]+, then back to the artwork: playlist Marines", words(banner(read(client))))
+    assert re.search(r"until [^,]+, then back to the continuous artwork: playlist Marines", words(banner(read(client))))
 
 
 def test_after_a_choice_that_ends_outside_a_block_the_artworks_come_back_by_name(app_with_art):
     app, client, library = app_with_art
     art_id = library.add(picture(), title="Impression")
     hold(app, Hold(apps.ARTWORK_ID, soon(app), art_id=art_id))
-    assert re.search(r"until [^,]+, then back to the artwork: My selection", words(banner(read(client))))
-    assert re.search(r"jusqu’à [^,]+, puis retour aux œuvres : Ma sélection", words(banner(read(client, FRENCH))))
+    assert re.search(r"until [^,]+, then back to the continuous artwork: My selection", words(banner(read(client))))
+    assert re.search(r"jusqu’à [^,]+, puis retour aux œuvres en continu : Ma sélection", words(banner(read(client, FRENCH))))
     playlist_id, _ = playlist(library, "Marines", None, works=1)
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=["selection", playlist_id]))
     block = words(banner(read(client)))
-    assert "then back to the artwork: My selection and playlist Marines" in block and "schedule resumes" not in block
+    assert "then back to the continuous artwork: My selection and playlist Marines" in block and "schedule resumes" not in block
 
 
 def test_a_choice_that_ends_on_an_artwork_block_names_its_playlist(site):  # noqa: F811

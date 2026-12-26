@@ -99,7 +99,7 @@ def test_the_apps_page_says_how_to_install_an_app(tmp_path):
     page = client.get("/layouts", headers=auth()).text
     assert "No layouts yet" in page and "<code data-copy-source>npm run deploy</code>" in page
     assert "cli-deployment.md#layouts" in page
-    assert "Layouts show a calendar, news or your photos at the times you choose. Artwork shows the rest of the day." in page
+    assert "Layouts show a calendar, news or your photos at the times you choose. The continuous artwork shows the rest of the day." in page
 
 
 def test_home_says_what_each_tv_shows(tmp_path):

@@ -113,7 +113,7 @@ def test_the_plans_pages_in_french_and_english(site):  # noqa: F811
     plan(configs, [block("news", "07:00", "10:00")])
     french = main(read(client, "/tv/main/plans"))
     has(french, "<h1>Choisir un modèle</h1>", "partez d’un modèle tout prêt pour tous les jours.",
-        "L’art toute la journée", "Ce qui tourne, sans aucune vue.", "<span>0 h</span><span>12 h</span>",
+        "L’art toute la journée", "Les œuvres en continu, sans aucune vue.", "<span>0 h</span><span>12 h</span>",
         "<strong>Personnalisé</strong>", "Composez la journée vous-même sur la frise.", "S’allume")
     english = main(read(client, "/tv/main/plans", ENGLISH))
     has(english, "<h1>Choose a template</h1>", "Start Frame 1 from a ready-made template for every day. You can change it after.",
@@ -150,9 +150,9 @@ def test_the_script_gets_the_french_of_the_timeline(site):  # noqa: F811
 
 
 def now_paragraph(page):
-    """The Schedule page's now line, as plain words."""
-    found = re.search(r'<p class="schedule-now">(.*?)</p>', page, re.S).group(1)
-    return " ".join(re.sub(r"<[^>]+>", "", found).split())
+    """The Schedule page's now header, as plain words: its label, what shows, then until when."""
+    found = re.search(r'<div class="schedule-now">(.*?)</div>', page, re.S).group(1)
+    return " | ".join(html.unescape(part) for part in re.findall(r"<p[^>]*>(?:<strong>)?([^<]*)", found))
 
 
 def banner_words(page):
@@ -187,11 +187,11 @@ def test_the_now_line_names_the_artwork_blocks_playlist(site, monkeypatch):  # n
         return {**block(apps.ARTWORK.id, start, end), "source": source}
 
     plan(configs, [artwork(playlist_id, "11:00", "13:00"), artwork("selection", "13:00", "15:00")])
-    assert line() == "En ce moment Marines. Ensuite : Ma sélection à 13:00."
-    assert line(ENGLISH) == "Now Marines. Next: My selection at 1:00 PM."
+    assert line() == "En ce moment, automatique | Marines | jusqu’à 13:00, puis Ma sélection"
+    assert line(ENGLISH) == "Now, automatic | Marines | until 1:00 PM, then My selection"
     has(main(read(client, "/")), "Ma sélection à 13:00")
     plan(configs, [artwork("selection", "11:00", "13:00"), artwork(playlist_id, "14:00", "15:00")])
-    assert line() == "En ce moment Ma sélection. Ensuite : Œuvres à 13:00."
+    assert line() == "En ce moment, automatique | Ma sélection | jusqu’à 13:00, puis Ma sélection"
     # After a timed hold, the schedule's block at that time is named too.
     rotation = Rotation(app.extensions["library"], configs.load().tv.identity)
     rotation.set_hold(Hold("news", noon + timedelta(hours=2, minutes=30)))
@@ -208,21 +208,21 @@ def test_the_now_line_names_artwork_in_french_and_english(site, monkeypatch):  #
 
     # Artwork shows now, a layout next.
     plan(configs, [block("news", "18:00", "21:00")])
-    assert line() == "En ce moment Œuvres. Ensuite : News à 18:00."
-    assert line(ENGLISH) == "Now Artwork. Next: News at 6:00 PM."
+    assert line() == "En ce moment, automatique | Ma sélection | jusqu’à 18:00, puis News"
+    assert line(ENGLISH) == "Now, automatic | My selection | until 6:00 PM, then News"
     # A layout shows now, Artwork next.
     plan(configs, [block("news", "11:00", "13:00")])
-    assert line() == "En ce moment News. Ensuite : Œuvres à 13:00."
-    assert line(ENGLISH) == "Now News. Next: Artwork at 1:00 PM."
+    assert line() == "En ce moment, automatique | News | jusqu’à 13:00, puis Ma sélection"
+    assert line(ENGLISH) == "Now, automatic | News | until 1:00 PM, then My selection"
     # A timed hold ends when Artwork shows: the after-hold text, and Home and the live page's "Next".
     rotation = Rotation(app.extensions["library"], configs.load().tv.identity)
     rotation.set_hold(Hold("news", noon + timedelta(hours=2)))
     assert banner_words(read(client, "/tv/main/schedule")) == "À l’écran : News, jusqu’à 14:00, puis Ma sélection."
     assert banner_words(read(client, "/tv/main/schedule", ENGLISH)) == "On screen: News, until 2:00 PM, then My selection."
-    has(main(read(client, "/")), "Œuvres à 14:00 (retour à l’automatique)")
-    has(main(read(client, "/", ENGLISH)), "Artwork at 2:00 PM (back to automatic)")
-    has(main(read(client, "/tv/main")), "jusqu’à 14:00, puis retour aux œuvres : Ma sélection")
-    has(main(read(client, "/tv/main", ENGLISH)), "until 2:00 PM, then back to the artwork: My selection")
+    has(main(read(client, "/")), "Œuvres en continu à 14:00 (retour à l’automatique)")
+    has(main(read(client, "/", ENGLISH)), "Continuous artwork at 2:00 PM (back to automatic)")
+    has(main(read(client, "/tv/main")), "jusqu’à 14:00, puis retour aux œuvres en continu : Ma sélection")
+    has(main(read(client, "/tv/main", ENGLISH)), "until 2:00 PM, then back to the continuous artwork: My selection")
     # Artwork itself is held: the banner, on the three pages that draw it.
     rotation.set_hold(Hold(apps.ARTWORK.id))
     has(main(read(client, "/")), "Œuvres reste affiché jusqu’à la reprise.")

@@ -1,27 +1,28 @@
 Issue : codé
 
 **Fait**
-- Planning : un seul bouton « + Ajouter un moment » et un seul formulaire : Œuvres (Ma sélection, chaque playlist,
-  « (vide) » signalé), Vues (chaque vue installée), Horaires De / À, puis la phrase « De … à …, la télé montre … .
-  Ensuite, retour à … ». Les pastilles et leurs formulaires ont disparu.
-- La phrase suit ce qui vient vraiment (autre moment, ou œuvres en continu, à tour de rôle s’il y en a plusieurs),
-  dit l’alternance sur un chevauchement et annonce le refus de deux blocs d’œuvres au même moment. Le serveur
-  refuse avec le nom et les heures du moment qui gêne, dans le formulaire.
-- L’éditeur d’un moment a la même liste, avec Retirer. « Tout ce qui tourne » n’est plus proposé ; un ancien bloc
-  sans source se choisit « Œuvres en continu » dans son seul éditeur et reste sans source.
-- Les liens « Ajouter au planning » (Vues, réglages du foyer) ouvrent le formulaire avec la vue cochée.
-- Moteur et format enregistré inchangés. Captures 390 px et ordinateur sur la carte ; recettes de cette carte et de
-  deux autres cartes (pastille Œuvres) écrites.
+- « Œuvres en continu » : une ligne sous chaque nom (« Seulement les œuvres que vous avez gardées », « Se remplit
+  seule », « Œuvres choisies à la main »), l’état (dates, en attente) à la suite.
+- Planning comparé à la maquette : en tête « En ce moment, automatique », le nom en grand, « jusqu’à …, puis … » ;
+  interrupteurs allumés en jaune.
+- Mêmes mots dans le bandeau « En ce moment », Playlists, Réglages du foyer, Vues et les modèles de journée.
+- docs/using.md (nouveau Planning) et docs/configuration.md. Français dans translations/planning. Moteur et format
+  enregistré inchangés.
+- Correctif : sans vue installée et avec le fournisseur `art`, le bandeau dit aussi « Œuvres en continu », avec ou
+  sans œuvre livrée (il disait « Œuvres »). Testé dans les deux cas, en français et en anglais.
+- Captures 390 px et ordinateur sur la carte ; recette de cette carte écrite, trois recettes d’autres cartes
+  mises à jour.
 
-**Vérifications (sous `unshare`, fichiers touchés ou liés)** : verts, ruff et traductions propres ; essai dans
-Chromium avec et sans JavaScript. La suite complète revient à la CI de la PR.
+**Vérifications (sous `unshare`)** : 569 tests verts sur 19 fichiers avant le correctif ; après lui, 316 verts sur
+10 fichiers liés au bandeau et aux libellés, ruff propre. Captures dans Chromium (avant le correctif), aucun
+débordement, page Planning aussi sans JavaScript. La suite complète revient à la CI.
 
-**Choix à connaître**
-- Sans JavaScript, la phrase est masquée (elle ne suivrait pas la saisie) ; tout le reste marche.
-- Ma sélection est cochée d’avance dans le formulaire d’ajout.
-- Glisser une pastille sur la frise n’existe plus (plus de pastilles) ; glisser un bloc marche toujours.
-- Les pastilles de couleur des playlists sont toutes à la teinte des œuvres, comme sur la frise (la maquette en
-  montre une rose pour « fleurs »).
+**Écarts avec la maquette, laissés**
+- Le titre « Planning » et sa phrase restent, comme sur les autres pages.
+- Le lien « Noms, dates et nouvelles playlists » reste sous la liste, et la note sur minuit dans le formulaire.
+- Les pastilles des playlists sont toutes jaunes (la maquette en montre une grise et une rose).
 
-**Pas dans cette carte**
-- `docs/using.md` décrit encore « Everything that plays » et la ligne « On the TV ».
+**À savoir**
+- Les noms des modèles (« Les infos le matin, l’art le reste du jour ») ne changent pas, seules leurs descriptions.
+- Une playlist qui ne suit que des collections est dite « Œuvres choisies à la main ».
+- « Créer et faire tourner » (Playlists) reste : c’est le bouton, pas le nom du réglage.

@@ -1034,9 +1034,11 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .section-heading { display: grid; gap: 2px; margin: var(--space-2) 0 var(--space-3); }
 .section-heading h2 { font-size: 15px; font-weight: 600; }
 .schedule-zone { margin: calc(-1 * var(--space-4)) 0 var(--space-5); }
-.schedule-now { margin: 0 0 var(--space-5); font-size: var(--text-base); }
-.schedule-now .label-inline { display: inline-block; margin-right: var(--space-2); color: var(--muted-foreground); font-size: var(--text-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.schedule-next { color: var(--muted-foreground); }
+.schedule-now { margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
+.schedule-now p { margin: 0; }
+.now-kicker { color: var(--muted-foreground); font-size: var(--text-sm); }
+.now-what { font-size: var(--text-xl); line-height: 1.3; }
+.now-then { font-size: var(--text-base); }
 .settings-moved { margin-top: var(--space-5); max-width: 760px; }
 
 /* Schedule timeline (schedule.html). A card with day tabs, one strip of 24 hours and the list of its blocks.
@@ -1590,6 +1592,7 @@ main a.more-row { color: inherit; }
 /* Schedule > Continuous artwork: one row per source, the switch at the end, readable at 360 px. */
 .rest-of-time { margin-bottom: var(--space-4); padding: 12px; border-color: color-mix(in srgb, var(--hue-art) 50%, var(--border)); background: color-mix(in srgb, var(--hue-art) 7%, var(--card)); }
 .rest-of-time .playing-list { margin: var(--space-2) 0 0; }
+.rest-of-time .switch-button[aria-checked='true'] { background: var(--hue-art); border-color: var(--hue-art); }
 .playing-list { list-style: none; margin: 0; padding: 0; }
 .playing-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-width: 0; min-height: 48px; padding: var(--space-2) 0; border-top: 1px solid var(--border); }
 .playing-switch { display: flex; margin: 0; }
