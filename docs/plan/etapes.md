@@ -8,1115 +8,11 @@
 
 - **Météo et infos en France** — validated 2026-12-05, 5 steps
 - **Interface en français** — validated 2026-12-05, 8 steps
+- **Œuvres automatiques** — validated 2026-12-26, 66 steps
 - **Explorer les collections** — validated 2026-12-12, 3 steps
 - **Collections** — validated 2026-12-12, 2 steps
 - **Ranger en collections** — validated 2026-12-13, 9 steps
 - **Ramener le lot J (écran de la télé) sur homelab** — validated 2026-12-13, 1 step
-
-## Phase 3 — Œuvres automatiques
-
-La collection se remplit seule d'après les goûts choisis : recherche multi-fournisseurs, import en masse, recherches enregistrées comme sources de l'œuvre du jour.
-
-### Lot — H. Playlists plus riches (launched, one at a time)
-
-- **Plusieurs mots-clés pour alimenter une playlist** — done
-  - after: Corriger l’ajout à une playlist depuis « Trouver des œuvres »
-
-  Aujourd’hui « Créer une playlist » avec « Se remplit seule » ne crée qu’une recherche enregistrée sur le nom entier (create_playlist, art_frames/web.py ~l.2733 ; playlists.english(name)). Permettre plusieurs mots-clés : un champ « Mots-clés » (séparés par des virgules, ex. « sapin, neige, crèche ») dans la création et dans l’édition d’une playlist (art_frames/templates/playlists.html, _playlists.html). Choix retenu : chaque mot-clé = sa propre recherche enregistrée, rattachée à la playlist (table playlist_searches existe déjà ; library.update_playlist, art_frames/library.py) ; la playlist se nourrit de tous (union, pas ET). Traduction FR→EN de chaque mot-clé comme aujourd’hui. Ajouter/retirer un mot-clé sur une playlist existante crée/retire la recherche liée ; les recherches enregistrées déjà rattachées à la main restent. Limite raisonnable (ex. 8 mots-clés). Traductions FR dans art_frames/translations/playlists. Tests dans tests/test_playlists.py. Même fichiers que la carte de correction du bug : à faire après elle.
-
-  - [x] À la création, « sapin, neige » donne deux recherches enregistrées rattachées à la playlist
-  - [x] Dans l’édition d’une playlist, on voit, ajoute et retire des mots-clés
-  - [x] La playlist remplie par ses recherches reprend les œuvres de chaque mot-clé
-  - [x] Textes en français, tests verts
-- **Corriger l’ajout à une playlist depuis « Trouver des œuvres »** — done
-
-  Bug signalé par l’opérateur : dans Trouver des œuvres (recherche Internet, art_frames/templates/discover.html), cocher des œuvres puis « Créer une playlist » ou « Ajouter à la playlist » affiche une erreur ; depuis Vos œuvres (déjà importées) ça marche. Chemin : route add_to_playlist (art_frames/web.py ~l.2775), checked_works(), back_page(), import_job(into=…) dans art_frames/jobs.py, macro playlist_choice dans art_frames/templates/_playlists.html. Reproduire d’abord (client de test Flask : POST /playlists/works avec back=discover, work=source:id, do=create puis do=add ; cas « only » d’une carte ; cas où le formulaire envoie aussi playlist_name vide ou playlist absent), lire le message exact, trouver la cause, corriger. Ajouter un test dans tests/test_playlists.py qui échouait avant. Vérifier aussi que, la tâche finie, les œuvres sont bien dans la playlist (et que la tâche en file ne perd pas la playlist en cas de doublon de clé).
-
-  - [x] Depuis Trouver des œuvres, cocher 2 œuvres puis Créer une playlist : plus d’erreur, la playlist existe avec les 2 œuvres une fois l’import fini
-  - [x] Idem avec Ajouter à la playlist sur une playlist existante
-  - [x] Un test de non-régression couvre le cas qui échouait
-
-### Lot — Remettre homelab à jour (PR #25, #27, #28) (launched, one at a time)
-
-- **Ramener sur homelab les 3 PR fusionnées dans main par erreur (#25, #27, #28)** — done
-
-  Les cartes des lots H et I sont parties de main (origin/HEAD) au lieu de homelab ; leurs PR ont fusionné dans main : 1742700 (#25, correction de l’ajout à une playlist depuis Trouver des œuvres — ce squash contient aussi tout homelab jusqu’à e051aa7), 8a53438 (#27, plusieurs mots-clés), d93e025 (#28, étude docs/ecran-tele-choisir.md + images). homelab (déployé par Flux) ne les a pas ; main a en plus homelab-sans-#26. À faire, sur une branche partie de origin/homelab : appliquer la seule correction de #25 = git diff e051aa7 1742700 restreint à ce qui n’est pas déjà dans homelab (vérifier fichier par fichier : art_frames/web.py, art_frames/jobs.py, art_frames/library.py, tests/test_playlists.py…), puis cherry-pick 8a53438 et d93e025 ; résoudre les conflits avec #26 (clé API, déjà sur homelab). Ne PAS toucher à main. Lancer tests/test_playlists.py et la suite rapide. PR vers homelab.
-  
-  MISE À JOUR : main a été remise au niveau de upstream/main (5edc5b0) à la demande de l’opérateur. Les 3 commits restent sur origin/backup/main-avant-remise-2026-12-06 (pointe sur d93e025) : fais git fetch origin et pars de là.
-
-  - [x] Une PR vers homelab contient la correction de l’ajout à une playlist, les mots-clés multiples et l’étude de l’écran télé
-  - [x] homelab garde la clé API (#26)
-  - [x] Tests des playlists verts
-  - [x] main n’est pas modifiée
-
-### Lot — L. Tests plus rapides (launched, 2 at a time)
-
-- **Consigne aux agents : commiter d’abord, tests ciblés, la suite complète c’est la CI** — done
-
-  Les agents relancent toute la suite de tests en local (30-40 min sur une machine chargée), n’ont pas fini quand le lead passe, et brûlent leurs 5 tours sans commiter. Ajouter au fichier d’instructions des agents du dépôt (AGENTS.md, ou CLAUDE.md s’il est celui lu ; créer une section courte si absent) : 1) commiter dès que le code répond aux critères, avant les tests longs ; 2) lancer seulement les tests des fichiers touchés (pytest tests/test_<module>.py -q), sous `unshare --user --map-current-user --pid --fork --mount-proc --kill-child` ; 3) ne jamais lancer la suite complète en local : c’est la CI de la PR qui la passe ; 4) ne jamais lancer deux fois la même suite en parallèle ; 5) ne jamais importer un module de tests dans un autre fichier. Garder la section courte (≤ 15 lignes).
-
-  - [x] Le fichier d’instructions lu par les agents contient la consigne, en ≤ 15 lignes
-  - [x] La règle « suite complète = CI » et le lancement sous unshare y sont
-- **Accélérer la suite de tests (6 min en CI, 30-40 min en local)** — done
-
-  Constat : 3 563 tests en 6 min sur GitHub (étape « DAYFRAME_TEST_RENDER=1 uv run pytest » de .github/workflows/checks.yml, un seul processus) ; 30 à 40 min en local sur une machine 6 cœurs chargée, où la suite tourne sous `unshare --user --map-current-user --pid --fork --mount-proc --kill-child nix shell nixpkgs#rsync -c` parce que des tests envoient des signaux (tests/test_app_install.py, test_ops.py, test_remote.py, test_layout_install.py…). SÉCURITÉ : ne jamais importer un module de tests dans un autre fichier ; `--collect-only` avant toute exécution à risque ; tout lancement de tests sous l’unshare ci-dessus. À faire : (1) mesurer : `pytest --durations=40` (sous l’unshare), publier le relevé en livrable ; (2) corriger les plus lents sans changer ce qu’ils prouvent : sleep et vraies attentes → horloge simulée ou temps injecté (tests/test_fast_wake.py, test_art_deadline.py, test_sensor_safety.py, test_screen_power.py…), fixtures coûteuses en scope module/session ; (3) essayer pytest-xdist (`-n auto`) : dépendance de dev dans pyproject.toml, marquer `serial` ce qui ne supporte pas le parallèle (signaux, ports fixes, fichiers partagés) ; (4) mettre la CI sur -n auto si c’est stable sur 3 passages. Toucher le moins possible au code de l’app et aux fichiers venus de l’upstream (lien avec brianmuse/art-frames). Cible : < 2 min en CI, et un relevé avant/après dans la PR.
-
-  - [x] Un relevé des 40 tests les plus lents avant/après, publié
-  - [x] La suite complète passe 3 fois de suite, en parallèle, sans test instable
-  - [x] Durée CI de l’étape pytest divisée par 2 au moins
-  - [x] Aucun test supprimé ni affaibli : ce qu’il prouve est inchangé
-
-### Lot — F2. Paris Musées et Yale (launched, one at a time)
-
-
-### Lot — R. Playlists prêtes et finitions (launched, 2 at a time)
-
-- **Rendre stable le test « après la fin d’une pause, la télé remontre l’œuvre du jour »** — done
-
-  tests/test_api_show.py::test_a_scheduler_pass_after_the_hold_ends_shows_the_day_again échoue par intermittence en CI (red vs blue), sur des PR qui ne touchent pas au code de l’œuvre du jour (PR #32, deux fois, à 23:54 et ~20:15 UTC). Le test avance l’horloge d’1 h 01 : si ce saut change le jour (ou l’œuvre du jour) dans le fuseau de l’app, la couleur attendue ne correspond plus. Trouve la cause, puis fige l’heure du test (ou calcule l’œuvre du jour à l’instant visé) sans affaiblir ce qu’il vérifie. Lance seulement ce fichier de tests ; la suite complète, c’est la CI.
-
-  - [x] la cause de l’instabilité est écrite dans le bilan
-  - [x] le test passe quelle que soit l’heure de lancement (vérifié en simulant 23:30 et 20:00 UTC)
-  - [x] le test vérifie toujours que la télé remontre l’œuvre du jour à la fin de la pause
-- **Proposer des playlists prêtes à l’emploi (Noël, saisons, thèmes)** — done
-  - after: Créer des playlists par thème, avec période de saison qui remplace les autres sources
-
-  Livrer avec Art Frames des **playlists prêtes à l’emploi**, qu’on ajoute en un clic depuis la page des playlists (carte « Créer des playlists par thème… »).
-  
-  Au moins : **Noël** (1er déc. → 6 janv.), **Hiver** (21 déc. → 20 mars), **Printemps**, **Été**, **Automne** (aux dates des saisons), **Marines**, **Fleurs**, **Paysages de neige**, **Nuit et clair de lune**, **Japon (estampes)**. Sans période pour les thèmes non saisonniers.
-  
-  - Chaque playlist prête = un fichier de définition dans le dépôt (`art_frames/playlists/*.toml` ou équivalent) : nom (traduisible), période facultative, recherches par fournisseur (mots-clés en anglais et en français, artistes, départements ou classifications), et une courte liste d’œuvres choisies à la main (identifiants chez le fournisseur) pour garantir un bon départ.
-  - Les listes choisies à la main sont vérifiées par de vrais appels pendant la carte : chaque œuvre existe, est PD/CC0, en 4K paysage, de bonne qualité, et passe le filtre de contenu (Noël : pas de Massacre des Innocents). Viser 20 à 40 œuvres par playlist. Un script de vérification permet de les recontrôler plus tard.
-  - Ajouter une playlist prête la crée chez l’utilisateur (modifiable ensuite comme les autres) et importe ses œuvres choisies à la main ; ses recherches l’alimentent ensuite comme Découvertes.
-  - Proposer Noël en évidence entre le 15 novembre et le 6 janvier si l’utilisateur ne l’a pas encore.
-  - Libellés traduisibles avec leur français (docs/translating.md). Tests sans réseau.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-  - [x] Au moins 10 playlists prêtes, dont Noël et les 4 saisons
-  - [x] Ajouter « Noël » en un clic crée la playlist avec sa période et ses recherches
-  - [x] Libellés en français
-  - [x] Les listes d’œuvres choisies à la main sont hors périmètre (décision de l’opérateur du 13/12) : une carte de suite les remplit depuis le catalogue d’Explorer
-
-### Lot — T. Art contemporain (launched, one at a time)
-
-- **Art contemporain : illustrations de David Revoy (Pepper&Carrot)** — done
-  - after: Art contemporain : Fons Heijnsbroek par une liste blanche d’artistes Commons
-
-  Recommandation 2 de docs/etude-contemporain.md. Ajouter David Revoy à la liste blanche d’artistes Commons créée par la carte précédente : copies Commons de ses illustrations en CC BY 4.0 dont la source est peppercarrot.com, ≥ 3840 px, paysage. Exclure les dessins de fans, la série MiniFantasyTheater (CC BY-SA), les croquis et les illustrations de commande (Framasoft). Partir des 17 illustrations listées dans l’étude. Crédit : « David Revoy, CC BY 4.0 ». Tests sans réseau. Fichiers : le fichier de liste blanche, art_frames/providers/commons.py si besoin, docs/fournisseurs-oeuvres.md.
-
-  - [x] les illustrations de Revoy en 4K paysage sont trouvables
-  - [x] aucune œuvre CC BY-SA, de fan ou de commande n’entre
-  - [x] le crédit cite David Revoy et CC BY 4.0
-- **Art contemporain : Fons Heijnsbroek par une liste blanche d’artistes Commons** — done
-
-  Recommandation 1 de docs/etude-contemporain.md. Le fournisseur Commons (art_frames/providers/commons.py) rejette aujourd’hui les tableaux de Fons Heijnsbroek : catégorie « Artworks digital representation of 2D work » exigée, « Own work »/self-published refusés, CC0 et domaine public seulement. Ajouter une liste blanche d’artistes (fichier de données dans le dépôt) : pour chacun, le compte ou la catégorie Commons (User:FotoDutch, Category:Paintings by Fons Heijnsbroek), le nom d’auteur attendu, les licences admises (CC0, CC BY 2.0/4.0 — jamais CC BY-SA), et un sujet par défaut (« abstrait ») pour que le filtre de contenu ne masque pas les tableaux abstraits. Les autres fichiers gardent les règles actuelles. Écarter les 14 œuvres faites avec un autre artiste. CC BY : afficher auteur et licence dans le crédit. Respecter le débit de Commons (429 observés) : espacer les requêtes. ≥ 3840 px sur le grand côté, paysage. Dans le doute, écarter. Tests sans réseau (réponses enregistrées). Fichiers : art_frames/providers/commons.py, nouveau fichier de liste blanche, docs/fournisseurs-oeuvres.md.
-
-  - [x] une recherche Commons « abstract » ou « Heijnsbroek » trouve ses tableaux 4K en paysage
-  - [x] les œuvres CC BY montrent auteur et licence
-  - [x] CC BY-SA reste refusé, et les autres fichiers Commons gardent les règles actuelles
-  - [x] les tableaux abstraits passent le filtre de contenu
-  - [x] tests sans réseau
-
-### Lot — U. Remplir maintenant et CC BY-SA (launched, 2 at a time)
-
-- **Art contemporain : ajouter les peintres en CC BY-SA à la liste blanche** — done
-  - after: Explorer : un bouton « Remplir maintenant »
-
-  Décision de l’opérateur (13/12) : usage strictement domestique, on accepte CC BY-SA (et CC BY), avec auteur et licence affichés. docs/etude-contemporain.md (« Commons, autres peintres ») : six peintres à autorisation vérifiée par Wikimedia, 119 images 4K en paysage — Rajasekharan Parameswaran (46), Heini Waser (21), Pavel Otdelnov (16), Andrey Mironov (16), Alexey Akindinov (13), Pablo Rey (7). Plus Giovanni Guida (8, CC BY 3.0, taille à mesurer dans les fichiers). Les ajouter à la liste blanche d’artistes Commons du lot T, et y autoriser CC BY-SA. Seuls les fichiers publiés par le peintre ou avec son autorisation vérifiée (ticket VRT) : une photo de tableau publiée par un tiers reste écartée. Sujet par défaut pour le filtre de contenu. ≥ 3840 px, paysage. Crédit « Peintre · CC BY-SA 4.0 · Wikimedia Commons ». Mettre à jour docs/fournisseurs-oeuvres.md. Tests sans réseau. Fichiers : le fichier de liste blanche, art_frames/providers/commons.py, docs/fournisseurs-oeuvres.md.
-
-  - [x] les tableaux des six peintres sont trouvables dans Trouver des œuvres
-  - [x] le crédit cite le peintre et CC BY-SA
-  - [x] un fichier publié par un tiers sans autorisation reste écarté
-- **Explorer : un bouton « Remplir maintenant »** — done
-
-  Aujourd’hui le catalogue d’Explorer ne se remplit qu’entre 1 h et 6 h (NIGHT dans art_frames/explorer/filler.py) : après un déploiement, l’onglet reste vide jusqu’au lendemain. Ajouter dans Explorer (écran « Rien à explorer pour l’instant » et en pied de page) un bouton « Remplir maintenant » qui lance tout de suite une première série hors des heures de nuit : par exemple 200 œuvres par musée et leurs vignettes, mêmes étapes que la nuit, même débit poli envers les musées. Une seule série à la fois ; la page montre qu’elle tourne et sa progression ; le remplissage de nuit continue ensuite comme avant. Libellés en français. Tests sans réseau. Fichiers : art_frames/explorer/filler.py, art_frames/web.py, templates explorer.html, traductions.
-
-  - [x] le bouton lance une série tout de suite, de jour
-  - [x] une seule série tourne à la fois et la page le montre
-  - [x] les premières œuvres apparaissent dans Explorer sans attendre la nuit
-  - [x] le remplissage de nuit reste inchangé
-
-### Lot — V. Vignettes servies par Art Frames (launched, one at a time)
-
-- **Vignettes de la NGA servies par Art Frames, pas par le navigateur** — done
-
-  Constat de l’opérateur (13/12) : dans Trouver des œuvres, des vignettes de la National Gallery of Art restent noires. Elles sont chargées par le navigateur directement sur https://api.nga.gov/iiif/… (art_frames/providers/nga.py, clé thumb, !640,640), et Cloudflare y impose un défi anti-robot : une fois le défi passé sur le site du musée, elles s’affichent. Corriger : le navigateur ne doit plus jamais contacter le musée. Art Frames récupère la vignette côté serveur (même taille), la met en cache sur disque comme le fait Explorer (art_frames/explorer/catalogue.py), et la sert depuis une route locale. Vérifier d’abord, par de vrais appels, si le serveur IIIF répond à Art Frames sans défi (en-têtes polis, User-Agent d’Art Frames). Ne jamais contourner un défi anti-robot : si le serveur est bloqué lui aussi, la vignette est remplacée par une image neutre « aperçu indisponible » et l’œuvre reste ajoutable (le téléchargement 4K passe déjà par le serveur). Regarder si d’autres fournisseurs chargent aussi leurs vignettes depuis le navigateur et dire lesquels dans le bilan (sans les changer si la carte grossit trop). Tests sans réseau. Fichiers : art_frames/providers/nga.py, art_frames/web.py, templates _works.html.
-
-  - [x] les vignettes NGA de Trouver des œuvres viennent d’une adresse d’Art Frames, jamais de nga.gov
-  - [x] elles sont gardées en cache sur disque
-  - [x] aucun défi anti-robot n’est contourné ; une vignette introuvable montre « aperçu indisponible »
-  - [x] le bilan liste les autres fournisseurs qui chargent leurs vignettes depuis le navigateur
-
-### Lot — W. Toutes les vignettes par Art Frames (launched, one at a time)
-
-- **Toutes les vignettes servies par Art Frames, pas par le navigateur** — done
-
-  Suite de la carte « Vignettes de la NGA servies par Art Frames » (PR #48, commit 9ae3753) : la NGA passe déjà par un proxy local avec cache disque, « Aperçu indisponible » en cas de refus, et api.nga.gov est retiré de la CSP. Appliquer le même mécanisme, en le factorisant plutôt qu’en le copiant, aux autres fournisseurs dont le navigateur charge encore les vignettes : Met (images.metmuseum.org), Cleveland (openaccess-cdn.clevelandart.org), Rijksmuseum (iiif.micr.io), Wikimedia Commons (upload.wikimedia.org, thumb.wikimedia.org), NASA (images-assets.nasa.gov), Getty (media.getty.edu), Unsplash (images.unsplash.com), Pexels (images.pexels.com), SMK (iip-thumb.smk.dk), Biodiversity Heritage Library (biodiversitylibrary.org et sa redirection S3), Europeana si concerné. Le proxy ne sert que des hôtes connus (liste blanche, pas de proxy ouvert), suit au plus les redirections attendues, borne la taille et le type d’image. Cache disque commun, taille plafonnée. Retirer ces hôtes de la CSP img-src une fois servis localement. Ne jamais contourner un défi anti-robot. Respecter les consignes d’attribution d’Unsplash et Pexels (si leur licence exige le hotlink, le dire dans le bilan et garder ces deux-là tels quels). Tests sans réseau. Fichiers : art_frames/providers/*.py, art_frames/web.py, discover.html, SECURITY.md.
-
-  - [x] dans Trouver des œuvres, aucune vignette n’est chargée depuis un musée par le navigateur (CSP img-src réduite à l’app, sauf exception justifiée)
-  - [x] le proxy refuse tout hôte hors liste blanche
-  - [x] cache disque commun et plafonné
-  - [x] un refus montre « Aperçu indisponible », sans contournement
-
-### Lot — X. Explorer : tous les musées (launched, one at a time)
-
-- **« Remplir maintenant » réessaie les musées en attente et dit où en est chacun** — done
-
-  Constat de l’opérateur (14/12) : après « Remplir maintenant », Explorer ne montre que la NGA. Journaux du pod : à 14:29–14:30 une coupure réseau (gaierror, TimeoutError) a fait échouer met, rijks et commons (list) ; art_frames/explorer/filler.py les a mis en attente 360 min. La série manuelle de 16:13 a donc rempli nga (200) et laissé met, rijks, commons à 0 sans le dire. Corriger : (1) un clic sur « Remplir maintenant » remet à zéro l’attente des musées (l’opérateur demande explicitement un essai), sans changer le débit poli ; (2) après une erreur réseau passagère (DNS, délai), réessayer d’abord vite (quelques minutes, avec recul progressif) avant l’attente longue ; (3) Explorer montre l’état de chaque musée pendant et après une série : « 200 œuvres », « en attente, nouvel essai à 20 h 30 », « ne répond pas » ; (4) le bilan de fin de série n’annonce pas un succès quand des musées ont échoué. Tests sans réseau. Fichiers : art_frames/explorer/filler.py, art_frames/web.py, templates explorer.html, traductions.
-
-  - [x] « Remplir maintenant » réessaie un musée en attente
-  - [x] une erreur réseau passagère est réessayée en minutes, pas en heures
-  - [x] Explorer affiche l’état de chaque musée (rempli, en attente avec l’heure, en échec)
-
-### Lot — Y. Test des musées juste (launched, 2 at a time)
-
-- **« Remplir maintenant » ajoute vraiment 200 œuvres nouvelles par musée** — done
-
-  Constat de l’opérateur (14/12), non traité par le lot X : Explorer plafonne à environ 192 œuvres pour la NGA, même après plusieurs « Remplir maintenant ». Journaux du pod : « the series is over ({…, nga: 200, …}) » à 16:13, 16:20 puis 16:21 — une série finie en une minute avec nga: 200, sans que le compte affiché bouge. Vérifier dans art_frames/explorer/filler.py (_thumbs, series, SERIES=200, la vignette déjà présente comptée ?) et catalogue.py (missing_thumbs, miss_thumb, curseur de liste) : si la série compte des vignettes déjà présentes ou en échec ; si la liste de la NGA avance au-delà des premières œuvres ; pourquoi Explorer montre ~192 et non 200 (vignettes en échec non affichées ?). Une série doit ajouter jusqu’à 200 œuvres NOUVELLES, visibles, par musée ; si un musée n’a plus rien, le dire. Test qui le prouve. Tests sans réseau. Fichiers : art_frames/explorer/filler.py, art_frames/explorer/catalogue.py.
-
-  - [x] deux séries de suite font passer un musée d’environ 200 à environ 400 œuvres visibles
-  - [x] une vignette déjà présente ou en échec n’est pas comptée comme ajoutée
-  - [x] un test le prouve
-- **Le test d’un musée ne dit « aucune image en 4K » que s’il le sait** — done
-
-  Constat de l’opérateur (14/12) : dans Réglages du foyer, le test des musées répond souvent « aucune image en 4K ». Cause probable, dans art_frames/providers/__init__.py, test() : il cherche « landscape » (uhd=True) puis exige covers_4k(width, height) sur au moins un résultat ; or plusieurs fournisseurs ne donnent pas la taille dans la recherche (elle est vérifiée à l’import), et une recherche sans résultat donne aussi « no_4k ». Corriger : « no_4k » seulement si des tailles sont connues et toutes trop petites ; taille inconnue → « ok » (ou un état « taille vérifiée à l’ajout ») ; zéro résultat → un état distinct (« rien trouvé pour ce test ») avec un mot de recherche adapté à chaque fournisseur si « landscape » ne lui convient pas (BHL, NASA, estampes…). Lancer le test réel sur chaque fournisseur actif depuis cette machine et donner dans le bilan le tableau avant/après. Tests sans réseau. Fichiers : art_frames/providers/__init__.py, art_frames/providers/*.py si besoin, art_frames/web.py (messages), traductions.
-
-  - [x] « aucune image en 4K » n’apparaît que si les tailles reçues sont toutes trop petites
-  - [x] une taille inconnue ou une recherche vide donne un autre message, juste
-  - [x] le bilan donne le résultat réel du test pour chaque musée, avant et après
-
-### Lot — S. De nouvelles sources (launched, 2 at a time)
-
-- **Remplir les playlists prêtes depuis le catalogue d’Explorer** — done
-  - after: Proposer des playlists prêtes à l’emploi (Noël, saisons, thèmes)
-
-  Suite de la carte « Proposer des playlists prêtes à l’emploi » : ses fichiers art_frames/ready_playlists/*.toml ont `works = [ ]`. Décision de l’opérateur (13/12) : ne pas choisir les œuvres à la main avec des appels réseau, mais faire suivre à chaque playlist prête un thème ou une catégorie du catalogue local d’Explorer (art_frames/explorer/catalogue.py), avec le mécanisme livré par la carte « Une playlist à partir d’un musée ou d’un thème » (lot Q). Ces œuvres sont déjà vérifiées (4K, domaine public). Ajouter à Noël et aux saisons les thèmes qui manquent dans explorer/rules.py si besoin, avec le filtre de contenu (pas de Massacre des Innocents à Noël). Tests sans réseau. Fichiers : art_frames/ready_playlists/*.toml, art_frames/explorer/rules.py, art_frames/library.py.
-
-  - [x] ajouter « Noël » donne des œuvres tout de suite, tirées du catalogue local
-  - [x] chaque playlist prête suit au moins un thème ou une catégorie d’Explorer
-  - [x] tests sans réseau
-- **Étude : sources publiques d’art contemporain en 4K, sous licence libre** — done
-
-  L’opérateur aime la collection Saatchi Art de l’Art Store Samsung (peinture contemporaine d’artistes vivants), mais Saatchi n’a pas d’API et ses images sont protégées : on l’écarte. Cherche des sources PUBLIQUES d’art contemporain (après 1950 environ, peinture, abstrait, illustration) utilisables par art-frames : API ou dump ouvert, licence claire permettant l’affichage chez soi (domaine public, CC0, CC BY, CC BY-SA), images assez grandes pour la 4K (3840×2160) sans agrandissement. Pistes à vérifier, sans s’y limiter : Wikimedia Commons (catégories d’œuvres récentes sous CC), Smithsonian Open Access, Europeana, Paris Musées, Statens Museum for Kunst (SMK), Finnish National Gallery, Art UK, Unsplash/Pexels (rubriques art/peinture), Artvee, collections d’universités. Pour chaque source : licence exacte (citer la page), API et clé, part d’œuvres contemporaines, taille réelle des images sur un échantillon de 20, et 3 exemples de liens. Règle : licence, taille ou contenu incertain → on écarte. Livrable : docs/etude-contemporain.md avec un classement et une recommandation (quelles 1 à 3 sources ajouter en premier). Aucun code de production.
-
-  - [x] au moins 6 sources évaluées avec licence citée
-  - [x] taille réelle mesurée sur un échantillon de 20 images par source retenue
-  - [x] une recommandation claire des 1 à 3 sources à ajouter
-- **Ajouter le fournisseur Europeana (HTTPS et domaine public seulement)** — done
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  Nouvel adaptateur `art_frames/providers/europeana.py`. Europeana demande une clé gratuite : ce fournisseur reste désactivé tant qu’aucune clé n’est saisie, et la saisie passe par un champ secret dans les réglages du foyer (comme la clé du capteur). Filtres `reusability=open`, `qf=TYPE:IMAGE`, `IMAGE_ASPECTRATIO:landscape` ; écarter les hôtes non HTTPS ; taille vérifiée avant import. Tests avec réponses enregistrées.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-  
-  Clé : l’opérateur a sa clé Europeana et la saisira lui-même dans les réglages du foyer après la livraison. Ne jamais demander ni écrire sa clé dans le dépôt. Pour explorer l’API et enregistrer les réponses des tests, utiliser la clé publique de démonstration d’Europeana (wskey=api2demo).
-
-  - [x] Sans clé, le fournisseur n’apparaît pas
-  - [x] Avec une clé, seules des images HTTPS du domaine public arrivent
-  - [x] Tests sans appel réseau
-
-### Lot — Étudier les fournisseurs (launched, one at a time)
-
-- **Étudier les fournisseurs d'œuvres et la recherche multi-sources** — done
-
-  Étudier les fournisseurs d'images pour la phase « Œuvres automatiques », sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `fournisseurs-oeuvres.md`).
-  
-  Ce que l'opérateur veut :
-  - une seule recherche qui interroge tous les fournisseurs à la fois, résultats en galerie avec plusieurs modes d'affichage ;
-  - des critères : artiste, époque, thème, orientation paysage, et **4K minimum (3840×2160)** ;
-  - un import en masse (cocher beaucoup de résultats) ;
-  - des recherches enregistrées qui deviennent des sources de la carte « Daily artwork » : au plus une nouvelle œuvre importée par changement.
-  
-  À établir, en interrogeant réellement les API (curl) :
-  1. Les fournisseurs actuels (`art_frames/sources.py` : Met, Cleveland, Art Institute of Chicago) : quels critères leurs API acceptent, et peut-on connaître la taille de l'image AVANT de l'importer ?
-  2. **Unsplash** (demandé par l'opérateur) : clé d'API, quotas, licence (pas du domaine public : ce qu'elle permet pour un usage privé sur une TV, et l'attribution exigée), règles d'usage de l'API (hotlinking, signalement des téléchargements), filtres disponibles (orientation, taille).
-  3. D'autres sources libres à évaluer, avec accès vérifié : Rijksmuseum, Paris Musées, National Gallery of Art, Smithsonian Open Access, Europeana, Wikimedia Commons… Pour chacune : licence, clé, critères, part d'images ≥ 4K, qualité pour la Frame.
-  4. Comment obtenir une recherche unique multi-fournisseurs : pagination, délais, fournisseurs lents ou en panne, dédoublonnage.
-  5. Ce qui change dans Art Frames : où vit une recherche enregistrée, comment « Daily artwork » choisit entre collection et recherches, où les clés d'API sont saisies.
-  6. Une proposition de découpage en cartes (fichiers de chacune), pour que plusieurs tournent en parallèle.
-  
-  Ne rien modifier dans le dépôt. Ne pas lancer les tests Python.
-
-  - [x] Chaque fournisseur évalué avec licence, clé, critères et part d'images 4K, vérifiés par des appels réels
-  - [x] Unsplash : licence, attribution, quotas et règles d'usage de l'API
-  - [x] Recommandation de fournisseurs et de fonctionnement de la recherche multi-sources
-  - [x] Découpage en cartes avec leurs fichiers
-  - [x] Livrable fournisseurs-oeuvres.md publié sur la carte
-
-### Lot — Contrat des fournisseurs (launched, one at a time)
-
-- **Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres** — done
-
-  Transformer art_frames/sources.py en paquet art_frames/providers/ (__init__.py, met.py, cleveland.py, artic.py). Chaque adaptateur expose search(criteria, cursor) -> candidats normalisés (source, source_id, titre, artiste, année, licence, vignette, width/height si connus) + curseur suivant, et déclare les critères qu'il filtre côté API (artiste, époque, orientation). Met : dateBegin/dateEnd ; isPublicDomain est ignoré par l'API, filtrer après coup ; taille par lecture Range 256 Ko du JPEG, seulement si demandé. Cleveland : dimensions dans images.print (plafond 3400 px, donc jamais 4K). Chicago : dimensions dans thumbnail.width/height ; le serveur IIIF renvoie 403 Cloudflare : le signaler comme indisponible. Garder les garde-fous réseau existants (network.fetch, hôtes approuvés) et l'API utilisée par web.py.
-  
-  L’étude complète est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources » (read_deliverable), pas un fichier du dépôt.
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
-  
-  ## ⚠ Tests
-  Tant que la carte « Empêcher un test d’installation de tuer la session de la machine » n’est pas fusionnée, lance pytest avec `--deselect "tests/test_app_install.py::test_stopped_update_puts_back_env_so_later_runs_save_the_right_one"`.
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-
-  - [x] Les trois musées actuels passent par le même contrat et renvoient largeur/hauteur quand elles sont connues
-  - [x] Recherche et import existants (/discover, /import) inchangés pour l utilisateur
-  - [x] Tests des adaptateurs sans réseau (réponses enregistrées)
-
-### Lot — Nouveaux fournisseurs et recherche unique (launched, 4 at a time)
-
-- **Ajouter le fournisseur Wikimedia Commons (domaine public et CC0 seulement)** — done
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  Nouvel adaptateur `art_frames/providers/commons.py` au contrat commun. Recherche CirrusSearch avec filtre de taille côté serveur (`filew:>3839 fileh:>2159`), `incategory:` pour rester sur des peintures, licences lues dans `imageinfo` : garder seulement domaine public et CC0. User-Agent identifiable exigé par Wikimedia (générique, sans donnée personnelle). Écarter les photos de salle (cadres, reflets) autant que possible. Dédoublonner face aux musées (Commons recopie souvent NGA et le Met). Tests avec réponses enregistrées.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
-  
-  ## Exigence de qualité (opérateur, 05/12)
-  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [x] Une recherche ne renvoie que des images PD/CC0
-  - [x] Le filtre 4K est appliqué côté serveur
-  - [x] Tests sans appel réseau
-- **Construire la recherche unique multi-fournisseurs** — done
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  art_frames/search.py (nouveau) : interroge en parallèle les adaptateurs cochés, délai 6 s par fournisseur, statut par fournisseur (ok / partiel / indisponible), curseur composite (position de chacun), entrelacement à tour de rôle, critères non filtrables par l'API appliqués après coup, dédoublonnage (source, source_id) puis artiste+titre+année normalisés (préférer le musée à Commons), cache 1 h par (fournisseur, critères, curseur). Critère 4K = largeur ≥ 3840 et hauteur ≥ 2160 (seuil à confirmer par l'opérateur). Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-
-  - [x] Un fournisseur lent ou en panne n empêche pas les autres résultats
-  - [x] Charger plus avance chaque fournisseur encore actif sans doublon
-  - [x] Tests avec faux adaptateurs (lent, en panne, doublons)
-- **Ajouter le fournisseur Rijksmuseum (Linked Art + IIIF)** — done
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  art_frames/providers/rijks.py. Recherche data.rijksmuseum.nl/search/collection (title, creator, type, creationDate, description, imageAvailable ; pagination par lien next), puis objet → shows (VisualItem) → digitally_shown_by (DigitalObject) → access_point iiif.micr.io → info.json (width/height, maxArea 20,25 Mpx). ~0,7 s par œuvre : résolution en parallèle bornée et cache. Licence CC0 lue sur l'objet. Sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-  
-  ## Exigence de qualité (opérateur, 05/12)
-  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [x] Recherche par artiste, type et époque
-  - [x] Taille connue avant import via info.json
-  - [x] Résolution d une page en parallèle avec cache
-  - [x] Import en 3840 px
-- **Ajouter le fournisseur National Gallery of Art (index local)** — done
-  - after: Définir un contrat d'adaptateur commun pour les fournisseurs d'œuvres
-
-  art_frames/providers/nga.py. NGA n'a pas d'API de recherche : télécharger chaque semaine objects.csv et published_images.csv (github.com/NationalGalleryOfArt/opendata, ~175 Mo) et en tirer un index SQLite filtré (openaccess=1, viewtype=primary : titre, artiste, dates, classification, width/height, iiifurl). Images via IIIF api.nga.gov/iiif/<uuid>/full/3840,/0/default.jpg. Mesure : 1 401/1 417 peintures paysage ≥ 3840×2160, CC0, sans clé. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-  
-  ## Exigence de qualité (opérateur, 05/12)
-  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [x] Recherche par artiste, époque, classification et orientation sur l index local
-  - [x] Taille connue avant import
-  - [x] Index rafraîchi sans bloquer l application ; échec du rafraîchissement = index précédent gardé
-  - [x] Import d une œuvre NGA en 3840 px
-
-### Lot — Étudier les sources de photos (launched, one at a time)
-
-- **Étudier les sources de photographies** — done
-
-  Étudier les sources de **photographies** pour Art Frames, sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `fournisseurs-photos.md`), dans la même forme que l'étude des fournisseurs d'œuvres (livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d'œuvres et la recherche multi-sources »).
-  
-  L'opérateur veut de la peinture et de la photo, le plus de fournisseurs possible, des images propres (rien d'obscène ni de perturbant), en 4K (couvre 3840×2160 avec au plus 5 % d'agrandissement), en paysage.
-  
-  Choix déjà faits : licences domaine public et CC0 seulement ; pas de fournisseur à clé pour l'instant, mais un fournisseur à clé gratuite peut être prévu désactivé tant que la clé n'est pas saisie ; Unsplash écarté côté API (règles « wallpaper applications » et hotlinking). Art Frames télécharge l'image, la cadre et l'envoie à la TV : vérifier pour chaque source que ses règles d'API le permettent.
-  
-  À évaluer par des appels réels (curl) : collections photo des musées déjà prévus (Met, Chicago, Cleveland, NGA, Rijksmuseum), Wikimedia Commons (photos PD/CC0), Library of Congress, Flickr Commons (« no known copyright restrictions »), Smithsonian, Pexels et Pixabay (licence, règles de l'API sur le téléchargement, le stockage et les applications de fond d'écran), et toute autre source sérieuse. Pour chacune : licence, clé, critères, part d'images 4K en paysage, qualité, risques de contenu sensible et métadonnées utiles pour le filtrer.
-  
-  Proposer les cartes (adaptateurs au contrat `art_frames/providers/`) avec leurs fichiers. Ne rien modifier dans le dépôt. Ne pas lancer les tests Python.
-
-  - [x] Chaque source évaluée par des appels réels : licence, clé, règles d'API, part 4K paysage
-  - [x] Recommandation des sources à brancher
-  - [x] Cartes proposées avec leurs fichiers
-  - [x] Livrable fournisseurs-photos.md publié
-
-### Lot — NASA puis Getty (launched, one at a time)
-
-- **Ajouter le fournisseur Getty (si la CC0 couvre l’image)** — done
-  - after: Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)
-
-  Commencer par vérifier, sur quelques objets, que la licence CC0 de Getty couvre bien l’image et pas seulement les métadonnées (« License for Collection Metadata », bouton « Download » de la page de l’objet). Si ce n’est pas le cas : s’arrêter, l’écrire sur la carte, ne rien coder. Sinon, adaptateur `art_frames/providers/getty.py` au contrat (Linked Art + IIIF), peinture et photo, 4K seulement, tests avec réponses enregistrées.
-  
-  ## Exigence de qualité (opérateur, 05/12)
-  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [x] La licence de l’image est vérifiée et notée avant tout code
-  - [x] Si la CC0 couvre l’image : adaptateur et tests sans réseau
-- **Ajouter le fournisseur NASA (photos sans droits, hors crédits tiers)** — done
-
-  Nouvel adaptateur `art_frames/providers/nasa.py` (images.nasa.gov, sans clé). Type « photographie ». Écarter les images créditées à un tiers (ESA, « © », photographe nommé hors NASA) en lisant les métadonnées. Taille réelle lue avant import (le fichier `~orig`), 4K paysage seulement. Sujets ou mots-clés reportés pour le filtre de contenu. Tests avec réponses enregistrées, sans réseau.
-  
-  ## Exigence de qualité (opérateur, 05/12)
-  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [x] Seules des images NASA sans crédit tiers arrivent
-  - [x] Seulement du 4K paysage
-  - [x] Tests sans appel réseau
-
-### Lot — B. Qualité et photos (launched, one at a time)
-
-- **Distinguer photo ancienne et photo moderne dans les critères** — done
-  - after: Ajouter les photographies à Wikimedia Commons (Featured, Quality, Highsmith)
-
-  Ajouter au contrat des fournisseurs (`art_frames/providers/base.py`) un critère « photo ancienne / photo moderne » (avant ou après 1950 environ, d’après la date de l’œuvre), et le proposer dans la recherche. Chaque adaptateur photo le remplit. Libellés marqués pour la traduction (docs/translating.md).
-  
-  ## Exigence de qualité (opérateur, 05/12)
-  Seulement du 4K de bonne qualité : jamais d’œuvre « un peu foireuse ». Écarter les photos de salle, les scans avec cadre, mire ou bords, les images floues, pâles ou abîmées, et préférer les marques de qualité de la source (sélections, « highlights », labels).
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies ».
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [x] Le critère filtre les photos selon leur date
-  - [x] Libellés traduits en français
-- **Remonter les sujets des œuvres dans le contrat des fournisseurs** — done
-
-  Le filtre de contenu (nus, violence) a besoin des mots-clés et sujets que donnent les musées, mais `art_frames/providers/base.py` n’a aucun champ pour eux. Ajouter au contrat un champ de candidat `subjects` : liste de chaînes, vide quand la source n’en donne pas. Le documenter dans la docstring de `base.py`.
-  
-  Le remplir dans les trois adaptateurs existants :
-  - `met.py` : `tags[].term` (par exemple « Male Nudes », « Female Nudes », « Battles », « Death », « American Civil War ») ;
-  - `artic.py` : `subject_titles` et `term_titles` ;
-  - `cleveland.py` : liste vide (aucun champ de sujet ; le filtre lira le titre).
-  
-  Ne pas toucher au filtre lui-même : la carte « Filtrer les contenus sensibles » s’en charge et lira ce champ. Fichiers : `art_frames/providers/base.py`, `met.py`, `artic.py`, `cleveland.py`, `tests/test_sources.py` (`KEYS`), `tests/fixtures/providers/*.json`.
-  
-  ## Contrat (fusionné sur `homelab`, #8)
-  Lire `art_frames/providers/base.py` avant tout : un adaptateur déclare `NAME`, `COLLECTION_URL`, `HOSTS` (les seuls hôtes qu’il peut joindre : les hôtes approuvés se déclarent ici, pas dans `network.py`), `FILTERS` (parmi artist, period, work_type, orientation, uhd), `OFFERS_4K`, `UNAVAILABLE`, `search(criteria, cursor) -> (candidats, curseur suivant)` et `artwork(object_id)`. Candidat : `source`, `source_id`, `title`, `artist`, `year`, `work_type` (`painting` | `photograph` | None), `license` (`CC0` | `PD`), `rights`, `source_url`, `image`, `thumb`, `width`, `height`, et `subjects` une fois la carte « Remonter les sujets des œuvres dans le contrat » fusionnée. Pour « Find art », le curseur est un numéro de page.
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies » (read_deliverable), pas un fichier du dépôt.
-  
-  ## Choix de l’opérateur (05/12)
-  - 4K : couvre 3840×2160 avec au plus 5 % d’agrandissement, en paysage.
-  - Licences : domaine public et CC0 seulement.
-  - Pas de fournisseur à clé pour l’instant.
-  - Contenu : filtres par catégorie, réglés séparément pour la peinture et la photo. Par défaut, peinture = nus écartés, violence permise ; photo = nus et violence écartés (carte « Filtrer les contenus sensibles »).
-
-  - [x] Chaque candidat des trois musées porte subjects (liste, éventuellement vide)
-  - [x] Met et Chicago remontent leurs tags et sujets réels
-  - [x] Tests sans appel réseau, sur les fixtures enregistrées
-- **Ajouter les photographies à NGA et au Rijksmuseum** — done
-  - after: Filtrer les contenus sensibles dans les découvertes et la recherche
-
-  Les cartes NGA et Rijksmuseum (en cours) visent la peinture. Cette carte ajoute la photographie à ces deux adaptateurs, une fois qu'ils sont fusionnés. Si une partie est déjà faite, ne faire que le reste ; si tout l'est, conclure « déjà présent » avec les commits qui le prouvent.
-  
-  Le critère type d'œuvre existe déjà (`WORK_TYPES`, `Criteria.work_type`). Met (`medium=Photographs`), Cleveland (`type`) et Chicago (`artwork_type_id`) le traduisent déjà : ne pas y toucher. `departmentId=19` au Met ne fait pas mieux que `medium=Photographs` (mesuré : 38 identifiants communs sur 40).
-  
-  - `art_frames/providers/nga.py` : garder dans l'index local les objets `classification = Photograph` (accès libre, vue primaire), avec `work_type` = `photograph`, et `Painting` → `painting`. Ajouter `work_type` à `FILTERS` (filtré dans la requête SQLite). Mesure : 1 193 photos 4K en paysage sur 2 783 en accès libre. `subjects` : `objects_terms.csv`, `termtype` Keyword et Theme (« Nude », « Female nude », « Violence », « War », « Death »…).
-  - `art_frames/providers/rijks.py` : `type=photograph` dans la recherche pour `work_type = photograph`. **Licence lue sur le `VisualItem` (`subject_to`), pas sur l'objet** : la marque du domaine public (`https://creativecommons.org/publicdomain/mark/1.0/`) donne `license = "PD"`, CC0 donne `"CC0"`, tout le reste (dont `rightsstatements.org/vocab/InC/1.0/`, le cas de toutes les photos récentes) est rejeté. Les 25 photos du XIXᵉ mesurées sont toutes en PDM : une lecture « CC0 seulement » les perdrait toutes. `subjects` : codes Iconclass de `represents_instance_of_type`, avec une petite table des codes du nu et de la guerre (famille 45).
-  - Tests et fixtures enregistrées : `tests/test_sources.py` (ou les fichiers de test des deux adaptateurs) et `tests/fixtures/providers/`.
-  
-  Dépend aussi de la carte NGA (a46ac9bb) et de « Remonter les sujets des œuvres dans le contrat des fournisseurs » (e69b4188) : les trois doivent être fusionnées avant de commencer.
-  
-  
-  ## Contrat (fusionné sur `homelab`, #8)
-  Lire `art_frames/providers/base.py` avant tout : un adaptateur déclare `NAME`, `COLLECTION_URL`, `HOSTS` (les seuls hôtes qu’il peut joindre : les hôtes approuvés se déclarent ici, pas dans `network.py`), `FILTERS` (parmi artist, period, work_type, orientation, uhd), `OFFERS_4K`, `UNAVAILABLE`, `search(criteria, cursor) -> (candidats, curseur suivant)` et `artwork(object_id)`. Candidat : `source`, `source_id`, `title`, `artist`, `year`, `work_type` (`painting` | `photograph` | None), `license` (`CC0` | `PD`), `rights`, `source_url`, `image`, `thumb`, `width`, `height`, et `subjects` une fois la carte « Remonter les sujets des œuvres dans le contrat » fusionnée. Pour « Find art », le curseur est un numéro de page.
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies » (read_deliverable), pas un fichier du dépôt.
-  
-  ## Choix de l’opérateur (05/12)
-  - 4K : couvre 3840×2160 avec au plus 5 % d’agrandissement, en paysage.
-  - Licences : domaine public et CC0 seulement.
-  - Pas de fournisseur à clé pour l’instant.
-  - Contenu : filtres par catégorie, réglés séparément pour la peinture et la photo. Par défaut, peinture = nus écartés, violence permise ; photo = nus et violence écartés (carte « Filtrer les contenus sensibles »).
-
-  - [x] NGA et Rijksmuseum renvoient des photographies quand work_type = photograph, et work_type est dans leurs FILTERS
-  - [x] Les photos Rijksmuseum en marque du domaine public sont acceptées (license PD) ; les photos « In Copyright » sont rejetées
-  - [x] Les deux adaptateurs remplissent subjects
-  - [x] Tests sans appel réseau
-- **Ajouter les photographies à Wikimedia Commons (Featured, Quality, Highsmith)** — done
-  - after: Ajouter les photographies à NGA et au Rijksmuseum
-
-  Étendre `art_frames/providers/commons.py` (écrit par la carte « Ajouter le fournisseur Wikimedia Commons ») à `work_type = "photograph"`. La partie peinture reste celle de cette carte. Dépend aussi de « Remonter les sujets des œuvres dans le contrat des fournisseurs » (e69b4188).
-  
-  - Pools par défaut, tous en PD/CC0 et ≥ 4K :
-    - `incategory:Featured_pictures_on_Wikimedia_Commons` (1 357) ;
-    - `incategory:Quality_images` (7 785) ;
-    - `incategory:Photographs_by_Carol_M._Highsmith` (27 839, domaine public via la Library of Congress).
-  - Filtres côté serveur : `filew:>3657 fileh:>2057 haswbstatement:P275=Q6938433|P6216=Q19652`. Le reste des photos CC0 (`haswbstatement:P31=Q125191`, 2,49 M) n'est ouvert que si l'opérateur le décide (question 4 de l'étude).
-  - `FILTERS` : ajouter `work_type`, et `uhd` si la carte Commons ne l'a pas déjà mis.
-  - `license` : `CC0` ou `PD`, relu dans `imageinfo` (`LicenseShortName`). `work_type = "photograph"` pour les fichiers des pools photo.
-  - TIFF : ne jamais télécharger l'original. Demander `imageinfo&iiurlwidth=3840` et prendre `thumburl` : un JPEG de 3840 px (vérifié : 2,5 Mo au lieu de 37 Mo). Ajouter l'hôte `thumb.wikimedia.org` au `HOSTS` de l'adaptateur.
-  - Débit : l'API a répondu « too many requests » après une dizaine d'appels rapprochés. Espacer les appels, envoyer un User-Agent générique identifiable, mettre en cache. Un 429 rend la source indisponible pour cette recherche sans faire échouer les autres.
-  - `subjects` : catégories (`prop=categories`) et, si disponible, `P180` (dépeint), par exemple Q10791 = nudité. Catégories à risque : « Nude photography », « War photography », « Violence », « Corpses ».
-  - Tests sans réseau : `tests/test_sources.py` et `tests/fixtures/providers/commons_*.json`.
-  
-  
-  ## Contrat (fusionné sur `homelab`, #8)
-  Lire `art_frames/providers/base.py` avant tout : un adaptateur déclare `NAME`, `COLLECTION_URL`, `HOSTS` (les seuls hôtes qu’il peut joindre : les hôtes approuvés se déclarent ici, pas dans `network.py`), `FILTERS` (parmi artist, period, work_type, orientation, uhd), `OFFERS_4K`, `UNAVAILABLE`, `search(criteria, cursor) -> (candidats, curseur suivant)` et `artwork(object_id)`. Candidat : `source`, `source_id`, `title`, `artist`, `year`, `work_type` (`painting` | `photograph` | None), `license` (`CC0` | `PD`), `rights`, `source_url`, `image`, `thumb`, `width`, `height`, et `subjects` une fois la carte « Remonter les sujets des œuvres dans le contrat » fusionnée. Pour « Find art », le curseur est un numéro de page.
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-photos.md` de la carte « Étudier les sources de photographies » (read_deliverable), pas un fichier du dépôt.
-  
-  ## Choix de l’opérateur (05/12)
-  - 4K : couvre 3840×2160 avec au plus 5 % d’agrandissement, en paysage.
-  - Licences : domaine public et CC0 seulement.
-  - Pas de fournisseur à clé pour l’instant.
-  - Contenu : filtres par catégorie, réglés séparément pour la peinture et la photo. Par défaut, peinture = nus écartés, violence permise ; photo = nus et violence écartés (carte « Filtrer les contenus sensibles »).
-
-  - [x] work_type = photograph ne renvoie que les pools Featured, Quality et Highsmith, en PD/CC0, ≥ 4K en paysage
-  - [x] Un fichier TIFF est importé via sa vignette JPEG de 3840 px, depuis un hôte déclaré dans HOSTS
-  - [x] Les appels sont espacés et mis en cache ; un 429 rend la source indisponible sans casser la recherche
-  - [x] subjects porte les catégories du fichier
-  - [x] Tests sans appel réseau
-- **Filtrer les contenus sensibles dans les découvertes et la recherche** — done
-  - after: Remonter les sujets des œuvres dans le contrat des fournisseurs
-
-  Les œuvres importées automatiquement (Découvertes) ne doivent jamais être obscènes ou perturbantes. Ajouter un filtre de contenu sensible, actif par défaut, au contrat des fournisseurs (`art_frames/providers/`) : mots-clés et sujets fournis par les musées (tags du Met, `subject_titles` de Chicago, classification NGA, catégories Commons…) et une liste de termes à écarter, en français et en anglais. Le filtre s’applique aux recherches enregistrées et masque par défaut les résultats signalés dans la recherche à la main (avec un interrupteur pour les afficher). « Ne plus montrer » reste le dernier recours. Décision de l’opérateur : les filtres sont sélectionnables dans l’interface, par catégorie (au moins « Nus » et « Violence et macabre » : batailles sanglantes, martyres, crucifixions…), dans les réglages des œuvres et dans la recherche. Par défaut, nus et violence sont écartés, même dans la peinture classique et en photo. Les catégories s’appliquent aux recherches enregistrées et à la recherche à la main. Textes de l’interface marqués pour la traduction (docs/translating.md). Tests avec des fiches réelles enregistrées.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  L’étude est le livrable `fournisseurs-oeuvres.md` de la carte « Étudier les fournisseurs d’œuvres et la recherche multi-sources ».
-  
-  ## Précision de l’opérateur (05/12)
-  Les filtres se règlent séparément pour la peinture et pour la photo : une scène de guerre peinte se regarde, la même en photo dérange. Défauts : peinture = « Nus » écartés, « Violence et macabre » permis ; photo = les deux écartés. Le type (peinture / photo) vient du contrat des fournisseurs.
-  
-  ## Dans le doute, on ne prend pas (opérateur, 05/12)
-  On filtre par le haut : une image dont la taille, la licence, le type ou le contenu est incertain (métadonnées absentes ou ambiguës) est écartée des imports automatiques et masquée par défaut dans la recherche. Les tests couvrent ces cas incertains.
-
-  - [x] Une recherche enregistrée n’importe aucune œuvre signalée
-  - [x] La recherche à la main masque les œuvres signalées, avec un interrupteur pour les afficher
-  - [x] Tests sur des fiches réelles de plusieurs musées
-  - [x] Filtres séparés pour peinture et photo ; par défaut : peinture sans nus, photo sans nus ni violence
-
-### Lot — A. Interface claire (launched, one at a time)
-
-- **Afficher une œuvre choisie sur la TV depuis la galerie et la recherche** — done
-  - after: Harmoniser le vocabulaire de l’interface (œuvres, En ce moment, réglages d’affichage…)
-
-  Aujourd’hui on ne peut pas choisir une œuvre et la mettre tout de suite sur la TV : « Show now » ne propose que les écrans et « Artwork » (l’œuvre du jour), et la galerie n’a pas de bouton (audit d’interface du 05/12, `gallery.html`, `_ui.html:142-161`).
-  
-  Ajouter un bouton **« Afficher sur la TV »** :
-  - sur chaque œuvre de « Vos œuvres » (`art_frames/templates/gallery.html`) ;
-  - sur chaque résultat de « Trouver des œuvres » : « Afficher maintenant » importe l’œuvre puis l’affiche ;
-  - dans « Show now » (`_ui.html`) : pouvoir choisir une œuvre précise, pas seulement l’œuvre du jour.
-  
-  Comportement : le même que l’API de pilotage déjà fusionnée (carte « Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme ») : réutiliser son code, ne pas le dupliquer. L’œuvre reste jusqu’au prochain changement prévu, 4 h au plus, puis le programme reprend ; la TV passe en mode Art (carte « Basculer en mode Art sur une demande d’affichage explicite de l’API »). Avec plusieurs TV, choisir laquelle (la TV en cours par défaut). Retour clair : « Affiché sur Salon jusqu’à 18:00 · Reprendre le programme maintenant ».
-  
-  Libellés traduisibles avec leur français. Tests de la route et du choix de TV.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-  - [x] Un bouton « Afficher sur la TV » sur chaque œuvre de Vos œuvres
-  - [x] Depuis la recherche, « Afficher maintenant » importe et affiche
-  - [x] Show now permet de choisir une œuvre précise
-  - [x] L’œuvre reste jusqu’au prochain changement (4 h max), la TV passe en mode Art
-  - [x] Réutilise le code de l’API de pilotage
-- **Harmoniser le vocabulaire de l’interface (œuvres, En ce moment, réglages d’affichage…)** — done
-  - after: Rendre clair ce que montre la TV : écrans, œuvre du jour, d’où viennent les œuvres
-
-  Harmoniser le vocabulaire de l’interface, en anglais et en français (audit d’interface du 05/12, sur homelab 73b14bc). Ne pas changer le comportement.
-  
-  - Bibliothèque : un seul nom, « Your artwork » / « Vos œuvres » ; retirer « collection », « library », « Your library » (`discover.html:17,20,24`, `gallery.html:11,17`) ; bouton « Add to your artwork » / « Ajouter à vos œuvres ». « Collection » ne désigne plus que celle d’un musée.
-  - `gallery.html:6,15` : l’en-tête dit « Changes save automatically » mais la carte a un bouton « Save selection & framing » : garder l’un des deux. Dire que « Include in daily artwork » est coché par défaut.
-  - « Now » : une seule traduction, « En ce moment » (plus « En direct », « Actuellement », « En cours ») ; « Next » → « Ensuite ». Bouton « Vérifier » visible à côté de « vérifié il y a… » (`screen.html:12-20`).
-  - Menu « Picture » / « Image » (`display.html`) → « Display settings » / « Réglages d’affichage ». Dire que le passe-partout de la galerie vaut pour une œuvre, celui des réglages pour la TV.
-  - EN : « plan » réservé au planning d’un jour, « template » pour les modèles (`schedule.html:46,63,68`, `plans.html`, `_starters.html`).
-  - « Include automatic updates » dans Activité (`base.html:49`) → « Include scheduled sends » / « Inclure les envois du planning ».
-  - Serveur → « Devices » (jetons d’API) → « API access tokens » / « Jetons d’accès (API) ».
-  - « Website / custom website / starter website » ne doit plus apparaître hors des réglages avancés.
-  - Show now (`_ui.html:142-161`) : légende « Le planning reprend : au prochain changement / dans 1 h / quand je le décide ».
-  - Message du cadre uni affiché sur la TV (`artwork.py:28-29`) : traduisible.
-  - `add_tv.html:6` : « Chaque téléviseur a son planning ; vues, œuvres et réglages du foyer sont communs ».
-  - « Vérifier ne réveille jamais le téléviseur ; seule l’heure d’allumage ou le capteur l’allume » (`display.html:17,51`, `screen.html:21`).
-  
-  Textes marqués pour la traduction, avec leur français, dans les catalogues de `art_frames/translations/` (docs/translating.md).
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  ## Décision de l’opérateur (05/12) : « vues »
-  En français, les layouts (Météo, Actualités, Tableau du matin…) s’appellent **« vues »** partout : menu « Vues », « Aucune vue n’est prévue », « Choisissez une vue », réglages des vues. **« Écran »** est réservé à la dalle de la TV (« Écran noir », « Allumer l’écran »). Revoir tous les catalogues de `art_frames/translations/` et les libellés des vues fournis par le catalogue (pgettext « layout:<id> »), sans toucher l’anglais « layout ». Ajouter la règle au glossaire de docs/translating.md.
-  
-  En attendant la galerie : dans « Trouver des œuvres » (`art_frames/templates/discover.html`), le lien « Ajouter à la collection » doit avoir l’apparence d’un vrai bouton (fond, bordure, icône +), et taper sur l’image doit faire la même chose que ce bouton.
-
-  - [x] Un seul nom pour la bibliothèque, en anglais et en français
-  - [x] « Now » a une seule traduction
-  - [x] Picture, Devices et Activité renommés
-  - [x] Aucun « website » hors des réglages avancés
-  - [x] En français, « vue » désigne toujours un layout et « écran » toujours la dalle
-- **Rendre clair ce que montre la TV : écrans, œuvre du jour, d’où viennent les œuvres** — done
-  - after: Interface en français : foyer, réglages des écrans et galerie
-
-  Un nouvel utilisateur (l’opérateur) n’a pas compris ce que montre la TV et quand : il a confondu le rafraîchissement des écrans (« Refresh », toutes les 15 min) avec un changement d’œuvre, et n’a pas compris « Daily artwork » ni d’où viennent les œuvres. Rendre le modèle évident dans l’interface :
-  
-  1. **Planning** (`art_frames/templates/schedule.html`) : les heures sans écran sont montrées comme « Œuvre du jour » dans la frise (pas comme du vide), avec un lien vers son réglage. Une phrase en tête : « Hors des écrans prévus, la TV montre l’œuvre du jour. »
-  2. **Accueil / page d’un téléviseur** : « Maintenant : Météo (redessinée toutes les 15 min) » ou « Maintenant : œuvre du jour, “Titre”, prochaine œuvre à 00:00 ».
-  3. **Réglages du foyer** : « Refresh » renommé et expliqué : « Mise à jour des écrans : à quelle fréquence la météo, les infos… sont redessinées. Ne change pas l’œuvre. » ; « Daily artwork » explique « Quand aucun écran n’est prévu, chaque TV montre une de vos œuvres (onglet Vos œuvres) et en change à la fréquence choisie. »
-  4. **Bibliothèque vide** : si « Vos œuvres » est vide, l’accueil et le réglage de l’œuvre du jour disent « Ajoutez des œuvres depuis Trouver des œuvres » avec le lien.
-  5. **Musées décochés** : dans « Trouver des œuvres », une ligne « D’autres musées sont disponibles : les activer » quand des fournisseurs sont décochés.
-  
-  Textes en anglais marqués pour la traduction, avec leur français (docs/translating.md). Pas de déplacement de section ni de changement de comportement.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  ## Compléments de l’audit d’interface (05/12, lu sur homelab 73b14bc)
-  Déjà en partie fait sur homelab : l’indice « autres musées » (`discover.html:15`, `web.py:2501`) et la phrase « Artwork shows when no layout is scheduled » (`schedule.html:54`, `screen.html:73`). Partir de là.
-  - La bande « On the TV » affiche « Artwork » dans les heures vides (`web.py:411`) : afficher « Œuvre du jour ».
-  - Refresh (`household.html:25-28`, `schedule.html:196`, préréglages `web.py:698-702`) : retirer « art » du préréglage Calm, préciser « ne change pas l’œuvre du jour ».
-  - Sur Planning, un encadré « Ce qui change, et quand » en trois lignes reliées à leur réglage : la vue se redessine toutes les X ; les vues alternent toutes les Y (« Switch every ») ; l’œuvre change à HH:MM (ou à la fréquence choisie).
-  - Daily artwork (`household.html:35-41`) : dire « une œuvre de Vos œuvres (N incluses), tirée pour chaque téléviseur » (le tirage est par TV, `library.py:274`) ; « New day starts at » → « L’œuvre change à ».
-  - Sortir « Museums for Find art » de la carte Daily artwork (`household.html:41`) : carte à part « Musées proposés dans Trouver des œuvres », pour qu’on ne croie pas qu’ils alimentent l’œuvre du jour.
-  - Page Now (`screen.html:37,53`) et accueil (`home.html:27`) : « Œuvre du jour : Titre, Artiste · change à HH:MM » au lieu de « Artwork · Sent 3 hours ago » ; « affiché depuis » au lieu de « envoyé ».
-  - Premier lancement (`web.py:1553`, `setup.html:33`, `home.html:9`) : ajouter l’étape « Ajoutez vos premières œuvres » ; ne plus parler de « starter website ».
-  
-  Vocabulaire (décision du 05/12) : en français, un layout est une « vue » ; « écran » désigne la dalle de la TV.
-
-  - [x] Le planning montre l’œuvre du jour dans les heures sans écran
-  - [x] La page d’un téléviseur dit ce qui est affiché et quand ça change
-  - [x] Refresh et œuvre du jour sont expliqués sans ambiguïté
-  - [x] Bibliothèque vide et musées décochés sont signalés avec un lien
-- **Régler la fréquence de changement de l’œuvre du jour (1 h, 3 h, 6 h, 1 jour)** — done
-
-  Rendre réglable la fréquence à laquelle l’œuvre du jour (« Daily artwork », réglages du foyer) change : **toutes les heures, toutes les 3 h, toutes les 6 h, ou une fois par jour** (défaut, comportement actuel inchangé).
-  
-  - Le choix se fait dans la section « Daily artwork » des réglages du foyer (`art_frames/templates/household.html`), à côté de « Order » et « New day starts at ». Pour les fréquences de moins d’un jour, les changements sont alignés sur l’heure de début choisie (début à 06:00 et toutes les 3 h → 06:00, 09:00, 12:00…).
-  - Trouver où le choix de l’œuvre est calculé aujourd’hui (`art_frames/artwork.py`, `art_frames/config.py`, le contrôleur) et remplacer « un jour » par la période choisie, pour l’ordre « Shuffle » comme pour les autres ordres. Le Tableau du matin, qui reprend l’œuvre du jour en fond, suit la même période.
-  - Chaque changement envoie une nouvelle image à la TV : vérifier que l’ancienne est bien effacée de la Frame (`_remove_old`), pour ne pas la remplir avec 24 images par jour.
-  - Nouveau réglage dans `config.example.toml` et `docs/configuration.md` ; une configuration existante garde « une fois par jour ».
-  - Libellés marqués pour la traduction (docs/translating.md), avec leur traduction française.
-  - Tests : calcul de la période (alignement sur l’heure de début, passage de minuit, changement d’heure), choix de l’œuvre par période.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-  - [x] Le réglage propose 1 h, 3 h, 6 h et une fois par jour, une fois par jour par défaut
-  - [x] Avec 3 h, l’œuvre change aux heures alignées sur l’heure de début
-  - [x] Les anciennes images sont effacées de la Frame
-  - [x] Libellés en français
-- **Interface en français : foyer, réglages des écrans et galerie** — done
-  - after: Régler la fréquence de changement de l’œuvre du jour (1 h, 3 h, 6 h, 1 jour)
-
-  Traduire les paramètres du foyer, les pages d'écrans (layouts) et la galerie, y compris les libellés venus des `layout.json`.
-  
-  Fichiers : `art_frames/templates/household.html` (hors carte Langue du socle), `site-settings.html`, `apps.html`, `gallery.html`, `_starters.html`, `_suggested_fixes.html` ; leurs routes dans `art_frames/web.py` et `choice_label()` ; `art_frames/starters.py`, `layouts.py`, `library.py`, `sources.py`, `timezones.py`.
-  Libellés des écrans : passer à l'affichage `name`, `description`, `label`, `badge`, `item_label` et `choice_label(valeur)` par `pgettext("layout:<id>", …)` ; un script extrait ces textes de `art-frames-layouts/layouts/*/layout.json` vers le catalogue. Ne pas modifier `art-frames-layouts/` ni le schéma `Manifest` ; les valeurs enregistrées des choix ne changent pas. Catalogue : `translations/reglages/`.
-  
-  ## Règles communes (voir le livrable traduction-interface.md de la carte « Choisir comment traduire l'interface d'Art Frames »)
-  - Flask-Babel, le texte anglais est la clé (msgid) : `_()` / `ngettext()` / `pgettext()` autour des phrases, sans les reformuler. Sans traduction, l'affichage anglais ne change pas.
-  - Catalogue propre à la carte : `art_frames/translations/<groupe>/fr/LC_MESSAGES/messages.po` (+ .mo compilé ou compilé au build, comme décidé par le socle). Ne pas éditer le catalogue d'une autre carte.
-  - Ne toucher dans `art_frames/web.py` et `art_frames/static/app.js` qu'aux routes/fonctions des pages de la carte.
-  - Traduire à l'affichage, jamais ce qui est stocké (ex. `WAKE_TEXT` dans analytics.py relit les phrases anglaises du controller).
-  - Dates/heures via les helpers Babel du socle (24 h en français), pluriels via `ngettext`.
-  - Vérifier chaque page en français et en anglais ; publier sur la carte une capture PNG de chaque page traduite. Ne jamais lancer en local `tests/test_app_install.py::test_stopped_update_puts_back_env_so_later_runs_save_the_right_one`.
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR sur `Xhelliom/art-frames` uniquement, jamais sur `brianmuse/art-frames`. Changements ciblés, pas de reformatage des lignes amont.
-  
-  ## Retour de l’opérateur (05/12)
-  - « Daily artwork » n’est pas compris. Le renommer « Œuvre du jour » et réécrire l’explication : « Quand aucun écran n’est prévu au planning, chaque TV montre une de vos œuvres, qui change chaque jour à l’heure choisie. Désactivé : un cadre uni. »
-  - « Museums for Find art » → « Musées proposés dans Trouver des œuvres », avec une ligne qui dit que seuls les musées cochés apparaissent dans la liste de recherche.
-  
-  Vocabulaire (décision du 05/12) : en français, un layout est une « vue » ; « écran » désigne la dalle de la TV.
-
-
-### Lot — C. Ma sélection / Découvertes (launched, one at a time)
-
-- **Réparer les images de l’Art Institute of Chicago (bloquées par Cloudflare)** — done
-
-  Bug vu par l'opérateur (05/12, wl.10+) : Trouver des œuvres, Art Institute of Chicago, « Christmas » → vignettes cassées (icône d'image brisée), carte « Type inconnu ».
-  Constat : https://www.artic.edu/iiif/2/<image_id>/full/843,/0/default.jpg répond 403 avec une page Cloudflare « Just a moment... » (vérification anti-robot), quelle que soit la taille. La CSP autorise bien www.artic.edu (web.py:1268). Les vignettes sont prises directement par le navigateur (discover.html:28, referrerpolicy no-referrer) et l'import passe par le serveur : les deux sont probablement bloqués.
-  
-  À faire :
-  1. Vérifier depuis le pod et depuis un navigateur ce qui passe (en-têtes, Referer, User-Agent identifiable, hôte IIIF alternatif documenté par l'API ARTIC : champ config.iiif_url de la réponse API).
-  2. Utiliser l'URL IIIF que l'API renvoie (config.iiif_url) au lieu d'un hôte écrit en dur ; respecter leurs consignes (843 px de large pour les vignettes ; AIC-User-Agent).
-  3. Si rien ne passe de façon fiable : désactiver ARTIC proprement (retiré de la liste avec une note dans les réglages), jamais de carte sans image.
-  4. Plus généralement : une œuvre dont la vignette ne charge pas ne s'affiche pas en résultat (dans le doute, on ne prend pas).
-  Tests : adaptateur artic avec config.iiif_url ; résultat sans image écarté.
-
-- **Rendre clair le menu « Afficher maintenant » (pendant combien de temps)** — done
-
-  Le menu « Afficher maintenant » (templates/_ui.html:136-150, show_now) n'est pas compris par un nouvel utilisateur.
-  Le premier choix (hold=next-change) affiche « Pendant 4 heures (jusqu'à 21:01) » alors qu'il veut dire « jusqu'au prochain changement du planning, au plus 4 h » (rotation.py hold_until_next_change, MAX_HOLD). Quand le prochain créneau est loin, seul le plafond s'affiche et on ne comprend pas d'où viennent ces 4 h.
-  
-  À faire :
-  - Libellés : « Jusqu'au prochain créneau (Morning dashboard à 06:00) » quand il tombe dans les 4 h ; sinon « 4 heures, puis retour au planning (jusqu'à 21:01) ». « 1 heure » et « Jusqu'à ce que je reprenne » restent.
-  - Une ligne d'aide sous le titre « Pendant combien de temps ? » : « Affiche une vue tout de suite, puis le planning reprend la main. »
-  - Traduire en français (catalogue commun). Ne pas toucher aux valeurs hold ni à rotation.py.
-  Tests : libellé dans les deux cas (créneau proche, créneau lointain).
-
-- **Garantir par un test la suppression des découvertes sur la Frame** — done
-  - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
-
-  tests/test_controller.py (ou tests/test_discoveries.py). Art Frames supprime déjà ses anciens envois (Controller._remove_old, TV._delete_old, état owned_images:). Écrire le test : jour J une découverte est envoyée, jour J+1 une œuvre de Ma sélection ; l'envoi de la découverte est supprimé de la TV ; après la purge serveur à 30 jours, la découverte n'est plus jamais renvoyée ni référencée. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-
-  - [x] Le test échoue si la découverte reste sur la TV après le changement suivant
-  - [x] Le test échoue si une découverte purgée est renvoyée
-- **Séparer « Ma sélection » et « Découvertes » dans la bibliothèque** — done
-
-  art_frames/library.py : colonne kind (selection|discovery), search_id, shown_at ; table de liste noire (source, source_id) ; méthode delete(art_id) qui efface la ligne, ses 4 variantes (original, display, thumb, plain) et ses lignes art_days/display_art_days ; purge des découvertes non gardées 30 jours après leur affichage. art_frames/web.py (/gallery) et templates/gallery.html : onglets Ma sélection / Découvertes, actions « Garder » (passe en sélection) et « Ne plus montrer » (efface + liste noire). Migration du catalogue : les œuvres existantes deviennent « selection ». Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-
-  - [x] Garder fait passer une découverte dans Ma sélection
-  - [x] Ne plus montrer efface l œuvre et ses fichiers, et l ajoute à la liste noire
-  - [x] Une découverte non gardée affichée il y a plus de 30 jours est purgée avec toutes ses variantes
-  - [x] tests/test_library.py couvre migration, delete et purge
-
-### Lot — D. Import automatique (launched, one at a time)
-
-- **Créer un composant de filtres de recherche commun (musées, type, époque, 4K, contenu)** — done
-
-  Créer **un composant de filtres de recherche commun**, réutilisé partout où l’on cherche des œuvres : « Trouver des œuvres » (galerie et import en masse), les recherches enregistrées, et les playlists (création à la main ou automatique « juste Noël »). Mêmes filtres, même apparence, même sens partout.
-  
-  Filtres :
-  - **Musées** : cases à cocher, plusieurs à la fois (« Tous » par défaut parmi ceux activés dans les réglages du foyer). Remplace le menu à un seul musée.
-  - **Type d’œuvre** : peinture, photographie, estampe et dessin… (d’après le type porté par le contrat des fournisseurs, `art_frames/providers/base.py`).
-  - **Photo ancienne / moderne** quand « photographie » est coché.
-  - **Époque** : de / à (années).
-  - **Artiste** (recherche par nom d’artiste, existe déjà en case « artist names only »).
-  - **Orientation** : paysage par défaut.
-  - **4K seulement** : coché par défaut.
-  - **Contenu** : les catégories du filtre de contenu (nus, violence et macabre), avec leurs défauts par type, et l’interrupteur « afficher quand même » pour la recherche à la main.
-  
-  Exigences :
-  - Un seul code de filtres côté serveur (un objet « critères » sérialisable), utilisé par la recherche unique (`art_frames/search.py`), enregistré tel quel dans une recherche enregistrée ou une playlist automatique ; un seul gabarit côté interface (macro Jinja partagée dans `art_frames/templates/`).
-  - Les filtres choisis restent dans l’adresse de la page (on peut la recharger ou la partager).
-  - Un musée qui ne sait pas appliquer un filtre côté serveur le fait côté Art Frames, et dans le doute écarte l’œuvre.
-  - Sur téléphone : filtres repliables, résumé lisible (« 3 musées · peinture · 1850–1900 · 4K »).
-  - Libellés traduisibles avec leur français (docs/translating.md). Tests : sérialisation des critères, application par fournisseur, valeurs par défaut.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  ## Style voulu par l'opérateur (05/12) : des puces modernes, pas des cases à cocher
-  - Une barre de puces (chips) arrondies au-dessus des résultats, qui défile horizontalement sur mobile : « Musées ▾ », « Peinture · Photo » (bouton segmenté), « Époque ▾ », « 4K », « Orientation ▾ », « Contenu · 3 masqués ▾ ».
-  - Une puce active est pleine (couleur d'accent) avec une petite croix pour la retirer ; une puce inactive est en contour. Un lien « Tout effacer » au bout.
-  - Une puce à choix (▾) ouvre un panneau : sur mobile, une feuille qui monte du bas ; sur ordinateur, un popover. Les choix sont aussi des puces, pas des listes déroulantes.
-  - Filtres de contenu : le panneau montre un tableau Nus / Violence et macabre × Peintures / Photos. Chaque cellule est une puce à deux états avec icône d'œil : « Masqués » (œil barré, pleine) ou « Affichés » (œil ouvert, contour). Plus aucune case à cocher qui veut dire « masquer ».
-  - Aide : « Par défaut, on masque ce qui pourrait choquer. Les œuvres au contenu incertain sont toujours masquées. »
-  - « Afficher les œuvres filtrées » sort du panneau : seul reste le lien sous les résultats (« 12 œuvres masquées · afficher »).
-  - Accessible : vrais boutons avec aria-pressed, utilisable au clavier, et sans JavaScript un formulaire simple qui marche encore.
-  - Captures avant/après (mobile et ordinateur) jointes à la carte.
-  - **Puce « Musées ▾ » = menu déroulant sur mesure à choix multiple** (demande opérateur) : en haut un champ de recherche qui filtre la liste au fil de la frappe ; dessous la liste des musées, chacun avec une coche (ici cocher = inclus, c'est clair), son logo ou initiale et son type (peinture, photo) ; en tête « Tout sélectionner / Aucun ». La puce résume : « 3 musées », ou le nom s'il n'y en a qu'un. Même composant réutilisable pour Artiste et Époque si utile. Clavier : flèches, Espace pour cocher, Échap pour fermer.
-
-  - [x] On coche plusieurs musées, un type, une époque, et les résultats respectent tout
-  - [x] Le même composant sert à Trouver des œuvres, aux recherches enregistrées et aux playlists
-  - [x] Les critères s’enregistrent tels quels
-  - [x] 4K et filtres de contenu actifs par défaut
-  - [x] Lisible sur téléphone, en français
-- **Créer des playlists par thème, avec période de saison qui remplace les autres sources** — done
-  - after: Faire choisir « Daily artwork » entre Ma sélection et les recherches
-
-  Ajouter des **playlists par thème** à la bibliothèque (exemple : « Noël », « Hiver », « Marines »).
-  
-  - Une playlist a un nom et se remplit de deux façons : des œuvres de « Ma sélection » ajoutées à la main (sélection en masse depuis la galerie), et zéro, une ou plusieurs recherches enregistrées qui l'alimentent comme Découvertes (même cycle : préparées à l'avance, Garder / Ne plus montrer, effacées 30 jours après affichage si non gardées).
-  - Période facultative, répétée chaque année (jour et mois de début et de fin, qui peut chevaucher le Nouvel An : 1er décembre → 6 janvier).
-  - Elle se coche comme source dans « Daily artwork ». **Pendant sa période, une playlist de saison remplace les autres sources** de la TV ; hors période, elle ne joue que si on la coche comme source ordinaire. Si deux périodes se chevauchent, elles alternent.
-  - Toutes les règles de qualité et de contenu s'appliquent (4K de bonne qualité, filtres, dans le doute on ne prend pas).
-  - La page Now indique la playlist en cours et jusqu'à quand.
-  - Libellés marqués pour la traduction (docs/translating.md). Tests : calcul de période (y compris à cheval sur l'année), remplacement des sources, alimentation par recherche.
-  
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  ## Les deux façons de créer une playlist (opérateur, 05/12)
-  1. **À la main depuis une recherche** : dans la galerie de résultats multi-musées, on coche ce qui plaît (sélection en masse), puis « Créer une playlist » (ou « Ajouter à une playlist ») avec la sélection.
-  2. **En automatique avec un simple mot** : « Nouvelle playlist » → on tape juste « Noël » → la playlist se crée avec une recherche enregistrée sur ce mot dans tous les musées cochés (mots-clés traduits en anglais au besoin), et se remplit toute seule au fil des changements, au hasard parmi les résultats, avec les règles de qualité et de contenu (dans le doute, on ne prend pas). On peut ensuite Garder / Ne plus montrer.
-  Les deux se combinent dans la même playlist.
-
-  - [x] On crée une playlist « Noël » avec des œuvres choisies et une recherche enregistrée
-  - [x] Du 1er décembre au 6 janvier, la TV ne montre que la playlist
-  - [x] Hors période, la playlist ne joue que si elle est cochée
-  - [x] La page Now affiche la playlist en cours
-  - [x] Cocher des résultats puis « Créer une playlist » crée la playlist avec ces œuvres
-  - [x] Taper seulement « Noël » crée une playlist qui se remplit toute seule
-- **Faire choisir « Daily artwork » entre Ma sélection et les recherches** — done
-  - after: Enregistrer des recherches
-
-  art_frames/config.py (Art : sources cochées « selection » et/ou ids de recherches, sous un nouveau nom distinct de art.sources), templates/household.html, art_frames/web.py, art_frames/controller.py, art_frames/library.py (choose), art_frames/artwork.py, art_frames/site.py, art_frames/displays.py. Quelques heures avant change_at, une tâche choisit la source du jour à tour de rôle ; si c'est une recherche, elle importe et cadre AU PLUS UNE nouvelle œuvre (découverte) marquée prête pour le jour J, par écran. Au changement, choose() prend l'œuvre prête ; en cas d'échec, une œuvre de Ma sélection. Une découverte n'est montrée qu'une fois ; shown_at est renseigné pour la purge à 30 jours. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-
-  - [x] La carte Daily artwork permet de cocher Ma sélection et une ou plusieurs recherches
-  - [x] Au plus une nouvelle œuvre importée par changement et par écran
-  - [x] Préparation en échec : une œuvre de Ma sélection s affiche
-  - [x] Tests avec fournisseur simulé
-- **Enregistrer des recherches** — done
-  - after: Afficher les résultats multi-sources en galerie avec import en masse
-
-  art_frames/library.py (table searches : nom, fournisseurs, critères JSON, curseurs), art_frames/web.py, templates/discover.html : « Enregistrer cette recherche », liste des recherches (renommer, supprimer). Une recherche enregistrée sait donner le prochain candidat non vu, hors liste noire, conforme à ses critères. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-
-  - [x] Enregistrer, renommer et supprimer une recherche
-  - [x] Le prochain candidat d une recherche n est jamais déjà vu ni en liste noire
-  - [x] Tests du curseur et de la liste noire
-- **Afficher les résultats multi-sources en galerie avec import en masse** — done
-  - after: Créer un composant de filtres de recherche commun (musées, type, époque, 4K, contenu)
-
-  art_frames/web.py (/discover, /import), templates/discover.html, static/app.js, art_frames/jobs.py. Une seule recherche sur tous les fournisseurs (search.py), critères artiste, époque, thème, orientation paysage, 4K minimum ; plusieurs modes d'affichage (grille, mosaïque, liste) ; puces d'état par fournisseur ; cases à cocher et « Importer (N) » exécuté en tâche de fond avec progression, un échec n'arrêtant pas les autres ; revalidation côté serveur conservée. Les imports vont dans « Ma sélection ». Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-  
-  ## Retour de l’opérateur (05/12, capture de « Trouver des œuvres » sur téléphone)
-  Le lien « Ajouter à la collection » ne se voit pas comme un bouton : texte gras sans fond, perdu entre l’artiste et la licence ; l’opérateur tapait sur l’image pour ajouter. Dans la galerie :
-  - **taper sur l’image sélectionne l’œuvre** (coche visible en coin, contour) ; un appui long ou une icône ouvre l’aperçu en grand avec ses infos ;
-  - une barre d’action collante en bas apparaît dès qu’une œuvre est cochée : « Ajouter N œuvres à vos œuvres », « Ajouter à une playlist », « Afficher sur la TV » (pour une seule) ;
-  - sur chaque carte, un vrai bouton visible (icône + « Ajouter ») pour l’ajout d’une seule œuvre, et l’état « Déjà dans vos œuvres » quand c’est le cas.
-
-  - [x] Une recherche renvoie les résultats de tous les fournisseurs actifs
-  - [x] Les critères 4K et paysage filtrent les résultats
-  - [x] Cocher plusieurs résultats et les importer en une fois, avec progression
-  - [x] Au moins deux modes d affichage
-  - [x] Taper sur une image la coche ; une barre d’action propose l’ajout en masse
-  - [x] Le bouton d’ajout d’une œuvre se voit comme un bouton
-
-### Lot — Filtre violence : natures mortes (launched, one at a time)
-
-- **Affiner le filtre « Violence et macabre » : ne plus masquer les natures mortes** — done
-
-  Retour de l'opérateur (05/12) : des natures mortes sont masquées par le filtre « Violence et macabre ».
-  Cause probable (art_frames/providers/content.py:28-47) : seul « nature morte » en français est neutralisé (STILL_LIFE) ; en anglais « Still Life with Dead Game / Dead Birds / Dead Hare », « Hunting still life », les vanités (« vanitas », crâne) déclenchent dead/death/skull/vanitas.
-  
-  À faire :
-  1. Mesurer avant : 300 résultats réels (Met, Rijks, NGA, Cleveland ; requêtes « still life », « flowers », « landscape », « portrait ») passés au filtre ; lister les œuvres masquées pour violence et le mot déclencheur. Tableau avant/après dans la PR.
-  2. Natures mortes : quand le titre ou le type dit nature morte / still life / stilleven / Stillleben, ignorer dead, death, game, hunt, gibier, et skull/crâne/vanitas (une vanité n'est pas violente). Garder les mots vraiment violents (blood, massacre…).
-  3. Autres faux positifs fréquents trouvés à l'étape 1 (ex. « Dead Sea », « Day of the Dead », noms propres) : corriger s'ils sont nets.
-  4. Ne pas affaiblir la photo : la règle reste stricte pour les photographies.
-  5. Dans les résultats filtrés, le badge dit le motif ; ajouter le mot déclencheur en info-bulle (aide à repérer les erreurs).
-  Tests : cas nature morte (anglais, néerlandais, français), vanité, bataille toujours masquée, photo de guerre toujours masquée.
-
-
-### Lot — Audit de la recherche (launched, one at a time)
-
-- **Auditer la recherche : ce qu'elle cherche, en quelle langue, et comment la rendre plus juste** — done
-
-  Carte d'étude, aucun code de produit. L'opérateur trouve qu'on a du mal à trouver ce qu'on veut : il ne sait pas s'il doit taper « fleurs » ou « flower », ni ce que la recherche regarde (titre, artiste, sujets, description ?).
-  
-  Constat de départ (05/12) : chaque fournisseur reçoit le texte tel quel et le traite à sa façon. Met/ARTIC/Cleveland : recherche plein texte de leur API, en anglais ; Rijks : néerlandais et anglais ; NGA : index local, chaque mot doit être un mot entier du titre/artiste (« flowers » ≠ « flower ») ; Getty : SPARQL par mots ; Commons : recherche Wikimedia ; Cleveland ne répond rien quand le filtre 4K est demandé (cleveland.py:61). Lire la branche du lot D (composant de filtres, recherche multi-sources, recherches enregistrées) : c'est la base à jour.
-  
-  À produire, docs/recherche.md :
-  1. Tableau par fournisseur : champs cherchés, langue, mots entiers ou partiels, pluriels, opérateurs, filtres appliqués côté API ou chez nous.
-  2. Banc d'essai de 30 requêtes réelles de l'opérateur, en français et en anglais : fleurs/flowers, Noël/Christmas, mer/sea, chat/cat, montagne, neige, nuit, portrait de femme, Hokusai, estampe japonaise, nature morte, paysage d'automne, Paris, Venise… Pour chacune : nombre de résultats 4K par fournisseur et pertinence des 10 premiers (note 0-2). Lancer les vraies API (pas en CI).
-  3. Recommandations chiffrées, du plus simple au plus ambitieux :
-     a. Traduire et élargir la requête avant l'envoi (français → anglais, + néerlandais pour le Rijks, + français pour Paris Musées), pluriels et synonymes (« fleurs » → flower, flowers, bouquet, floral) : dictionnaire local ou petit modèle ;
-     b. Classer les résultats fusionnés (pertinence, puis qualité) au lieu de les juxtaposer ;
-     c. Une recherche « en langage naturel » par un agent (LLM avec clé API dans les réglages, même principe que Unsplash) : « des fleurs printanières, lumineuses, pas de nature morte » → requêtes par fournisseur + filtres ; coût, latence, repli sans clé.
-     d. Afficher en clair ce qui a été cherché (« Recherché : flowers, bouquet · 6 musées ») pour que l'utilisateur comprenne.
-  Recommandation finale : quoi faire en premier, avec les gains mesurés au banc d'essai. Modèle conseillé pour cette étude : Fable.
-
-
-### Lot — G. Recherche plus juste (launched, one at a time)
-
-- **Appliquer les choix de l'audit : 6 musées par défaut, plus de filtre paysage par défaut** — done
-
-  Décisions de l'opérateur du 06/12 après l'audit de la recherche (docs/recherche.md §4.0 et §5) :
-  1. Musées activés par défaut : Met, Cleveland, Art Institute of Chicago, plus NGA, Wikimedia Commons et Rijksmuseum. Un foyer qui n'a jamais touché à ce réglage reçoit le nouveau défaut ; un choix déjà enregistré n'est pas modifié.
-  2. Les œuvres sans aucun sujet restent masquées en recherche manuelle : ne rien changer, mais l'écrire dans le code (commentaire et test) pour qu'on ne le défasse pas.
-  3. Plus de filtre « paysage » par défaut dans Trouver des œuvres : l'orientation devient « Toutes » par défaut ; la puce Orientation ▾ reste pour choisir paysage ou portrait. Les imports automatiques (recherches enregistrées, œuvre du jour) gardent leur propre critère tel qu'enregistré.
-  Tests : défaut des musées (foyer neuf / foyer déjà réglé), orientation par défaut.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-- **Corriger le choix de l'adresse réseau (IPv6 sur un serveur sans IPv6)** — done
-  - after: Classer les résultats fusionnés par pertinence
-
-  Constat hors carte de l'audit (docs/recherche.md §6) : network.py:26-30 (public_address) prend la première adresse par ordre alphabétique ; sur un serveur sans IPv6, une adresse IPv6 peut passer devant, d'où les « Network is unreachable » vus avec la NASA. Préférer IPv4 quand IPv6 n'est pas joignable (ou essayer les adresses dans l'ordre de getaddrinfo, avec repli). Test unitaire avec getaddrinfo simulé.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-- **Classer les résultats fusionnés par pertinence** — done
-  - after: Chercher aussi dans les sujets de la NGA, et en néerlandais au Rijksmuseum
-
-  Recommandation 4 (b) de l'audit : au lieu de juxtaposer les fournisseurs, classer les résultats fusionnés (mot principal dans le titre, puis dans les sujets, puis qualité/4K), sans attendre les fournisseurs lents (garder le comportement de search.py). Gain mesuré après la carte de traduction : note 1,35 → 1,42 (4K seul 1,58 → 1,79).
-  
-  Référence : docs/recherche.md (audit du 06/12, banc de 30 requêtes ; archive jointe à la carte d'audit d2689d77). Décision de l’opérateur (06/12) : pas de banc rejoué pour cette carte ; un banc global est prévu après le lot G.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-- **Chercher aussi dans les sujets de la NGA, et en néerlandais au Rijksmuseum** — done
-  - after: Traduire et élargir la requête, et afficher ce qui a été cherché
-
-  Recommandations 3 et 5 de l'audit : les sujets de la NGA dans l'index local (« still life » 39 → 108 candidates, « flowers » 12 → 25) ; le néerlandais pour le Rijksmuseum à partir du dictionnaire de la carte précédente (+19 % d'œuvres 4K).
-  
-  Référence : docs/recherche.md (audit du 06/12, banc de 30 requêtes ; archive jointe à la carte d'audit d2689d77). Rejouer le banc avant/après et citer les chiffres dans la PR.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-- **Traduire et élargir la requête, et afficher ce qui a été cherché** — done
-  - after: Appliquer les choix de l'audit : 6 musées par défaut, plus de filtre paysage par défaut
-
-  Recommandation 2 de l'audit (variante A2 + d) : note des requêtes françaises 0,34 → 1,35, requêtes sans résultat 4 → 0 sur 13.
-  - Dictionnaire local français → anglais (pas de service externe) : traduction, singulier et pluriel, synonymes choisis un par un (voir annexe B) ; le mot principal reste prioritaire (ex. « fleurs » : flowers, flower ; bouquet/floral seulement en complément, car ils ramènent des arbres et des tessons en 4K). Noël → christmas, nativity, adoration of the shepherds.
-  - Commons garde aussi le texte français. Une requête déjà en anglais passe telle quelle.
-  - Au-dessus des résultats : « Recherché : flowers, flower · 8 musées », avec un lien « chercher exactement « fleurs » ».
-  - Dictionnaire facile à enrichir (fichier de données), couvert par des tests.
-  
-  Référence : docs/recherche.md (audit du 06/12, banc de 30 requêtes ; archive jointe à la carte d'audit d2689d77). Rejouer le banc avant/après et citer les chiffres dans la PR.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-
-### Lot — E. Banques de photos (Unsplash, Pexels) (launched, one at a time)
-
-- **Ajouter Pexels avec sa clé API** — done
-  - after: Ajouter Unsplash et un champ « Clé API » pour les fournisseurs qui en demandent
-
-  Même principe que Unsplash (champ clé API générique dans les réglages du foyer, déjà fait par la carte Unsplash) pour **Pexels** (`art_frames/providers/pexels.py`), type photo :
-  - API officielle (Authorization: <clé>), images depuis images.pexels.com (CSP) ;
-  - attribution « Photo de <nom> sur Pexels », licence « Licence Pexels » ;
-  - seulement ≥ 3840 px sur le grand côté (src.original), filtre de contenu, dans le doute on écarte.
-  Libellés traduits. Tests de l'adaptateur et de l'absence d'appel sans clé.
-
-- **Ajouter Unsplash et un champ « Clé API » pour les fournisseurs qui en demandent** — done
-
-  Décision de l'opérateur (05/12) : ajouter Unsplash comme fournisseur de photos, et un principe général pour les sites qui demandent une clé API.
-  
-  1. **Clés API dans les réglages du foyer** (générique, pour tout fournisseur qui en a besoin) :
-     - le contrat (`art_frames/providers/base.py`) déclare `needs_key` et un lien « Créer une clé » ;
-     - Réglages du foyer, carte des musées et banques d'images : sous chaque fournisseur qui en demande une, un champ « Clé API » (type password, jamais réaffichée en clair : « Clé enregistrée · Remplacer »), avec le lien pour la créer ;
-     - sans clé, le fournisseur est grisé avec « Clé API nécessaire » et n'est jamais interrogé ;
-     - stockage côté serveur comme les autres secrets du foyer, jamais dans les logs ni dans une page.
-  2. **Adaptateur Unsplash** (`art_frames/providers/unsplash.py`), type photo :
-     - API officielle (search/photos, Client-ID), images servies depuis images.unsplash.com (hotlink obligatoire, à ajouter à la CSP web.py:1268) ;
-     - appeler `download_location` à l'import (règle d'Unsplash) ;
-     - attribution : « Photo de <nom> sur Unsplash » avec liens, gardée avec l'œuvre comme la source des musées ;
-     - licence affichée : « Licence Unsplash » (pas domaine public : le libellé ne doit pas dire domaine public) ;
-     - qualité : seulement ≥ 3840 px sur le grand côté, sinon écartée ; filtre de contenu appliqué via les tags, et `content_filter=high` côté API ; dans le doute on écarte.
-  Libellés traduits en français. Tests : sans clé pas d'appel ; clé masquée ; adaptateur (taille, attribution, download_location).
-
-
-### Lot — Clé API plus simple (launched, one at a time)
-
-- **Rendre simple l'ajout d'une clé API (quelle clé, activation automatique, vérification)** — done
-
-  Retour de l'opérateur (06/12) en collant sa clé Unsplash dans Réglages du foyer :
-  - il ne sait pas quelle clé coller (Unsplash donne une « Access Key » et une « Secret key ») ;
-  - il faut coller la clé, enregistrer, puis revenir cocher le fournisseur : trop de gestes.
-  
-  À faire (générique, pour tout fournisseur à clé : Unsplash, Pexels et ceux à venir) :
-  1. Sous le champ, dire précisément quoi coller, par fournisseur (déclaré dans l'adaptateur) : Unsplash « Collez l'Access Key (pas la Secret key) » ; Pexels « Collez la clé API de votre compte Pexels ». Le lien « Créer une clé » mène à la bonne page.
-  2. Coller une clé et enregistrer active le fournisseur d'office (cochée), sans second passage. Retirer la clé le désactive.
-  3. Vérifier la clé à l'enregistrement par un petit appel à l'API (une requête de recherche d'une seule image) : « Clé valide ✓ » ou « Clé refusée par Unsplash : vérifiez que c'est l'Access Key » ; une clé refusée n'est pas enregistrée et le fournisseur reste décoché. En cas de panne réseau : enregistrer quand même avec « Clé non vérifiée ».
-  4. Sur ordinateur et téléphone, la ligne du fournisseur montre l'état d'un coup d'œil : « Clé nécessaire », « Actif », « Clé refusée ».
-  Libellés traduits. Tests : activation automatique, clé refusée, réseau en panne (appels simulés).
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-  
-  ## Ajout de l’opérateur (06/12) : un bouton « Tester la connexion » pour chaque fournisseur
-  - Dans Réglages du foyer, sur la ligne de CHAQUE fournisseur (musées et banques d’images, avec ou sans clé), un bouton « Tester ».
-  - Il fait une petite recherche réelle (une seule œuvre) et affiche le résultat sur la ligne : « OK · 0,8 s », « Clé refusée », « Injoignable » (réseau, DNS, IPv6), « Bloqué par une protection anti-robot » (page Cloudflare/WAF), « Lent (> 6 s) », « Aucune image 4K reçue ».
-  - Un bouton « Tout tester » en tête de la carte lance les tests en parallèle.
-  - Réutiliser la vérification de clé ci-dessus ; jamais la clé dans le message ni dans les logs.
-  Tests : chaque état, avec appels simulés.
-
-
-### Lot — Banc de recherche après G (launched, one at a time)
-
-- **Rejouer le banc de recherche après le lot G (toutes améliorations ensemble)** — done
-
-  Après le lot G (traduction et élargissement, sujets NGA + néerlandais Rijks, classement, défauts de l’audit, correctif IPv6), rejouer UNE fois le banc de l’audit sur homelab, avec toutes les améliorations ensemble.
-  - Reprendre le banc et l’archive de la carte d’audit d2689d77 et le commit 4c15f2b (« Rejouer le banc de recherche »).
-  - 30 requêtes (dont les 13 françaises), réglages par défaut actuels (6 musées, orientation Toutes) : note des 10 premiers (0-2), bons sur 10, œuvres en page 1, requêtes à zéro.
-  - Comparer avec les chiffres de l’audit (avant) dans un tableau ajouté à docs/recherche.md, section « Après le lot G ».
-  - Lister les 5 pires requêtes restantes, avec la cause probable : c’est la base des prochaines améliorations (et de la décision sur une recherche par agent).
-  Aucun code de produit. Les API réelles sont appelées hors CI.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-
-### Lot — Cadrage par défaut (launched, one at a time)
-
-- **Choisir le cadrage par défaut : œuvre entière ou remplir l'écran** — done
-
-  Demande de l'opérateur (06/12) : pouvoir choisir par défaut que l'image remplisse tout l'écran, plutôt que de voir l'œuvre entière avec des bandes.
-  Aujourd'hui chaque œuvre a son cadrage (library.py : fit 'contain' par défaut, ou 'crop' avec point focal et zoom ; _art_geometry), réglé une par une dans Œuvres › Cadrage.
-  
-  À faire :
-  - Réglages du foyer (ou Réglages d'affichage), « Cadrage par défaut » :
-    · « Œuvre entière » (actuel, contain) ;
-    · « Remplir l'écran » (crop, centré sur le point focal) — on rogne, on n'étire jamais (pas de déformation) ;
-    · « Remplir si peu de rognage » : remplir quand on rogne au plus 15 % de l'image, sinon œuvre entière (évite de couper un portrait en deux).
-  - Le défaut s'applique aux œuvres dont le cadrage n'a jamais été réglé à la main (y compris celles déjà présentes) et aux nouveaux imports ; un cadrage réglé à la main n'est jamais écrasé. Stocker qu'un cadrage est « manuel ».
-  - Aperçu clair dans l'aide : deux vignettes, œuvre entière / remplie.
-  - Le passe-partout (mats) reste comme aujourd'hui pour « Œuvre entière ».
-  - Les images déjà envoyées à la TV sont recalculées au prochain affichage, pas toutes d'un coup.
-  Libellés traduits. Tests : choix du cadrage, seuil de 15 %, cadrage manuel préservé.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-
-### Lot — F. Nouvelles sources et import en masse (launched, one at a time)
-
-- **Étudier les affiches anciennes : qualité et licences** — done
-  - after: Mettre en avant les estampes japonaises (ukiyo-e)
-
-  Carte d'étude, aucun code. L'opérateur aime l'idée des affiches anciennes (affiches de voyage, affiches WPA des années 1930, affiches Belle Époque) mais doute de la qualité. Vérifier sur 20 exemples par source : Library of Congress (WPA Posters, domaine public, API sans clé), Gallica/BnF (affiches, usage non commercial), Commons, Paris Musées (Carnavalet a beaucoup d'affiches).
-  Livrable docs/affiches-anciennes.md : taille réelle des images, part ≥ 4K, licence, qualité (taches, pliures, cadrage), format (beaucoup sont en portrait : rendu sur la Frame paysage ?). Recommandation : quelles sources brancher, ou ne rien faire.
-
-- **Mettre en avant les estampes japonaises (ukiyo-e)** — done
-  - after: Ajouter des planches botaniques et naturalistes (Redouté, Audubon, Haeckel)
-
-  L'opérateur adore les estampes japonaises (Hokusai, Hiroshige, Hasui…). Elles existent déjà au Met, à l'Art Institute of Chicago, au Cleveland et sur Commons, mais beaucoup de scans sont petits.
-  - Vérifier sur 30 estampes par fournisseur la part qui passe le 4K ; citer le résultat dans la PR.
-  - S'assurer que le type « estampe » et le sujet « Japon / ukiyo-e » sont bien remontés, pour qu'un filtre « Estampes japonaises » marche dans Trouver des œuvres.
-  - Ajouter une recherche suggérée « Estampes japonaises » à côté de Monet, Hokusai… (discover.html).
-  - Si le Smithsonian (Freer Gallery, CC0, clé) ou le Minneapolis Institute of Art en ont beaucoup plus en 4K, le dire dans la PR (pas de nouvel adaptateur ici).
-  
-  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-- **Ajouter des planches botaniques et naturalistes (Redouté, Audubon, Haeckel)** — done
-  - after: Ajouter le SMK (Statens Museum for Kunst, Danemark)
-
-  Sources à brancher : Biodiversity Heritage Library (API, clé gratuite, champ générique ; planches en haute définition, souvent sur Flickr en domaine public) et les oiseaux d'Audubon (National Audubon Society, téléchargement haute définition libre). Type « planche naturaliste » (ou « illustration ») ajouté au contrat et aux filtres. Écarter les pages de texte, les scans avec règle ou mire, et les planches sous 4K. Commencer par vérifier les tailles réelles sur 20 exemples et citer le résultat dans la PR.
-  
-  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-- **Ajouter le SMK (Statens Museum for Kunst, Danemark)** — done
-  - after: Importer plusieurs images ou un dossier entier dans Vos œuvres
-
-  API ouverte du SMK (api.smk.dk, sans clé), œuvres du domaine public avec images haute définition (IIIF). Filtrer has_image et public_domain.
-  
-  Règles communes (voir art_frames/providers/base.py et les adaptateurs existants met.py, nga.py) : déclarer type (peinture, photo, estampe, dessin…) et sujets ; seulement ≥ 3840 px sur le grand côté, licence claire (domaine public/CC0 sauf mention), dans le doute on écarte ; filtre de contenu appliqué ; hôte d'images ajouté à la CSP (web.py) ; inscrit dans providers/__init__ ; libellés traduits en français ; tests avec réponses enregistrées, jamais d'appel réseau dans les tests.
-  ## Git
-  Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`.
-
-- **Importer plusieurs images ou un dossier entier dans Vos œuvres** — done
-
-  Aujourd'hui /upload (web.py:2503) prend une image à la fois. L'opérateur veut importer en masse, par exemple des lots « Frame TV art » 4K achetés sur Etsy.
-  - Dans Vos œuvres, bouton « Importer des images » : sélection multiple et choix d'un dossier (input multiple + webkitdirectory), glisser-déposer sur ordinateur.
-  - Barre de progression, puis bilan : « 24 importées, 2 écartées (trop petites), 1 déjà présente ».
-  - Doublons détectés (empreinte), formats JPEG/PNG/WebP/HEIC si possible ; images sous 3840 px signalées et écartées par défaut, avec une case « importer quand même » (ce sont ses fichiers).
-  - Titre tiré du nom de fichier, source « Import personnel ».
-  - Limite de taille par requête respectée (envoi fichier par fichier côté JS, repli sans JS).
-  Tests : plusieurs fichiers, doublon, trop petit.
-
-
-### Not in a lot
-
-- **Photographies — 5 cartes issues de l’étude des sources photo** — done
-
-  Conteneur des cartes issues de l’étude des sources de photographies (livrable fournisseurs-photos.md), sur le contrat fusionné dans homelab (#8). Ordre : « Remonter les sujets » d’abord ; puis NASA et Getty ; Commons photos après la carte Commons ; NGA/Rijksmuseum photos après les cartes NGA et Rijksmuseum.
-
-- **Œuvres automatiques — 9 cartes issues de l'étude des fournisseurs** — done
-
-  Conteneur des cartes issues de l'étude des fournisseurs d'œuvres. Ordre : 1 et 5, puis 2-3-4, puis 6→7, puis 8→9. Voir docs/fournisseurs-oeuvres.md (livrable de la carte d'étude).
-  
-  ## Choix de l'opérateur (05/12)
-  - 4K : une image est « 4K » si elle couvre 3840×2160 avec au plus 5 % d'agrandissement.
-  - Cleveland : JPEG `print` (3400 px), gardé pour la recherche à la main, exclu du filtre 4K ; pas de TIFF.
-  - Licences : domaine public et CC0 seulement.
-  - Unsplash : pas d'API ; ajout à la main par l'envoi d'image existant.
-  - Plusieurs sources cochées dans « Daily artwork » : chacune son tour.
-  - Pas de fournisseur à clé pour l'instant.
-
 
 ## Phase 4 — Pilotage depuis la TV
 
@@ -1484,6 +380,77 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] Un seul libellé pour le bouton de retour, sur toutes les pages
   - [x] Le choix en cours est marqué dans « Afficher maintenant »
 
+### Lot — AD. Planning refait et version 0.1.2 (launched, one at a time)
+
+- **Les mots du nouveau Planning partout** — done
+  - after: Planning : « Ajouter un moment » choisit directement la playlist ou la vue
+
+  Aligner le reste de l’interface et la doc sur « Œuvres en continu » et « À heures fixes » : art_frames/templates/playlists.html, household.html, _ui.html, le bandeau « En ce moment » (art_frames/web.py), les modèles de journée (starters), docs/using.md, docs/configuration.md. Plus aucun « Le reste du temps », « Tout ce qui tourne » ni « ce qui tourne » pour ce réglage à l’écran. Ne pas utiliser le mot « fond » : l’opérateur l’a écarté. Relire toute la page Planning, en français et en anglais, en comparant à la maquette, et corriger les écarts restants.
+  Dans « Œuvres en continu » (art_frames/templates/schedule.html, art_frames/web.py), dire en une courte ligne sous chaque nom d’où viennent ses œuvres, car l’opérateur ne sait pas ce qui est automatique : Ma sélection → « Seulement les œuvres que vous avez gardées » ; playlist qui a des mots-clés, un musée ou un thème → « Se remplit seule » ; playlist sans source automatique → « Œuvres choisies à la main ». L’état existant (dates, en attente) reste lisible à côté.
+  
+  Maquette validée par l’opérateur : lis-la avant de commencer, livrable maquette-planning.html (et .png) de la carte 2a76aa36-a257-4aa0-928b-57eb338e0632 (GET http://127.0.0.1:8788/api/cards/2a76aa36-a257-4aa0-928b-57eb338e0632/deliverables/maquette-planning.png, ou read_deliverable). Suis sa structure et ses mots. Garde les composants et jetons de couleur existants, en clair comme en sombre. Libellés anglais dans les gabarits, français dans art_frames/translations/planning (.po et .mo). Le moteur (apps.py, config.py) et le format enregistré ne changent pas. Tout doit rester utilisable sans JavaScript. Publie sur ta carte des captures à 390 px et sur ordinateur.
+
+  - [x] Plus aucun « Le reste du temps » ni « Tout ce qui tourne » à l’écran, en français comme en anglais
+  - [x] Le bandeau, les pages Playlists et Réglages du foyer emploient les mêmes mots que le Planning
+  - [x] docs/using.md décrit le nouveau Planning
+  - [x] La page finale correspond à la maquette, captures publiées sur la carte
+  - [x] Sous chaque ligne d’« Œuvres en continu », on lit si la source se remplit seule ou non
+- **Planning : « Ajouter un moment » choisit directement la playlist ou la vue** — done
+  - after: Planning : une seule frise et la liste « À heures fixes »
+
+  Remplacer les pastilles et leurs formulaires séparés par un bouton « Ajouter un moment » et un seul formulaire : groupe Œuvres (Ma sélection, chaque playlist), groupe Vues (chaque vue installée), puis De / À, puis une phrase qui résume (« De 20:00 à 23:00, la télé montre fleurs. Ensuite, retour à Ma sélection. »), mise à jour par app.js. La phrase tient compte de ce qui suit vraiment (un autre moment, ou les œuvres en continu). Fichiers : art_frames/templates/schedule.html, art_frames/web.py (`add_block`, `save_block`), static/app.js, static/style.css.
+  L’éditeur d’un moment existant utilise la même liste de choix, avec Retirer. « Tout ce qui tourne » n’est plus proposé ; un ancien bloc Œuvres sans source garde sa valeur tant qu’on ne la change pas. Une playlist vide est marquée comme telle. Le refus de deux blocs d’œuvres au même moment est expliqué dans le formulaire.
+  
+  Maquette validée par l’opérateur : lis-la avant de commencer, livrable maquette-planning.html (et .png) de la carte 2a76aa36-a257-4aa0-928b-57eb338e0632 (GET http://127.0.0.1:8788/api/cards/2a76aa36-a257-4aa0-928b-57eb338e0632/deliverables/maquette-planning.png, ou read_deliverable). Suis sa structure et ses mots. Garde les composants et jetons de couleur existants, en clair comme en sombre. Libellés anglais dans les gabarits, français dans art_frames/translations/planning (.po et .mo). Le moteur (apps.py, config.py) et le format enregistré ne changent pas. Tout doit rester utilisable sans JavaScript. Publie sur ta carte des captures à 390 px et sur ordinateur.
+
+  - [x] Un seul bouton ajoute un moment ; playlists et vues sont dans la même liste
+  - [x] « Tout ce qui tourne » et la pastille « Œuvres » n’apparaissent plus
+  - [x] Une phrase dit ce que la télé montrera et ce qui suit
+  - [x] On peut changer un moment existant de playlist ou de vue
+  - [x] Un ancien bloc Œuvres sans source continue de marcher
+- **Planning : une seule frise et la liste « À heures fixes »** — done
+  - after: Planning : « Œuvres en continu », en haut et réglable
+
+  Remplacer dans art_frames/templates/schedule.html les lignes par vue et la ligne « Sur le téléviseur » par UNE frise : une bande continue couleur œuvres sur toute la journée, nommée « En continu : Ma sélection » (les noms de ce qui est allumé, ou le réglage de cette télé), et les blocs posés par-dessus. Sous la frise, la liste des moments, dans l’ordre des heures : couleur, nom, horaires, « en ce moment » s’il y a lieu ; un appui ouvre l’éditeur. Fichiers : art_frames/web.py (`day_timeline`), schedule.html, static/style.css, static/app.js.
+  Cas à traiter : deux blocs qui se chevauchent restent visibles et la liste dit qu’ils alternent ; un ancien bloc Œuvres sans source se lit « Œuvres en continu » ; vue non installée ; aucune vue ; site personnalisé ; noms longs ; jour avec son propre plan.
+  Sur ordinateur, on peut toujours déplacer un bloc et changer ses bords. L’heure d’allumage n’apparaît qu’une fois, en ligne « Allumer la télé » sous la carte (avec les heures du capteur s’il est actif), et les modèles en ligne « Partir d’un modèle ». Le trait qui dépassait près du bouton d’heure d’allumage disparaît.
+  
+  Maquette validée par l’opérateur : lis-la avant de commencer, livrable maquette-planning.html (et .png) de la carte 2a76aa36-a257-4aa0-928b-57eb338e0632 (GET http://127.0.0.1:8788/api/cards/2a76aa36-a257-4aa0-928b-57eb338e0632/deliverables/maquette-planning.png, ou read_deliverable). Suis sa structure et ses mots. Garde les composants et jetons de couleur existants, en clair comme en sombre. Libellés anglais dans les gabarits, français dans art_frames/translations/planning (.po et .mo). Le moteur (apps.py, config.py) et le format enregistré ne changent pas. Tout doit rester utilisable sans JavaScript. Publie sur ta carte des captures à 390 px et sur ordinateur.
+
+  - [x] Une seule frise ; les œuvres en continu y couvrent toute la journée et sont nommées
+  - [x] Chaque moment est dans la liste sous la frise et s’ouvre d’un appui
+  - [x] Deux moments qui se chevauchent sont lisibles et dits en alternance
+  - [x] Déplacer un bloc et ses bords marche toujours sur ordinateur
+  - [x] L’heure d’allumage n’apparaît qu’une fois et reste modifiable
+  - [x] Rien ne déborde à 360 px
+- **Planning : « Œuvres en continu », en haut et réglable** — done
+  - after: Reprendre la version 0.1.2 d’upstream
+
+  Dans art_frames/templates/schedule.html (et art_frames/web.py, static/style.css, static/app.js), remonter le panneau « Le reste du temps » en haut du Planning, juste après « En ce moment », avant les jours et la frise. Il devient la carte « Œuvres en continu » : une ligne par source (Ma sélection, chaque playlist) avec son interrupteur et, si utile, son état (dates, « joue seule jusqu’au… », en attente), puis la ligne « Nouvelle œuvre : toutes les 3 h » qui mène au réglage du rythme.
+  La carte « Ce qui change, et quand » disparaît entièrement, ainsi que la phrase « D’abord le choix à la main, puis le planning, puis ce qui tourne. » : l’opérateur ne les comprend pas. Le rythme des œuvres va dans « Œuvres en continu ». Le délai de redessin des vues (15 min) quitte le Planning : il reste dans les Réglages du foyer, où il se règle déjà. L’alternance des vues ne se dit que lorsque deux moments se chevauchent vraiment. Les alertes (œuvres désactivées, aucune œuvre) vont dans « Œuvres en continu », seulement quand elles s’appliquent.
+  Quand un choix à la main est en cours, le bandeau du haut dit ce qui est affiché (nom de l’œuvre, de la playlist ou de la vue), jusqu’à quand, et ce qui suit par son nom (« puis Ma sélection »), au lieu de « Œuvres, au retour à l’automatique ». Garder le lien vers les playlists.
+  À plusieurs télés : dire que la liste vaut pour toutes, et garder « Cette télé joue autre chose ». Garder l’ancre #rest-of-time, utilisée par d’autres pages.
+  
+  Maquette validée par l’opérateur : lis-la avant de commencer, livrable maquette-planning.html (et .png) de la carte 2a76aa36-a257-4aa0-928b-57eb338e0632 (GET http://127.0.0.1:8788/api/cards/2a76aa36-a257-4aa0-928b-57eb338e0632/deliverables/maquette-planning.png, ou read_deliverable). Suis sa structure et ses mots. Garde les composants et jetons de couleur existants, en clair comme en sombre. Libellés anglais dans les gabarits, français dans art_frames/translations/planning (.po et .mo). Le moteur (apps.py, config.py) et le format enregistré ne changent pas. Tout doit rester utilisable sans JavaScript. Publie sur ta carte des captures à 390 px et sur ordinateur.
+
+  - [x] « Œuvres en continu » est la première carte réglable du Planning
+  - [x] Un interrupteur s’enregistre sur place, et marche aussi sans JavaScript
+  - [x] Le rythme des œuvres se lit dans cette carte, avec un lien pour le changer
+  - [x] À deux télés, le réglage propre à une télé existe toujours
+  - [x] La carte « Ce qui change, et quand » et la phrase « D’abord le choix à la main… » ont disparu du Planning
+  - [x] Pendant un choix à la main, le bandeau nomme ce qui est affiché et ce qui suit
+- **Reprendre la version 0.1.2 d’upstream** — done
+
+  Fusionner le tag v0.1.2 de https://github.com/brianmuse/art-frames (remote `upstream`) dans la branche de la carte, par une vraie fusion (git merge), pas une recopie. Homelab part du commit 5edc5b0, avant 0.1.1.
+  Apports : art_frames/static/app.js (`crypto.randomUUID` ne marche pas en http:// simple, les boutons Ajouter des réglages de vue ne font rien), tests/test_static_hooks.py, tests/test_app_install.py, dépendances (pyproject.toml, uv.lock, requirements.lock, renderer/requirements*.lock), libatomic1 dans renderer/Dockerfile, .github/workflows/release.yml.
+  Conflits vus en simulation : art_frames/web.py, pyproject.toml, tests/test_app_install.py. Garder les ajouts de homelab (traductions, dépendances propres au fork) et y porter le changement d’upstream. Dans test_app_install.py, un kill ne doit jamais viser un autre processus que celui lancé par le test ; ne le lancer que sous `unshare`, comme le demande AGENTS.md.
+
+  - [x] art_frames/static/app.js n’appelle plus crypto.randomUUID
+  - [x] La version du projet est 0.1.2 et les dépendances d’upstream 0.1.2 sont reprises, sans perdre celles du fork
+  - [x] renderer/Dockerfile installe libatomic1
+  - [x] Aucun ajout de homelab n’est perdu dans les trois fichiers en conflit
+  - [x] Les tests des fichiers touchés passent sous unshare
+
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
 - **Étudier le pilotage d'Art Frames depuis Cimaise** — done
@@ -1580,6 +547,11 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Not in a lot
 
+- **Maquette : le Planning avec les œuvres en fond** — done
+
+  Maquette faite par l’orchestrateur, à valider par l’opérateur avant tout code. Principe : les œuvres sont le fond, toujours là et réglable en haut du Planning (interrupteurs, rythme) ; les vues et les playlists à heures fixes se posent par-dessus. Livrable : maquette-planning.html.
+
+  - [x] L’opérateur valide la maquette ou dit quoi changer
 - **Garder / Ne plus montrer une découverte par l'API** — done
   - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
 
@@ -1605,3 +577,99 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
   - Garder / Ne plus montrer : V1.1.
 
+
+## Phase 9 — Découvrir
+
+Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio « Plus comme celle-ci », Garder à l'écran.
+
+### Lot — AE. Découvrir (planned, one at a time)
+
+- **API : découverte et radio pour la télécommande** — backlog
+  - after: Écrans de la radio « Plus comme celle-ci »
+
+  Dans art_frames/api_web.py et docs/api.md, pour l’écran Art Frames de Cimaise : `/state` donne pour l’œuvre à l’écran si elle est une découverte ou gardée, sa raison, et la radio en cours (nom, fin) ; lancer une radio depuis une œuvre avec les choix par défaut, passer à la suivante, l’arrêter (`/resume`). `keep` et `hide` existent : `hide` sur l’œuvre à l’écran la remplace aussitôt, comme sur la page. Rien ne change pour les appels existants : les champs sont ajoutés, jamais retirés. Mêmes règles de jetons d’appareil et de tâches (`/jobs`).
+  
+  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
+
+  - [ ] /state dit si l’œuvre à l’écran est une découverte, pourquoi, et si une radio tourne
+  - [ ] On peut lancer une radio, passer à la suivante et l’arrêter par l’API
+  - [ ] Les appels existants répondent comme avant
+  - [ ] docs/api.md est à jour avec un exemple
+- **Écrans de la radio « Plus comme celle-ci »** — backlog
+  - after: Moteur : la radio « Plus comme celle-ci »
+
+  Bouton « Plus comme celle-ci » sur « En ce moment » (art_frames/templates/screen.html), sur chaque œuvre de Vos œuvres (gallery.html) et d’Explorer (_explorer_works.html). Il ouvre le formulaire de la maquette (art_frames/web.py, static/app.js, static/style.css) : image, étiquettes à garder ou retirer (au moins une), rythme, durée, télé s’il y en a plusieurs, « Lancer ».
+  Pendant la radio, « En ce moment » dit « Plus comme « Roses » », jusqu’à quand et ce qui suit, avec Garder, Ne plus montrer, Suivante, Arrêter et « En faire une playlist ». Le Planning dit aussi qu’une radio est en cours. Mettre à jour docs/using.md, avec les mots « Découverte », « Garder », « Plus comme celle-ci ». Utilisable sans JavaScript, en clair et en sombre, sans débordement à 360 px. Publie sur ta carte des captures à 390 px.
+  
+  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
+
+  - [ ] On lance la radio depuis « En ce moment », Vos œuvres et Explorer
+  - [ ] Les étiquettes proposées se retirent avant de lancer
+  - [ ] Pendant la radio, on peut garder, écarter, passer, arrêter, ou en faire une playlist
+  - [ ] docs/using.md décrit Découverte et la radio
+  - [ ] Les écrans correspondent à la maquette
+- **Moteur : la radio « Plus comme celle-ci »** — backlog
+  - after: « En ce moment » : Garder et Ne plus montrer l’œuvre à l’écran
+
+  Une radio est un choix à la main qui avance seul : une œuvre de départ, des étiquettes retenues, un rythme (15 min ou 1 h), une fin (2 h, minuit, ou jusqu’à l’arrêt). S’appuyer sur le mécanisme de maintien d’une playlist (art_frames/rotation.py `Hold`, art_frames/controller.py `show_playlist`, art_frames/artwork.py) et sur art_frames/similar.py.
+  Le rythme général des œuvres va de 1 h à 1 jour (art_frames/config.py `change_every`) : la radio a le sien, sans le changer. Préparer l’œuvre suivante à l’avance. Actions : lancer, suivante, arrêter, en faire une playlist (les œuvres gardées pendant la radio, plus une recherche ou un thème qui continue de la remplir). La radio résiste à un redémarrage, est propre à une télé, n’en réveille aucune et n’interrompt pas un programme. Ses œuvres sont des découvertes : pas plus de quelques-unes d’avance. L’ancienne image est supprimée de la télé à chaque changement, comme aujourd’hui.
+  Quand il n’y a plus rien de proche : élargir les étiquettes, puis revenir à l’automatique en le disant.
+  
+  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
+
+  - [ ] Une radio lancée change d’œuvre à son rythme et s’arrête à l’heure dite
+  - [ ] Suivante montre une autre œuvre tout de suite
+  - [ ] À la fin ou à l’arrêt, la télé revient à l’automatique
+  - [ ] Elle reprend après un redémarrage
+  - [ ] Transformée en playlist, elle garde ses œuvres et continue de se remplir
+  - [ ] Le rythme général des œuvres ne change pas
+- **« En ce moment » : Garder et Ne plus montrer l’œuvre à l’écran** — backlog
+  - after: Source « Découverte » dans « Œuvres en continu »
+
+  Sur la page de la télé (art_frames/templates/screen.html, _ui.html, art_frames/web.py `playing_view`, `keep_artwork`) : l’image, le titre, l’artiste, l’année, la raison d’une découverte (« proche des Van Gogh que vous avez gardés »), puis « Garder » et « Ne plus montrer ».
+  Garder : elle entre dans Ma sélection et la page dit « Gardée », avec un retour en arrière. Ne plus montrer : elle est écartée et la télé passe tout de suite à une autre œuvre de la même source ; aucune télé ne garde une image supprimée, même si elle est à l’écran d’une autre télé (art_frames/library.py, art_frames/controller.py). Ces boutons ne concernent que les découvertes ; une œuvre de Ma sélection se lit « Dans Ma sélection ». Rien si une vue est à l’écran. Utilisable sans JavaScript, en clair et en sombre, sans débordement à 360 px. Publie sur ta carte des captures à 390 px.
+  
+  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
+
+  - [ ] Une découverte à l’écran se garde ou s’écarte sans quitter la page
+  - [ ] Écarter remplace l’œuvre sur la télé sans attendre le prochain changement
+  - [ ] La raison de la découverte est lisible
+  - [ ] Une télé éteinte ou en mode TV n’est ni allumée ni interrompue
+  - [ ] Garder peut s’annuler
+- **Source « Découverte » dans « Œuvres en continu »** — backlog
+  - after: Moteur : trouver des œuvres proches d’une œuvre ou de Ma sélection
+
+  Ajouter une source réservée `discovery`, à côté de `selection`, dans art_frames/config.py (SourceId, daily_sources), art_frames/playlists.py, art_frames/artwork.py (`prepare`, `todays`), art_frames/library.py : à son tour, elle prend une œuvre proche de Ma sélection (art_frames/similar.py), préparée à l’avance comme les découvertes des playlists, rangée dans Découvertes, effacée après 30 jours si elle n’est pas gardée. Sa raison est enregistrée avec elle.
+  Écran : ligne « Découverte » avec son interrupteur dans « Œuvres en continu » (art_frames/templates/schedule.html, art_frames/web.py), sous-titre « De nouvelles œuvres, proches de celles que vous gardez » ; choix aussi dans « Ajouter un moment », le réglage propre à une télé et « Afficher maintenant ». Éteinte par défaut.
+  Ma sélection vide : elle prend des chefs-d’œuvre du catalogue et le dit. Catalogue vide ou rien de proche : Ma sélection passe, et l’écran le dit. Le réglage n’est écrit que s’il est choisi, et docs/configuration.md dit quoi faire avant de revenir à une version plus ancienne. Utilisable sans JavaScript, en clair et en sombre, sans débordement à 360 px. Publie sur ta carte des captures à 390 px.
+  
+  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
+
+  - [ ] Allumée avec Ma sélection, elle alterne avec elle et apporte une œuvre nouvelle à chaque tour
+  - [ ] Elle se pose aussi à heures fixes et se choisit par télé
+  - [ ] L’œuvre arrive dans Découvertes avec sa raison
+  - [ ] Sans rien à proposer, Ma sélection passe et l’écran le dit
+  - [ ] Éteinte par défaut ; les réglages existants ne changent pas
+- **Moteur : trouver des œuvres proches d’une œuvre ou de Ma sélection** — backlog
+
+  Nouveau module art_frames/similar.py, sans écran ni réglage.
+  1. `labels(art)` : les étiquettes d’une œuvre (artiste, sujets, catégorie, époque, thèmes d’Explorer), depuis art_frames/explorer/catalogue.py quand elle y est, sinon depuis son titre, son artiste et son année (règles d’explorer/rules.py et de query_terms.py).
+  2. `near(...)` : depuis une œuvre, ou depuis toutes les œuvres gardées, choisir des œuvres nouvelles, avec la raison (« même artiste », « fleurs », « même époque »).
+  La mesure dit : 10 des 41 œuvres gardées sont dans le catalogue, l’artiste ne suffit que pour 9. Donc sujets, genre et époque d’abord, artiste en plus quand il est connu. Rapprocher les noms (« Winslow Homer (American, 1836–1910) » = « Winslow Homer ») ; ignorer Unknown, Anonymous et équivalents. Peinture vers peinture, photo vers photo, et ne pas laisser les photos de Commons noyer le reste. Une photo Unsplash (art_frames/providers/unsplash.py) se prolonge par une recherche Unsplash si la clé est là, sinon par le catalogue.
+  Varier : pas deux fois de suite la même œuvre de départ ni le même artiste ; environ une œuvre sur cinq est un pas de côté (époque ou genre voisin), et sa raison le dit. Une œuvre écartée éloigne ses étiquettes ; pour cela, retenir les étiquettes au moment d’écarter (art_frames/library.py, `reject`). Tout se calcule en local et vite (28 000 œuvres).
+  
+  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
+
+  - [ ] Depuis une œuvre du catalogue, on obtient des œuvres nouvelles et proches, chacune avec sa raison
+  - [ ] Une œuvre absente du catalogue (Cleveland, API, Unsplash) donne aussi des résultats
+  - [ ] Les noms d’artistes avec nationalité et dates sont rapprochés ; Unknown et Anonymous ne comptent pas
+  - [ ] Une œuvre vue, écartée ou refusée par les filtres ne sort jamais
+  - [ ] Un essai publié sur la carte montre 10 propositions pour 5 œuvres variées (peinture, photo, sans artiste)
+
+### Not in a lot
+
+- **Maquette et mesure : Découvrir à partir de ce qu’on aime** — done
+
+  Faite par l’orchestrateur. Maquette (maquette-decouvrir.html, .png) : Découverte dans « Œuvres en continu », Garder / Ne plus montrer pendant l’affichage, radio « Plus comme celle-ci ». Mesure du catalogue réel : mesure.md. À valider par l’opérateur avant tout code.
+
+  - [x] L’opérateur valide la maquette ou dit quoi changer

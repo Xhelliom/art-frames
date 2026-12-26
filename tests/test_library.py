@@ -86,17 +86,17 @@ def test_capture_waits_for_autosave_image_and_opening_to_match(library, image_by
     def slow_render(*args):
         render(*args)
         written.set()
-        assert release.wait(5)
+        assert release.wait(30)
     monkeypatch.setattr(library, "_render", slow_render)
     def read_presentation():
         started.set()
         return library.presentation(piece)
     with ThreadPoolExecutor(max_workers=2) as pool:
         save = pool.submit(library.update, piece, selected=True, fit="crop", x=.5, y=.5, mat_width=.04, mat_color="#e9e2d7")
-        assert written.wait(5)
+        assert written.wait(30)
         capture = pool.submit(read_presentation)
         try:
-            assert started.wait(5)
+            assert started.wait(30)
             with pytest.raises(TimeoutError):
                 capture.result(timeout=.1)
         finally:
@@ -188,3 +188,138 @@ def test_invalid_zoom_cannot_modify_saved_images(library, image_bytes, zoom):
         library.update(art_id, selected=True, fit="crop", x=0.5, y=0.5, zoom=zoom)
     assert library.path_for(art_id).read_bytes() == before
     assert library.get(art_id)["zoom"] == 1
+
+
+VARIANTS = ("original", "display", "thumb", "plain", "tile")
+
+
+def add_discovery(library, image_bytes, number="1"):
+    art_id = library.add(image_bytes, title=f"Found {number}", source="met", source_id=number,
+                         kind="discovery", search_id="search-1")
+    library.update(art_id, selected=True, fit="contain", x=.5, y=.5, mat_width=.04)
+    library.presentation(art_id, mat=False)  # makes the plain variant
+    library.tile(art_id)
+    assert all(library.path_for(art_id, variant).exists() for variant in VARIANTS)
+    return art_id
+
+
+def files_of(library, art_id):
+    return [variant for variant in VARIANTS if library.path_for(art_id, variant).exists()]
+
+
+def day_rows(library, art_id):
+    with library.connection() as db:
+        return sum(db.execute(f"SELECT COUNT(*) FROM {table} WHERE artwork_id=?", (art_id,)).fetchone()[0]
+                   for table in ("art_days", "display_art_days"))
+
+
+def test_existing_catalog_becomes_my_selection_without_changing_images_or_rotation(library, image_bytes):
+    from art_frames.library import Library
+
+    art_id = library.add(image_bytes, title="Existing")
+    library.choose("2026-10-26")
+    display = library.path_for(art_id).read_bytes()
+    with library.connection() as db:
+        for column in ("kind", "search_id", "shown_at"):
+            db.execute(f"ALTER TABLE artwork DROP COLUMN {column}")
+        db.execute("DROP TABLE blacklist")
+    reopened = Library(library.root)
+    art = reopened.get(art_id)
+    assert (art["kind"], art["search_id"], art["shown_at"]) == ("selection", None, None)
+    assert reopened.choose("2026-10-26")["id"] == art_id
+    assert reopened.path_for(art_id).read_bytes() == display
+    assert not reopened.is_blacklisted("upload", art["source_id"])
+    assert Library(library.root).get(art_id)["kind"] == "selection"
+
+
+def test_keep_moves_a_discovery_to_my_selection(library, image_bytes):
+    art_id = add_discovery(library, image_bytes)
+    assert library.get(art_id)["kind"] == "discovery"
+    assert library.get(art_id)["search_id"] == "search-1"
+    library.keep(art_id)
+    assert library.get(art_id)["kind"] == "selection"
+    with pytest.raises(ValueError):
+        library.keep("00000000-0000-0000-0000-000000000000")
+
+
+def make_ready(library, art_id, day):
+    library.set_art_turn(day, "search-1", artwork_id=art_id, done=True)
+
+
+def test_adding_a_discovery_by_hand_keeps_it_and_a_search_never_demotes(library, image_bytes):
+    art_id = add_discovery(library, image_bytes)
+    assert library.add(image_bytes, title="By hand", source="met", source_id="1") == art_id
+    assert library.get(art_id)["kind"] == "selection"
+    assert library.add(image_bytes, title="Again", source="met", source_id="1", kind="discovery") == art_id
+    assert library.get(art_id)["kind"] == "selection"
+
+
+def test_delete_removes_the_row_every_file_and_its_days(library, image_bytes):
+    art_id = add_discovery(library, image_bytes)
+    make_ready(library, art_id, "2026-10-25")
+    library.choose("2026-10-25")
+    with library.connection() as db:
+        db.execute("INSERT INTO display_art_days VALUES ('bedroom','2026-10-25',?)", (art_id,))
+    assert day_rows(library, art_id) == 2
+    other = library.add(image_bytes, title="Stays")
+    library.delete(art_id)
+    with pytest.raises(ValueError):
+        library.get(art_id)
+    assert files_of(library, art_id) == []
+    assert day_rows(library, art_id) == 0
+    assert library.state("art_revision:" + art_id) is None
+    assert [art["id"] for art in library.all()] == [other]
+    assert library.path_for(other).exists()
+    assert library.choose("2026-10-25")["id"] == other
+    assert not library.is_blacklisted("met", "1")  # only "Never show again" does that
+    with pytest.raises(ValueError):
+        library.delete(art_id)
+
+
+def test_never_show_again_deletes_and_blacklists_a_discovery(library, image_bytes):
+    art_id = add_discovery(library, image_bytes)
+    library.reject(art_id)
+    assert library.all() == []
+    assert files_of(library, art_id) == []
+    assert library.is_blacklisted("met", "1")
+    assert not library.is_blacklisted("met", "2")
+
+
+def test_never_show_again_leaves_my_selection_alone(library, image_bytes):
+    art_id = library.add(image_bytes, title="Mine", source="met", source_id="9")
+    with pytest.raises(ValueError):
+        library.reject(art_id)
+    assert library.get(art_id) and library.path_for(art_id).exists()
+    assert not library.is_blacklisted("met", "9")
+
+
+def test_choosing_a_discovery_records_when_it_was_shown(library, image_bytes):
+    art_id = add_discovery(library, image_bytes)
+    assert library.get(art_id)["shown_at"] is None
+    assert library.choose("2026-10-24") is None  # only the day it was made ready for takes a discovery
+    make_ready(library, art_id, "2026-10-25")
+    assert library.choose("2026-10-25")["id"] == art_id
+    assert library.get(art_id)["shown_at"]
+
+
+def test_purge_removes_only_discoveries_shown_more_than_30_days_ago(library, image_bytes):
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime(2026, 12, 5, 12, tzinfo=UTC)
+    old, recent, unseen, kept = (add_discovery(library, image_bytes, str(n)) for n in range(4))
+    mine = library.add(image_bytes, title="Mine")
+    library.mark_shown(old, now - timedelta(days=30, seconds=1))
+    library.mark_shown(recent, now - timedelta(days=30))
+    library.mark_shown(kept, now - timedelta(days=90))
+    library.mark_shown(mine, now - timedelta(days=90))
+    library.keep(kept)
+    with library.connection() as db:
+        db.execute("INSERT INTO art_days VALUES ('2026-11-01',?)", (old,))
+        db.execute("INSERT INTO display_art_days VALUES ('bedroom','2026-11-01',?)", (old,))
+    assert library.purge(now) == [old]
+    assert files_of(library, old) == []
+    assert day_rows(library, old) == 0
+    assert {art["id"] for art in library.all()} == {recent, unseen, kept, mine}
+    assert files_of(library, recent) == list(VARIANTS)
+    assert not library.is_blacklisted("met", "0")
+    assert library.purge(now) == []
