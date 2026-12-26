@@ -27,32 +27,32 @@ msgid "Art all day"
 msgstr "L’art toute la journée"
 
 #: art_frames/starters.py
-msgid "What plays, with no layouts."
-msgstr "Ce qui tourne, sans aucune vue."
+msgid "Continuous artwork, with no layouts."
+msgstr "Les œuvres en continu, sans aucune vue."
 
 #: art_frames/starters.py
 msgid "Morning info, art the rest of the day"
 msgstr "Les infos le matin, l’art le reste du jour"
 
 #: art_frames/starters.py
-msgid "Your calendar and the weather from 6 to 9 AM. Art the rest of the day."
-msgstr "Votre agenda et la météo de 6 à 9 h. De l’art le reste du jour."
+msgid "Your calendar and the weather from 6 to 9 AM. Continuous artwork the rest of the day."
+msgstr "Votre agenda et la météo de 6 h à 9 h. Les œuvres en continu le reste de la journée."
 
 #: art_frames/starters.py
 msgid "News in the morning, art after"
 msgstr "Les actualités le matin, puis l’art"
 
 #: art_frames/starters.py
-msgid "Headlines from 6 to 9 AM. Art the rest of the day."
-msgstr "Les titres de 6 à 9 h. De l’art le reste du jour."
+msgid "Headlines from 6 to 9 AM. Continuous artwork the rest of the day."
+msgstr "Les titres de 6 h à 9 h. Les œuvres en continu le reste de la journée."
 
 #: art_frames/starters.py
 msgid "Art by day, photos at night"
 msgstr "L’art le jour, les photos le soir"
 
 #: art_frames/starters.py
-msgid "Your photos from 6 to 10 PM. Art the rest of the day."
-msgstr "Vos photos de 18 à 22 h. De l’art le reste du jour."
+msgid "Your photos from 6 to 10 PM. Continuous artwork the rest of the day."
+msgstr "Vos photos de 18 h à 22 h. Les œuvres en continu le reste de la journée."
 
 #: art_frames/starters.py
 msgid "Photo frame"
@@ -135,7 +135,7 @@ msgstr "Utilisé : %(days)s. %(owners)s"
 msgid "Not used: %(owners)s"
 msgstr "Non utilisé : %(owners)s"
 
-#: art_frames/templates/schedule.html art_frames/web.py
+#: art_frames/templates/playlists.html art_frames/templates/schedule.html art_frames/web.py
 msgid "Continuous artwork"
 msgstr "Œuvres en continu"
 
@@ -161,6 +161,15 @@ msgstr "Allumez Ma sélection ou au moins une playlist dans le Planning."
 #: art_frames/web.py
 msgid "Pick how often the artwork changes."
 msgstr "Choisissez à quelle fréquence l’œuvre change."
+
+#: art_frames/web.py
+msgid "back to the continuous artwork"
+msgstr "retour aux œuvres en continu"
+
+#: art_frames/web.py
+#, python-format
+msgid "back to the continuous artwork: %(which)s"
+msgstr "retour aux œuvres en continu : %(which)s"
 
 #: art_frames/web.py
 msgid "until you go back to automatic"
@@ -192,8 +201,30 @@ msgid "Waiting until %(date)s"
 msgstr "En attente jusqu’au %(date)s"
 
 #: art_frames/web.py
+msgid "Only the works you kept"
+msgstr "Seulement les œuvres que vous avez gardées"
+
+#: art_frames/web.py
+msgid "Fills by itself"
+msgstr "Se remplit seule"
+
+#: art_frames/web.py
+msgid "Works chosen by hand"
+msgstr "Œuvres choisies à la main"
+
+#: art_frames/web.py
 msgid "every day"
 msgstr "tous les jours"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(names)s, taking turns"
+msgstr "%(names)s, à tour de rôle"
+
+#: art_frames/web.py
+#, python-format
+msgid "until %(time)s, then %(next)s"
+msgstr "jusqu’à %(time)s, puis %(next)s"
 
 #: art_frames/web.py
 #, python-format
@@ -350,6 +381,16 @@ msgstr "Annuler"
 msgid "Cancel"
 msgstr "Annuler"
 
+#: art_frames/templates/apps.html
+#, python-format
+msgid ""
+"Layouts show a calendar, news or your photos at the times you choose. The continuous artwork shows the rest"
+" of the day. Install them from the computer you deploy from. Name the layouts repo in %(file)s, then run:"
+msgstr ""
+"Les vues affichent un agenda, les actualités ou vos photos aux heures que vous choisissez. Les œuvres en "
+"continu occupent le reste de la journée. Installez-les depuis l’ordinateur qui vous sert au déploiement. "
+"Indiquez le dépôt des vues dans %(file)s, puis lancez :"
+
 #: art_frames/templates/apps.html art_frames/templates/schedule.html art_frames/templates/server.html
 msgid "Copy"
 msgstr "Copier"
@@ -403,8 +444,8 @@ msgid "Changes during the day are counted from this time."
 msgstr "Les changements dans la journée sont comptés à partir de cette heure."
 
 #: art_frames/templates/household.html
-msgid "What plays is chosen in the Schedule."
-msgstr "Vous choisissez ce qui tourne dans le Planning."
+msgid "The continuous artwork is chosen in the Schedule."
+msgstr "Les œuvres en continu se choisissent dans le Planning."
 
 #: art_frames/templates/household.html art_frames/templates/playlists.html
 msgid "Set in the Schedule"
@@ -494,11 +535,9 @@ msgid "Back to templates"
 msgstr "Retour aux modèles"
 
 #: art_frames/templates/playlists.html
-msgid ""
-"A playlist plays in Art Mode as soon as it is switched on; with dates, it replaces everything else during "
-"them."
+msgid "A playlist you switch on joins the continuous artwork; with dates, it replaces the others during them."
 msgstr ""
-"Une playlist tourne en mode Art dès qu’elle est allumée ; avec des dates, elle remplace tout le reste "
+"Une playlist que vous allumez rejoint les œuvres en continu ; avec des dates, elle remplace les autres "
 "pendant celles-ci."
 
 #: art_frames/templates/playlists.html art_frames/templates/schedule.html art_frames/templates/sensor.html
@@ -541,9 +580,8 @@ msgid "What %(name)s shows, and when. Times are in %(zone)s."
 msgstr "Ce que %(name)s affiche, et quand. Les heures sont celles du fuseau %(zone)s."
 
 #: art_frames/templates/schedule.html
-#, python-format
-msgid "Next: %(next)s."
-msgstr "Ensuite : %(next)s."
+msgid "Now, automatic"
+msgstr "En ce moment, automatique"
 
 #: art_frames/templates/schedule.html
 #, python-format

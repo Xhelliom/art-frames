@@ -874,10 +874,10 @@ def test_the_header_says_the_rule_and_points_to_what_plays(app):
     client = app.test_client()
     post(client, "/playlists", {"name": "Plain"})
     page = read(client, "/playlists")
-    assert "plays in Art Mode as soon as it is switched on" in page and "Daily artwork" not in page
+    assert "you switch on joins the continuous artwork" in page and "Daily artwork" not in page
     french = read(client, "/playlists", FRENCH)
-    assert "tourne en mode Art dès qu’elle est allumée" in french and "Régler dans le Planning" in french
-    assert "Créer et faire tourner" in french and "Dates (option)" in french and "Tourne en mode Art" in french
+    assert "que vous allumez rejoint les œuvres en continu" in french and "Régler dans le Planning" in french
+    assert "Créer et faire tourner" in french and "Dates (option)" in french and "Œuvres en continu" in french
 
 
 # The switch: one place that says whether a playlist plays (playlists.playing, playlists.switch).

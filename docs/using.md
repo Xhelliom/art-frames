@@ -13,7 +13,7 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
   - **Health:** problems to fix on this TV.
   - **TV settings:** the name, the address and pairing.
 - **Content** and **Settings** apply to every TV. Under **Content**:
-  - **Artwork:** your artwork (it opens first), **Explore**, **Find art** and **Playlists**. What plays is chosen in each TV’s **Schedule**.
+  - **Artwork:** your artwork (it opens first), **Explore**, **Find art** and **Playlists**. The continuous artwork is chosen in each TV’s **Schedule**.
   - **Layouts:** see the installed layouts and change their settings.
 - Under **Settings**:
   - **Household settings:** the timezone, the refresh speed, and the artwork rhythm and filters.
@@ -24,8 +24,8 @@ This page explains the main pages of the Art Frames web app. To install Art Fram
 Three levels, from the strongest to the weakest. The TV's **Now** page says which one applies.
 
 1. **What you choose by hand.** **Show now** puts an artwork, a playlist or a layout on one TV until the next change of the schedule (or 4 hours), for 1 hour, or until you resume. **Back to automatic** ends it. The banner then starts with **Chosen by hand**, and otherwise with **Automatic**.
-2. **The schedule.** Each TV has its own: in the hours of a block, the TV shows that layout or those works, and two blocks at the same time take turns. The banner says **on the schedule**.
-3. **What plays.** The rest of the time, the TV shows an artwork picked from what is checked in **Schedule**, under **The rest of the time**: **My selection** and your playlists. The banner says **My selection** or **playlist** *name*.
+2. **At set times.** Each TV has its own schedule: during a moment, the TV shows that layout or that playlist, and two layouts at the same time take turns. The banner says **on the schedule**.
+3. **Continuous artwork.** The rest of the day, the TV shows an artwork picked from what is switched on in **Schedule**, under **Continuous artwork**: **My selection** and your playlists. The banner says **Continuous artwork**, then **My selection** or **playlist** *name*.
 
 Within the third level:
 
@@ -39,15 +39,15 @@ Within the third level:
 
 None of this wakes a TV. A TV that is off, or that the room sensor turned off or blanked, shows nothing of it.
 
-### Artwork blocks
+### The Schedule page
 
-On the timeline of **Schedule**, drag **Artwork** onto the day, or select it to pick times; drag a block to move it, or its edges to change its times. Then select the block and choose **What it shows**:
+At the top, **Now, automatic** names what the TV shows, until when and what follows. During a choice by hand, a banner says that instead. Below it, from top to bottom:
 
-- **Everything that plays** (the default): the same choice as the rest of the time.
-- **My selection**.
-- **One playlist**, whatever its dates, its switch and this TV's own setting.
+- **Continuous artwork:** **My selection** and every playlist, each with a switch. The line under a name says where its works come from: **Only the works you kept** (My selection), **Fills by itself** (a playlist with keywords, a saved search, a museum or a theme) or **Works chosen by hand**. Dates and waiting states show beside it. **New artwork** says how often it changes and opens that setting.
+- **At set times:** tabs for every day or one weekday, a strip of the day where your moments lie on the continuous artwork, and the list of moments. **Add a moment** asks for **Artwork** (My selection or one playlist) or **Layouts** (one installed layout), then **From** and **To**. A sentence sums up what the TV will show and what comes back after. Select a moment to change or remove it; you can also drag its block on the strip.
+- **Turn on the TV** and **Start from a template**.
 
-The name is written on the block and on the **On the TV** line. A playlist with no work yet is marked **(empty)**, and **My selection** shows meanwhile. A deleted playlist leaves its block on **Everything that plays**. Two Artwork blocks cannot share a time when one of them names My selection or a playlist; an Artwork block and a layout take turns. The timeline needs no layout. Without one, or with a custom page, only a block that names My selection or a playlist changes what the TV shows.
+A playlist in a moment plays in its hours whatever its dates, its switch and this TV's own setting. A playlist with no work yet is marked **(empty)**, and **My selection** shows meanwhile. Two moments with artwork cannot share a time; artwork and a layout take turns. The strip needs no layout. With a custom page, only a moment with My selection or a playlist changes what the TV shows.
 
 ## Layouts
 
@@ -67,9 +67,9 @@ Each layout has its own page with the fields that the layout declares. After you
 - **Photograph period** shows when **Photo** is chosen: **Old (before 1950)** or **Modern (1950 and later)**, by the date of the work. A photograph whose date is unknown, unclear or on both sides of 1950 is left out. A page may then hold few works, or none: try the next one.
 - **Content filters** hide **Nudes** and **Violence and macabre**, chosen separately for paintings and photographs. By default, paintings hide nudes, and photographs hide both. Set them on the Household settings page (**Artwork rhythm and filters**) or for one search with the **Content** chip. A work whose content, type, size or licence is uncertain is hidden too. Under the results, **show** brings back the hidden works with the reason. The filter reads titles and museum subjects, not the picture. In a still life that is not a photograph, dead game, skulls and vanitas do not count as violence; in a photograph they do. Point at a reason badge to read the word that raised it. Cleveland and Getty give no subjects, so all their works are hidden, as are the Rijksmuseum works that have none.
 - Turn on **Plays on the TV** for each piece that Art Frames can pick.
-- **The rest of the time**, under the timeline of **Schedule**, lists **My selection** and every playlist with a switch and what each one does. While a playlist is in its dates, it is named and the others wait. It is the same list on every TV, and it is there without any layout. The **Playlists** page shows each state, with **Set in the Schedule**. See [Who decides what the TV shows](#who-decides-what-the-tv-shows). The rhythm (how often the artwork changes, and in which order) is on the Household settings page, under **Artwork rhythm and filters**.
+- **Continuous artwork**, at the top of **Schedule**, lists **My selection** and every playlist with a switch. While a playlist is in its dates, it is named and the others wait. It is the same list on every TV, and it is there without any layout. The **Playlists** page shows each state, with **Set in the Schedule**. See [Who decides what the TV shows](#who-decides-what-the-tv-shows). The rhythm (how often the artwork changes, and in which order) is on the Household settings page, under **Artwork rhythm and filters**.
 - **Playlists**, next to **Find art**, gathers works to play, shared by all TVs. Check works in **Your artwork** or in **Find art** results, then **Create playlist** or **Add to playlist**. Or type only a name, such as « Noël », under **New playlist**: Art Frames saves a search on that word in every enabled museum and fills the playlist from it, picking at random, 4K works only, with your content filters. It looks for five works as soon as you create it, shared between your keywords, so that it can play at once; the page then says how many arrived. A few common French words are asked in English; any other word is asked as typed. Edit a playlist to give it a **period** repeated every year (it may cross New Year, such as 1 December to 6 January) and to choose the saved searches that feed it. During its period a playlist replaces every other source; two overlapping periods take turns. **Dates (option)** says what it does out of its period. **What it is made of** lists its followed collections, museums and themes, chosen works and keywords. Under **Choose collections**, check the collections to follow: the playlist plays all their works, and those you file in them later. Each work says where it comes from; take out a work of a collection in the collection itself. Under **Choose museums and themes**, or as you create the playlist, pick a museum or a theme of **Explore**, such as Rijksmuseum or Venice: no keyword is needed. Each of its turns brings a work you do not have yet, at random among those Explore has gathered: wider than high, 4K, with your content filters. Its own works, its searches, its museums and its themes take turns. Its new works are **Discoveries**: **Keep** or **Never show again**. While a playlist has nothing to show, **My selection** shows. A playlist’s discoveries are kept as long as the playlist exists. Its works stay in **My selection** too. A TV's **Now** page names the playlist and until when.
-- With two TVs or more, the list is marked **All TVs**, and **This TV plays something else**, under it on that TV’s **Schedule**, gives this TV its own choice of **My selection** and playlists instead of the household’s. It wins over a playlist’s period and switch, shows at once and keeps the TV’s schedule: its layouts still show in their hours. The TV’s page then says **This TV’s setting**. **Like the whole household** gives it back what plays at home.
+- With two TVs or more, the card says that its list is the same for all TVs, and **This TV plays something else**, in that card on that TV’s **Schedule**, gives this TV its own choice of **My selection** and playlists instead of the household’s. It wins over a playlist’s period and switch, shows at once and keeps the TV’s schedule: its layouts still show in their hours. The TV’s page then says **This TV’s setting**. **Like the whole household** gives it back what plays at home.
 - Open **Framing** to set the crop, the zoom and the **Mat**. A mat is a border of up to 10% of the screen height, in any color.
 
 Changes save automatically after a short pause. Art Frames keeps the original upload.

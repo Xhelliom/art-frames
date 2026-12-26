@@ -51,7 +51,7 @@
 {% block content %}
 {{ page_header(_('Schedule'), _('What %(name)s shows, and when. Times are in %(zone)s.', name=cfg.tv_name, zone=cfg.timezone)) }}
 {{ hold_banner(hold, screen_id, 'schedule') }}
-{% if now_line and now_line.text and not hold %}<p class="schedule-now"><span class="label-inline">{{ pgettext('tile', 'Now') }}</span> {{ now_line.text }}.{% if now_line.next %}<span class="schedule-next"> {{ _('Next: %(next)s.', next=now_line.next) }}</span>{% endif %}</p>{% endif %}
+{% if current %}<div class="schedule-now"><p class="now-kicker">{{ _('Now, automatic') }}</p><p class="now-what"><strong>{{ current.what }}</strong></p>{% if current.then %}<p class="now-then">{{ current.then }}</p>{% endif %}</div>{% endif %}
 {% if custom_site %}
 <p class="alert neutral">{{ _('%(name)s shows your custom page. Only an Artwork block with My selection or a playlist takes its place.', name=cfg.tv_name) }} <a href="{{ url_for('household', _anchor='website') }}">{{ _('Change it in the advanced settings') }}</a></p>
 {% endif %}
@@ -66,7 +66,7 @@
   <ul class="playing-list">
   {% for row in rest.rows %}
     <li class="playing-row{% if row.state == 'stopped' %} stopped{% endif %}" id="rest-{{ row.id }}">
-      <div class="playing-text"><strong>{{ row.name }}</strong>{% if row.note %}<p class="small">{{ row.note }}</p>{% endif %}</div>
+      <div class="playing-text"><strong>{{ row.name }}</strong><p class="small playing-origin">{{ row.origin }}{% if row.note %} · <span>{{ row.note }}</span>{% endif %}</p></div>
       <form class="playing-switch" method="post" action="{{ row.action }}" data-playing-switch>
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="schedule">
         {% if row.state == 'stopped' %}<button class="switch-button" type="submit" name="on" value="1" role="switch" aria-checked="false"><span class="sr-only">{{ _('Switch on %(name)s', name=row.name) }}</span></button>

@@ -535,8 +535,11 @@ def folded(text):
 
 
 def plan_name(item, lists):
-    """A plan's layout by name. An Artwork block with a source is named by it, as on the block (works_name)."""
-    return works_name(item.source, lists) if item.source else source_name(item)
+    """A plan's layout by name. An Artwork block with a source is named by it, as on the block (works_name); the
+    Artwork that fills the free hours is the continuous artwork, as on the Schedule page."""
+    if item.source:
+        return works_name(item.source, lists)
+    return _("Continuous artwork") if item.id == apps.ARTWORK.id else source_name(item)
 
 
 def schedule_text(plan, lists):
@@ -1993,16 +1996,20 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return _("Custom page") if plan.custom_site else _("Starter page")
         lists = {item["id"]: item for item in screen.library.playlists()}
         source = slot_source(plan)
+        continuous = not (source == playlists.SELECTION or source in lists)
         if source == playlists.SELECTION or source in lists:
             chosen = [source]
         elif cfg.art.enabled:
             chosen, _season = playlists.sources(cfg, screen.library, site.art_period(cfg, moment))
         else:
-            return _("back to the artwork")
+            return _("back to the continuous artwork")
         # My selection also stands in for a playlist that has no work yet.
         names = [_("playlist %(name)s", name=lists[item]["name"]) if item in lists and lists[item]["works"]
                  else _("My selection") for item in chosen or [playlists.SELECTION]]
-        return _("back to the artwork: %(which)s", which=names_text(dict.fromkeys(names)))
+        which = names_text(dict.fromkeys(names))
+        if continuous:
+            return _("back to the continuous artwork: %(which)s", which=which)
+        return _("back to the artwork: %(which)s", which=which)
 
     def following_names(screen, cfg, moment, plan):
         """What the schedule shows at `moment` by name: the layouts, and for Artwork the sources it takes."""
@@ -2019,7 +2026,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             elif cfg.art.enabled:
                 chosen, _season = playlists.sources(cfg, screen.library, site.art_period(cfg, moment))
             else:
-                names.append(_("Artwork"))
+                names.append(_("Continuous artwork"))
                 continue
             names += [lists[one]["name"] if one in lists and lists[one]["works"] else _("My selection")
                       for one in chosen or [playlists.SELECTION]]
@@ -2063,7 +2070,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         art = (starter and "art" in cfg.site.providers) or shown is not None and shown.id == apps.ARTWORK.id
         slot = shown.source if art and shown else None
         playlist = playlist if art or plan.custom_site else None
-        details, following = [], None
+        details, following, piece = [], None, None
         if art:
             piece = delivered_piece(screen, cfg, now, status, slot)
             what = (", ".join(filter(None, (_("« %(title)s »", title=piece["title"]), piece["artist"]))) if piece
@@ -2087,7 +2094,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             source = _("playlist %(name)s", name=playlist["name"])
         elif art and (artwork.todays(cfg, screen.library, now, source=slot) or {}).get("kind") == "selection":
             source = _("My selection")
+        # In the free hours, the Schedule page's name for what rotates.
+        continuous = bool(art and not slot and (starter or plan.key == "default"))
+        if continuous and not piece:
+            what = _("Continuous artwork")
         reasons = (_("on the schedule") if plan.apps and plan.key != "default" else "",
+                   _("Continuous artwork") if continuous and piece else "",
                    _("This TV’s setting") if own else "", source)
         # A slot that starts first takes the artwork off the TV before it changes.
         if following and (plan.next_change is None or following <= plan.next_change):
@@ -3295,7 +3307,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 words = state_words(item, state)
             # The Schedule page says a state only when it tells more than the switch: dates, alone, waiting.
             plain = state == playlists.PLAYING and not alone or state == playlists.STOPPED and not (item and item["starts"])
+            if item is None:
+                origin = _("Only the works you kept")
+            elif item["searches"] or item["explorer"]:  # keywords and saved searches, museums and themes
+                origin = _("Fills by itself")
+            else:
+                origin = _("Works chosen by hand")
             rows.append({"id": source, "name": item["name"] if item else _("My selection"), "state": state,
+                         "origin": origin,
                          "words": words, "note": "" if plain else words,
                          "action": url_for("switch_playlist", playlist_id=source) if item else url_for("switch_selection")})
         return {"rows": rows, "season": season}
@@ -4600,6 +4619,25 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """A tab's days in the middle of a sentence: "every day" or "Monday". weekday None: every day's plan."""
         return _("every day") if weekday is None else DAY_IN_SENTENCE[weekday]
 
+    def schedule_now(cfg, now, available):
+        """The Schedule page's header: what the schedule shows now, then until when and what follows. None during
+        a choice by hand, which the banner says."""
+        controller = g.screen.controller
+        if controller.rotation_status(now).hold:
+            return None
+        shown = apps.sources(cfg, available)
+        plan = controller.plan(cfg, now, shown)
+        what = following_names(g.screen, cfg, now, plan)
+        if plan.rotate:
+            what = _("%(names)s, taking turns", names=what)
+        then = ""
+        if moment := plan.next_change:
+            later = controller.plan(cfg, moment, shown)
+            # Within a day the clock is enough: "until 6:00 AM".
+            until = clock(moment.strftime("%H:%M")) if moment - now < timedelta(days=1) else when(moment, now)
+            then = _("until %(time)s, then %(next)s", time=until, next=following_names(g.screen, cfg, moment, later))
+        return {"what": what, "then": then}
+
     def schedule_page(edit=None, code=200):
         """The Schedule page. `edit` is {"card", "values", "error"} after a failed save."""
         cfg = configs.load()
@@ -4653,7 +4691,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         timeline = day_timeline(plan_day, available, lists, bool(cfg.site.path), rotating,
                                 None if hold else on_now)
         return render_template(
-            "schedule.html", rest=rest, tv_choice=tv_choice(rest["rows"]), cards=cards, errors=errors, now_line=line, tab=tab, tabs=tabs, custom=custom,
+            "schedule.html", rest=rest, current=schedule_now(cfg, now, available), tv_choice=tv_choice(rest["rows"]), cards=cards, errors=errors, tab=tab, tabs=tabs, custom=custom,
             day_name=day_words(weekday), day_title="" if weekday is None else DAY_FULL_LABELS[weekday],
             editable=editable,
             wake_editable=wake_editable,

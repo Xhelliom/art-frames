@@ -39,14 +39,14 @@ class Plan:
 
 MORNING_HOURS = ((MORNING, "06:00", "09:00"),)
 PLANS = (
-    Plan("art", N_("Art all day"), N_("What plays, with no layouts."), (), art=True),
+    Plan("art", N_("Art all day"), N_("Continuous artwork, with no layouts."), (), art=True),
     Plan("morning", N_("Morning info, art the rest of the day"),
-         N_("Your calendar and the weather from 6 to 9 AM. Art the rest of the day."), (MORNING,), MORNING_HOURS,
+         N_("Your calendar and the weather from 6 to 9 AM. Continuous artwork the rest of the day."), (MORNING,), MORNING_HOURS,
          wake="06:30", art=True),
-    Plan("news", N_("News in the morning, art after"), N_("Headlines from 6 to 9 AM. Art the rest of the day."),
+    Plan("news", N_("News in the morning, art after"), N_("Headlines from 6 to 9 AM. Continuous artwork the rest of the day."),
          (NEWS,), ((NEWS, "06:00", "09:00"),), options={NEWS: {"show_art": True}}, art=True),
     Plan("evening-photos", N_("Art by day, photos at night"),
-         N_("Your photos from 6 to 10 PM. Art the rest of the day."),
+         N_("Your photos from 6 to 10 PM. Continuous artwork the rest of the day."),
          (PHOTOS,), ((PHOTOS, "18:00", "22:00"),), album=True, art=True),
     Plan("photo-frame", N_("Photo frame"), N_("Your photos all day, a new one every 15 minutes."), (PHOTOS,),
          ((PHOTOS, "00:00", "24:00"),), options={PHOTOS: {"show_caption": True, "show_clock": False}},

@@ -937,7 +937,7 @@ def test_a_source_row_says_a_state_only_when_it_helps(site):
     card = continuous(shown(client))
     for source in ("selection", plain):
         row = re.search(rf'id="rest-{source}".*?</li>', card, re.S).group()
-        assert 'role="switch"' in row and 'class="small"' not in row
+        assert 'role="switch"' in row and " · " not in row
 
 
 def test_the_card_warns_only_when_artwork_is_off_or_missing(site, image_bytes):
@@ -981,3 +981,59 @@ def test_the_banner_names_what_is_on_until_when_and_what_follows(site):
     plan(configs, [block("news", "11:00", "13:00")])
     rotation.set_hold(Hold(apps.ARTWORK.id, end, playlist_id=marine))
     assert re.search(r"On screen: playlist Marines, until \w{3} 12:00 PM, then News\.", banner(shown(client)))
+
+
+def origin(card, source):
+    """The line under one source's name in the Continuous artwork card."""
+    row = re.search(rf'id="rest-{source}".*?</li>', card, re.S).group()
+    found = re.search(r'<p class="small playing-origin">(.*?)</p>', row, re.S)
+    return " ".join(re.sub(r"<[^>]+>", "", found.group(1)).split())
+
+
+def test_each_continuous_source_says_where_its_works_come_from(site):
+    app, _, client = site
+    library = app.extensions["library"]
+    by_hand, keywords, fed, dated = (library.add_playlist(name) for name in ("Hand", "Fir", "Venice", "Xmas"))
+    search = library.add_search("fir", [], {"query": "fir"})
+    library.update_playlist(keywords, "Fir", None, [search])
+    library.follow_explorer(fed, ["collection:venice"])
+    library.update_playlist(dated, "Xmas", ((12, 1), (1, 6)), [])
+    library.set_playlist_stopped(dated, True)
+    for headers, kept, itself, chosen, stopped in (
+            (ENGLISH, "Only the works you kept", "Fills by itself", "Works chosen by hand", "Stopped"),
+            (FRENCH, "Seulement les œuvres que vous avez gardées", "Se remplit seule", "Œuvres choisies à la main",
+             "Arrêtée")):
+        card = continuous(shown(client, headers))
+        assert origin(card, "selection") == kept
+        assert origin(card, keywords) == itself and origin(card, fed) == itself
+        assert origin(card, by_hand) == chosen
+        # The state stays beside it.
+        assert origin(card, dated).startswith(f"{chosen} · {stopped}")
+
+
+def test_the_now_banner_says_continuous_artwork_in_the_free_hours(site):
+    app, configs, client = site
+    plan(configs)
+    for headers, words in ((ENGLISH, "Continuous artwork"), (FRENCH, "Œuvres en continu")):
+        page = html.unescape(client.get("/tv/main", headers={**auth(), **headers}).text)
+        assert words in re.search(r'id="now-playing".*?</strong>', page, re.S).group()
+
+
+def test_no_page_calls_the_continuous_artwork_the_old_way(site):
+    app, _, client = site
+    app.extensions["library"].add_playlist("Marines")
+    pages = ("/", "/tv/main", "/tv/main/schedule", "/tv/main/plans", "/playlists", "/household", "/apps")
+    for headers in (ENGLISH, FRENCH):
+        for path in pages:
+            page = html.unescape(client.get(path, headers={**auth(), **headers}).text).lower()
+            for old in ("rest of the time", "reste du temps", "what plays", "ce qui tourne", "tout ce qui tourne",
+                        "everything that plays"):
+                assert old not in page, (path, old)
+
+
+@pytest.mark.parametrize("path", ["/playlists", "/household"])
+def test_the_other_pages_say_continuous_artwork(site, path):
+    app, _, client = site
+    app.extensions["library"].add_playlist("Marines")
+    for headers, words in ((ENGLISH, "continuous artwork"), (FRENCH, "œuvres en continu")):
+        assert words in html.unescape(client.get(path, headers={**auth(), **headers}).text).lower()
