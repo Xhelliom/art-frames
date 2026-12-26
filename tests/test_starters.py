@@ -201,8 +201,7 @@ def test_plans_hide_when_their_app_is_missing(catalog, tmp_path, monkeypatch):
 def test_an_empty_schedule_offers_plans(catalog, tmp_path):
     _, client = make(tmp_path)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Or start from a template:" in page and 'href="/tv/main/plans?day=every&amp;plan=art"' in page
-    assert 'href="/tv/main/plans?day=every"' in page
+    assert 'class="more-row" href="/tv/main/plans?day=every"><span>Start from a template</span>' in page
 
 
 # Review fixes: Undo restores only what the plan wrote and still holds, for a day; apply is atomic.
@@ -309,13 +308,11 @@ def test_a_plan_never_sets_a_secret_or_a_list():
     assert settings == {"photos": {"fit": "contain"}}
 
 
-def test_the_schedule_keeps_a_change_plan_link(catalog, tmp_path):
+def test_the_schedule_always_offers_the_templates_in_one_row(catalog, tmp_path):
     app, client = make(tmp_path)
     apply(client, "news")
     app.extensions["displays"].get("main").library.delete_state("starter_undo")
-    page = client.get("/tv/main/schedule", headers=auth()).text
-    assert 'class="small plan-change"><a href="/tv/main/plans?day=every">Change template</a>' in page
-    # An empty day lists the plans, so it needs no separate Change plan link.
-    app.extensions["configs"].mutate(lambda raw: raw["app_schedule"]["week"].update(default={"blocks": []}))
-    page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Or start from a template:" in page and 'class="small plan-change"' not in page
+    for _ in range(2):
+        page = client.get("/tv/main/schedule", headers=auth()).text
+        assert page.count('<span>Start from a template</span>') == 1
+        app.extensions["configs"].mutate(lambda raw: raw["app_schedule"]["week"].update(default={"blocks": []}))

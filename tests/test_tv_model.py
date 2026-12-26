@@ -10,7 +10,7 @@ from test_health_page import identity, paired
 from test_i18n import ENGLISH
 from test_i18n_tv import follow, has, main, read
 from test_now_page import sent, site  # noqa: F401  (site is a fixture)
-from test_schedule_page import block, plan, strip
+from test_schedule_page import band, block, moments, plan
 from test_web import PASSWORD, auth
 
 from art_frames import apps, artwork
@@ -47,11 +47,11 @@ def test_the_schedule_shows_the_daily_artwork_in_the_free_hours(site, image_byte
     library.add(image_bytes, title="Piece")
     plan(app.extensions["configs"], [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
     page = english(client, "/tv/main/schedule")
-    assert [what for _, what in strip(page)][0] == "Continuous: My selection"
-    assert re.search(r'<a class="segment-text" href="#rest-of-time">Continuous: My selection</a>', page)
+    assert band(page) == "Continuous: My selection"
+    assert re.search(r'<a class="band-label" href="#rest-of-time">Continuous: My selection</a>', page)
     has(page, "they take turns every 5 min.")
     assert 'href="#turns"' in page
-    assert [what for _, what in strip(french(client, "/tv/main/schedule"))][0] == "En continu : Ma sélection"
+    assert band(french(client, "/tv/main/schedule")) == "En continu : Ma sélection"
 
 
 def test_the_schedule_points_an_empty_library_to_find_art(site):  # noqa: F811
@@ -197,8 +197,8 @@ def test_a_tvs_own_sources_leave_its_scheduled_layouts_in_their_hours(site, imag
 
     configs.mutate(change)
     # The same hours; only the free ones now name this TV's own source.
-    assert strip(english(client, "/tv/main/schedule")) == [
-        (when, what.replace("My selection", "Marines")) for when, what in strip(before)]
+    after = english(client, "/tv/main/schedule")
+    assert moments(after) == moments(before) and band(after) == band(before).replace("My selection", "Marines")
     cfg = configs.load()
     at_eight = datetime.now(ZoneInfo(cfg.timezone)).replace(hour=8, minute=0)
     assert app.extensions["displays"].get("main").controller.plan(cfg, at_eight).app.id == "news"

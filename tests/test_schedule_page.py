@@ -78,13 +78,17 @@ def editor(page, card):
     return rest[:rest.index("</section>")]
 
 
-def strip(page):
-    """The "On the TV" lane of the timeline, as (when, what) pairs."""
-    part = page[page.index('class="lane lane-strip"'):]
-    part = part[:part.index("</div>\n    </div>")]
-    return [tuple(item.split(": ", 1)) for item in re.findall(r'<span class="segment [^"]*"[^>]* title="([^"]+)"',
-                                                                 html.unescape(part))]
+def moments(page, now=False):
+    """The list under the timeline, as (when, what) pairs in its order. Without `now`, what depends on the clock
+    ("on now") is left out."""
+    return [(html.unescape(when) if now else re.sub(", (now|en ce moment)$", "", html.unescape(when)), html.unescape(what)) for what, when in re.findall(
+        r'<strong class="moment-name">([^<]*)</strong>.*?<span class="moment-when">([^<]*)</span>', page, re.S)]
 
+
+def band(page):
+    """What the one continuous strip says."""
+    found = re.search(r'<(a|span) class="band-label"[^>]*>([^<]*)</', page)
+    return html.unescape(found.group(2))
 
 
 STALE_TEXT = "This schedule changed after the page opened. Here is the latest version."
@@ -101,13 +105,13 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     _, configs, client = site
     plan(configs)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("All day", "Continuous: My selection")]
+    assert band(page) == "Continuous: My selection" and moments(page) == []
     assert "make them take turns.</span> Artwork shows the rest of the day." in page
     # No rest-of-the-time choice: Artwork is always the base layer.
     assert 'id="usually-shows"' not in page and "Over the day" not in page
     # The chips sit in the empty start, and the turns line shows only where apps take turns.
     assert 'class="app-chips"' not in page and "take turns every" not in page
-    assert "Add turn-on time" in page and 'href="#wake-form"' in page and "data-wake=" not in page
+    assert "Turn on the TV" in page and 'href="#wake-form"' in page
     # A chip and an Add form for each app. The forms work without JS: they open by their #id.
     for app_id in ("morning", "news", "photos"):
         assert f'href="#add-{app_id}" data-app="{app_id}"' in page
@@ -122,28 +126,88 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     assert client.get("/tv/nope/schedule", headers=auth()).status_code == 404
 
 
-def test_overlapping_blocks_take_turns_on_the_strip(site):
+def test_one_timeline_and_the_list_says_that_overlapping_blocks_take_turns(site):
     _, configs, client = site
-    plan(configs, [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
+    plan(configs, [block("photos", "09:00", "12:00"), block("news", "07:00", "10:00")])
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("12:00–7:00 AM", "Continuous: My selection"), ("7:00–9:00 AM", "News"),
-                           ("9:00–10:00 AM", "News + Photos take turns"), ("10:00 AM–12:00 PM", "Photos"),
-                           ("12:00 PM–12:00 AM", "Continuous: My selection")]
-    assert "Over the day" not in page and "they take turns every 5 min" in page
-    assert re.search(r'<span class="segment artwork" [^>]*title="12:00–7:00 AM: Continuous: My selection">', page)
-    # A lane for each app with blocks. Each block links to its edit form.
-    assert re.search(r'<a class="block hue-\d" href="#block-0" data-left="29\.1667" data-width="12\.5" '
-                     r'data-block="0" data-start="07:00" data-end="10:00"', page)
-    assert 'href="#block-1"' in page and 'data-lane="news"' in page and 'data-lane="photos"' in page
-    assert 'data-lane="morning"' not in page and "Drag a layout onto the day." not in page
-    # A block's label is short, so it fits: "7–10 AM".
+    # One strip, named, with every block on it. No lane per layout, no "On the TV" lane.
+    assert page.count('class="band"') == 1 and band(page) == "Continuous: My selection"
+    assert 'class="lane' not in page and "data-lane" not in page and "On the TV</span>" not in page
+    assert re.search(r'<a class="block hue-\d" href="#block-1" data-left="29\.1667" data-width="12\.5" data-row="0" '
+                     r'data-block="1" data-start="07:00" data-end="10:00"', page)
+    # The blocks that overlap sit on two rows, so both stay visible.
+    assert 'data-rows="2"' in page and re.search(r'href="#block-0"[^>]*data-row="1"', page)
+    # The list is in hour order, says who takes turns, and each row opens its editor.
+    assert moments(page) == [("7:00–10:00 AM", "News"), ("9:00 AM–12:00 PM", "Photos")]
+    assert re.findall(r'<a class="moment-row" href="#([^"]+)"', page) == ["block-1", "block-0"]
+    assert re.findall(r'<span class="moment-turns">([^<]*)</span>', page) == [
+        "Takes turns with Photos", "Takes turns with News"]
+    assert "they take turns every 5 min" in page
     assert '<span class="block-text">7–10 AM</span>' in page
-    form = editor(page, "block-0")
-    assert 'id="block-0-title">Edit News block</h2>' in form
+    form = editor(page, "block-1")
+    assert 'id="block-1-title">Edit News block</h2>' in form
     assert '<option value="news" selected>News</option>' in form and '<option value="photos" >Photos</option>' in form
-    assert 'action="/tv/main/schedule/every/blocks/0#block-0"' in form
+    assert 'action="/tv/main/schedule/every/blocks/1#block-1"' in form
     assert 'name="start" step="900" value="07:00"' in form and 'name="end" step="900" value="10:00"' in form
     assert "Remove this block?" in form and "data-cancel>Cancel</a>" in form
+
+
+def test_blocks_that_only_touch_share_a_row_and_say_no_turns(site):
+    _, configs, client = site
+    plan(configs, [block("news", "07:00", "09:00"), block("photos", "09:00", "12:00")])
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert 'data-rows="1"' in page and 'class="moment-turns"' not in page
+
+
+def test_the_list_says_which_moment_is_on_now(site, monkeypatch):
+    _, configs, client = site
+    zone = ZoneInfo(configs.load().timezone)
+    noon = datetime.combine(date(2026, 12, 7), time(12, 0), zone)
+
+    class Noon(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return noon.astimezone(tz) if tz else noon.replace(tzinfo=None)
+
+    monkeypatch.setattr("art_frames.web.datetime", Noon)
+    plan(configs, [block("news", "07:00", "10:00"), block("photos", "11:00", "13:00")])
+    configs.mutate(lambda raw: raw.update(timezone=str(zone)))
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert moments(page, now=True) == [("7:00–10:00 AM", "News"), ("11:00 AM–1:00 PM, now", "Photos")]
+    # Another day's tab is not today: nothing is on now there.
+    assert ", now<" not in client.get("/tv/main/schedule?day=sat", headers=auth()).text
+
+
+def test_the_turn_on_time_shows_once_in_its_row(site):
+    _, configs, client = site
+    plan(configs, [block("news", "09:00", "10:00")], wake="06:30")
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert page.count("6:30 AM") == 1
+    assert re.search(r'<a class="more-row" href="#wake-form"><span>Turn on the TV</span>'
+                     r'<span class="more-value">6:30 AM</span>', page)
+    assert "wake-pin" not in page and "lane-wake" not in page
+    assert re.search(r'<a class="more-row" href="/tv/main/plans\?day=every"><span>Start from a template</span>', page)
+    plan(configs)
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert '<span class="more-value">Never</span>' in page
+    # A day that follows every day's plan shows the time, and cannot change it there.
+    plan(configs, wake="06:30")
+    page = client.get("/tv/main/schedule?day=sat", headers=auth()).text
+    assert 'href="#wake-form"' not in page and '<span class="more-value">6:30 AM</span>' in page
+
+
+def test_a_missing_layout_and_a_sourceless_artwork_block_are_listed(site):
+    _, configs, client = site
+    plan(configs, [block("gone", "07:00", "09:00"), block("artwork", "10:00", "11:00"),
+                   block("news", "07:00", "08:00")])
+    page = client.get("/tv/main/schedule", headers=auth()).text
+    assert moments(page) == [("7:00–8:00 AM", "News"), ("7:00–9:00 AM", "gone"),
+                             ("10:00–11:00 AM", "Continuous artwork")]
+    assert "(not installed)" in page
+    # A layout that is not installed takes no turn.
+    assert 'class="moment-turns"' not in page
+    french = client.get("/tv/main/schedule", headers={**auth(), **FRENCH}).text
+    assert moments(french)[-1] == ("10:00–11:00", "Œuvres en continu")
 
 
 def test_adding_a_block(site):
@@ -160,7 +224,7 @@ def test_adding_a_block(site):
     assert after.model_dump(exclude={"app_schedule"}) == before.model_dump(exclude={"app_schedule"})
     page = html.unescape(client.get(response.location, headers=auth()).text)
     assert "Added Photos, 6:00 PM to 12:00 AM." in page
-    assert ("6:00 PM–12:00 AM", "Photos") in strip(page)
+    assert ("6:00 PM–12:00 AM", "Photos") in moments(page)
 
 
 def test_a_wrong_block_keeps_the_typed_times(site):
@@ -225,7 +289,7 @@ def test_a_day_uses_every_days_plan_until_it_is_customized(site):
     plan(configs, [block("news", "07:00", "10:00")], wake="07:00")
     page = client.get("/tv/main/schedule?day=sat", headers=auth()).text
     assert "Saturday uses every day's plan." in page and 'href="#customize">Customize Saturday…' in page
-    assert ("7:00–10:00 AM", "News") in strip(page)
+    assert ("7:00–10:00 AM", "News") in moments(page)
     # Its timeline shows every day's plan, but cannot change it: no chips, no editors.
     assert 'class="app-chip"' not in page and 'id="block-0"' not in page and "timeline readonly" in page
     # A change from an older page says what to do first.
@@ -275,7 +339,7 @@ def test_the_turn_on_time(site):
     assert all(after.app_schedule.week.day(weekday).wake == "06:30" for weekday in range(7))
     assert after.model_dump(exclude={"app_schedule"}) == before.model_dump(exclude={"app_schedule"})
     page = client.get(response.location, headers=auth()).text
-    assert "Frame 1 turns on at 6:30 AM." in page and 'data-wake="06:30"' in page
+    assert "Frame 1 turns on at 6:30 AM." in page and '<span class="more-value">6:30 AM</span>' in page
     assert "Remove the turn-on time?" in editor(page, "wake-form")
     response = post(client, "/tv/main/schedule/every/wake", {"at": "6:30", "schedule_version": version(client)})
     assert response.status_code == 400 and "Pick a turn-on time." in editor(response.text, "wake-form")
@@ -283,7 +347,7 @@ def test_the_turn_on_time(site):
     response = post(client, "/tv/main/schedule/every/wake/delete", {"schedule_version": version(client)})
     assert response.status_code == 302 and not configs.load().app_schedule.week.has_wake()
     page = client.get(response.location, headers=auth()).text
-    assert "Removed the turn-on time." in page and "Add turn-on time" in page
+    assert "Removed the turn-on time." in page and '<span class="more-value">Never</span>' in page
     # A turn-on time needs the TV's address.
     configs.mutate(lambda raw: raw["tv"].update(mac=""))
     response = post(client, "/tv/main/schedule/every/wake", {"at": "06:30", "schedule_version": version(client)})
@@ -320,7 +384,7 @@ def test_an_older_weekday_rule_becomes_every_days_plan(site):
     page = html.unescape(client.get("/tv/main/schedule?day=every", headers=auth()).text)
     assert page.count('class="custom-dot"') == 2 and "Used on Mon to Fri. Sat and Sun have their own plans." in page
     page = html.unescape(client.get("/tv/main/schedule?day=wed", headers=auth()).text)
-    assert "Wednesday uses every day's plan." in page and ("7:00–10:00 AM", "News") in strip(page)
+    assert "Wednesday uses every day's plan." in page and ("7:00–10:00 AM", "News") in moments(page)
     page = html.unescape(client.get("/tv/main/schedule?day=sun", headers=auth()).text)
     assert "Sunday has its own plan." in page and 'href="#copy-plan">Copy to other days…' in page
 
@@ -675,7 +739,7 @@ def block_text(page, index):
     return html.unescape(re.search(rf'data-block="{index}".*?<span class="block-text">([^<]*)</span>', page).group(1))
 
 
-@pytest.mark.parametrize("choice, name", [("", "Everything that plays"), ("selection", "My selection"),
+@pytest.mark.parametrize("choice, name", [("", "Continuous artwork"), ("selection", "My selection"),
                                           ("playlist", "Marines")])
 def test_an_artwork_block_is_added_moved_and_edited(site, choice, name):
     app, configs, client = site
@@ -694,7 +758,7 @@ def test_an_artwork_block_is_added_moved_and_edited(site, choice, name):
     assert response.status_code == 302
     assert saved_blocks(configs) == [{"app": "artwork", "start": "18:00", "end": "20:00", **stored}]
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert block_text(page, 0) == name and ("6:00–8:00 PM", name) in strip(page)
+    assert block_text(page, 0) == name and ("6:00–8:00 PM", name) in moments(page)
     assert "(not installed)" not in page
     assert re.search(rf'<option value="{source}" selected>', editor(page, "block-0"))
 
@@ -734,7 +798,7 @@ def test_an_artwork_block_and_a_layout_take_turns_and_an_empty_playlist_says_so(
                    {"app": "artwork", "start": "09:00", "end": "11:00", "source": playlist_id}])
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert block_text(page, 1) == "Marines (empty)"
-    assert ("9:00–10:00 AM", "News + Marines (empty) take turns") in strip(page)
+    assert "Takes turns with Marines (empty)" in page
     assert "Nothing is in this playlist yet, so My selection shows." in editor(page, "block-1")
 
 
@@ -743,14 +807,14 @@ def test_the_timeline_takes_artwork_blocks_without_any_layout(tmp_path, monkeypa
     app = create_app(tmp_path / "data", password=PASSWORD, testing=True)
     configs, client = app.extensions["configs"], app.test_client()
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert strip(page) == [("All day", "Continuous: My selection")]
+    assert band(page) == "Continuous: My selection"
     assert 'data-app="artwork"' in page and 'id="add-artwork"' in page
     response = post(client, "/tv/main/schedule/every/blocks", {
         "app": "artwork", "source": "selection", "start": "18:00", "end": "20:00",
         "schedule_version": version(client)})
     assert response.status_code == 302
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert block_text(page, 0) == "My selection" and ("6:00–8:00 PM", "My selection") in strip(page)
+    assert block_text(page, 0) == "My selection" and ("6:00–8:00 PM", "My selection") in moments(page)
     assert post(client, "/tv/main/schedule/every/blocks/0/delete",
                 {"schedule_version": version(client)}).status_code == 302
     assert saved_blocks(configs) == []
@@ -763,10 +827,9 @@ def test_a_custom_website_has_artwork_blocks_only(site):
                    {"app": "artwork", "start": "18:00", "end": "20:00", "source": "selection"}])
     configs.mutate(lambda raw: raw["site"].update(path="my-site"))
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert 'data-app="artwork"' in page and 'data-app="news"' not in page and 'data-lane="news"' not in page
+    assert 'data-app="artwork"' in page and 'data-app="news"' not in page and band(page) == "Custom page"
     # Only a block that names its works takes the screen from the website.
-    assert strip(page) == [("12:00 AM–6:00 PM", "Custom page"), ("6:00–8:00 PM", "My selection"),
-                           ("8:00 PM–12:00 AM", "Custom page")]
+    assert moments(page) == [("11:00 AM–12:00 PM", "Continuous artwork"), ("6:00–8:00 PM", "My selection")]
 
 
 def test_a_template_preview_names_the_artwork_blocks(site):
@@ -839,8 +902,8 @@ def test_the_strip_names_what_rotates_in_the_free_hours(site):
     plan(configs)
     flowers = app.extensions["library"].add_playlist("Flowers")
     configs.mutate(lambda raw: raw["art"].update(daily_sources=["selection", flowers]))
-    assert strip(shown(client)) == [("All day", "Continuous: My selection and Flowers, taking turns")]
-    assert strip(shown(client, FRENCH))[0][1] == "En continu : Ma sélection et Flowers, à tour de rôle"
+    assert band(shown(client)) == "Continuous: My selection and Flowers, taking turns"
+    assert band(shown(client, FRENCH)) == "En continu : Ma sélection et Flowers, à tour de rôle"
     assert "rest of the time" not in shown(client).lower() and "reste du temps" not in shown(client, FRENCH).lower()
 
 
