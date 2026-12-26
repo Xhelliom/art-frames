@@ -2220,12 +2220,12 @@ msgid "Custom page"
 msgstr "Page personnalisée"
 
 #: art_frames/web.py
-msgid "Your page is preparing data. Try again in a moment."
-msgstr "Votre page prépare des données. Réessayez dans un instant."
+msgid "The layout is preparing data. Try again in a moment."
+msgstr "La vue prépare des données. Réessayez dans un instant."
 
 #: art_frames/web.py
-msgid "Your page is preparing data. The scheduled update will retry automatically."
-msgstr "Votre page prépare des données. La mise à jour programmée réessaiera automatiquement."
+msgid "The layout is preparing data. The scheduled update will retry automatically."
+msgstr "La vue prépare des données. La mise à jour programmée réessaiera automatiquement."
 
 #: art_frames/web.py
 msgid "The screen is blanked for a test. Use Undo blank in Display settings, Tests. No image was sent."
