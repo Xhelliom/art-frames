@@ -17,7 +17,7 @@ from flask_babel import lazy_gettext
 from PIL import Image
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from . import apps, artwork, playlists, rotation
+from . import apps, artwork, playlists, radio, rotation
 from .jobs import QueueFull
 from .library import COLLECTION_NAME_MAX, TooManyPixels
 
@@ -84,6 +84,17 @@ def _piece(art):
             "tile_url": url_for("api.tile", art_id=art["id"], v=revision)}
 
 
+def _piece_shown(art):
+    """One artwork as /state gives it: also whether it is a discovery or kept ("selection"), and why it was chosen."""
+    from .web import discovery_line  # web.py imports this module
+
+    if art is None:
+        return None
+    found = art["kind"] == "discovery"
+    reason = discovery_line(art, current_app.extensions["library"]) if found else ""
+    return {**_piece(art), "kind": art["kind"], "reason": reason or None}
+
+
 def find_screen(tv):
     """The TV with this ID, or None."""
     try:
@@ -113,11 +124,11 @@ def state():
     held = status.hold
     chosen = held.art_id if held else None
     held_list = held.playlist_id if held else None
-    if chosen or held_list:
+    if held and held.builtin:
         shown = apps.ARTWORK  # also on a TV without installed layouts
     else:
         shown = apps.find(status.current_app, apps.sources(cfg)) if status.current_app else None
-    today = _piece(artwork.todays(cfg, screen.library, now))
+    today = _piece_shown(artwork.todays(cfg, screen.library, now))
     # The source that the schedule's Artwork block names, while Artwork is on screen without a hold.
     source = None
     if not held and status.current_app == apps.ARTWORK_ID:
@@ -137,13 +148,15 @@ def state():
         "art_mode": art_mode,
         "checked_at": screen.library.state("tv_status_at"),
         "screen": {"id": shown.id, "name": shown.name} if shown else None,
-        "artwork": (_piece(screen.library.get(chosen)) if chosen
-                    else _piece(artwork.todays(cfg, screen.library, now, held_list)) if held_list
-                    else _piece(artwork.todays(cfg, screen.library, now, source=source)) if source
+        "artwork": (_piece_shown(screen.library.get(chosen)) if chosen
+                    else _piece_shown(artwork.todays(cfg, screen.library, now, held_list)) if held_list
+                    else _piece_shown(artwork.todays(cfg, screen.library, now, source=source)) if source
                     else today if shown and shown.artwork else None),
         "playlist": ({"id": playing, "name": _("Discovery") if playing == playlists.DISCOVERY
                       else screen.library.get_playlist(playing)["name"]}
                      if playing else None),
+        "radio": ({"name": radio.name(held.radio), "until": held.until.isoformat() if held.until else None}
+                  if held and held.radio else None),
         "pause": pause,
         "artwork_of_day": today,
     }
@@ -223,12 +236,12 @@ def keep_artwork(art_id):
 @pages.post("/artworks/<art_id>/hide")
 def hide_artwork(art_id):
     """Delete a discovery and blacklist it, as "Never show again" on the Artwork page. A work of My selection
-    stays."""
+    stays. Every TV that has it on screen goes on to another work at once: "jobs" has one command for each."""
     try:
-        current_app.extensions["library"].reject(art_id)
+        sent = current_app.extensions["hide_work"](art_id)
     except ValueError:
         return {"status": "unknown-artwork"}, 404
-    return {"status": "hidden"}
+    return {"status": "hidden", **({"jobs": [{"tv": job.tv, "job": job.id} for job in sent]} if sent else {})}
 
 
 @pages.get("/artworks/<art_id>/tile.jpg")
@@ -304,6 +317,20 @@ def queue_playlist(screen, playlist_id, hold, switch, **options):
                   lambda ctl: ctl.show_playlist(playlist_id, until, art_mode=report), report, **options)
 
 
+def queue_radio(screen, start, switch, *, kept=None, every=radio.EVERY[0], until=radio.ENDS[0], **options):
+    """Queue a radio from the work ``start`` for a TV: POST /radio, and the form of "More like this" (web.py). The
+    choices are those of radio.plan(). The job looks for the first work. Returns the job. Raises ValueError when no
+    radio can start from that work with these labels, and QueueFull."""
+    searcher, catalogue = current_app.extensions["searcher"], current_app.extensions["explorer"].catalogue
+    now = datetime.now(ZoneInfo(screen.configs.load().timezone))
+    planned = radio.plan(start, catalogue, now, kept=kept, every=every, until=until)
+    report = {"art_mode": None} if switch else None
+    item = planned[0]
+    return _queue(screen, lazy_gettext("More like “%(title)s”", title=start["title"]),
+                  ("start-radio", item["start"]["id"], *item["tags"], every, until, switch),
+                  lambda ctl: ctl.start_radio(planned, searcher, catalogue, art_mode=report), report, **options)
+
+
 def _queue(screen, title, key, action, report, **options):
     label = lazy_gettext("Show %(app)s now", app=title)
     return current_app.extensions["tv_command"](screen, label, key, action, report, **options)
@@ -357,9 +384,55 @@ def show():
     return {"job": job.id}, 202
 
 
+@pages.post("/radio")
+def start_radio():
+    """Start the radio "More like this" on a TV from one artwork, with the choices its form starts with. As show(),
+    it leaves a programme only with "artMode": true. The job finds the first work, then shows it."""
+    body = _body()
+    if body is None or not isinstance(body.get("artwork"), str):
+        return {"status": "bad-request"}, 400
+    switch = body.get("artMode", False)
+    if not isinstance(switch, bool):
+        return {"status": "bad-request"}, 400
+    screen = find_screen(body.get("tv", "main"))
+    if screen is None:
+        return {"status": "unknown-tv"}, 404
+    try:
+        start = screen.library.get(body["artwork"])
+    except ValueError:
+        return {"status": "unknown-artwork"}, 404
+    try:
+        job = queue_radio(screen, start, switch)
+    except QueueFull:
+        return {"status": "queue-full"}, 429
+    except ValueError as error:
+        return _refusal("too-little-known", 409, message=str(error))
+    return {"job": job.id}, 202
+
+
+@pages.post("/radio/next")
+def next_in_radio():
+    """Queue the next work of the radio on a TV, as "Next" on the TV's page. It never wakes the TV or leaves a
+    programme. POST /resume stops the radio."""
+    body = _body()
+    if body is None:
+        return {"status": "bad-request"}, 400
+    screen = find_screen(body.get("tv", "main"))
+    if screen is None:
+        return {"status": "unknown-tv"}, 404
+    held = screen.controller.rotation_status().hold
+    if not held or not held.radio:
+        return {"status": "no-radio"}, 409
+    try:
+        job = current_app.extensions["queue_radio_next"](screen)
+    except QueueFull:
+        return {"status": "queue-full"}, 429
+    return {"job": job.id}, 202
+
+
 @pages.post("/resume")
 def resume():
-    """End a TV's hold. The next scheduler pass shows what the schedule says. Never contacts the TV."""
+    """End a TV's hold, a radio included. The next scheduler pass shows what the schedule says. Never contacts the TV."""
     body = _body()
     if body is None:
         return {"status": "bad-request"}, 400
