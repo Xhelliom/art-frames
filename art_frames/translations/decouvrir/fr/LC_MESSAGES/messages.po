@@ -1,0 +1,197 @@
+# French translations for art-frames.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the art-frames project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: art-frames VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-27 00:04+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: fr\n"
+"Language-Team: fr <LL@li.org>\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Flowers"
+msgstr "Fleurs"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Fruit"
+msgstr "Fruits"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Set tables"
+msgstr "Tables servies"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "The sea"
+msgstr "La mer"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Boats"
+msgstr "Bateaux"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Storms"
+msgstr "Tempêtes"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Mountains"
+msgstr "Montagnes"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Rivers and lakes"
+msgstr "Rivières et lacs"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Trees and forests"
+msgstr "Arbres et forêts"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Gardens"
+msgstr "Jardins"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Snow and winter"
+msgstr "Neige et hiver"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Night and twilight"
+msgstr "Nuit et crépuscule"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Venice"
+msgstr "Venise"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Towns and streets"
+msgstr "Villes et rues"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Churches and temples"
+msgstr "Églises et temples"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Castles and ruins"
+msgstr "Châteaux et ruines"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Bridges"
+msgstr "Ponts"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Trains"
+msgstr "Trains"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Horses"
+msgstr "Chevaux"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Cows and sheep"
+msgstr "Vaches et moutons"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Dogs"
+msgstr "Chiens"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Cats"
+msgstr "Chats"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Birds"
+msgstr "Oiseaux"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Wild animals"
+msgstr "Animaux sauvages"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Portraits"
+msgstr "Portraits"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Women"
+msgstr "Femmes"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Children"
+msgstr "Enfants"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Life in the fields"
+msgstr "Vie des champs"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Music and dance"
+msgstr "Musique et danse"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Sacred scenes"
+msgstr "Scènes sacrées"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Mythology"
+msgstr "Mythologie"
+
+#: art_frames/similar.py
+msgid "Same artist"
+msgstr "Même artiste"
+
+#: art_frames/similar.py
+msgid "Same period"
+msgstr "Même époque"
+
+#: art_frames/similar.py
+msgid "A similar photograph"
+msgstr "Une photo proche"
+
+#: art_frames/similar.py
+#, python-format
+msgid "A step aside: same subject, %(years)s"
+msgstr "Un pas de côté : même sujet, %(years)s"
+
+#: art_frames/similar.py
+#, python-format
+msgid "A step aside: same period, %(genre)s"
+msgstr "Un pas de côté : même époque, %(genre)s"
+
