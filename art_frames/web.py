@@ -60,6 +60,7 @@ from . import (
     picture_looks,
     playlists,
     providers,
+    radio,
     ready,
     rotation,
     sensor_control,
@@ -1592,7 +1593,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return {"status": "ok"}
 
     def held_name(hold):
-        """The name of the playlist, or of Discovery, that a hold keeps on a TV."""
+        """The name of the playlist, of Discovery or of the radio that a hold keeps on a TV."""
+        if hold.radio:
+            return radio.name(hold.radio)
         return (_("Discovery") if hold.playlist_id == playlists.DISCOVERY
                 else library.get_playlist(hold.playlist_id)["name"])
 
@@ -1631,7 +1634,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if hold.builtin:
             text = (_("Shown on %(tv)s until you resume", tv=cfg.tv_name) if hold.until is None else
                     _("Shown on %(tv)s until %(time)s", tv=cfg.tv_name, time=when(hold.until, now)))
-            name = held_name(hold) if hold.playlist_id else library.get(hold.art_id)["title"]
+            name = held_name(hold) if hold.playlist_id or hold.radio else library.get(hold.art_id)["title"]
+            if hold.radio:
+                text = (_("%(name)s plays on %(tv)s until you resume", name=name, tv=cfg.tv_name) if hold.until is None else
+                        _("%(name)s plays on %(tv)s until %(time)s", name=name, tv=cfg.tv_name, time=when(hold.until, now)))
             return {"app": name, "until": until,
                     "text": text}
         shown = apps.find(hold.app, available)
@@ -1698,7 +1704,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                    "works": [art_id for art_id in item["works"] if art_id in known]} for item in library.playlists()]
         hold = screen.controller.rotation_status(now).hold
         # What was chosen by hand, which "Show now" marks.
-        held = {"artwork": hold and hold.art_id, "playlist": hold and hold.playlist_id,
+        held = {"artwork": hold and not hold.radio and hold.art_id, "playlist": hold and hold.playlist_id,
                 "app": hold.app if hold and not hold.builtin else None}
         return {"tv": screen.id, "artworks": works, "playlists": listed, "held": held,
                 "apps": [{"id": item.id, "name": source_name(item)} for item in available],
@@ -2114,7 +2120,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """The Schedule's banner: what a choice by hand shows, until when, and what follows it."""
         held = status.hold
         what = (named({"id": held.playlist_id, "name": hold["app"]}) if held.playlist_id
-                else _("« %(title)s »", title=hold["app"]) if held.art_id else hold["app"])
+                else _("« %(title)s »", title=hold["app"]) if held.art_id and not held.radio else hold["app"])
         moment = held.until.astimezone(now.tzinfo) if held.until else now
         until = hold["until"] if held.until else _("until you go back to automatic")
         return _("On screen: %(what)s, %(until)s, then %(next)s.", what=what, until=until,
@@ -2140,7 +2146,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             waiting = playlist["name"] if playlist_waits and held.playlist_id else ""
             what = (standing_in(screen, cfg, now) if waiting
                     else named({"id": held.playlist_id, "name": hold["app"]}) if held.playlist_id
-                    else _("« %(title)s »", title=hold["app"]) if held.art_id else hold["app"])
+                    else _("« %(title)s »", title=hold["app"]) if held.art_id and not held.radio else hold["app"])
             until = hold["until"]
             if held.until:
                 moment = held.until.astimezone(now.tzinfo)
@@ -2195,6 +2201,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return {"title": " · ".join(filter(None, (pgettext("origin", "Automatic"), title, *reasons))), "manual": False, "details": details,
                 "waiting": waiting, **discovery(playlist), "own": own}
 
+    def radio_over_line(screen, cfg, now):
+        """That a radio ended before its time, and why, or ""."""
+        over = rotation.Rotation(screen.library, cfg.tv.identity).radio_over(now)
+        return _("%(name)s has stopped: nothing else is close to it. Back to automatic.", name=radio.name(over)) if over else ""
+
     def now_summary(screen, available=None):
         """What one TV shows, why, until when, what comes next, and whether it is healthy.
 
@@ -2242,7 +2253,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return {
             "checked": ago(checked, now) if checked else "",
             "plan": plan, "status": status, "line": line, "switch": switch, "playing": playing,
-            "on_tv": on_screen, "hold": hold,
+            "on_tv": on_screen, "hold": hold, "radio_over": radio_over_line(screen, cfg, now) if not hold else "",
             "show": show_menu(screen, cfg, now, shown),
             "playlist_id": playlist["id"] if playlist and playing and (playing["playlist"] or playing["discovery"])
             and not playlist["waiting"] else None,
@@ -2978,7 +2989,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return found
 
     def discovery_line(art):
-        """Why a discovery is on the TV, as one line."""
+        """Why a discovery is on the TV, as one line. The banner already says what a radio started from."""
+        if art["search_id"] == playlists.RADIO:
+            try:
+                return similar.reason_text(art["reason"])
+            except KeyError:
+                return ""
         start = next((one for one in library.all() if art["close_to"] and one["id"] == art["close_to"]), None)
         if start and art["reason"] == "artist":
             return _("Discovery: close to the works by %(artist)s that you kept", artist=start["artist"])

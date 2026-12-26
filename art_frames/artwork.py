@@ -43,7 +43,7 @@ MASTERPIECES = "collection:masterpieces"  # the feed of Explorer Discovery takes
 # Why this TV's last try of Discovery brought nothing: "catalogue" (Explorer has gathered nothing yet), "close"
 # (nothing new is close to the works kept) or "failed" (a museum did not answer); "" after a success.
 DISCOVERY_MISS = "discovery_miss"
-_discovering = threading.Lock()  # "Show now" and the scheduler never take the same work
+discovering = threading.Lock()  # "Show now", a radio and the scheduler never take the same work
 # Change it when the picture for the same settings changes, so each TV gets the new one.
 VERSION = 1
 FONT = Path(__file__).parent / "fonts" / "Inter-Regular.ttf"
@@ -162,7 +162,7 @@ def _prepare_running(cfg, library, searcher, now, hold, catalogue):
 def _discover_for(cfg, library, searcher, day, now, catalogue, *, again=False):
     """Give the turn ``day`` of Discovery its new work, unless it has it or the last try is too recent for another
     (``again`` tries anyway)."""
-    with _discovering:
+    with discovering:
         turn = library.art_turn(day)
         if turn and turn["source"] == DISCOVERY and (turn["done"] or not again and _settled(turn, now)):
             return
@@ -228,7 +228,7 @@ def suggest(cfg, library, searcher, catalogue):
         except Exception as error:  # whatever a museum or a picture does, My selection still shows
             log.warning("A new work could not be prepared for Discovery: %s", type(error).__name__)
             miss = "failed"
-            if item is None or _passing(error):
+            if item is None or passing(error):
                 break
             library.mark_seen(item["source"], item["source_id"])  # it would fail again: go on to the next
     library.set_state(DISCOVERY_MISS, miss)
@@ -314,12 +314,12 @@ def discover(cfg, library, searcher, search_id, *, playlist=False, catalogue=Non
         return providers.import_discovery(library, item["source"], item["source_id"], content, search_id=search_id)
     except Exception as error:  # whatever a museum or a picture does, My selection still shows
         log.warning("A new work could not be prepared: %s", type(error).__name__)
-        if item and not _passing(error):
+        if item and not passing(error):
             library.mark_seen(item["source"], item["source_id"])  # it would fail again: go on to the next
         return None
 
 
-def _passing(error):
+def passing(error):
     """Whether the same work may well be imported later: the network, the disk or the museum's server."""
     if isinstance(error, FetchError):
         return error.status is not None and (error.status in (403, 429) or error.status >= 500)

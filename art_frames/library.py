@@ -19,7 +19,7 @@ from flask_babel import gettext as _
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
 from .config import private_write
-from .playlists import DISCOVERY  # also the search_id of the works it brings
+from .playlists import DISCOVERY, RADIO  # also the search_id of the works they bring
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
@@ -467,25 +467,36 @@ class Library:
         self._delete(art_id, "kind='discovery' AND shown_at IS NULL "
                              "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)")
 
+    def discard_ahead(self, art_ids):
+        """Delete the works a radio made ready and no longer needs, except those shown, kept or put in a playlist
+        since. Nobody saw them, so they can be found again."""
+        for art_id in art_ids:
+            self._delete(art_id, "kind='discovery' AND shown_at IS NULL "
+                                 "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)",
+                         seen=False)
+
     def purge(self, now=None):
         """Delete the discoveries last shown more than KEEP_DISCOVERY ago, except those in a playlist, and those
-        Discovery made ready as long ago that no TV showed. Returns their IDs."""
+        Discovery or a radio made ready as long ago that no TV showed. Returns their IDs."""
         cutoff = ((now or datetime.now(UTC)) - KEEP_DISCOVERY).astimezone(UTC).strftime(SHOWN_FORMAT)
-        expired = (f"kind='discovery' AND (shown_at<? OR shown_at IS NULL AND search_id='{DISCOVERY}' AND created_at<?) "
+        expired = (f"kind='discovery' AND (shown_at<? OR shown_at IS NULL AND "
+                   f"search_id IN ('{DISCOVERY}','{RADIO}') AND created_at<?) "
                    "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)")
         with self.connection() as db:
             found = [row[0] for row in db.execute(f"SELECT id FROM artwork WHERE {expired} ORDER BY shown_at,id", (cutoff, cutoff))]
         # _delete checks again: the owner can keep a discovery meanwhile.
         return [art_id for art_id in found if self._delete(art_id, expired, (cutoff, cutoff))]
 
-    def _delete(self, art_id, condition="1", args=(), *, blacklist=None):
-        """``blacklist``, the labels of the artwork, also keeps its source out for ever."""
+    def _delete(self, art_id, condition="1", args=(), *, blacklist=None, seen=True):
+        """``blacklist``, the labels of the artwork, also keeps its source out for ever. Without ``seen``, an
+        automatic search may bring the work again."""
         with self.presentation_lock, self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             art = db.execute(f"SELECT * FROM artwork WHERE id=? AND {condition}", (art_id, *args)).fetchone()
             if art is None:
                 return False
-            self._mark_seen(db, art["source"], art["source_id"])  # a removed work is not found again
+            if seen:
+                self._mark_seen(db, art["source"], art["source_id"])  # a removed work is not found again
             if blacklist is not None:
                 db.execute("INSERT OR IGNORE INTO blacklist(source,source_id,labels) VALUES (?,?,?)",
                            (art["source"], art["source_id"], json.dumps(blacklist)))

@@ -50,7 +50,7 @@ class DisplayLibrary:
                         "set_search_cursor",
                         "add_playlist", "add_to_playlist", "delete_playlist", "get_playlist", "playlist_ready", "playlists",
                         "remove_from_playlist", "update_playlist", "has_playlist", "set_playlist_stopped",
-                        "follow_collections", "follow_explorer", "spare_discovery", "suggested", "unkeep", "has_selection", "discard_unshown", "import_image",
+                        "follow_collections", "follow_explorer", "spare_discovery", "suggested", "unkeep", "has_selection", "discard_unshown", "discard_ahead", "import_image",
                         "add_collection", "add_to_collection", "collection_works", "collections",
                         "delete_collection", "remove_from_collection", "rename_collection"})
 

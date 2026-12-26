@@ -20,7 +20,7 @@ import re
 import sqlite3
 import threading
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from flask_babel import gettext as _
 from flask_babel import lazy_pgettext
@@ -174,6 +174,48 @@ class Labels:
         return [f"artist:{self.artist}"] * bool(self.artist) + [f"epoch:{self.epoch}"] * bool(self.epoch) \
             + [f"{name}:{key}" for name, keys in (("subject", self.subjects), ("genre", self.genres),
                                                   ("theme", self.themes)) for key in sorted(keys)]
+
+
+def offered(found):
+    """The labels a household can keep or take off before a radio, as tags, what says the most first. The genre is
+    left out when a subject says it better."""
+    genre = found.genre if not found.subjects else None
+    return [f"{name}:{key}" for name, keys in (
+        ("artist", [found.artist]), ("subject", sorted(found.subjects)), ("theme", sorted(found.themes)),
+        ("genre", [genre, "asia" if "asia" in found.genres else None]), ("epoch", [found.epoch])) for key in keys if key]
+
+
+def only(tags):
+    """The Labels these tags say; one that this version does not know is left out."""
+    said = {}
+    for tag in tags:
+        name, _colon, key = tag.partition(":")
+        known = {"subject": SUBJECTS, "theme": rules.COLLECTIONS, "genre": rules.CATEGORIES, "epoch": EPOCHS}
+        if key and (name == "artist" or key in known.get(name, ())):
+            said.setdefault(name, []).append(key)
+    return Labels(None, *said.get("artist", [None])[:1], frozenset(said.get("subject", ())), tuple(said.get("genre", ())),
+                  *said.get("epoch", [None])[:1], frozenset(said.get("theme", ())))
+
+
+def tag_text(tag, artist=""):
+    """A tag in words, in the language of the page; ``artist`` is the name to give an artist's tag."""
+    name, _colon, key = tag.partition(":")
+    if name == "artist":
+        return re.sub(r"\s*[(\[].*", "", re.split(r"[;|\n]", artist)[0]).strip() or key
+    return str(names.EPOCHS[key][0]) if name == "epoch" else reason_text(tag)
+
+
+def widened(tags, every, genre=None):
+    """The Labels a radio looks for, one after the other as each has nothing new left: the ``tags`` kept, ``every``
+    tag of its start, then the start's ``genre`` and those of its subjects, the genres next to them, and its period
+    alone."""
+    full = only(every)
+    own = list(dict.fromkeys(filter(None, (genre, full.genre, *(SUBJECTS[key][0] for key in sorted(full.subjects))))))
+    around = [key for near_to in own for key in sorted(NEIGHBOURS.get(near_to, ()))]
+    asia = ("asia",) if "asia" in full.genres else ()
+    steps = [only(tags), full, *(Labels(genres=(key, *asia), epoch=full.epoch) for key in dict.fromkeys(own + around)),
+             Labels(epoch=full.epoch)]
+    return [step for step in dict.fromkeys(steps) if step.tags()]
 
 
 def _subjects(work):
@@ -401,7 +443,8 @@ def _name(title, artist):
 
 
 class _Chooser:
-    def __init__(self, library, catalogue, enabled, content, after, searcher, chance):
+    def __init__(self, library, catalogue, enabled, content, after, searcher, chance, wanted=None):
+        self.wanted = wanted  # the Labels to look for in place of the start's own
         self.library, self.catalogue, self.enabled, self.content = library, catalogue, enabled, content
         self.searcher, self.chance = searcher, chance
         self.index = _index(catalogue, content, enabled)
@@ -416,8 +459,7 @@ class _Chooser:
         """The labels of a start, its kind settled: that of the artist's other works, else a painting."""
         found = labels(art, self.catalogue)
         kind = found.kind or self.index.kinds.get(found.artist, "painting")
-        return Labels(kind if kind == "photograph" else "painting", found.artist, found.subjects, found.genres,
-                      found.epoch, found.themes)
+        return replace(self.wanted or found, kind=kind if kind == "photograph" else "painting")
 
     def _new(self, source, source_id, title, artist):
         name = _name(title, artist)
@@ -480,7 +522,11 @@ class _Chooser:
         if art["source"] != "unsplash" or "unsplash" not in self.enabled or self.searcher is None:
             return None
         title = "" if re.match(r"photo by ", art["title"], re.IGNORECASE) else art["title"]
-        query = " ".join(dict.fromkeys(word for word in rules.plain(title).split() if word in WORDS)) or title
+        words = dict.fromkeys(word for word in rules.plain(title).split() if word in WORDS)
+        if self.wanted and words:  # only what is still looked for
+            query = " ".join(word for word in words if WORDS[word] in start.subjects)
+        else:
+            query = " ".join(words) or title
         if not query:
             return None
         criteria = Criteria(query[:120], work_type="photograph", orientation="landscape", uhd=True,
@@ -526,7 +572,7 @@ class _Chooser:
         return None
 
 
-def near(library, catalogue, enabled, *, start=None, content=STRICT, count=1, after=(), searcher=None,
+def near(library, catalogue, enabled, *, start=None, wanted=None, content=STRICT, count=1, after=(), searcher=None,
          chance=None):
     """New works close to ``start``, a work of the library, or without it to all the works the household keeps.
 
@@ -538,10 +584,13 @@ def near(library, catalogue, enabled, *, start=None, content=STRICT, count=1, af
     has not and never removed. ``after`` is the suggestions made before, the last one at the end: these keep
     their variety from one call to the next (the last ASIDE_EVERY - 1 are enough for that).
 
+    ``wanted``, some Labels, is what to look for in place of all that ``start`` is about: only its kind still counts.
+
     ``searcher`` (search.Searcher) continues a photograph of Unsplash there. Without it, or without a key or an
     answer, the catalogue does.
     """
-    chooser = _Chooser(library, catalogue, enabled, content, after, searcher, chance or random.SystemRandom())
+    chooser = _Chooser(library, catalogue, enabled, content, after, searcher, chance or random.SystemRandom(),
+                       wanted)
     if start:  # it may be a work the library does not have
         chooser.take(start)
     kept = [start] if start else [art for art in library.all() if art["kind"] == "selection"]
