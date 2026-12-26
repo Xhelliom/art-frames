@@ -1930,7 +1930,7 @@ document.querySelectorAll("[data-explorer-form]").forEach((form) => {
   });
 })();
 
-// Schedule > The rest of the time: a switch saves without leaving the page. Without JavaScript, it is a plain form.
+// Schedule > Continuous artwork: a switch saves without leaving the page. Without JavaScript, it is a plain form.
 document.addEventListener("submit", async (event) => {
   const form = event.target.closest("[data-playing-switch]");
   if (!form) return;
@@ -1943,6 +1943,12 @@ document.addEventListener("submit", async (event) => {
     const fresh = page.getElementById('rest-of-time');
     if (!response.ok || !fresh) throw new Error('Save failed');
     document.getElementById('rest-of-time').replaceWith(fresh);
+    // The strip names what rotates: the same stretches, with new words.
+    const words = page.querySelectorAll('.strip .segment.artwork');
+    document.querySelectorAll('.strip .segment.artwork').forEach((segment, index) => {
+      segment.title = words[index].title;
+      segment.firstElementChild.textContent = words[index].textContent;
+    });
   } catch {
     if (event.submitter && event.submitter.name) {
       const field = Object.assign(document.createElement('input'), {type: 'hidden', name: event.submitter.name, value: event.submitter.value});

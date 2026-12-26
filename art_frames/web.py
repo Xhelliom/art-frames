@@ -438,13 +438,14 @@ def works_name(source, lists):
     return item["name"] if item["works"] else _("%(name)s (empty)", name=item["name"])
 
 
-def day_timeline(day, available, lists, custom_site=False):
+def day_timeline(day, available, lists, custom_site=False, rotating=()):
     """A day's timeline for schedule.html: a lane of blocks for Artwork and each layout, and the strip of what the
     TV shows.
 
-    `available` are the installed layouts and `lists` the playlists by ID. The Artwork lane comes first, then the
+    `available` are the installed layouts, `lists` the playlists by ID and `rotating` the sources the continuous
+    artwork takes turns from (playlists.sources). The Artwork lane comes first, then the
     layouts in their order. Each layout keeps one tone (0-5) on every page. A custom website has no layout lanes.
-    Where no block is, or where every block's layout is missing, the strip shows the rest of the time. Neighbours that
+    Where no block is, or where every block's layout is missing, the strip shows the continuous artwork. Neighbours that
     show the same thing join into one segment.
     """
     if custom_site:
@@ -467,10 +468,11 @@ def day_timeline(day, available, lists, custom_site=False):
                            "width": percent(minutes(block.end) - minutes(block.start))})
         lanes.append({"app": app_id, "name": names.get(app_id, app_id), "tone": tones.get(app_id, 0),
                       "missing": app_id not in names, "blocks": blocks})
+    continuous = continuous_text(rotating, lists)
     edges = sorted({0, 1440, *day.edges()})
     stretches = []
     for begin, finish in zip(edges, edges[1:], strict=False):
-        # What the TV shows: the installed layouts and Artwork of the blocks here, else the rest of the time
+        # What the TV shows: the installed layouts and Artwork of the blocks here, else the continuous artwork
         # (apps.plan does the same). Without a layout, only a block that names its works changes anything.
         source = day.source_at(begin)
         ids = [app_id for app_id in day.apps_at(begin) if app_id in names]
@@ -488,12 +490,23 @@ def day_timeline(day, available, lists, custom_site=False):
         if kind == "turns":
             text = _("%(names)s take turns", names=" + ".join(shown))
         else:
-            text = names_text(shown) if ids else _("Custom page") if custom_site else _("The rest of the time")
+            text = names_text(shown) if ids else _("Custom page") if custom_site else continuous
         strip.append({"kind": kind, "text": text, "tones": [tones.get(app_id, 0) for app_id in ids],
                       "when": _("All day") if item["end"] - item["start"] == 1440 else
                       dash_span(hhmm(item["start"]), "24:00" if item["end"] == 1440 else hhmm(item["end"])),
                       "left": percent(item["start"]), "width": percent(item["end"] - item["start"])})
     return {"lanes": lanes, "strip": strip}
+
+
+def continuous_text(rotating, lists):
+    """What plays in the free hours, as the strip says it: "Continuous: My selection and Flowers, taking turns"."""
+    names = [_("My selection") if source == playlists.SELECTION else lists[source]["name"]
+             for source in rotating if source == playlists.SELECTION or source in lists]
+    if not names:
+        return _("Continuous artwork")
+    if len(names) == 1:
+        return _("Continuous: %(names)s", names=names[0])
+    return _("Continuous: %(names)s, taking turns", names=names_text(names))
 
 
 def every(seconds):
@@ -1804,8 +1817,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             following = ""
         return plan, status, {
             "text": schedule_text(plan, lists), "rotate": plan.rotate, "apps": plan.apps,
-            # The hold banner names the held layout; the Now line says what the schedule shows after it.
-            "held": _("%(schedule)s, back to automatic.", schedule=schedule_text(after, lists)) if hold else "",
             "showing": plan_name(current, lists) if current and (plan.rotate or status.hold) else "",
             "missing": plan.missing, "fallback": plan.fallback,
             "next": following,
@@ -1991,6 +2002,37 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         names = [_("playlist %(name)s", name=lists[item]["name"]) if item in lists and lists[item]["works"]
                  else _("My selection") for item in chosen or [playlists.SELECTION]]
         return _("back to the artwork: %(which)s", which=names_text(dict.fromkeys(names)))
+
+    def following_names(screen, cfg, moment, plan):
+        """What the schedule shows at `moment` by name: the layouts, and for Artwork the sources it takes."""
+        if not plan.apps and (plan.custom_site or "art" not in cfg.site.providers):
+            return _("Custom page") if plan.custom_site else _("Starter page")
+        lists = {item["id"]: item for item in screen.library.playlists()}
+        names = []
+        for item in plan.apps or [apps.ARTWORK]:
+            if not item.builtin:
+                names.append(source_name(item))
+                continue
+            if item.source == playlists.SELECTION or item.source in lists:
+                chosen = [item.source]
+            elif cfg.art.enabled:
+                chosen, _season = playlists.sources(cfg, screen.library, site.art_period(cfg, moment))
+            else:
+                names.append(_("Artwork"))
+                continue
+            names += [lists[one]["name"] if one in lists and lists[one]["works"] else _("My selection")
+                      for one in chosen or [playlists.SELECTION]]
+        return names_text(dict.fromkeys(names))
+
+    def hold_sentence(screen, cfg, now, status, line, hold):
+        """The Schedule's banner: what a choice by hand shows, until when, and what follows it."""
+        held = status.hold
+        what = (_("playlist %(name)s", name=hold["app"]) if held.playlist_id
+                else _("« %(title)s »", title=hold["app"]) if held.art_id else hold["app"])
+        moment = held.until.astimezone(now.tzinfo) if held.until else now
+        until = hold["until"] if held.until else _("until you go back to automatic")
+        return _("On screen: %(what)s, %(until)s, then %(next)s.", what=what, until=until,
+                 next=following_names(screen, cfg, moment, line["after"]))
 
     def playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen):
         """The Now page's banner: what plays, why, until when, and what comes next. Stored state only.
@@ -3250,8 +3292,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 words = _("Waiting until %(date)s", date=until)
             else:
                 words = state_words(item, state)
+            # The Schedule page says a state only when it tells more than the switch: dates, alone, waiting.
+            plain = state == playlists.PLAYING and not alone or state == playlists.STOPPED and not (item and item["starts"])
             rows.append({"id": source, "name": item["name"] if item else _("My selection"), "state": state,
-                         "words": words,
+                         "words": words, "note": "" if plain else words,
                          "action": url_for("switch_playlist", playlist_id=source) if item else url_for("switch_selection")})
         return {"rows": rows, "season": season}
 
@@ -4596,26 +4640,29 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         plan, status, line = now_line(cfg, now, available) if available else (None, None, None)
         shown = apps.sources(cfg, available)
         rest = rest_of_time(cfg, now)
+        hold = hold_view(cfg, status, now, shown) if status else None
+        if hold:
+            hold["text"] = hold_sentence(g.screen, cfg, now, status, line, hold)
         return render_template(
             "schedule.html", rest=rest, tv_choice=tv_choice(rest["rows"]), cards=cards, errors=errors, now_line=line, tab=tab, tabs=tabs, custom=custom,
             day_name=day_words(weekday), day_title="" if weekday is None else DAY_FULL_LABELS[weekday],
             editable=editable,
             wake_editable=wake_editable,
-            timeline=day_timeline(plan_day, available, lists, bool(cfg.site.path)), wake=plan_day.wake,
+            timeline=day_timeline(plan_day, available, lists, bool(cfg.site.path),
+                                  playlists.sources(cfg, library, site.art_period(cfg, now))[0]), wake=plan_day.wake,
             placeable=placeable,
             source_choices=[("", works_name(None, lists)), (playlists.SELECTION, _("My selection")),
                             *((key, item["name"]) for key, item in lists.items())],
             empty_lists={key for key, item in lists.items() if not item["works"]},
             now_minute=now.hour * 60 + now.minute if shows_now else None, swap_seconds=week.swap_seconds,
-            hold=hold_view(cfg, status, now, shown) if status else None,
+            hold=hold,
             schedule_version=schedule_version(schedule.model_dump()),
             plan_use=plan_use(week, weekday), weekday=weekday, turns_note=schedule.turns_note,
             # The turns line shows only where layouts take turns: blocks that overlap.
             show_turns=shares_time(week),
             own_days=[day for day in range(7) if week.custom(day)],
             artwork=artwork_note(cfg, library, now), every=every,
-            art_seconds=0 if cfg.art.change_every == "day" else int(cfg.art.change_every.removesuffix("h")) * 3600,
-            apps_supported=apps.supported(), own_site=own_site(g.screen.id) is not None,
+            apps_supported=apps.supported(),
             custom_site=bool(cfg.site.path),
         ), code
 

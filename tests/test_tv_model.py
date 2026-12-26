@@ -42,28 +42,16 @@ def delivered(app, app_id, *, confirmed=True, current=True):
 
 # Schedule
 
-def test_the_schedule_shows_the_daily_artwork_in_the_free_hours_and_what_changes_when(site, image_bytes):  # noqa: F811
+def test_the_schedule_shows_the_daily_artwork_in_the_free_hours(site, image_bytes):  # noqa: F811
     app, library, client = site
     library.add(image_bytes, title="Piece")
     plan(app.extensions["configs"], [block("news", "07:00", "10:00"), block("photos", "09:00", "12:00")])
     page = english(client, "/tv/main/schedule")
-    assert [what for _, what in strip(page)][0] == "The rest of the time"
-    assert re.search(r'<a class="segment-text" href="#rest-of-time">The rest of the time</a>', page)
-    box = re.search(r'<section class="card what-changes".*?</section>', page, re.S).group(0)
-    has(box, "What changes, and when", "Outside scheduled layouts, the TV shows what is checked under",
-        "Each layout is redrawn every 15 min. This does not change the artwork.",
-        "they take turns every 5 min.", "The artwork changes at 12:00 AM.")
-    assert re.search(r'href="/household[^"]*#refresh"', box) and 'href="#turns"' in box
-    assert re.search(r'href="/household[^"]*#artwork"', box)
-    page = french(client, "/tv/main/schedule")
-    assert [what for _, what in strip(page)][0] == "Le reste du temps"
-    has(page, "Ce qui change, et quand", "Hors des vues prévues, la TV montre ce qui est coché dans",
-        "Chaque vue est redessinée toutes les 15 min. Cela ne change pas l’œuvre affichée.",
-        "L’œuvre change à 00:00.")
-    has(page, "D’abord le choix à la main, puis le planning, puis ce qui tourne.")
-    has(english(client, "/tv/main/schedule"), "First what you choose by hand, then the schedule, then what plays.")
-    app.extensions["configs"].mutate(lambda raw: raw["art"].update(change_every="3h"))
-    has(english(client, "/tv/main/schedule"), "The artwork changes every 3 hours, counted from 12:00 AM.")
+    assert [what for _, what in strip(page)][0] == "Continuous: My selection"
+    assert re.search(r'<a class="segment-text" href="#rest-of-time">Continuous: My selection</a>', page)
+    has(page, "they take turns every 5 min.")
+    assert 'href="#turns"' in page
+    assert [what for _, what in strip(french(client, "/tv/main/schedule"))][0] == "En continu : Ma sélection"
 
 
 def test_the_schedule_points_an_empty_library_to_find_art(site):  # noqa: F811
@@ -208,7 +196,9 @@ def test_a_tvs_own_sources_leave_its_scheduled_layouts_in_their_hours(site, imag
         raw["daily_sources"] = [library.playlists()[0]["id"]]
 
     configs.mutate(change)
-    assert strip(english(client, "/tv/main/schedule")) == strip(before)
+    # The same hours; only the free ones now name this TV's own source.
+    assert strip(english(client, "/tv/main/schedule")) == [
+        (when, what.replace("My selection", "Marines")) for when, what in strip(before)]
     cfg = configs.load()
     at_eight = datetime.now(ZoneInfo(cfg.timezone)).replace(hour=8, minute=0)
     assert app.extensions["displays"].get("main").controller.plan(cfg, at_eight).app.id == "news"
