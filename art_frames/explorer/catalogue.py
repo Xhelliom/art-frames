@@ -183,6 +183,22 @@ class Catalogue:
         secrets.SystemRandom().shuffle(rows)
         return next((row for row in rows if is_new(**row)), None)
 
+    def suggestible(self, *, content=STRICT, sources=None):
+        """Every work that can be suggested, for similar.py: [(work, its categories, its themes)]. The categories are
+        in the order of rules.CATEGORIES, after the main one."""
+        where, values = self._where(content, sources, orientation=FEED_ORIENTATION)
+        with self.connection() as db:
+            filed, themes = {}, {}
+            for key, work_id in db.execute("SELECT category, work_id FROM work_category"):
+                filed.setdefault(work_id, []).append(key)
+            for key, work_id in db.execute("SELECT collection, work_id FROM work_collection"):
+                themes.setdefault(work_id, []).append(key)
+            rows = db.execute("SELECT id, source, source_id, title, artist, year, work_type, era, category, epoch, "
+                              f"department, subjects FROM work w WHERE {where} ORDER BY id", values).fetchall()
+        return [(self._work(row),
+                 sorted(filed.get(row["id"], ()), key=lambda key: (key != row["category"], rules.CATEGORIES.index(key))),
+                 themes.get(row["id"], ())) for row in rows]
+
     def facets(self, *, content=STRICT, sources=None, orientation=None, minimum=None):
         """How many works each museum, category, epoch, collection and museum department has to browse. A collection
         too small to be shown (``minimum``, COLLECTION_MINIMUM) is left out; "other" counts the works without a category."""

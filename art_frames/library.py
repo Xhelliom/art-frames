@@ -187,6 +187,9 @@ class Library:
             if "via" not in {row["name"] for row in db.execute("PRAGMA table_info(art_turns)")}:
                 # A playlist's turn: see playlists.WORKS.
                 db.execute("ALTER TABLE art_turns ADD COLUMN via TEXT")
+            if "labels" not in {row["name"] for row in db.execute("PRAGMA table_info(blacklist)")}:
+                # What the rejected work was about (similar.Labels.tags), so that close works come less often.
+                db.execute("ALTER TABLE blacklist ADD COLUMN labels TEXT NOT NULL DEFAULT '[]'")
             if "stopped" not in {row["name"] for row in db.execute("PRAGMA table_info(playlists)")}:
                 # 1 when someone switched the playlist off: it does not play, even during its dates.
                 db.execute("ALTER TABLE playlists ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0")
@@ -421,9 +424,23 @@ class Library:
             raise ValueError(_("Artwork was not found"))
 
     def reject(self, art_id):
-        """Never show again: delete a discovery and blacklist its source. A kept artwork raises ValueError."""
-        if not self._delete(art_id, "kind='discovery'", blacklist=True):
+        """Never show again: delete a discovery and blacklist its source, with what it was about. A kept artwork
+        raises ValueError."""
+        if not self._delete(art_id, "kind='discovery'", blacklist=self._tags(self.get(art_id))):
             raise ValueError(_("Artwork was not found"))
+
+    def _tags(self, art):
+        """The labels of an artwork, read now: Explorer's catalogue may lose the work later."""
+        from . import similar  # it reads the museums' adapters, which import this module
+        from .explorer import Catalogue
+
+        catalogue = Catalogue(self.root / "explorer")
+        return similar.labels(art, catalogue if catalogue.path.is_file() else None).tags()
+
+    def rejected_labels(self):
+        """The labels of each work rejected since they are kept."""
+        with self.connection() as db:
+            return [json.loads(row[0]) for row in db.execute("SELECT labels FROM blacklist WHERE labels!='[]'")]
 
     def discard_unshown(self, art_id):
         """Delete a discovery that no TV showed and no playlist holds; any other artwork stays."""
@@ -441,15 +458,17 @@ class Library:
         # _delete checks again: the owner can keep a discovery meanwhile.
         return [art_id for art_id in found if self._delete(art_id, expired, (cutoff,))]
 
-    def _delete(self, art_id, condition="1", args=(), *, blacklist=False):
+    def _delete(self, art_id, condition="1", args=(), *, blacklist=None):
+        """``blacklist``, the labels of the artwork, also keeps its source out for ever."""
         with self.presentation_lock, self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             art = db.execute(f"SELECT * FROM artwork WHERE id=? AND {condition}", (art_id, *args)).fetchone()
             if art is None:
                 return False
             self._mark_seen(db, art["source"], art["source_id"])  # a removed work is not found again
-            if blacklist:
-                db.execute("INSERT OR IGNORE INTO blacklist(source,source_id) VALUES (?,?)", (art["source"], art["source_id"]))
+            if blacklist is not None:
+                db.execute("INSERT OR IGNORE INTO blacklist(source,source_id,labels) VALUES (?,?,?)",
+                           (art["source"], art["source_id"], json.dumps(blacklist)))
             for table in ("art_days", "display_art_days"):
                 db.execute(f"DELETE FROM {table} WHERE artwork_id=?", (art_id,))
             # The turn stays done: its change gets no second new work.
@@ -487,6 +506,12 @@ class Library:
                                    for table in ("artwork", "seen", "blacklist"))
         with self.connection() as db:
             return db.execute(query, (source, str(source_id)) * 3).fetchone() is None
+
+    def taken(self):
+        """Every work for which is_new() is false, as (source, source_id)."""
+        query = " UNION ".join(f"SELECT source, source_id FROM {table}" for table in ("artwork", "seen", "blacklist"))
+        with self.connection() as db:
+            return {tuple(row) for row in db.execute(query)}
 
     # Saved searches. The criteria and the cursor are JSON that search.py writes and reads.
 
