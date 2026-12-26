@@ -69,15 +69,15 @@ def test_now_and_home_name_the_daily_artwork_and_when_it_changes(site, image_byt
     delivered(app, apps.ARTWORK.id)
     line = "Artwork: Water Lilies, Monet · changes at 12:00 AM"
     page = english(client, "/tv/main")
-    has(page, "On screen: « Water Lilies », Monet · My selection", "next artwork", "On screen since ")
+    has(page, "On screen: « Water Lilies », Monet · Continuous artwork · My selection", "next artwork", "On screen since ")
     assert "Sent 10 minutes ago" not in page
     has(english(client, "/"), f"<dd>{line}")
     has(french(client, "/"), "Œuvre : Water Lilies, Monet · change à 00:00")
-    has(french(client, "/tv/main"), "Affiché depuis ", "À l’écran : « Water Lilies », Monet · Ma sélection")
+    has(french(client, "/tv/main"), "Affiché depuis ", "À l’écran : « Water Lilies », Monet · Œuvres en continu · Ma sélection")
     # A picture of an earlier period: no title that may not be on the TV.
     delivered(app, apps.ARTWORK.id, current=False)
     page = english(client, "/tv/main")
-    has(page, "Artwork · My selection", "next artwork")
+    has(page, "On screen: Continuous artwork · My selection", "next artwork")
     assert "Water Lilies" not in page.split('id="now-playing"')[1].split("</div>")[0]
 
 
