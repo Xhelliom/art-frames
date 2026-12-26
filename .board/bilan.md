@@ -1,31 +1,25 @@
 Issue : codé
 
-**Fait (le moteur ; les écrans et l’API ont leurs propres cartes)**
-- Une radio part d’une œuvre (bibliothèque ou Explorer) et des étiquettes retenues. Elle change toutes les 15 min ou toutes
-  les heures, et s’arrête dans 2 h, à minuit ou à la main. La télé revient alors à l’automatique.
-- « Suivante » montre une autre œuvre tout de suite ; si aucune n’est prête, elle est cherchée à ce moment-là.
-- Deux œuvres d’avance au plus. Celles jamais montrées sont supprimées à la fin, et pourront être retrouvées.
-- Elle reprend après un redémarrage, ne concerne qu’une télé, n’en allume aucune et n’interrompt pas un programme.
-- Plus rien de proche : la recherche s’élargit, puis la radio s’arrête et « En ce moment » le dit pendant 6 heures.
-- En playlist : les œuvres gardées, plus les thèmes, l’artiste ou les sujets retenus, qui continuent de la remplir.
-- Le rythme général n’est ni lu ni modifié. Filtres, 4K, paysage, musées, « seen » et liste noire : ceux de Découverte.
-- Les pages existantes nomment déjà la radio (« Plus comme « Roses » »).
-
-**Pour les cartes suivantes** : le contrat est dans docs/architecture.md, « The radio "More like this" »
-(`radio.tags`, `radio.plan`, `Controller.start_radio`, `next_in_radio`, `radio_playlist`, `resume`).
+**Fait**
+- « Plus comme celle-ci » est sous l’image d’« En ce moment », sur chaque œuvre de Vos œuvres (découvertes comprises) et d’Explorer.
+- Le formulaire suit la maquette : image, étiquettes à retirer ou remettre (une au moins), rythme, durée, télé s’il y en a
+  plusieurs, « Lancer sur … ». Il s’ouvre par-dessus la page ; sans JavaScript, c’est une page à part.
+- Pendant la radio, « En ce moment » dit « Plus comme « Roses » », jusqu’à quand et ce qui suit, avec Garder, Ne plus montrer,
+  Suivante, Arrêter et « En faire une playlist ». Ensuite, « Y ajouter les œuvres gardées depuis » complète cette playlist.
+- Le Planning dit « Radio en cours ». Sans mise en page installée, il nomme maintenant aussi tout autre choix à la main
+  (défaut signalé par la carte du moteur).
+- docs/using.md a une partie sur Découverte et la radio ; docs/architecture.md est à jour.
 
 **Choix à connaître**
-- Aucun bouton ne lance encore la radio : rien à essayer à la main, donc pas de recette.
-- La radio devenue playlist continue de jouer. Une œuvre gardée ensuite n’y entre que si on redemande la playlist.
-- La nouvelle playlist est allumée pour tout le foyer, comme toute playlist créée : elle ne se remplit qu’à ses tours.
-- Un arrêt ou une fin se voit à la télé au passage suivant (30 secondes environ).
-- « Élargir » peut reprendre une étiquette retirée au départ, avant de renoncer.
-- Déjà vrai avant : sans mise en page installée, le Planning n’affiche aucun choix à la main, donc pas la radio non plus.
-  À traiter avec les écrans.
+- Lancer mène à « En ce moment » de la télé choisie, même depuis Explorer : c’est là que sont les boutons de la radio.
+- Pendant une radio, « Plus comme celle-ci » n’est pas proposé sur « En ce moment », comme dans la maquette. Il reste ailleurs.
+- Comme « Afficher sur la TV », « Lancer » peut faire quitter un programme : c’est une demande directe. La suite de la radio, non.
+- Après « Arrêter », l’image change au passage suivant (30 secondes environ).
+- Les étiquettes viennent du moteur : il peut y en avoir plus que dans la maquette (« Bouquets et natures mortes »).
 
-**Vérifications (sous `unshare`)** : 28 tests dans tests/test_radio.py, plus les fichiers voisins, verts ; ruff et traductions
-propres. La suite complète revient à la CI. Sur un catalogue fabriqué de 28 000 œuvres : 0,8 s pour la première recherche,
-0,04 s ensuite, 1 s quand il ne reste rien (sans compter le téléchargement).
+**Vérifications (sous `unshare`)** : 14 nouveaux tests dans tests/test_radio_page.py et les fichiers voisins, verts ; ruff et
+traductions propres. Dans Chromium avec une fausse télé et un faux musée : clair et sombre, 390 px, aucun débordement
+à 360 px, parcours sans JavaScript, aucune erreur de page. La suite complète revient à la CI.
 
-**Pas vérifié**
-- Rien n’a été essayé sur une vraie télé, ni avec le vrai catalogue ou de vrais musées.
+**Pas vérifié** : rien sur une vraie télé, ni avec le vrai catalogue ou de vrais musées. Sur les captures, l’image nommée
+« Roses » est un autre tableau : ce sont des exemples fictifs.
