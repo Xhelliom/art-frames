@@ -7,17 +7,20 @@ sign-in cookie, so its requests need no CSRF token. It sends no CORS headers.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, Response, current_app, g, request, url_for
+from flask import Blueprint, Response, current_app, g, request, send_file, url_for
 from flask_babel import gettext as _
 from flask_babel import lazy_gettext
 from PIL import Image
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from . import apps, artwork, playlists, radio, rotation, site
+from .explorer import labels
+from .explorer.listings import LISTINGS
 from .jobs import QueueFull
 from .library import COLLECTION_NAME_MAX, TooManyPixels
 from .providers import PROVIDERS
@@ -34,6 +37,8 @@ SHOWN = {"published", "same-image", "selected"}
 UNCONFIRMED = {"unconfirmed", "no-reply"}
 # A picture address names the framing's revision, so what it serves never changes.
 TILE_CACHE = "private, max-age=31536000, immutable"
+# The filters of Explorer, in the order of its rows: what a request calls each, and what the catalogue calls it.
+FILTERS = {"theme": "collection", "genre": "category", "museum": "museum", "epoch": "epoch"}
 pages = Blueprint("api", __name__, url_prefix=PREFIX)
 
 
@@ -313,6 +318,129 @@ def playlist_artworks(playlist_id):
         except ValueError:  # deleted since the list was read
             continue
     return {"artworks": found, "next_cursor": ids[PAGE_SIZE - 1] if len(ids) > PAGE_SIZE else None}
+
+
+def _explorer_names(cfg):
+    """What each filter of Explorer can be, by key: the museums are those the household has on."""
+    return {"theme": labels.COLLECTIONS, "genre": labels.CATEGORIES,
+            "museum": {key: PROVIDERS[key] for key in LISTINGS if key in cfg.art.sources},
+            "epoch": {key: years for key, (years, _style) in labels.EPOCHS.items()}}
+
+
+def _explorer_value(by, key, name, count, genre=None):
+    """One value of a filter. An epoch also has its style, which says nothing of a photograph or of Asian art."""
+    value = {"key": key, "name": str(name), "count": count}  # str: the labels are translated here
+    if by == "epoch":
+        value["style"] = None if genre in labels.STYLELESS else str(labels.EPOCHS[key][1])
+    return value
+
+
+def _read_catalogue(read):
+    """What ``read`` finds in Explorer's catalogue, or None when the catalogue cannot be read."""
+    try:
+        return read(current_app.extensions["explorer"].catalogue)
+    except (sqlite3.Error, OSError) as error:
+        current_app.logger.warning("The Explorer catalogue could not be read: %s", type(error).__name__)
+        return None
+
+
+def _explorer_filters(names):
+    """The filters of this request, as the catalogue calls them. Raises ValueError for a value that does not exist."""
+    chosen = {by: request.args.get(by) or None for by in FILTERS}
+    if any(key is not None and key not in names[by] for by, key in chosen.items()):
+        raise ValueError("Unknown filter")
+    return {FILTERS[by]: key for by, key in chosen.items()}
+
+
+def _thumb(work):
+    return url_for("api.explorer_thumb", source=work["source"], source_id=work["source_id"])
+
+
+@pages.get("/explorer")
+def explorer():
+    """The rows of Explorer: themes, genres, museums and epochs that have works, as its page counts them. The catalogue
+    on disk only, as every route of Explorer: no museum is asked."""
+    cfg = current_app.extensions["configs"].load()
+    names = _explorer_names(cfg)
+    scope = {"content": artwork.household_content(cfg), "sources": list(names["museum"])}
+
+    def read(catalogue):
+        facets = catalogue.facets(**scope)
+        return {by: catalogue.tiles(FILTERS[by], names[by], facets=facets, **scope) for by in FILTERS}
+
+    rows = _read_catalogue(read)
+    if rows is None:
+        return {"status": "unreadable-catalogue"}, 503
+    return {by + "s": [{**_explorer_value(by, tile["key"], tile["name"], tile["count"]), "tile_url": _thumb(tile["cover"])}
+                       for tile in tiles] for by, tiles in rows.items()}
+
+
+@pages.get("/explorer/works")
+def explorer_works():
+    """The works of Explorer that every filter given lets through, PAGE_SIZE at a time, in the order of its page. The
+    cursor is a place in that list."""
+    cfg = current_app.extensions["configs"].load()
+    names, cursor = _explorer_names(cfg), request.args.get("cursor", "0")
+    try:
+        chosen = _explorer_filters(names)
+    except ValueError:
+        return {"status": "bad-filter"}, 400
+    if not re.fullmatch(r"[0-9]{1,9}", cursor):
+        return {"status": "bad-cursor"}, 400
+    start, museum = int(cursor), chosen.pop("museum")
+    scope = {**chosen, "content": artwork.household_content(cfg), "sources": [museum] if museum else list(names["museum"])}
+    found = _read_catalogue(lambda catalogue: (catalogue.count(**scope),
+                                               catalogue.browse(**scope, offset=start, limit=PAGE_SIZE)))
+    if found is None:
+        return {"status": "unreadable-catalogue"}, 503
+    total, works = found
+    here = {(art["source"], art["source_id"]): art for art in current_app.extensions["library"].all()}
+    after = start + PAGE_SIZE
+    return {"total": total, "works": [_explorer_piece(work, here.get((work["source"], work["source_id"]))) for work in works],
+            "next_cursor": str(after) if works and after < total else None}
+
+
+def _explorer_piece(work, art):
+    """One work of Explorer. ``art`` is the same work in Your artwork, or None: its picture is then larger than the
+    thumbnail, the only one the catalogue has."""
+    return {"work": f"{work['source']}:{work['source_id']}",
+            "id": art["id"] if art else None, "kind": art["kind"] if art else None,
+            "title": work["title"], "artist": work["artist"], "year": work["year"], "museum": PROVIDERS[work["source"]],
+            "tile_url": _thumb(work), "picture_url": _piece(art)["picture_url"] if art else _thumb(work)}
+
+
+@pages.get("/explorer/filters")
+def explorer_filters():
+    """What the works of these filters can be narrowed by. Each list follows the other filters but not its own; "total" is
+    the count without its own, for "All"."""
+    cfg = current_app.extensions["configs"].load()
+    names = _explorer_names(cfg)
+    try:
+        chosen = _explorer_filters(names)
+    except ValueError:
+        return {"status": "bad-filter"}, 400
+    found = _read_catalogue(lambda catalogue: catalogue.choices(
+        **chosen, content=artwork.household_content(cfg), sources=list(names["museum"])))
+    if found is None:
+        return {"status": "unreadable-catalogue"}, 503
+    answer = {}
+    for by, column in FILTERS.items():
+        total, counts = found[column]
+        answer[by] = {"total": total, "values": [
+            _explorer_value(by, key, names[by][key], count, chosen["category"]) for key, count in counts.items()]}
+    return answer
+
+
+@pages.get("/explorer/thumbs/<source>/<source_id>.webp")
+def explorer_thumb(source, source_id):
+    """A thumbnail of the catalogue, from the disk or not at all."""
+    try:
+        path = current_app.extensions["explorer"].catalogue.thumb_path(source, source_id)
+        response = send_file(path, mimetype="image/webp")
+    except (ValueError, OSError):
+        return {"status": "unknown-work"}, 404
+    g.cache_control = "private, max-age=86400"  # as on the Explorer page
+    return response
 
 
 @pages.get("/layouts")
