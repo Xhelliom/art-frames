@@ -17,5 +17,5 @@ Choix à connaître :
 
 Limites :
 - La règle lit les mots, pas l’image : une scène dont ni le titre ni les sujets ne disent rien passe encore.
-- Une œuvre déjà montrée, déjà dans une playlist ou déjà prévue pour le prochain changement n’est pas retirée : « Ne plus jamais montrer » la supprime.
+- Une œuvre déjà montrée, déjà dans une playlist ou déjà prévue pour le prochain changement n’est pas retirée : « Ne plus montrer » la supprime.
 - Branche ni poussée ni mise en PR.
