@@ -508,7 +508,7 @@ def test_a_timed_hold_names_the_plan_at_its_end_on_now_and_schedule(site):
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("news", end))
     photos = apps.find("photos", apps.installed()).name
     page = html.unescape(client.get("/tv/main", headers=auth()).text)
-    assert re.search(rf"<strong>\w{{3}} 12:00 PM</strong><small>Until</small>", page)
+    assert re.search(r"<strong>\w{3} 12:00 PM</strong><small>Until</small>", page)
     assert f"<strong>{photos}</strong><small>Then</small>" in page
     page = html.unescape(client.get("/tv/main/schedule", headers=auth()).text)
     assert re.search(rf"On screen: News, until \w{{3}} 12:00 PM, then {photos}\.", page)

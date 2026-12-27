@@ -15,7 +15,7 @@ from test_now_page import sent, site  # noqa: F401  (a fixture)
 from test_playlists import around_today, on_artwork, picture, playlist  # noqa: F401  (fixtures)
 from test_web import PASSWORD, auth
 
-from art_frames import apps, artwork
+from art_frames import apps
 from art_frames.rotation import Hold, Rotation
 from art_frames.web import create_app
 
