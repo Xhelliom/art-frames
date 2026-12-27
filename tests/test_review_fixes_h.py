@@ -187,7 +187,7 @@ def test_refresh_cards_show_their_minutes(tmp_path):
     _, client = make(tmp_path)
     page = client.get("/household", headers=auth()).text
     assert "Every 5 min. For photos and clocks." in page and "Every 15 min. Good for most layouts." in page
-    assert "Every hour. For dashboards that change slowly." in page and "Choose the minutes yourself." in page
+    assert "Every hour. For art and dashboards that change slowly." in page and "Choose the minutes yourself." in page
 
 
 def test_plans_explain_their_bars_and_weekends(three_apps, tmp_path):  # noqa: F811

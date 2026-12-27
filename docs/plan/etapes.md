@@ -467,6 +467,26 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] Sans jeton, l’appel est refusé comme les autres
   - [x] docs/api.md décrit l’appel avec un exemple
 
+### Lot — AK. Le bandeau « En ce moment » (launched, one at a time)
+
+- **« En ce moment » : un bandeau plus clair, avec des pictogrammes** — done
+
+  Demande de l’opérateur (27/12) : le bandeau de « En ce moment » est une longue phrase, à refaire plus claire, avec des pictogrammes. Maquette VALIDÉE par l’opérateur le 27/12, à suivre et à regarder avant de commencer : livrable maquette-bandeau.png de cette carte (GET http://127.0.0.1:8788/api/cards/9ffb3674-aca7-43f6-88a5-f868b83fe14d/deliverables/maquette-bandeau.png, ou read_deliverable).
+  
+  Dans art_frames/templates/_ui.html (now_banner), art_frames/web.py (playing_view), art_frames/static/style.css :
+  - en tête, le mode avec son pictogramme (Automatique, Choisi à la main, Plus comme celle-ci) et le lien Planning ;
+  - une ligne : ce qui passe (Ma sélection, playlist, Découverte ou vue) et pourquoi (Œuvres en continu, À heures fixes) ;
+  - deux cases : la prochaine œuvre ou la fin, et ce qui suit ;
+  - le titre et l’artiste ne sont plus répétés : ils sont sous l’image. Pour une vue, son nom reste dans le bandeau.
+  
+  playing_view() doit rendre des champs séparés, au lieu d’une phrase assemblée. Garder tous les cas actuels : prévu mais pas encore à l’écran, télé en pause, vues qui alternent avec compte à rebours, aucun changement prévu, réglage propre à cette télé, playlist sans œuvre prête, note de Découverte, radio terminée, fallback. Une case sans information n’apparaît pas. Pictogrammes : icon() de _ui.html, toujours avec un mot à côté. Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair, sombre, sans débordement à 360 px. Publier des captures à 390 px.
+
+  - [x] Le bandeau suit la maquette validée dans ses quatre cas
+  - [x] Mode, contenu, prochain changement et suite se lisent séparément, chacun avec son pictogramme
+  - [x] Le titre de l’œuvre n’est plus répété dans le bandeau
+  - [x] Tous les cas actuels du bandeau restent dits
+  - [x] Lisible en clair et en sombre, sans débordement à 360 px
+
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
 - **Étudier le pilotage d'Art Frames depuis Cimaise** — done
@@ -563,23 +583,6 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Not in a lot
 
-- **« En ce moment » : un bandeau plus clair, avec des pictogrammes** — backlog
-
-  Demande de l’opérateur (27/12) : le bandeau de « En ce moment » est une longue phrase, à refaire plus claire, avec des pictogrammes. MAQUETTE À VALIDER AVANT TOUT CODE : livrable maquette-bandeau.png de cette carte.
-  
-  Dans art_frames/templates/_ui.html (now_banner), art_frames/web.py (playing_view), art_frames/static/style.css :
-  - en tête, le mode avec son pictogramme (Automatique, Choisi à la main, Plus comme celle-ci) et le lien Planning ;
-  - une ligne : ce qui passe (Ma sélection, playlist, Découverte ou vue) et pourquoi (Œuvres en continu, À heures fixes) ;
-  - deux cases : la prochaine œuvre ou la fin, et ce qui suit ;
-  - le titre et l’artiste ne sont plus répétés : ils sont sous l’image. Pour une vue, son nom reste dans le bandeau.
-  
-  playing_view() doit rendre des champs séparés, au lieu d’une phrase assemblée. Garder tous les cas actuels : prévu mais pas encore à l’écran, télé en pause, vues qui alternent avec compte à rebours, aucun changement prévu, réglage propre à cette télé, playlist sans œuvre prête, note de Découverte, radio terminée, fallback. Une case sans information n’apparaît pas. Pictogrammes : icon() de _ui.html, toujours avec un mot à côté. Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair, sombre, sans débordement à 360 px. Publier des captures à 390 px.
-
-  - [ ] L’opérateur a validé la maquette
-  - [ ] Mode, contenu, prochain changement et suite se lisent séparément, chacun avec son pictogramme
-  - [ ] Le titre de l’œuvre n’est plus répété dans le bandeau
-  - [ ] Tous les cas actuels du bandeau restent dits
-  - [ ] Lisible en clair et en sombre, sans débordement à 360 px
 - **Maquette : le Planning avec les œuvres en fond** — done
 
   Maquette faite par l’orchestrateur, à valider par l’opérateur avant tout code. Principe : les œuvres sont le fond, toujours là et réglable en haut du Planning (interrupteurs, rythme) ; les vues et les playlists à heures fixes se posent par-dessus. Livrable : maquette-planning.html.

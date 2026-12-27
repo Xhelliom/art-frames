@@ -165,7 +165,7 @@ def test_the_page_hides_the_schedule_and_shows_status_words(app, monkeypatch):
     for _ in range(3):
         displays.tick()
     page = client.get("/activity", headers=auth()).text
-    assert "Scheduled update" not in page and "Include scheduled sends" in page and "(3 hidden)" in page
+    assert "Scheduled update" not in page and "Include automatic updates" in page and "(3 hidden)" in page
     page = client.get("/activity?schedule=1", headers=auth()).text
     assert "Scheduled update</span><span class=\"activity-repeat\"> · 3× since" in page and ">Done<" in page and "(3 hidden)" not in page
     assert 'name="schedule" value="1" checked' in page

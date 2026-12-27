@@ -71,9 +71,6 @@ from datetime import datetime, timedelta
 from datetime import time as day_time
 from zoneinfo import ZoneInfo
 
-from flask_babel import gettext as _
-from flask_babel import lazy_gettext
-
 from . import controller as controller_module
 from . import sensor_curve, sensors
 from .controller import Busy
@@ -1510,7 +1507,7 @@ class SensorHub:
         self.stopping.set()
         self.nudge.set()
         with self.lock:
-            for _signature, link in self.links.values():
+            for _, link in self.links.values():
                 link.stop()
         if self.thread:
             self.thread.join(timeout=2)
@@ -1518,12 +1515,11 @@ class SensorHub:
 
 # Health rows: the status_dot tone of each row tone, for templates and app.js.
 DOTS = {"ok": "done", "problem": "failed", "info": "not-done"}
-KEY_TITLES = {"key-needed": lazy_gettext("Encryption key needed"),
-              "key-wrong": lazy_gettext("Encryption key does not match"),
-              "key-not-used": lazy_gettext("The sensor does not use a key")}
-KEY_FIXES = {"key-needed": lazy_gettext("Enter the api: encryption: key: from the sensor's ESPHome settings."),
-             "key-wrong": lazy_gettext("Enter the key again from the sensor's ESPHome settings."),
-             "key-not-used": lazy_gettext("Remove the saved key.")}
+KEY_TITLES = {"key-needed": "Encryption key needed", "key-wrong": "Encryption key does not match",
+              "key-not-used": "The sensor does not use a key"}
+KEY_FIXES = {"key-needed": "Enter the api: encryption: key: from the sensor's ESPHome settings.",
+             "key-wrong": "Enter the key again from the sensor's ESPHome settings.",
+             "key-not-used": "Remove the saved key."}
 KEY_ERRORS = set(KEY_TITLES)
 
 
@@ -1550,34 +1546,33 @@ def health_check(link, sensor, now):
         code = "lost"  # seen before, and quiet since
 
     def row(tone, title, detail="", fixes=()):
-        return {"id": "sensor", "tone": tone, "dot": DOTS[tone], "title": str(title), "detail": str(detail),
+        return {"id": "sensor", "tone": tone, "dot": DOTS[tone], "title": title, "detail": detail,
                 "when": ago(last, now) if last is not None else "", "fixes": list(fixes), "error": code}
     if fresh:
-        return row("ok", _("Sensor connected"))
+        return row("ok", "Sensor connected")
     if code in KEY_ERRORS:
         # A key error does not go away by itself: it shows at once, never as reconnecting.
-        detail = str(KEY_FIXES[code])
+        detail = KEY_FIXES[code]
         if sensor.enabled:
-            detail += " " + _("Art Frames holds the brightness until the key works.")
+            detail += " Art Frames holds the brightness until the key works."
         return {**row("problem" if sensor.enabled else "info", KEY_TITLES[code], detail, ["sensor-key"]), "when": ""}
     if last is not None and now - last <= sensors.STALE_SECONDS:
         # A short drop: the link reconnects on its own, and control holds the level meanwhile.
-        return row("info", _("Sensor reconnecting"))
+        return row("info", "Sensor reconnecting")
     young = link is None or now - getattr(link, "created", now) <= sensors.STALE_SECONDS
     if last is None and young:
-        return row("info", _("Sensor connecting"))  # the first tries, or the hub has not run yet
-    detail = str(sensors.LINK_ERRORS.get(code, sensors.LINK_ERRORS["lost"]))
+        return row("info", "Sensor connecting")  # the first tries, or the hub has not run yet
+    detail = sensors.LINK_ERRORS.get(code, sensors.LINK_ERRORS["lost"])
     if sensor.enabled and last is not None:
-        detail += " " + _("Art Frames does not change the TV until it hears from the sensor again.")
-    return row("problem" if sensor.enabled else "info", _("Sensor not seen"), detail, ["sensor"])
+        detail += " Art Frames does not change the TV until it hears from the sensor again."
+    return row("problem" if sensor.enabled else "info", "Sensor not seen", detail, ["sensor"])
 
 
 WAKE_ERRORS = {
-    "not-confirmed": lazy_gettext("Art Frames sent the wake signal, but the TV did not turn on in Art Mode."),
-    "missing-mac": lazy_gettext("Art Frames needs the TV's network card address for the wake signal. "
-                                "Find the TV again in TV settings."),
-    "network": lazy_gettext("Art Frames could not send the wake signal on this network."),
-    "unpaired": lazy_gettext("Pair the TV first."),
+    "not-confirmed": "Art Frames sent the wake signal, but the TV did not turn on in Art Mode.",
+    "missing-mac": "Art Frames needs the TV's network card address for the wake signal. Find the TV again in TV settings.",
+    "network": "Art Frames could not send the wake signal on this network.",
+    "unpaired": "Pair the TV first.",
 }
 
 
@@ -1598,17 +1593,17 @@ def wake_check(library, cfg, now):
         if state.get("wake_result") != "tv-mode":
             return None
         return {"id": "sensor-wake", "tone": "info", "dot": DOTS["info"],
-                "title": _("%(name)s came on in TV mode, not Art Mode", name=cfg.tv_name),
-                "detail": _("Art Frames leaves the TV alone in TV mode. To show art, switch the TV to Art Mode. "
-                            "This note clears then."), "when": when, "fixes": []}
-    detail = str(WAKE_ERRORS.get(state.get("wake_result")) or _("The TV did not answer."))
+                "title": f"{cfg.tv_name} came on in TV mode, not Art Mode",
+                "detail": "Art Frames leaves the TV alone in TV mode. To show art, switch the TV to Art Mode. "
+                          "This note clears then.", "when": when, "fixes": []}
+    detail = WAKE_ERRORS.get(state.get("wake_result"), "The TV did not answer.")
     if isinstance(at, int | float):
         retry = datetime.fromtimestamp(at + WAKE_GAP * 2 ** min(failures, MAX_WAKE_BACKOFF), ZoneInfo(cfg.timezone))
         # Outside the hours, no wake runs: the next try is when the hours begin.
         after = f"{retry:%H:%M}" if in_hours(cfg.sensor, retry) else cfg.sensor.hours_start
-        detail += " " + _("If someone comes in after %(time)s, Art Frames tries again.", time=after)
+        detail += f" If someone comes in after {after}, Art Frames tries again."
     return {"id": "sensor-wake", "tone": "problem", "dot": DOTS["problem"],
-            "title": _("%(name)s did not wake for someone", name=cfg.tv_name), "detail": detail, "when": when,
+            "title": f"{cfg.tv_name} did not wake for someone", "detail": detail, "when": when,
             "fixes": ["sensor"]}
 
 
@@ -1616,6 +1611,6 @@ def hub_check(hub, enabled):
     """A Health problem row when sensor control stopped while a TV uses it, else None."""
     if not enabled or getattr(hub, "alive", None) is not False:
         return None
-    return {"id": "sensor-hub", "tone": "problem", "dot": DOTS["problem"], "title": _("Sensor control stopped"),
-            "detail": _("Art Frames does not change the brightness from the sensors. Restart Art Frames."),
+    return {"id": "sensor-hub", "tone": "problem", "dot": DOTS["problem"], "title": "Sensor control stopped",
+            "detail": "Art Frames does not change the brightness from the sensors. Restart Art Frames.",
             "when": "", "fixes": []}

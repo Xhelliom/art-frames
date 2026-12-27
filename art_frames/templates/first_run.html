@@ -1,46 +1,46 @@
 <!doctype html>
 {# First-run setup: create the household password. It opens only before a password exists (auth.py).
    It has no page context (web.bare). #}
-<html lang="{{ current_locale() }}">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>{{ pgettext('page title', 'Set up') }} · Art Frames</title>
+  <title>Set up · Art Frames</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="signin-page">
   <main class="card signin-card">
-    <h1>{{ _('Welcome to Art Frames') }}</h1>
-    <p>{{ _('Create a password for your home. Everyone who changes the TVs uses it.') }}</p>
+    <h1>Welcome to Art Frames</h1>
+    <p>Create a password for your home. Everyone who changes the TVs uses it.</p>
     {% if error %}<p role="alert" class="alert notice error">{{ error }}</p>{% endif %}
     <form method="post" action="{{ url_for('first_run_save') }}" class="stack">
       <input type="hidden" name="form_token" value="{{ form_token }}">
       {% if code_ok %}
       <input type="hidden" name="code" value="{{ code }}">
-      <p role="status" class="alert notice success">{{ _('Setup code accepted.') }}</p>
+      <p role="status" class="alert notice success">Setup code accepted.</p>
       {% else %}
-      <label>{{ _('Setup code') }}<input name="code" value="{{ code }}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" required {% if not error %}autofocus{% endif %}>
-        <small>{{ _('Art Frames prints it in its log when it starts. If you can open the data folder, it is also in the file %(file)s there.', file='<code>setup-code</code>' | safe) }}</small></label>
+      <label>Setup code<input name="code" value="{{ code }}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" required {% if not error %}autofocus{% endif %}>
+        <small>Art Frames prints it in its log when it starts. If you can open the data folder, it is also in the file <code>setup-code</code> there.</small></label>
       {% endif %}
       <input type="hidden" name="username" value="art-frames" autocomplete="username">
-      <label>{{ _('New password') }}<input type="password" name="password" minlength="{{ minimum }}" autocomplete="new-password" required {% if code_ok %}autofocus{% endif %}>
-        <small>{{ _('At least %(count)s characters. A short sentence is easy to remember.', count=minimum) }}</small></label>
-      <label>{{ _('Type it again') }}<input type="password" name="repeat" minlength="{{ minimum }}" autocomplete="new-password" required></label>
-      <button class="button" type="submit">{{ _('Create password') }}</button>
+      <label>New password<input type="password" name="password" minlength="{{ minimum }}" autocomplete="new-password" required {% if code_ok %}autofocus{% endif %}>
+        <small>At least {{ minimum }} characters. A short sentence is easy to remember.</small></label>
+      <label>Type it again<input type="password" name="repeat" minlength="{{ minimum }}" autocomplete="new-password" required></label>
+      <button class="button" type="submit">Create password</button>
     </form>
     {% if not code_ok %}
     <details class="small">
-      <summary>{{ _('Where is the log?') }}</summary>
+      <summary>Where is the log?</summary>
       <ul class="plain-list">
-        <li>{{ _('Docker Compose: run %(command)s in the Art Frames folder.', command='<code>docker compose logs art-frames</code>' | safe) }}</li>
-        <li>{{ _('Docker Desktop: Containers, then art-frames, then art-frames-art-frames-1, then Logs.') }}</li>
-        <li>{{ _('Synology Container Manager: Container, then art-frames, then Log.') }}</li>
-        <li>{{ _('Unraid: Docker, then the art-frames icon, then Logs.') }}</li>
-        <li>{{ _('Portainer: Containers, then art-frames, then Logs.') }}</li>
+        <li>Docker Compose: run <code>docker compose logs art-frames</code> in the Art Frames folder.</li>
+        <li>Docker Desktop: Containers, then art-frames, then art-frames-art-frames-1, then Logs.</li>
+        <li>Synology Container Manager: Container, then art-frames, then Log.</li>
+        <li>Unraid: Docker, then the art-frames icon, then Logs.</li>
+        <li>Portainer: Containers, then art-frames, then Logs.</li>
       </ul>
-      <p>{{ _('The container is named %(name)s.', name='<code>art-frames-art-frames-1</code>' | safe) }}</p>
+      <p>The container is named <code>art-frames-art-frames-1</code>.</p>
     </details>
     {% endif %}
   </main>

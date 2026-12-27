@@ -677,13 +677,25 @@ def test_now_without_a_sensor_in_art_mode_has_no_overlay(client):
 
 def test_schedule_shows_the_sensor_hours_in_the_turn_on_row(client):
     app, browser = client
-    assert "comes in" not in page(browser, "/tv/main/schedule")
+    assert "sensor-band" not in page(browser, "/tv/main/schedule")
     connect(browser)
     turn_on(app, hours_start="07:00", hours_end="23:00")
     body = page(browser, "/tv/main/schedule")
-    more = body[body.index('class="card schedule-more"'):]
+    wake = body[body.index('class="lane lane-wake"'):]
+    band = re.search(r'<a class="sensor-band" href="/tv/main/sensor#away" data-left="([0-9.]+)" data-width="([0-9.]+)"',
+                     wake)
+    assert band and (float(band.group(1)), float(band.group(2))) == (29.167, 66.667)
     assert ("Sensor: turns the TV on when someone comes in, 07:00–23:00. After 23:00, the TV turns off 5 min "
-            "after the room is empty.") in more and 'href="/tv/main/sensor#away"' in more
+            "after the room is empty.") in body
+
+
+def test_sensor_hours_past_midnight_draw_two_bands(client):
+    app, browser = client
+    connect(browser)
+    turn_on(app, hours_start="18:00", hours_end="02:00")
+    bands = re.findall(r'class="sensor-band"[^>]*data-left="([0-9.]+)" data-width="([0-9.]+)"',
+                       page(browser, "/tv/main/schedule"))
+    assert [(float(a), float(b)) for a, b in bands] == [(75.0, 25.0), (0.0, 8.333)]
 
 
 def test_now_puts_room_second_and_drops_the_picture_button(client):

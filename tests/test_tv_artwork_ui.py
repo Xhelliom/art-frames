@@ -82,9 +82,10 @@ def test_on_tv_and_preview_stay_distinct_through_refresh_send_and_stale_read(tmp
             assert expected in on_tv.get_attribute("src")
             assert (tmp_path / "tv-upload.jpg").read_bytes() == preview
 
-            # Someone changes the picture with the remote. Check reads it, and the page shows both pictures.
+            # Someone changes the picture with the remote. Check TV reads it, and the page shows both pictures.
             tv.current, tv.image = "external", external
-            page.get_by_role("button", name="Check", exact=True).click()
+            page.locator(".more-menu summary").click()
+            page.get_by_role("button", name="Check TV", exact=True).click()
             page.get_by_text("TV artwork checked.", exact=True).wait_for()
             assert (tmp_path / "tv-artwork.jpg").read_bytes() == external
             assert expected in on_tv.get_attribute("src")
