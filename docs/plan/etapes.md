@@ -618,6 +618,31 @@ Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio
   - [x] La radio marche toujours, étiquette Noël comprise
   - [x] Un essai avant / après est publié sur la carte
 
+### Lot — AI. Montrer les œuvres sans description (launched, one at a time)
+
+- **Explorer : montrer les œuvres dont le musée ne donne pas le sujet** — done
+
+  Demande de l'opérateur (27/12) : « beaucoup trop sont cachées parce qu'on n'a pas d'infos, faut mieux les afficher ». Elle remplace, pour Explorer, sa décision du 2026-12-06 citée dans screen() (art_frames/providers/content.py) : corriger ce commentaire.
+  
+  Mesuré sur le site : 11 112 œuvres ont pour seul doute « content » (aucun sujet), dont 10 363 de Commons, presque toutes des peintures 4K avec titre et auteur. Dans art_frames/explorer/catalogue.py, Explorer doit les montrer : browse(), count(), facets(), narrowing(), covers(), et le téléchargement de leurs vignettes (environ 200 Mo, 3,9 Go libres), au rythme habituel envers les musées. Le catalogue déjà rempli doit en profiter sans être relu en entier.
+  
+  Ne changent pas :
+  - les œuvres que le titre signale (nudité, violence) suivent toujours le filtre de contenu du foyer ;
+  - les doutes « 4k », « size », « type » et « license » restent cachés, seuls ou avec « content » ;
+  - ce que l'app choisit SEULE reste prudent : pick(), suggestible(), Découverte, la radio, les playlists nourries par un thème ou un musée, et le nombre d'œuvres annoncé pour ces choix (artwork.py) ignorent toujours une œuvre sans sujet ;
+  - la recherche à la main (search.py) et les autres fournisseurs.
+  
+  Une œuvre sans sujet ouverte depuis Explorer peut être ajoutée à Ma sélection et affichée. Sur sa fiche, dire en une ligne que le musée ne décrit pas l'image (français dans art_frames/translations, .po et .mo).
+  
+  Au passage, dans content.py, le commentaire « "Gypsy" is not here (operator, 2026-12-27) » est faux : c'est un choix de l'orchestrateur, pas de l'opérateur. Le corriger.
+
+  - [x] Une œuvre 4K sans sujet apparaît dans Explorer, ses filtres et ses nombres, avec sa vignette
+  - [x] Une œuvre sans sujet au titre signalé (nudité, violence) reste cachée selon le réglage du foyer
+  - [x] Une image trop petite, de taille ou de licence inconnue reste cachée
+  - [x] Découverte, la radio et les playlists automatiques ne choisissent jamais une œuvre sans sujet
+  - [x] Un catalogue déjà rempli montre ces œuvres après la mise à jour, sans tout relire
+  - [x] La fiche dit que le musée ne décrit pas l'image
+
 ### Lot — AE. Découvrir (launched, one at a time)
 
 - **API : découverte et radio pour la télécommande** — done
