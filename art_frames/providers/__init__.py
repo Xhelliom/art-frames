@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import sqlite3
 import time
 
 from PIL import Image
@@ -34,6 +35,8 @@ ADAPTERS = {
 }
 PROVIDERS = {key: adapter.NAME for key, adapter in ADAPTERS.items()}
 COLLECTIONS = {key: adapter.COLLECTION_URL for key, adapter in ADAPTERS.items()}
+# The search_id of a discovery that nothing found: somebody chose it in Explorer, only to show it.
+SHOWN_BY_HAND = "explorer"
 
 
 class Filtered(ValueError):
@@ -118,13 +121,33 @@ def _imported(adapter, item):
         tell(item)
 
 
-def import_artwork(library, source: str, object_id):
-    """Import a work somebody chose by hand."""
+def import_artwork(library, source: str, object_id, **profile):
+    """Import a work somebody chose by hand. ``profile`` goes to Library.add."""
     adapter = _adapter(source)
     item = adapter.artwork(object_id)  # revalidate source metadata and rights server-side
     image = fetch(item["image"], hosts=adapter.HOSTS)
     _imported(adapter, item)
-    return _add(library, item, image)
+    return _add(library, item, image, **profile)
+
+
+def import_chosen(library, source: str, object_id: str, *, keep=False):
+    """The ID of a work somebody chose in Explorer, imported unless it is already here. With ``keep`` it is in My
+    selection, also when it was a discovery. Without, a new one is a discovery, and one already here stays as it is.
+    The checks are those of import_artwork: a person saw this work, so it needs no description."""
+    art_id = library.find(source, object_id)
+    if art_id is None:
+        try:
+            art_id = import_artwork(library, source, object_id,
+                                    **({} if keep else {"kind": "discovery", "search_id": SHOWN_BY_HAND}))
+        except sqlite3.IntegrityError:  # shown and kept at once: the other command added it
+            art_id = library.find(source, object_id)
+            if art_id is None:
+                raise
+        if not keep:
+            library.mark_shown(art_id)  # purge() counts from now, even if the TV then refuses the picture
+    if keep:
+        library.keep(art_id)
+    return art_id
 
 
 def import_discovery(library, source: str, object_id, content=STRICT, *, search_id=None, reason="", close_to=""):
@@ -154,5 +177,5 @@ def import_discovery(library, source: str, object_id, content=STRICT, *, search_
 
 __all__ = [
     "ADAPTERS", "keys", "needs_key", "check_key", "test", "usable", "CATEGORIES", "COLLECTIONS", "ERAS", "LICENSES", "PROVIDERS", "WORK_TYPES", "ContentFilter", "Criteria",
-    "Filtered", "covers_4k", "import_artwork", "import_discovery",
+    "Filtered", "covers_4k", "import_artwork", "import_chosen", "import_discovery",
 ]
