@@ -8,22 +8,17 @@ Controller.rotation_status(), which never writes.
 
 from __future__ import annotations
 
-import threading
-from dataclasses import asdict, dataclass, field, fields, replace
+from dataclasses import asdict, dataclass, fields
 from datetime import UTC, datetime, timedelta
 
 from . import apps
-from .playlists import DISCOVERY
 
 # Per-TV state keys; each ends with the TV's device identity (see Controller._device).
-KEYS = ("app_images:", "rotation:", "swaps:", "app_health:", "radio_over:")
+KEYS = ("app_images:", "rotation:", "swaps:", "app_health:")
 # A hold "until the next change" lasts at most this long, also without a schedule change.
 MAX_HOLD = timedelta(hours=4)
 # A swap waits this long after Screen off, and until a newer TV status shows what the screen does.
 SCREEN_OFF_SECONDS = 60
-# A page says that a radio ended for lack of close works during this time, unless something else is chosen.
-RADIO_OVER = timedelta(hours=6)
-_holding = threading.RLock()  # the page, the scheduler and a TV's jobs all change a hold
 
 
 @dataclass
@@ -31,9 +26,6 @@ class Record:
     """What a rotation shows. `slot` is the plan key the record belongs to; `at` starts the swap interval.
 
     `hold_app` keeps one layout on screen until `hold_until`; without `hold_until`, until resumed.
-    With `art_id`, `hold_app` is the built-in Artwork and that piece stays, not the day's. With `playlist_id`,
-    it is the built-in Artwork and each change takes a work of that playlist only. With `radio` (radio.py), `art_id`
-    is the work the radio shows now.
     """
 
     slot: str | None = None
@@ -41,33 +33,14 @@ class Record:
     at: str | None = None
     hold_app: str | None = None
     hold_until: str | None = None
-    art_id: str | None = None
-    playlist_id: str | None = None
-    radio: dict | None = None
 
 
 @dataclass(frozen=True)
 class Hold:
-    """Keep one layout on screen until `until`, or until resumed (None).
-
-    With `art_id`, `app` is the built-in Artwork and it shows that piece. This also works on a TV
-    without installed layouts. With `playlist_id`, it is the built-in Artwork too, and every change of
-    work takes one of that playlist (a pause of its own, like a season), or a new one with DISCOVERY.
-
-    With `radio` (radio.py), `art_id` is the work the radio shows now, and it goes on to the next by itself
-    (radio_next). `art_id` is None while that work was just deleted: the day's shows until the next one is found.
-    """
+    """Keep one layout on screen until `until`, or until resumed (None)."""
 
     app: str
     until: datetime | None = None
-    art_id: str | None = None
-    playlist_id: str | None = None
-    radio: dict | None = field(default=None, hash=False)
-
-    @property
-    def builtin(self):
-        """Whether the hold is the built-in Artwork (a chosen piece, a playlist or a radio), not an installed layout."""
-        return self.art_id is not None or self.playlist_id is not None or self.radio is not None
 
 
 class Rotation:
@@ -176,35 +149,14 @@ class Rotation:
         record = self._record()
         if not record.hold_app:
             return None
-        until = datetime.fromisoformat(record.hold_until) if record.hold_until else None
-        art_id = record.art_id
-        if record.radio and art_id and not self._exists(art_id):
-            art_id = None
-        return Hold(record.hold_app, until, art_id, record.playlist_id, record.radio)
-
-    def _exists(self, art_id):
-        try:
-            return bool(self.library.get(art_id))
-        except ValueError:
-            return False
+        return Hold(record.hold_app, datetime.fromisoformat(record.hold_until) if record.hold_until else None)
 
     def active_hold(self, now, available=None):
-        """The hold in effect now, or None. A hold ends at its time, or when its layout is no longer installed
-        or its artwork is gone."""
+        """The hold in effect now, or None. A hold ends at its time, or when its layout is no longer installed."""
         hold = self._hold()
         if hold is None or hold.until is not None and now >= hold.until:
             return None
-        return hold if self.held_app(hold, available) is not None else None
-
-    def held_app(self, hold, available=None):
-        """The apps.App that `hold` keeps on screen, or None: not installed, or no such artwork."""
-        if hold.playlist_id is not None:
-            if hold.playlist_id != DISCOVERY and not self.library.has_playlist(hold.playlist_id):
-                return None
-            return apps.artwork_piece(playlist_id=hold.playlist_id)
-        if hold.art_id is None:
-            return apps.artwork_piece() if hold.radio else apps.find(hold.app, available)
-        return apps.artwork_piece(hold.art_id) if self._exists(hold.art_id) else None
+        return hold if apps.find(hold.app, available) is not None else None
 
     def end_hold(self, now, available=None):
         """Clear a saved hold that is no longer in effect. Returns True when one was cleared."""
@@ -213,80 +165,18 @@ class Rotation:
         self.resume()
         return True
 
-    def set_hold(self, hold, now=None):
-        """Keep `hold.app` on screen until `hold.until`, or until resumed. With a radio, `hold.art_id` is its work the
-        TV shows since `now`, and its next one is due after its own rhythm."""
-        with _holding:
-            record = self._record()
-            running, ahead = record.radio, (record.radio or {}).get("ready", [])
-            radio = hold.radio
-            if radio is not None:
-                if running and running["id"] == radio["id"]:
-                    radio = running  # a work may have been made ready since `hold` was read
-                shown = [*radio["shown"], hold.art_id]
-                if len(shown) > 200:
-                    shown = [art_id for art_id in shown if self._exists(art_id)]
-                radio = {**radio, "shown": shown, "ready": [art_id for art_id in radio["ready"] if art_id != hold.art_id],
-                         "next_at": (now + timedelta(minutes=radio["every"])).isoformat()}
-            record.hold_app, record.hold_until = hold.app, hold.until.isoformat() if hold.until else None
-            record.art_id, record.playlist_id, record.radio = hold.art_id, hold.playlist_id, radio
-            self._save(record)
-            self.library.delete_state("radio_over:" + self.device)
-            kept = {hold.art_id, *(radio or {}).get("ready", [])}
-            self.library.discard_ahead([art_id for art_id in ahead if art_id not in kept])
+    def set_hold(self, hold):
+        """Keep `hold.app` on screen until `hold.until`, or until resumed."""
+        record = self._record()
+        record.hold_app, record.hold_until = hold.app, hold.until.isoformat() if hold.until else None
+        self._save(record)
 
     def resume(self):
         """End the hold. The TV still shows the held layout, so forget which rotation layout it showed:
         the next swap shows the schedule's layout at once, also when another layout waits on a backoff."""
-        with _holding:
-            record = self._record()
-            if record.hold_app:
-                self._save(Record())
-                self.library.discard_ahead((record.radio or {}).get("ready", []))
-
-    # The radio of the hold (radio.py)
-
-    def change_radio(self, radio_id, **values):
-        """Change a radio that still plays. `ready` is one more work made ready. False when it ended meanwhile."""
-        with _holding:
-            record = self._record()
-            if not record.radio or record.radio["id"] != radio_id:
-                return False
-            if "ready" in values:
-                values["ready"] = [*record.radio["ready"], values["ready"]]
-            record.radio = {**record.radio, **values}
-            self._save(record)
-            return True
-
-    def drop_ready(self, radio_id, art_id):
-        """Leave out a work whose picture cannot be made."""
-        with _holding:
-            record = self._record()
-            if record.radio and record.radio["id"] == radio_id:
-                record.radio["ready"] = [item for item in record.radio["ready"] if item != art_id]
-                self._save(record)
-
-    def radio_ready(self, radio):
-        """The works made ready for a radio that are still there, the next one first."""
-        return [art_id for art_id in radio["ready"] if self._exists(art_id)]
-
-    def radio_next(self, now):
-        """The Hold that shows the radio's next work when it is due, or when its work was deleted; else None. The work
-        on screen stays while none is ready. When nothing close is left, the radio ends (radio_over)."""
-        hold = self.active_hold(now)
-        if hold is None or hold.radio is None or hold.art_id and now < datetime.fromisoformat(hold.radio["next_at"]):
-            return None
-        if ready := self.radio_ready(hold.radio):
-            return replace(hold, art_id=ready[0])
-        if hold.radio["dry"]:
-            self.resume()
-            self._set("radio_over:", {"start": hold.radio["start"], "at": now.isoformat()})
-        return None
-
-    def radio_over(self, now):
-        """The radio that ended for lack of close works, as {"start", "at"}, while it is worth saying; else None."""
-        over = self._get("radio_over:")
-        return over if over and now - datetime.fromisoformat(over["at"]) < RADIO_OVER else None
+        record = self._record()
+        if record.hold_app:
+            self._save(Record())
 
     def apply_hold(self, plan, now, available=None):
         """The plan with an active hold applied: only the held layout, in its own slot. Never writes.
@@ -296,9 +186,9 @@ class Rotation:
         installed is ignored.
         """
         hold = self.active_hold(now, available)
-        if hold is None or not plan.apps and not hold.builtin:
+        if hold is None or not plan.apps:
             return plan
-        return held_plan(plan, self.held_app(hold, available))
+        return held_plan(plan, apps.find(hold.app, available))
 
     # Render failures, per layout
 
@@ -351,9 +241,7 @@ class Rotation:
 
         `plan` is apps.plan() for now. `blocked` is the controller's swap_block() reason, or None.
         """
-        held = self.active_hold(now, available)
-        if held is not None and not plan.apps and not held.builtin:
-            held = None
+        held = self.active_hold(now, available) if plan.apps else None
         record = self._record()
         if held is not None:
             current, next_switch = held.app, held.until
@@ -441,10 +329,7 @@ class RotationStatus:
         return {
             "rotate": self.rotate, "current_app": self.current_app, "next_switch": _iso(self.next_switch),
             "next_change": _iso(self.next_change), "paused": self.paused,
-            "hold": {"app": self.hold.app, "until": _iso(self.hold.until),
-                     **({"art_id": self.hold.art_id} if self.hold.art_id else {}),
-                     **({"playlist_id": self.hold.playlist_id} if self.hold.playlist_id else {}),
-                     **({"radio": self.hold.radio["start"]["title"]} if self.hold.radio else {})} if self.hold else None,
+            "hold": {"app": self.hold.app, "until": _iso(self.hold.until)} if self.hold else None,
             "swaps": dict(self.swaps),
             "apps": {app_id: {key: _iso(value) for key, value in asdict(health).items()}
                      for app_id, health in self.apps.items()},

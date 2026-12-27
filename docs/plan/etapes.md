@@ -451,6 +451,22 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
   - [x] Aucun ajout de homelab n’est perdu dans les trois fichiers en conflit
   - [x] Les tests des fichiers touchés passent sous unshare
 
+### Lot — AF. Playlists à la télécommande (launched, one at a time)
+
+- **API : la liste des playlists pour la télécommande** — done
+
+  Dans art_frames/api_web.py et docs/api.md, ajouter GET /api/v1/playlists pour l’écran Art Frames de Cimaise. POST /api/v1/show accepte déjà une playlist, mais rien n’en donne la liste : la télécommande ne peut donc pas en proposer.
+  
+  Chaque entrée donne ce qu’il faut pour une rangée : id (celui qu’accepte /show), nom, si elle est prête à être affichée (cohérent avec le refus empty-playlist de /show), si elle est allumée dans « Œuvres en continu », et l’image d’une de ses œuvres (même tile_url que /artworks, null sans œuvre). La source réservée Découverte (playlists.DISCOVERY, id discovery) y est aussi, avec son nom dans la langue du foyer ; ses œuvres se cherchent à la demande. Ma sélection a déjà sa liste (/artworks) : la documentation dit si elle figure ici ou non, /show ne la prend pas comme playlist aujourd’hui.
+  
+  Lecture seule : aucun appel à la télé ni à un musée. Mêmes jetons d’appareil que le reste de l’API. Réutiliser les fonctions existantes de library.py (playlists, playlist_ready) plutôt que recopier leurs règles. Aucun appel existant ne change. Tests dans un fichier dédié tests/test_api_playlists.py, sans importer un autre module de tests.
+
+  - [x] GET /api/v1/playlists rend chaque playlist avec id, nom, prête, allumée et image
+  - [x] Découverte est dans la liste, et son id fonctionne avec /show
+  - [x] Une playlist annoncée prête n’est pas refusée par /show comme vide ; une vide est annoncée non prête
+  - [x] Sans jeton, l’appel est refusé comme les autres
+  - [x] docs/api.md décrit l’appel avec un exemple
+
 ### Lot — Étudier le pilotage TV (launched, one at a time)
 
 - **Étudier le pilotage d'Art Frames depuis Cimaise** — done

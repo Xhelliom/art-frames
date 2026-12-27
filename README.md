@@ -29,7 +29,7 @@ Art Frames was called Dayframe. You still see that name in two places. When you 
 
 ![The Artwork page, with a mat and framing for each piece](docs/images/ui-artwork.webp)
 
-Search the open-access collections of the Cleveland Museum of Art, the Met, the Art Institute of Chicago, the National Gallery of Art and the Rijksmuseum, or upload your own images. Wikimedia Commons (public-domain and CC0 paintings and photographs in 4K), NASA photographs (4K landscape, credited to NASA alone) and the J. Paul Getty Museum (CC0 paintings in 4K) can be turned on in the household settings. Art Frames picks a new piece each day, in order or shuffled, at the time you set. Give each piece a mat: choose fit or zoom, the focal point, and the mat's width and color. The art is the background on every TV.
+Search the open-access collections of the Cleveland Museum of Art, the Met and the Art Institute of Chicago, or upload your own images. Art Frames picks a new piece each day, in order or shuffled, at the time you set. Give each piece a mat: choose fit or zoom, the focal point, and the mat's width and color. The art is the background on every TV.
 
 <p align="center"><img src="docs/images/readme-mat.webp" width="600" alt="The Harvesters by Pieter Bruegel the Elder on a Frame TV, with an even warm-white mat on all four sides"></p>
 
@@ -185,7 +185,7 @@ To see the log, open **Containers → art-frames → art-frames → Logs** in Do
 3. Follow the setup steps on Home: add your TV, pair it and choose what it shows.
 4. When you pair, the TV shows a prompt to allow "Dayframe". Select **Allow** on the TV.
 
-By default the TV shows the day's artwork. To show a layout, pick a starter template on Home, or add a block for the layout on the TV's **Schedule** page. Then open the layout under **Layouts** and set what it needs: a city for the weather, or your calendar links for Morning dashboard. A layout with nothing set still works: it leaves out the weather or the calendar. Other layouts, such as Photos, and your own website need a source install for now; see [layout packages](docs/layouts.md) and [the website contract](docs/website.md).
+By default the TV shows the day's artwork. To show a layout, pick a starter plan on Home, or add a block for the layout on the TV's **Schedule** page. Then open the layout under **Layouts** and set what it needs: a city for the weather, or your calendar links for Morning dashboard. A layout with nothing set still works: it leaves out the weather or the calendar. Other layouts, such as Photos, and your own website need a source install for now; see [layout packages](docs/layouts.md) and [the website contract](docs/website.md).
 
 Each device stays signed in for 30 days after its last visit. To see the address again, open **Server** in the sidebar. With the host network, it also has a QR code for your phone.
 
@@ -240,7 +240,7 @@ To build Art Frames from source, install layouts from the layouts repository, or
 
 - [Deployment from your computer](docs/cli-deployment.md): the SSH helper, layout installs and rollback.
 - [Contributing](CONTRIBUTING.md): the development setup, checks and rules. To share a layout you made, send it to [art-frames-layouts](https://github.com/brianmuse/art-frames-layouts).
-- [Hosting](docs/hosting.md), [configuration](docs/configuration.md), [layout packages](docs/layouts.md), [the website contract](docs/website.md), [renderer choices](docs/renderers.md), [the JSON API](docs/api.md) and [architecture](docs/architecture.md).
+- [Hosting](docs/hosting.md), [configuration](docs/configuration.md), [layout packages](docs/layouts.md), [the website contract](docs/website.md), [renderer choices](docs/renderers.md) and [architecture](docs/architecture.md).
 - [Releasing](docs/releasing.md) and [security](SECURITY.md).
 
 ## License and credits

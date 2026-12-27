@@ -13,11 +13,6 @@ A sign-in carries a mark: an HMAC of the sign-out generation and the password. "
 everywhere" raises the generation, and a new password changes the mark, so every older sign-in
 stops working. A password-file install keeps its generation in <data>/sessions.json.
 
-Device tokens let a script or a TV app use the JSON API (api_web.py), and nothing else. <data>/devices.json
-keeps each device's name and the SHA-256 of its token, never the token. A token is 256 random bits, so a
-plain hash is enough: nobody can guess it from the hash. Tokens do not depend on the password: only
-Revoke ends one.
-
 ART_FRAMES_RESET_PASSWORD=1 moves auth.json to auth-before-reset.json at start, so the install
 goes back to setup mode. Whoever can read the log can then set a new password: the log is the
 trust anchor, as in first-run setup. A damaged auth.json puts Art Frames in "broken" mode: every
@@ -36,8 +31,6 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
-
-from flask_babel import gettext as _
 
 from .config import private_write
 
@@ -61,11 +54,6 @@ CODE_LENGTH = 10
 SCRYPT = {"n": 2**15, "r": 8, "p": 1}
 LIMITS = {"n": 2**20, "r": 32, "p": 16}
 KEEP_ADDRESSES = 10_000
-DEVICES_FILE = "devices.json"
-TOKEN_PREFIX = "afd_"  # names an Art Frames device token, so a leaked one is easy to recognize
-MAX_DEVICES = 20
-DEVICE_NAME_MAXIMUM = 40
-LAST_USED_SECONDS = 60  # a device that asks often does not rewrite devices.json on each request
 
 
 class Unreadable(ValueError):
@@ -150,109 +138,11 @@ class Throttle:
             self.failures.pop(key, None)
 
 
-class DeviceError(ValueError):
-    """A device Art Frames cannot save. The message is a sentence for the page."""
-
-
-def _token_hash(token):
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-class Devices:
-    """The device tokens of the JSON API, in <data>/devices.json."""
-
-    def __init__(self, root: Path, *, clock=time.time):
-        self.path, self.clock = root / DEVICES_FILE, clock
-        self.lock = threading.RLock()
-        self.throttle = Throttle()  # wrong tokens; apart from the password's count
-
-    def _load(self):
-        """Every device record. ValueError or OSError when the file is damaged or unreadable."""
-        try:
-            data = self.path.read_bytes()
-        except FileNotFoundError:
-            return []
-        value = json.loads(data)
-        records = value.get("devices") if isinstance(value, dict) else None
-        if not isinstance(records, list) or not all(
-                isinstance(record, dict) and all(isinstance(record.get(key), str) for key in ("id", "name", "sha256"))
-                for record in records):
-            raise ValueError(f"{DEVICES_FILE} is damaged")
-        return records
-
-    def _save(self, records):
-        private_write(self.path, json.dumps({"format": FORMAT, "devices": records}, indent=2).encode())
-
-    def _editable(self):
-        """The records, before a change. A damaged file is never overwritten."""
-        try:
-            return self._load()
-        except (OSError, ValueError) as error:
-            raise DeviceError(_("Art Frames cannot read devices.json in the data folder. "
-                                "Repair or delete that file.")) from error
-
-    def list(self):
-        """Every device, oldest first; none when the file cannot be read."""
-        try:
-            return self._load()
-        except (OSError, ValueError) as error:
-            log.error("Art Frames cannot read %s, so no device token works: %s", DEVICES_FILE, error)
-            return []
-
-    def create(self, name):
-        """Add a device and return its token. Nothing can show the token again."""
-        name = (name or "").strip()
-        if not name:
-            raise DeviceError(_("Give the device a name."))
-        if len(name) > DEVICE_NAME_MAXIMUM:
-            raise DeviceError(_("Use at most %(count)s characters.", count=DEVICE_NAME_MAXIMUM))
-        with self.lock:
-            records = self._editable()
-            if len(records) >= MAX_DEVICES:
-                raise DeviceError(_("You have %(count)s devices. Revoke one first.", count=len(records)))
-            token = TOKEN_PREFIX + secrets.token_urlsafe(32)
-            self._save([*records, {"id": secrets.token_hex(8), "name": name, "sha256": _token_hash(token),
-                                   "created": self.clock(), "last_used": None}])
-        log.info("Created a device token")
-        return token
-
-    def revoke(self, device_id):
-        """Remove a device, so its token stops working. False when there is no such device."""
-        with self.lock:
-            records = self._editable()
-            kept = [record for record in records if record["id"] != device_id]
-            if len(kept) == len(records):
-                return False
-            self._save(kept)
-        log.info("Revoked a device token")
-        return True
-
-    def check(self, token):
-        """Whether `token` belongs to a device. Notes when the device last used it."""
-        if not token or len(token) > MAXIMUM:
-            return False
-        digest = _token_hash(token)
-        with self.lock:
-            records = self.list()
-            found = next((record for record in records if hmac.compare_digest(record["sha256"], digest)), None)
-            if found is None:
-                return False
-            now, last = self.clock(), found.get("last_used")
-            if not isinstance(last, (int, float)) or not 0 <= now - last < LAST_USED_SECONDS:
-                found["last_used"] = now
-                try:
-                    self._save(records)
-                except OSError as error:
-                    log.warning("Art Frames could not save when a device last used its token: %s", error)
-        return True
-
-
 class Auth:
     def __init__(self, root: Path, secret_key: bytes, password: str | None = None, *, clock=time.time):
         self.root, self.secret_key, self.file_password, self.clock = root, secret_key, password, clock
         self.lock = threading.RLock()
         self.throttle = Throttle()
-        self.devices = Devices(root, clock=clock)
         self._cache = {}  # path -> (stat stamp, parsed JSON)
         self._verified = set()  # SHA-256 of passwords that matched the stored hash, for Basic auth
         self.code = None
@@ -413,20 +303,20 @@ class Auth:
         with self.lock:
             mode = self.mode
             if mode == "file":
-                raise PasswordError(_("This password comes from a file. Change the file, then restart Art Frames."))
+                raise PasswordError("This password comes from a file. Change the file, then restart Art Frames.")
             if mode == "broken":
-                raise PasswordError(_("The saved password is damaged. Start Art Frames with "
-                                      "ART_FRAMES_RESET_PASSWORD=1 to create a new one."))
+                raise PasswordError("The saved password is damaged. Start Art Frames with "
+                                    "ART_FRAMES_RESET_PASSWORD=1 to create a new one.")
             if setup and mode != "setup":
-                raise PasswordError(_("Someone already created the password. Sign in with it."))
+                raise PasswordError("Someone already created the password. Sign in with it.")
             if not setup and not self.check(current or ""):
-                raise PasswordError(_("Your current password is not right."))
+                raise PasswordError("Your current password is not right.")
             if len(new) < MINIMUM:
-                raise PasswordError(_("Use at least %(count)s characters.", count=MINIMUM))
+                raise PasswordError(f"Use at least {MINIMUM} characters.")
             if len(new) > MAXIMUM:
-                raise PasswordError(_("Use at most %(count)s characters.", count=MAXIMUM))
+                raise PasswordError(f"Use at most {MAXIMUM} characters.")
             if new != repeat:
-                raise PasswordError(_("The two passwords are not the same."))
+                raise PasswordError("The two passwords are not the same.")
             salt = secrets.token_bytes(16)
             record = {
                 "format": FORMAT, "scheme": "scrypt", **SCRYPT,
