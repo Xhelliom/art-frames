@@ -374,6 +374,19 @@ def test_with_nothing_close_left_it_widens_then_says_it_stops(home, configs):
     assert error.value.miss == "close"
 
 
+def test_a_radio_on_christmas(home):
+    home.fill(record(50, "Christmas Eve"), record(51, "Trees"))
+    tree = {"source": "unsplash", "source_id": "abcdefg", "id": "x", "title": "a christmas tree with lights", "year": "",
+            "artist": "Jane Doe"}
+    assert dict(radio.tags(tree, home.catalogue))["subject:christmas"]
+    assert "subject:forests" not in dict(radio.tags(tree, home.catalogue))
+    start = {**tree, "source": "upload", "title": "Christmas Eve at home", "year": "1885"}
+    planned, _until = home.plan(start, kept=["subject:christmas"])
+    assert planned["tags"] == ["subject:christmas"] and similar.tag_text("subject:christmas") == "Christmas"
+    found, step = radio._closest(home.configs.load(), home.library, None, home.catalogue, planned, 0, similar.STRICT)
+    assert (found["source_id"], found["reason"], step) == ("50", "subject:christmas", 0)
+
+
 def test_the_last_work_keeps_its_time_before_the_end(home):
     home.catalogue = Catalogue(home.library.root / "small")
     home.catalogue.progress("met")

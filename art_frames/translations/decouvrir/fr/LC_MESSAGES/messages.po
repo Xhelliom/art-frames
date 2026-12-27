@@ -104,6 +104,11 @@ msgstr "Neige et hiver"
 
 #: art_frames/similar.py
 msgctxt "subject of works"
+msgid "Christmas"
+msgstr "Noël"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
 msgid "Night and twilight"
 msgstr "Nuit et crépuscule"
 
