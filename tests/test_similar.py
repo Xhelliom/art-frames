@@ -157,9 +157,17 @@ def test_the_same_artist_is_a_reason_but_nobody_is_not(library, catalogue, image
     assert near(library, catalogue, start=nobody, count=3) == []
 
 
-def test_a_work_known_only_by_its_year_leads_to_its_period(library, flowers, image_bytes):
-    start = add(library, image_bytes, "Untitled", "Unknown", "1885")
-    assert {item["reason"] for item in near(library, flowers, start=start, count=3)} == {"epoch"}
+def test_the_same_period_alone_is_no_reason(library, flowers, image_bytes):
+    assert near(library, flowers, start=add(library, image_bytes, "Untitled", "Unknown", "1885"), count=3) == []
+    fog = add(library, image_bytes, "bokeh photography", "Jane Doe", source="unsplash", source_id="abcdefg")
+    assert near(library, flowers, start=fog, count=3) == []
+
+
+def test_the_period_decides_between_works_already_close(library, catalogue, image_bytes):
+    fill(catalogue, *(work("nga", number, f"Flowers {number}", year=1880 if number == 1 else 1500) for number in range(1, 9)))
+    start = add(library, image_bytes, "Flowers", year="1885")
+    found = Counter(near(library, catalogue, start=start, chance=random.Random(seed))[0]["source_id"] for seed in range(40))
+    assert found["1"] >= 12  # one in eight by chance alone: 5
 
 
 def test_a_work_that_says_nothing_leads_nowhere(library, flowers, image_bytes):
@@ -256,12 +264,49 @@ def test_the_variety_goes_on_from_one_call_to_the_next(library, catalogue, image
     assert all(before["artist"] != after["artist"] for before, after in zip(found, found[1:], strict=False))
 
 
-def test_a_step_aside_can_be_a_nearby_genre(library, catalogue, image_bytes):
+def test_a_step_aside_can_be_a_nearby_genre_with_the_same_subject(library, catalogue, image_bytes):
     fill(catalogue, *(work("nga", number, f"The sea {number}") for number in range(1, 9)),
          *(work("nga", number, f"Mountains {number}") for number in range(11, 14)),
+         *(work("nga", number, f"Trees {number}") for number in range(31, 61)),
          *(work("nga", number, f"Portrait {number}") for number in range(21, 24)))
-    found = near(library, catalogue, start=add(library, image_bytes, "Rough sea", year="1880"), count=5)
-    assert [item["reason"] for item in found if item["aside"]] == ["aside:genre:landscapes"]
+    found = near(library, catalogue, start=add(library, image_bytes, "Sea and mountains", year="1880"), count=5)
+    assert [(item["reason"], item["title"][:9]) for item in found if item["aside"]] == [("aside:genre:landscapes", "Mountains")]
+
+
+def test_no_step_aside_leaves_what_a_photograph_shows(library, catalogue, image_bytes):
+    fill(catalogue, *(photo("commons", number, f"Flowers {number}") for number in range(1, 8)),
+         *(photo("commons", number, f"Fruit {number}", year=1900) for number in range(11, 41)),
+         *(photo("commons", number, f"Mountains {number}") for number in range(41, 71)))
+    start = add(library, image_bytes, "white flowers", source="unsplash", source_id="abcdefg")
+    found = near(library, catalogue, start=start, count=7)
+    assert len(found) == 7 and {item["reason"] for item in found} == {"subject:flowers"}
+
+
+# Christmas
+
+
+@pytest.mark.parametrize(("title", "subjects"), [
+    ("a christmas tree with ornaments and lights", {"christmas"}),
+    ("closeup photo of baubles on christmas tree", {"christmas"}),
+    ("several miniature green-and-white pine tree table decors", {"christmas"}),
+    ("a christmas tree in a snowy forest", {"christmas", "winter", "forests"}),
+    ("a tree on a hill", {"forests"}),
+    ("a beach on christmas island", {"sea"}),
+    ("Santa Maria della Salute, Venice", {"venice"}),
+])
+def test_a_christmas_tree_is_no_forest(library, image_bytes, title, subjects):
+    art = add(library, image_bytes, title, source="unsplash", source_id="abcdefg")
+    assert similar.labels(art).subjects == subjects
+
+
+def test_christmas_leads_to_christmas_or_nowhere(library, catalogue, image_bytes):
+    fill(catalogue, photo("commons", 1, "Cedars of Lebanon, trees"), photo("commons", 2, "A coast"),
+         photo("commons", 3, "Still life with fruit"))
+    start = add(library, image_bytes, "a red ornament hanging from a christmas tree", source="unsplash", source_id="abcdefg")
+    assert near(library, catalogue, start=start, count=3) == []
+    fill(catalogue, photo("commons", 4, "Sapin de Noël, Paris"))
+    assert [(item["source_id"], item["reason"]) for item in near(library, catalogue, start=start, count=3)] == [
+        ("4", "subject:christmas")]
 
 
 def test_commons_does_not_drown_the_other_museums(library, catalogue, image_bytes):
@@ -309,6 +354,37 @@ def test_a_photograph_of_unsplash_goes_on_there_with_a_key(library, catalogue, l
     assert ids(near(library, catalogue, **options)) == {("commons", "1")}
 
 
+@pytest.mark.parametrize(("title", "query"), [
+    ("a christmas tree with ornaments and lights", "christmas tree ornaments lights"),
+    ("closeup photo of baubles on christmas tree", "baubles christmas tree"),
+    ("several miniature green-and-white pine tree table decors", "christmas miniature green white pine tree"),
+    ("selective focus photography of pink petaled flower", "pink petaled flower"),
+    ("low angle photo of cherry blossoms tree", "cherry blossoms tree"),
+    ("red, pink, and yellow flowering plants", "red pink yellow flowering plants"),
+    ("Bird's-eye view of an autumn forest", "autumn forest"),
+    ("black and white photo of a black and white cat", "black white cat"),
+    ("bokeh photography", None),
+    ("Photo by Jane Doe", None),
+])
+def test_the_search_describes_the_picture_not_the_way_it_was_taken(library, catalogue, image_bytes, tmp_path, title, query):
+    keys.use(tmp_path)
+    keys.set("unsplash", "a-key-for-tests")
+    adapter = Unsplash("fog")
+    start = add(library, image_bytes, title, source="unsplash", source_id="abcdefg")
+    near(library, catalogue, ["unsplash"], start=start, searcher=Searcher({"unsplash": adapter}))
+    assert [asked for asked, _orientation in adapter.asked] == ([query] if query else [])
+
+
+def test_a_radio_searches_only_for_the_subjects_still_wanted(library, catalogue, image_bytes, tmp_path):
+    keys.use(tmp_path)
+    keys.set("unsplash", "a-key-for-tests")
+    adapter = Unsplash("fog")
+    start = add(library, image_bytes, "pink flowers near a christmas tree", source="unsplash", source_id="abcdefg")
+    for tag in ("subject:flowers", "subject:christmas", "genre:landscapes"):
+        near(library, catalogue, ["unsplash"], start=start, wanted=similar.only([tag]), searcher=Searcher({"unsplash": adapter}))
+    assert [asked for asked, _orientation in adapter.asked] == ["pink flowers", "pink christmas tree"]
+
+
 @pytest.mark.parametrize("problem", ["no key", "nothing new", "too small", "down"])
 def test_the_catalogue_goes_on_when_unsplash_cannot(library, catalogue, lake, problem):
     if problem != "no key":
@@ -337,12 +413,14 @@ def test_every_reason_has_words_in_both_languages():
         with app.test_request_context(headers={"Accept-Language": language}):
             said[language] = {reason: similar.reason_text(reason) for reason in reasons}
     assert said["en"]["artist"] == "Same artist" and said["fr"]["artist"] == "Même artiste"
-    assert said["fr"]["subject:flowers"] == "Fleurs" and said["fr"]["epoch"] == "Même époque"
+    assert said["fr"]["subject:flowers"] == "Fleurs" and said["fr"]["subject:christmas"] == "Noël"
+    assert said["fr"]["epoch"] == "Même époque"
     assert said["fr"]["aside:epoch:1600-1699"] == "Un pas de côté : même sujet, 1600 – 1699"
     assert said["fr"]["aside:genre:landscapes"] == "Un pas de côté : même époque, Paysages"
 
 
 def test_the_genres_and_the_sources_named_here_exist():
-    assert {genre for genre, _words, _codes in similar.SUBJECTS.values()} <= set(similar.rules.SHOWN)
+    assert {genre for genre, _words, _codes in similar.SUBJECTS.values()} - {None} <= set(similar.rules.SHOWN)
+    assert [key for key, (genre, _words, _codes) in similar.SUBJECTS.items() if genre is None] == ["christmas"]
     assert set(similar.NEIGHBOURS) == set(similar.rules.SHOWN) and set(similar.SUBJECT_NAMES) == set(similar.SUBJECTS)
     assert set(MUSEUMS) <= set(providers.ADAPTERS)

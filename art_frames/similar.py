@@ -1,8 +1,8 @@
 """Works close to one the household likes, or to all those it keeps, each with the reason it was chosen.
 
 ``labels()`` says what a work is about: from Explorer's catalogue when it has the work, else from its title, its
-artist and its year, with the same rules. ``near()`` compares those labels with the catalogue's. Subjects, genre and
-period count first, because few artists have several works there; the same artist adds to them.
+artist and its year, with the same rules. ``near()`` compares those labels with the catalogue's. A subject, a genre, a
+theme or an artist in common makes two works close. The period never does alone: it only ranks works already close.
 
 Everything is computed here, from an index of the catalogue kept in memory. Only a photograph of Unsplash asks for
 something else: a search there, when the household saved a key.
@@ -39,10 +39,11 @@ SEARCH_PAGES = 3  # of Unsplash, read for one suggestion at most
 UNKNOWN_RARITY = 3.0  # of a label the catalogue does not have
 
 # What a work shows, more finely than Explorer's categories: (the category it belongs to, its words as rules.plain()
-# writes them, the starts of its Iconclass codes).
+# writes them, the starts of its Iconclass codes). Christmas has no category: a bauble is not close to all still lifes.
 SUBJECTS = {
     "flowers": ("still-life", "flower flowers floral bouquet bouquets rose roses tulip tulips peony peonies sunflower "
-                "sunflowers iris irises lily lilies poppy poppies blossom blossoms wildflower wildflowers",
+                "sunflowers iris irises lily lilies poppy poppies blossom blossoms wildflower wildflowers "
+                "flowering petal petals petaled",
                 ("25G41", "41A671")),
     "fruit": ("still-life", "fruit fruits apple apples grapes peaches pears lemons oranges plums cherries", ("25G21",)),
     "tables": ("still-life", "breakfast banquet oysters cheese food goblet tableware", ("41C",)),
@@ -58,6 +59,7 @@ SUBJECTS = {
     "forests": ("landscapes", "forest forests wood woods woodland tree trees", ("25H15", "25G3")),
     "gardens": ("landscapes", "garden gardens", ("41A6",)),
     "winter": ("landscapes", "winter snow snowy snowfall ice skating skaters frozen", ()),
+    "christmas": (None, "christmas xmas baubles", ()),
     "night": ("landscapes", "moon moonlight moonlit moonrise night nightfall nocturne sunset sunsets dusk twilight", ()),
     "venice": ("cities", "venice", ()),
     "streets": ("cities", "city cities cityscape cityscapes townscape townscapes street streets town towns village "
@@ -85,6 +87,24 @@ SUBJECTS = {
 }
 WORDS = {word: key for key, (_genre, words, _codes) in SUBJECTS.items() for word in words.split()}
 CODES = {code: key for key, (_genre, _words, codes) in SUBJECTS.items() for code in codes}
+# Christmas, in the words of rules.plain(): its tree is no forest.
+CHRISTMAS = re.compile(r"\b(?:christmas|xmas|baubles|santa claus|pere noel|(?:sapin|arbre|boule|marche)s? de noel)\b")
+NOT_CHRISTMAS = re.compile(r"\bchristmas (?=(?:island|roses?|cactus)\b)")
+_TREE, _DECOR = r"(?:pine|fir|spruce|tree)s?", r"(?:decors?|decorations?|ornaments?|garlands?|tinsel)"
+DECORATED = re.compile(rf"\b{_TREE}\b.*\b{_DECOR}\b|\b{_DECOR}\b.*\b{_TREE}\b")  # said of a photograph of today only
+
+# What the title of a photograph says of the way it was taken, and the words that say nothing: not to be searched.
+SHOOTING = re.compile(
+    r"\b(?:(?:black and white|grayscale|greyscale|monochrome) (?=(?:photo|picture|image|shot))|close ?ups?|"
+    r"(?:selective|shallow|soft|sharp) focus|focus|(?:low|high|wide) angle|(?:bird|worm)s? (?:s )?eye|"
+    r"(?:aerial|top|side|front) view|view|depth of field|long exposure|time ?lapse|tilt shift|macro|bokeh|"
+    r"(?:blurred|blurry) background|background|photo(?:s|graph|graphs|graphy|grapher)?|pictures?|images?|shots?)\b")
+FILLERS = frozenset(
+    "a an the and or of in on at by to with without from for near under over above below behind beside between among "
+    "during through into onto against around across along next front top its it is are be being this that these those "
+    "there some several many few lot lots one two three four five group bunch pair piece covered surrounded filled "
+    "hanging standing sitting lying placed growing taken seen showing s daytime".split())
+QUERY_WORDS = 6  # of a title at most: a longer search finds nothing
 NEIGHBOURS = {  # of a genre, for a step aside
     "sea": {"landscapes", "cities"}, "cities": {"landscapes", "sea", "daily-life"},
     "landscapes": {"sea", "cities", "animals"}, "animals": {"landscapes", "daily-life"},
@@ -106,6 +126,7 @@ SUBJECT_NAMES = {
     "forests": lazy_pgettext("subject of works", "Trees and forests"),
     "gardens": lazy_pgettext("subject of works", "Gardens"),
     "winter": lazy_pgettext("subject of works", "Snow and winter"),
+    "christmas": lazy_pgettext("subject of works", "Christmas"),
     "night": lazy_pgettext("subject of works", "Night and twilight"),
     "venice": lazy_pgettext("subject of works", "Venice"),
     "streets": lazy_pgettext("subject of works", "Towns and streets"),
@@ -207,15 +228,23 @@ def tag_text(tag, artist=""):
 
 def widened(tags, every, genre=None):
     """The Labels a radio looks for, one after the other as each has nothing new left: the ``tags`` kept, ``every``
-    tag of its start, then the start's ``genre`` and those of its subjects, the genres next to them, and its period
-    alone."""
+    tag of its start, then the start's ``genre`` and those of its subjects, and the genres next to them."""
     full = only(every)
     own = list(dict.fromkeys(filter(None, (genre, full.genre, *(SUBJECTS[key][0] for key in sorted(full.subjects))))))
     around = [key for near_to in own for key in sorted(NEIGHBOURS.get(near_to, ()))]
     asia = ("asia",) if "asia" in full.genres else ()
-    steps = [only(tags), full, *(Labels(genres=(key, *asia), epoch=full.epoch) for key in dict.fromkeys(own + around)),
-             Labels(epoch=full.epoch)]
+    steps = [only(tags), full, *(Labels(genres=(key, *asia), epoch=full.epoch) for key in dict.fromkeys(own + around))]
     return [step for step in dict.fromkeys(steps) if step.tags()]
+
+
+def _shown(title, others=(), today=False):
+    """The words of these texts that name a subject: {word: the subject}. ``today``: the title is that of a photograph
+    of today."""
+    text = NOT_CHRISTMAS.sub("", rules.plain(" ".join((title, *others))))
+    found = {word: WORDS[word] for word in text.split() if word in WORDS}
+    if CHRISTMAS.search(text) or today and DECORATED.search(rules.plain(title)):
+        found |= {word: "christmas" for word in ("christmas", *({"tree", "trees"} & found.keys()))}
+    return found
 
 
 def _subjects(work):
@@ -223,8 +252,10 @@ def _subjects(work):
         texts = [work["title"], *work["subjects"]]  # its categories do say what it shows
     else:
         texts = rules.topics(work)
-    words = rules.plain(" ".join(texts)).split()
-    found = {WORDS[word] for word in words if word in WORDS}
+    today = work["work_type"] == "photograph" and work["era"] == "modern"
+    if today:  # a bird's-eye view shows no bird
+        texts = [SHOOTING.sub(" ", rules.plain(text)) for text in texts]
+    found = set(_shown(texts[0], texts[1:], today).values())
     for text in work["subjects"]:
         if match := rules.ICONCLASS_SUBJECT.match(text):
             found.update(key for code, key in CODES.items() if match[1].startswith(code))
@@ -236,7 +267,8 @@ def _read(work, filed, themes):
     photograph = work["work_type"] == "photograph"
     subjects = _subjects(work)
     if photograph:  # Explorer files it under "photographs" alone
-        shown = {SUBJECTS[key][0] for key in subjects}
+        # At Christmas, its street or its snow does not make it close to every street or landscape.
+        shown = {SUBJECTS[key][0] for key in subjects} if "christmas" not in subjects else ()
         filed = [key for key in rules.SHOWN if key in shown]
     epoch = work["epoch"]
     if photograph and not epoch and work["era"] == "modern":
@@ -395,19 +427,19 @@ def _reason(index, start, other):
         return rarest("theme", shared)
     if start.genre and start.genre in other.genres:
         return "genre:" + start.genre
-    if not (start.subjects or start.genres or start.themes) and start.epoch and start.epoch == other.epoch:
-        return "epoch"  # alone, it only serves a work we know nothing else of
-    return None
+    return None  # the same period alone says nothing
 
 
 def _aside(start, other):
-    """Why a work is a step aside: the same subject at a nearby period, or a nearby genre at the same period."""
+    """Why a work is a step aside: the same subject at a nearby period, or a nearby genre at the same period with a
+    subject or a theme in common. The genre of a photograph is too wide to stand for its subject."""
     if not start.epoch or not other.epoch or start.artist and start.artist == other.artist:
         return None
+    shared = start.subjects & other.subjects or start.themes & other.themes
     if abs(EPOCHS.index(start.epoch) - EPOCHS.index(other.epoch)) == 1:
-        if start.subjects & other.subjects or start.genre and start.genre == other.genre:
+        if shared or start.kind != "photograph" and start.genre and start.genre == other.genre:
             return "aside:epoch:" + other.epoch
-    elif start.epoch == other.epoch and other.genre in NEIGHBOURS.get(start.genre, ()) \
+    elif shared and start.epoch == other.epoch and other.genre in NEIGHBOURS.get(start.genre, ()) \
             and start.genre not in other.genres:
         return "aside:genre:" + other.genre
     return None
@@ -420,7 +452,7 @@ def reason_text(reason):
         return _("Same artist")
     if name == "masterpiece":
         return _("A museum masterpiece")
-    if name == "epoch":
+    if name == "epoch":  # of works chosen before it stopped being enough
         return _("Same period")
     if name == "search":
         return _("A similar photograph")
@@ -440,6 +472,25 @@ def _name(title, artist):
     """What tells that two records are the same work: a museum's, and its copy on Commons."""
     artist, title = artist_key(artist), rules.plain(title)
     return (artist, title) if artist and title else None
+
+
+def _query(title, wanted=None):
+    """What to search Unsplash for, from the title of a photograph: what it shows and what describes it (a colour, a
+    species, a season), without the way it was taken. ``wanted``: the only subjects still looked for. None when nothing
+    is left."""
+    if re.match(r"photo by ", title, re.IGNORECASE):
+        return None
+    text = SHOOTING.sub(" ", rules.plain(title))
+    known = _shown(text, today=True)
+    words = [word for word in dict.fromkeys(text.split()) if word not in FILLERS and not word.isdecimal()]
+    if "christmas" in known and "christmas" not in words:
+        words.insert(0, "christmas")
+    if wanted is not None and known:
+        words = [word for word in words if word not in known or known[word] in wanted]
+        if not any(word in known for word in words):
+            return None
+    first = sorted(words, key=lambda word: word not in known)[:QUERY_WORDS]  # the subjects, then what describes them
+    return " ".join(word for word in words if word in first) or None
 
 
 class _Chooser:
@@ -521,12 +572,7 @@ class _Chooser:
         """One photograph of an Unsplash search for what this one shows; None without a key or an answer."""
         if art["source"] != "unsplash" or "unsplash" not in self.enabled or self.searcher is None:
             return None
-        title = "" if re.match(r"photo by ", art["title"], re.IGNORECASE) else art["title"]
-        words = dict.fromkeys(word for word in rules.plain(title).split() if word in WORDS)
-        if self.wanted and words:  # only what is still looked for
-            query = " ".join(word for word in words if WORDS[word] in start.subjects)
-        else:
-            query = " ".join(words) or title
+        query = _query(art["title"], start.subjects if self.wanted else None)
         if not query:
             return None
         criteria = Criteria(query[:120], work_type="photograph", orientation="landscape", uhd=True,

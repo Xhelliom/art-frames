@@ -1,13 +1,15 @@
 Issue : codé
 
-Fait (commit f365561) : GET /api/v1/playlists dans art_frames/api_web.py, sa section dans docs/api.md, 6 tests dans
-tests/test_api_playlists.py. Les tests API (tests/test_api_*.py) passent : 162. ruff passe sur les fichiers touchés.
-La suite complète est laissée à la CI de la PR.
+Fait (commit 342b529, art_frames/similar.py) :
+- Sujet Noël, « Noël » en français (.po et .mo) : le sapin n’est plus une forêt, et la recherche Unsplash contient « christmas ».
+- Recherche Unsplash : garde couleur, espèce, saison et sujet ; retire les mots de prise de vue ; 6 mots au plus. Un titre sans rien à décrire (« bokeh photography ») n’est plus cherché.
+- L’époque seule n’est plus une raison, radio comprise ; elle départage seulement.
+- Pas de côté : un genre voisin demande un sujet ou un thème commun ; depuis une photo, une autre époque aussi.
+- Radio : étiquette Noël testée ; sa dernière étape, l’époque seule, est retirée. Elle peut donc s’arrêter plus tôt.
 
-Choix à connaître :
-- « allumée » (on) = l'interrupteur du foyer dans « Œuvres en continu » ; les sources propres à une télé ne comptent pas.
-- Image de Découverte : la dernière œuvre qu'elle a apportée et qui est encore là, sinon null.
-- Image d'une playlist : sa première œuvre, même si la playlist n'est pas encore prête.
-- Ma sélection ne figure pas dans la liste (dit dans la doc).
+Vérifié : ruff, tests similar, radio, radio_page, vocabulary et i18n. La suite complète est laissée à la CI.
 
-Pas de recette : rien de visible dans Art Frames ; l'écran de Cimaise n'est pas dans cette carte.
+Pas fait :
+- L’essai avant / après (essai-avant-apres-2.md, qui remplace le premier envoi) porte sur un petit catalogue de test, pas sur la vraie collection : la copie du 27/12 n’était pas sur ce poste.
+- Branche ni poussée ni mise en PR.
+- Une photo de fleurs peut encore mener à une photo de fruits (même genre), ce que la carte autorise.
