@@ -186,7 +186,7 @@ def test_on_the_tv_chosen(home):
     form = home.page(f"/radio?artwork={home.roses}")
     assert "Sur quelle télé" in form and checked(form, "tv") == ["main"]
     page = home.launch(tv=other)
-    assert "Plus comme « Roses »" in page and "Bedroom" in page
+    assert "<strong>Plus comme celle-ci</strong>" in page and "<strong>Roses</strong>" in page and "Bedroom" in page
     assert home.hold(other).radio and home.hold() is None
 
 
@@ -200,12 +200,14 @@ def test_nothing_close_or_a_silent_museum_is_said_in_french(home):
 
 def test_the_tv_s_page_says_what_plays_until_when_and_then(home):
     page = home.launch(work="met:3")
-    banner = re.search(r'id="now-playing">(.*?)</div>', page).group(1)
-    assert "Plus comme « Flowers 3 »" in banner and re.search(r"Jusqu’à \d\d:\d\d, puis Ma sélection", banner)
+    banner = re.search(r'id="now-playing">.*?</section>', page, re.S).group()
+    assert "<strong>Plus comme celle-ci</strong>" in banner and "<strong>Flowers 3</strong><small>Point de départ</small>" in banner
+    assert re.search(r"<strong>\d\d:\d\d</strong><small>Jusqu’à</small>", banner)
+    assert "<strong>Ma sélection</strong><small>Ensuite</small>" in banner
     for button in ("Garder", "Ne plus montrer", "Suivante", "Arrêter", "En faire une playlist"):
         assert f"{button}</button>" in page
     assert not links(page)
-    assert "Jusqu’à ce que vous l’arrêtiez, puis Ma sélection" in home.launch(until="stop")
+    assert "<strong>Sans heure de fin</strong><small>Jusqu’à l’arrêt</small>" in home.launch(until="stop")
 
 
 def test_next_then_stop(home):

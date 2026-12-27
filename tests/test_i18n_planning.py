@@ -221,14 +221,14 @@ def test_the_now_line_names_artwork_in_french_and_english(site, monkeypatch):  #
     assert banner_words(read(client, "/tv/main/schedule", ENGLISH)) == "On screen: News, until 2:00 PM, then My selection."
     has(main(read(client, "/")), "Œuvres en continu à 14:00 (retour à l’automatique)")
     has(main(read(client, "/", ENGLISH)), "Continuous artwork at 2:00 PM (back to automatic)")
-    has(main(read(client, "/tv/main")), "jusqu’à 14:00, puis retour aux œuvres en continu : Ma sélection")
-    has(main(read(client, "/tv/main", ENGLISH)), "until 2:00 PM, then back to the continuous artwork: My selection")
+    has(main(read(client, "/tv/main")), "<strong>14:00</strong><small>Jusqu’à</small>", "<strong>Ma sélection</strong><small>Ensuite</small>")
+    has(main(read(client, "/tv/main", ENGLISH)), "<strong>2:00 PM</strong><small>Until</small>", "<strong>My selection</strong><small>Then</small>")
     # Artwork itself is held: the banner, on the three pages that draw it.
     rotation.set_hold(Hold(apps.ARTWORK.id))
     has(main(read(client, "/")), "Œuvres reste affiché jusqu’à la reprise.")
     has(main(read(client, "/", ENGLISH)), "Holding Artwork until you resume.")
     assert banner_words(read(client, "/tv/main/schedule")) == (
         "À l’écran : Œuvres, jusqu’au retour à l’automatique, puis News.")
-    has(main(read(client, "/tv/main")), "Choisi à la main · À l’écran : Œuvres")
-    has(main(read(client, "/tv/main", ENGLISH)), "Chosen by hand · On screen: Artwork")
+    has(main(read(client, "/tv/main")), "<strong>Choisi à la main</strong>", "<strong>Œuvres</strong>")
+    has(main(read(client, "/tv/main", ENGLISH)), "<strong>Chosen by hand</strong>", "<strong>Artwork</strong>")
     assert apps.ARTWORK.name == "Artwork"

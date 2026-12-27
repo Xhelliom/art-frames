@@ -54,7 +54,7 @@ def test_the_sent_picture_shows_large_with_its_app_and_confirmation(site):
                                        "image_sha256": digest})
     page = client.get("/tv/main", headers=auth()).text
     assert re.search(rf'<img src="/screen/sent.jpg\?v={digest}&amp;size=large&amp;tv=main" alt="The last picture Art Frames sent to Frame 1">', page)
-    assert "On screen: Morning · on the schedule" in page and "redrawn every 15 min" in page
+    assert "<strong>Morning</strong>" in page and "At set times · redrawn every 15 min" in page
     assert "Confirmed by the TV." in page
     assert "On screen since " in page and "Sent 10 minutes ago" not in page
     assert "Nothing shown yet" not in page
@@ -228,8 +228,8 @@ def test_during_a_hold_the_banner_names_the_held_app_and_when_the_schedule_resum
     now = datetime.now(ZoneInfo(cfg.timezone))
     Rotation(library, identity(app)).set_hold(Hold("news", now + timedelta(hours=1)))
     page = html.unescape(client.get("/tv/main", headers=auth()).text)
-    assert "Chosen by hand · On screen: News</strong>" in page
-    assert re.search(r"until [^<]+, then Morning", page)
+    assert "<strong>Chosen by hand</strong>" in page and "<strong>News</strong>" in page
+    assert re.search(r"<strong>Morning</strong><small>Then</small>", page)
 
 
 def test_the_preview_dialog_has_no_options(site):

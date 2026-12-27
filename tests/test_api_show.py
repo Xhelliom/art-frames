@@ -293,7 +293,7 @@ def test_the_web_page_names_the_hold_and_still_shows_now(house):
     show(client, artwork=ids["red"], hold="resumed")
     browser = app.test_client()
     page = browser.get("/tv/main", headers=auth())
-    assert page.status_code == 200 and "until you resume" in page.text
+    assert page.status_code == 200 and "Until you resume" in page.text
     response = browser.post("/screen/show-app", headers=auth(), data={"csrf": csrf(browser), "app": "artwork"})
     assert response.status_code == 302
     assert hold_of(app).art_id is None  # "Show now" of Artwork is the day's piece, as before
@@ -364,7 +364,8 @@ def test_show_on_tv_sends_the_piece_holds_it_and_says_until_when(house):
     assert f"Affiché sur {name} jusqu’à " in french and ">Revenir à l’automatique</button>" in french
     # The TV's own page names the chosen piece, not the daily artwork.
     overview = read(browser, "/tv/main")
-    assert f"Chosen by hand · On screen: « {chosen.title()} »" in overview and ">Back to automatic</button>" in overview
+    assert "<strong>Chosen by hand</strong>" in overview and "<strong>One artwork</strong>" in overview
+    assert f"<h2>{chosen.title()}</h2>" in overview and ">Back to automatic</button>" in overview
     assert f"Shown on {name} until " in read(browser, "/")
 
 

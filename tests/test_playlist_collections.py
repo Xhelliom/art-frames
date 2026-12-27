@@ -267,7 +267,7 @@ def play(app, *daily):
 
 
 def banner(client):
-    block = re.search(r'<div[^>]*id="now-playing".*?</div>', read(client, "/tv/main"), re.S).group()
+    block = re.search(r'<section[^>]*id="now-playing".*?</section>', read(client, "/tv/main"), re.S).group()
     return " ".join(re.sub(r"<[^>]+>", " ", block).split())
 
 
@@ -308,13 +308,13 @@ def test_the_banner_names_the_playlist_for_a_followed_work(site):
         Hold(apps.ARTWORK_ID, now + timedelta(hours=1), playlist_id=playlist_id))
     assert "playlist Salon" in banner(client) and waits in banner(client)
     library.add_to_collection(gallery, [add(library, "D")])
-    assert "playlist Salon" in banner(client) and waits not in banner(client)
+    assert "Salon" in banner(client) and waits not in banner(client)
     Rotation(library, tv.configs.load().tv.identity).resume()
     play(app, playlist_id)
     library.forget_art("2000-01-01")
-    assert "playlist Salon" in banner(client) and waits not in banner(client)
+    assert "Salon" in banner(client) and waits not in banner(client)
     play(app, "selection")  # switched off: its work stays until the next change, and is still named
-    assert "playlist Salon" in banner(client)
+    assert "Salon" in banner(client)
 
 
 def test_deleting_a_collection_names_the_playlists_that_follow_it(site):

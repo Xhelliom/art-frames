@@ -483,11 +483,11 @@ def test_the_pages_name_the_radio_and_say_when_it_stops_early(tmp_path, monkeypa
         assert answer.status_code == 200
         return answer.text
 
-    assert "Plus comme « Roses »" in page("/tv/main") and "« Plus comme" not in page("/tv/main")
+    assert "<strong>Roses</strong>" in page("/tv/main") and "« Plus comme" not in page("/tv/main")
     for path in ("/", "/gallery"):
         assert "Plus comme « Roses »" in page(path)
     library.delete(found)  # until the next one is found
-    assert "Plus comme « Roses »" in page("/tv/main")
+    assert "<strong>Plus comme celle-ci</strong>" in page("/tv/main")
     held.change_radio(planned["id"], dry=True)
     held.radio_next(now)
     assert "Plus comme « Roses » s’est arrêtée : plus rien d’autre n’en est proche. Retour à l’automatique." in page("/tv/main")

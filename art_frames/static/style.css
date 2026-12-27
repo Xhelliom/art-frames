@@ -1218,12 +1218,31 @@ main a.more-row { color: inherit; }
 .hold-banner .banner-text { flex-basis: 12rem; }
 .hold-banner.compact { margin: 0; padding: var(--space-2) var(--space-3); border-width: 1px 0 0; border-radius: 0; font-size: var(--text-xs); }
 
-.now-playing { flex-wrap: wrap; border-left: 4px solid var(--accent); }
-.now-playing.manual { border-left-color: var(--foreground); }
-.now-playing .banner-text { display: grid; gap: 2px; flex-basis: 14rem; overflow-wrap: anywhere; }
-.now-playing .banner-text > .small { color: var(--muted-foreground); }
-.now-playing .now-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-@media (max-width: 600px) { .now-playing form, .now-playing form .button { width: 100%; } }
+/* The Now page's banner: the mode and Schedule, what plays and why, then the cells of what changes next.
+   --tint is the mode's color: the brand for automatic, orange for a choice by hand. */
+.now-banner { --tint: var(--accent); margin: 0 0 20px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); color: var(--card-foreground); overflow: hidden; overflow-wrap: anywhere; }
+.now-banner.manual { --tint: var(--warning-foreground); }
+.now-banner p, .now-banner form { margin: 0; }
+.now-banner-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); }
+.now-banner-mode { display: flex; align-items: center; gap: var(--space-2); color: var(--tint); font-size: var(--text-base); }
+.now-banner-schedule { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+.now-banner-schedule:hover { color: var(--foreground); }
+.now-banner-row, .now-banner-cell { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-3) var(--space-4); }
+.now-banner-row { border-top: 1px solid var(--border); }
+.now-banner-tile { display: inline-grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--tint) 12%, transparent); color: var(--tint); }
+.now-banner-tile .icon { width: 18px; height: 18px; }
+.now-banner-text { display: grid; min-width: 0; }
+.now-banner-text strong { font-size: var(--text-lg); font-weight: 600; line-height: 1.35; }
+.now-banner-text small { font-size: var(--text-sm); line-height: 1.45; }
+/* Two cells side by side; a lone or third one takes the whole line. The 1px gap draws the separators. */
+.now-banner-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border-top: 1px solid var(--border); background: var(--border); }
+.now-banner-cell { background: var(--card); }
+.now-banner-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.now-banner-note { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-sm); }
+.now-banner-note .icon { margin-top: 2px; }
+.now-banner form { padding: var(--space-3) var(--space-4) var(--space-4); }
+.now-banner form .button { width: 100%; }
+@media (max-width: 379px) { .now-banner-row, .now-banner-cell { gap: var(--space-2); padding-left: var(--space-3); padding-right: var(--space-3); } .now-banner-cell .now-banner-tile { width: 28px; height: 28px; } }
 
 .show-now > summary .icon:last-child { margin-left: -2px; opacity: .7; }
 .show-now-menu { left: auto; right: 0; min-width: 260px; margin: 0; }
@@ -1626,11 +1645,9 @@ main a.more-row { color: inherit; }
 
 /* The radio "More like this" (radio.html, screen.html):
    - .radio-form    its form, on its own page or in dialog.radio-dialog. Its choices are chips over real inputs.
-   - .radio-button  what opens it under the picture of the Now page. .radio-playing says that one plays. */
+   - .radio-button  what opens it under the picture of the Now page. */
 .radio-button, .radio-button:hover { width: 100%; max-width: 30rem; min-height: 44px; margin-top: var(--space-2); border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: color-mix(in srgb, var(--accent) 65%, var(--foreground)); box-shadow: none; }
 .radio-button:hover { border-color: var(--accent); }
-.radio-playing { display: grid; gap: 2px; border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
-.radio-playing .small { color: var(--muted-foreground); }
 .now-radio { display: grid; gap: var(--space-2); max-width: 30rem; min-width: 0; overflow-wrap: anywhere; }
 .now-radio > .now-work-actions { margin-top: calc(-1 * var(--space-1)); }
 .now-radio p, .now-radio form { margin: 0; text-align: center; }

@@ -391,7 +391,7 @@ def test_show_now_finds_a_work_and_the_page_and_the_api_name_it(site, museum, mo
     assert [hold.playlist_id for hold in held] == ["discovery"] and len(museum.downloads) == 1
     Rotation(library, site.extensions["configs"].load().tv.identity).set_hold(held[0])
     library.set_state(artwork.DISCOVERY_MISS, "close")  # of the next one: this one is on screen
-    assert "On screen: Discovery" in page(client, "/tv/main") and "instead" not in page(client, "/tv/main")
+    assert "<strong>Discovery</strong>" in page(client, "/tv/main") and "instead" not in page(client, "/tv/main")
     assert "Discovery plays on" in page(client, "/playlists")
     token = site.extensions["auth"].devices.create("Remote")
     state = client.get("/api/v1/state", headers={"Authorization": "Bearer " + token}).get_json()

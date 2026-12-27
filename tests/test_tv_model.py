@@ -69,23 +69,23 @@ def test_now_and_home_name_the_daily_artwork_and_when_it_changes(site, image_byt
     delivered(app, apps.ARTWORK.id)
     line = "Artwork: Water Lilies, Monet · changes at 12:00 AM"
     page = english(client, "/tv/main")
-    has(page, "On screen: « Water Lilies », Monet · Continuous artwork · My selection", "next artwork", "On screen since ")
+    has(page, "<strong>My selection</strong>", "<small>Continuous artwork</small>", "Next artwork", "On screen since ")
     assert "Sent 10 minutes ago" not in page
     has(english(client, "/"), f"<dd>{line}")
     has(french(client, "/"), "Œuvre : Water Lilies, Monet · change à 00:00")
-    has(french(client, "/tv/main"), "Affiché depuis ", "À l’écran : « Water Lilies », Monet · Œuvres en continu · Ma sélection")
+    has(french(client, "/tv/main"), "Affiché depuis ", "<strong>Ma sélection</strong>", "<small>Œuvres en continu</small>")
     # A picture of an earlier period: no title that may not be on the TV.
     delivered(app, apps.ARTWORK.id, current=False)
     page = english(client, "/tv/main")
-    has(page, "On screen: Continuous artwork · My selection", "next artwork")
-    assert "Water Lilies" not in page.split('id="now-playing"')[1].split("</div>")[0]
+    has(page, "<strong>My selection</strong>", "<small>Continuous artwork</small>", "Next artwork")
+    assert "Water Lilies" not in page.split('id="now-playing"')[1].split("</section>")[0]
 
 
 def test_now_and_home_say_how_often_a_layout_is_redrawn(site):  # noqa: F811
     app, library, client = site
     paired(library)
     delivered(app, "morning")
-    has(english(client, "/tv/main"), "On screen: Morning · on the schedule", "redrawn every 15 min", "On screen since ")
+    has(english(client, "/tv/main"), "<strong>Morning</strong>", "At set times · redrawn every 15 min", "On screen since ")
     has(english(client, "/"), "<dd>Morning (redrawn every 15 min) · on screen since ")
     has(french(client, "/"), "<dd>Morning (redessinée toutes les 15 min) · affiché depuis ")
     # A picture the TV did not confirm is only sent.
@@ -179,10 +179,10 @@ def test_the_tv_page_says_the_work_comes_from_this_tvs_setting(site, image_bytes
     plan(app.extensions["configs"])
     other = bedroom_on_marines(app, library, image_bytes)
     page = english(client, f"/tv/{other}")
-    assert "This TV’s setting · playlist Marines" in page
+    assert "This TV’s setting</a>" in page and ">Marines</a></strong>" in page
     assert re.search(rf'href="/tv/{other}/schedule[^"]*#tv-exceptions">This TV’s setting</a>', page)
     assert "This TV’s setting" not in english(client, "/tv/main")
-    assert "réglage de cette télé · playlist Marines" in french(client, f"/tv/{other}")
+    assert "réglage de cette télé</a>" in french(client, f"/tv/{other}")
 
 
 def test_a_tvs_own_sources_leave_its_scheduled_layouts_in_their_hours(site, image_bytes):  # noqa: F811
