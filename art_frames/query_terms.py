@@ -10,6 +10,7 @@ To add a word, add a line to the data file: the key in lowercase and without acc
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 from functools import cache
 from pathlib import Path
@@ -38,6 +39,12 @@ def _dictionary():
 def terms(query):
     """The words to ask for ``query``, the main one first. The query itself when there is no entry."""
     return _dictionary().get(normalise(query)) or (str(query).strip(),)
+
+
+def english(text):
+    """The English words for every French word or phrase of the dictionary found in a text, such as a title."""
+    text = " " + " ".join(re.findall(r"[^\W_]+(?:[-'][^\W_]+)*", normalise(text))) + " "
+    return [word for key, words in _dictionary().items() if f" {key} " in text for word in words]
 
 
 def dutch(query):

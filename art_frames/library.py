@@ -19,6 +19,7 @@ from flask_babel import gettext as _
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
 from .config import private_write
+from .playlists import DISCOVERY, RADIO  # also the search_id of the works they bring
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 SIZE = (3840, 2160)
@@ -182,11 +183,18 @@ class Library:
                            "CHECK(kind IN ('selection', 'discovery'))")
             if "search_id" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN search_id TEXT")
+            if "reason" not in columns:  # why Discovery chose it: similar.reason_text() puts it in words
+                db.execute("ALTER TABLE artwork ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
+            if "close_to" not in columns:  # the ID of the kept artwork it is close to, which may be gone since
+                db.execute("ALTER TABLE artwork ADD COLUMN close_to TEXT NOT NULL DEFAULT ''")
             if "shown_at" not in columns:
                 db.execute("ALTER TABLE artwork ADD COLUMN shown_at TEXT")
             if "via" not in {row["name"] for row in db.execute("PRAGMA table_info(art_turns)")}:
                 # A playlist's turn: see playlists.WORKS.
                 db.execute("ALTER TABLE art_turns ADD COLUMN via TEXT")
+            if "labels" not in {row["name"] for row in db.execute("PRAGMA table_info(blacklist)")}:
+                # What the rejected work was about (similar.Labels.tags), so that close works come less often.
+                db.execute("ALTER TABLE blacklist ADD COLUMN labels TEXT NOT NULL DEFAULT '[]'")
             if "stopped" not in {row["name"] for row in db.execute("PRAGMA table_info(playlists)")}:
                 # 1 when someone switched the playlist off: it does not play, even during its dates.
                 db.execute("ALTER TABLE playlists ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0")
@@ -240,7 +248,11 @@ class Library:
         kind="selection",
         search_id: str | None = None,
         credit_url="",
+        reason="",
+        close_to="",
     ) -> str:
+        """Add an artwork. ``reason`` and ``close_to`` say why Discovery chose it: a key for
+        similar.reason_text(), and the ID of the kept artwork it is close to."""
         if not title.strip() or len(title) > 300 or len(artist) > 300:
             raise ValueError(_("Give the artwork a title up to 300 characters"))
         source_id = source_id or str(uuid.uuid4())
@@ -267,10 +279,10 @@ class Library:
         try:
             with self.connection() as db:
                 db.execute(
-                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights,kind,search_id,credit_url)
-                              VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    """INSERT INTO artwork(id,title,artist,year,source,source_id,source_url,rights,kind,search_id,credit_url,reason,close_to)
+                              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (art_id, title.strip(), artist, year, source, source_id, source_url, rights, kind, search_id,
-                     credit_url),
+                     credit_url, reason, close_to),
                 )
         except Exception:
             for variant in ("original", "display", "thumb", "plain"):
@@ -404,6 +416,17 @@ class Library:
             if not db.execute("UPDATE artwork SET kind='selection' WHERE id=?", (art_id,)).rowcount:
                 raise ValueError(_("Artwork was not found"))
 
+    def unkeep(self, art_id):
+        """Undo keep(): a work found automatically goes back to the discoveries, and purge() counts from now. One
+        added by hand, or filed in a collection since, stays in the selection: ValueError, as for an unknown one."""
+        with self.connection() as db:
+            if not db.execute("UPDATE artwork SET kind='discovery' WHERE id=? AND kind='selection' "
+                              "AND COALESCE(search_id,'')!='' "
+                              "AND NOT EXISTS (SELECT 1 FROM collection_artworks c WHERE c.artwork_id=artwork.id)",
+                              (art_id,)).rowcount:
+                raise ValueError(_("Artwork was not found"))
+            self._mark_shown(db, art_id)
+
     def mark_shown(self, art_id, now=None):
         """Record when a TV last showed this artwork. purge() counts from there."""
         with self.connection() as db:
@@ -421,35 +444,62 @@ class Library:
             raise ValueError(_("Artwork was not found"))
 
     def reject(self, art_id):
-        """Never show again: delete a discovery and blacklist its source. A kept artwork raises ValueError."""
-        if not self._delete(art_id, "kind='discovery'", blacklist=True):
+        """Never show again: delete a discovery and blacklist its source, with what it was about. A kept artwork
+        raises ValueError."""
+        if not self._delete(art_id, "kind='discovery'", blacklist=self._tags(self.get(art_id))):
             raise ValueError(_("Artwork was not found"))
+
+    def _tags(self, art):
+        """The labels of an artwork, read now: Explorer's catalogue may lose the work later."""
+        from . import similar  # it reads the museums' adapters, which import this module
+        from .explorer import Catalogue
+
+        catalogue = Catalogue(self.root / "explorer")
+        return similar.labels(art, catalogue if catalogue.path.is_file() else None).tags()
+
+    def rejected_labels(self):
+        """The labels of each work rejected since they are kept."""
+        with self.connection() as db:
+            return [json.loads(row[0]) for row in db.execute("SELECT labels FROM blacklist WHERE labels!='[]'")]
 
     def discard_unshown(self, art_id):
         """Delete a discovery that no TV showed and no playlist holds; any other artwork stays."""
         self._delete(art_id, "kind='discovery' AND shown_at IS NULL "
                              "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)")
 
+    def discard_ahead(self, art_ids):
+        """Delete the works a radio made ready and no longer needs, except those shown, kept or put in a playlist
+        since. Nobody saw them, so they can be found again."""
+        for art_id in art_ids:
+            self._delete(art_id, "kind='discovery' AND shown_at IS NULL "
+                                 "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)",
+                         seen=False)
+
     def purge(self, now=None):
-        """Delete the discoveries last shown more than KEEP_DISCOVERY ago, except those in a playlist.
-        Returns their IDs."""
+        """Delete the discoveries last shown more than KEEP_DISCOVERY ago, except those in a playlist, and those
+        Discovery or a radio made ready as long ago that no TV showed. Returns their IDs."""
         cutoff = ((now or datetime.now(UTC)) - KEEP_DISCOVERY).astimezone(UTC).strftime(SHOWN_FORMAT)
-        expired = ("kind='discovery' AND shown_at<? "
+        expired = (f"kind='discovery' AND (shown_at<? OR shown_at IS NULL AND "
+                   f"search_id IN ('{DISCOVERY}','{RADIO}') AND created_at<?) "
                    "AND NOT EXISTS (SELECT 1 FROM playlist_artworks p WHERE p.artwork_id=artwork.id)")
         with self.connection() as db:
-            found = [row[0] for row in db.execute(f"SELECT id FROM artwork WHERE {expired} ORDER BY shown_at,id", (cutoff,))]
+            found = [row[0] for row in db.execute(f"SELECT id FROM artwork WHERE {expired} ORDER BY shown_at,id", (cutoff, cutoff))]
         # _delete checks again: the owner can keep a discovery meanwhile.
-        return [art_id for art_id in found if self._delete(art_id, expired, (cutoff,))]
+        return [art_id for art_id in found if self._delete(art_id, expired, (cutoff, cutoff))]
 
-    def _delete(self, art_id, condition="1", args=(), *, blacklist=False):
+    def _delete(self, art_id, condition="1", args=(), *, blacklist=None, seen=True):
+        """``blacklist``, the labels of the artwork, also keeps its source out for ever. Without ``seen``, an
+        automatic search may bring the work again."""
         with self.presentation_lock, self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             art = db.execute(f"SELECT * FROM artwork WHERE id=? AND {condition}", (art_id, *args)).fetchone()
             if art is None:
                 return False
-            self._mark_seen(db, art["source"], art["source_id"])  # a removed work is not found again
-            if blacklist:
-                db.execute("INSERT OR IGNORE INTO blacklist(source,source_id) VALUES (?,?)", (art["source"], art["source_id"]))
+            if seen:
+                self._mark_seen(db, art["source"], art["source_id"])  # a removed work is not found again
+            if blacklist is not None:
+                db.execute("INSERT OR IGNORE INTO blacklist(source,source_id,labels) VALUES (?,?,?)",
+                           (art["source"], art["source_id"], json.dumps(blacklist)))
             for table in ("art_days", "display_art_days"):
                 db.execute(f"DELETE FROM {table} WHERE artwork_id=?", (art_id,))
             # The turn stays done: its change gets no second new work.
@@ -487,6 +537,12 @@ class Library:
                                    for table in ("artwork", "seen", "blacklist"))
         with self.connection() as db:
             return db.execute(query, (source, str(source_id)) * 3).fetchone() is None
+
+    def taken(self):
+        """Every work for which is_new() is false, as (source, source_id)."""
+        query = " UNION ".join(f"SELECT source, source_id FROM {table}" for table in ("artwork", "seen", "blacklist"))
+        with self.connection() as db:
+            return {tuple(row) for row in db.execute(query)}
 
     # Saved searches. The criteria and the cursor are JSON that search.py writes and reads.
 
@@ -883,6 +939,12 @@ class Library:
             row = db.execute("SELECT * FROM art_turns WHERE display_id=? AND day=?", (display_id, day)).fetchone()
             return dict(row) if row else None
 
+    def turns_of(self, art_id, *, display_id="main"):
+        """The turns of this TV that this artwork was made ready for."""
+        with self.connection() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT * FROM art_turns WHERE display_id=? AND artwork_id=? ORDER BY day", (display_id, art_id))]
+
     def previous_art_source(self, day, *, display_id="main"):
         """The source of the last turn before this day, or None."""
         query = "SELECT source FROM art_turns WHERE display_id=? AND day<? ORDER BY day DESC LIMIT 1"
@@ -907,6 +969,33 @@ class Library:
             row = db.execute(query, (display_id, day, search_id)).fetchone()
             return row[0] if row else None
 
+    def spare_discovery(self, now: str):
+        """A work Discovery made ready that no TV showed, and that no change from ``now`` (an art period) on waits
+        for, on any TV; or None. The oldest first, but none that purge() is about to delete."""
+        limit = (datetime.now(UTC) - KEEP_DISCOVERY + timedelta(days=2)).strftime(SHOWN_FORMAT)
+        with self.connection() as db:
+            # A turn's key ends with its period: "2026-12-27", "block:discovery:2026-12-27T06:00".
+            waited = {row["artwork_id"] for row in db.execute(
+                "SELECT day, artwork_id FROM art_turns WHERE source=? AND artwork_id IS NOT NULL", (DISCOVERY,))
+                if row["day"].rpartition(f":{DISCOVERY}:")[2] >= now}
+            return next((row["id"] for row in db.execute(
+                "SELECT id FROM artwork WHERE search_id=? AND kind='discovery' AND selected=1 AND shown_at IS NULL "
+                "AND created_at>? ORDER BY rowid", (DISCOVERY, limit)) if row["id"] not in waited), None)
+
+    def suggested(self, limit=100):
+        """The last works Discovery brought that are still here, the last one at the end, as similar.near() takes
+        them in ``after``."""
+        with self.connection() as db:
+            rows = db.execute("SELECT * FROM artwork WHERE search_id=? ORDER BY rowid DESC LIMIT ?",
+                              (DISCOVERY, limit)).fetchall()
+        return [{**dict(row), "start": row["close_to"], "aside": row["reason"].startswith("aside:")}
+                for row in reversed(rows)]
+
+    def has_selection(self):
+        """Whether My selection has a work that can show."""
+        with self.connection() as db:
+            return db.execute("SELECT 1 FROM artwork WHERE selected=1 AND kind='selection' LIMIT 1").fetchone() is not None
+
     def is_chosen(self, day, *, display_id="main"):
         """True once this day has its artwork on this TV."""
         table, scope, args = self._days(day, display_id)
@@ -921,6 +1010,12 @@ class Library:
             db.execute(f"DELETE FROM {table} AS d WHERE d.day>=? AND d.day NOT LIKE 'hold:%'{scope}", args)
             db.execute("DELETE FROM art_turns WHERE display_id=? AND day>=? AND day NOT LIKE 'hold:%'",
                        (display_id, day))
+
+    def drop_choice(self, day, *, display_id="main"):
+        """Forget the artwork chosen for this one day, not its turn: choose() then takes the work made ready for it."""
+        table, scope, args = self._days(day, display_id)
+        with self.connection() as db:
+            db.execute(f"DELETE FROM {table} AS d WHERE d.day=?{scope}", args)
 
     def set_art_turn(self, day, source, *, via=None, artwork_id=None, done=False, tried_at=None,
                      display_id="main"):
@@ -940,21 +1035,29 @@ class Library:
             return "art_days", "", (day,)
         return "display_art_days", " AND d.display_id=?", (day, display_id)
 
-    def choose(self, day: str, order="shuffle", *, display_id="main", playlist=None, season=False):
+    def choose(self, day: str, order="shuffle", *, display_id="main", playlist=None, season=False,
+               discovery=False):
         """The day's artwork for a TV: the discovery made ready for it, else a work of My selection.
         A discovery shows only on the day it was made ready for.
 
         With ``playlist``, the day's work is one of that playlist's: the one made ready, else one of its own
         works, else one of its discoveries already shown; My selection only while it has none. In its
         ``season``, a work chosen earlier for the day gives way to the playlist's.
+
+        With ``discovery``, the day is Discovery's: the work made ready for it shows as soon as it is there, also
+        in place of the one that stood in. Without any and with My selection empty, a discovery already shown does.
         """
         table, scope, args = self._days(day, display_id)
         query = f"SELECT a.* FROM {table} d JOIN artwork a ON a.id=d.artwork_id WHERE d.day=? AND a.selected=1{scope}"
         ready = ("SELECT a.* FROM art_turns t JOIN artwork a ON a.id=t.artwork_id WHERE t.display_id=? AND t.day=? "
                  "AND a.selected=1 AND (a.kind='selection' OR a.shown_at IS NULL)")
         pool_query = "SELECT * FROM artwork WHERE selected=1 AND kind='selection'"
+        shown_before = f"SELECT * FROM artwork WHERE selected=1 AND search_id='{DISCOVERY}' AND shown_at IS NOT NULL"
         with self.connection() as db:
             def stands(current):
+                if current and discovery:
+                    waiting = db.execute(ready, (display_id, day)).fetchone()
+                    return waiting is None or waiting["id"] == current["id"]
                 if not (current and playlist and season):
                     return bool(current)
                 mine = {row["id"] for row in self._playlist_rows(db, playlist)}
@@ -965,7 +1068,7 @@ class Library:
             if stands(current):
                 return dict(current)
             if not (db.execute(ready, (display_id, day)).fetchone() or db.execute(pool_query).fetchone()
-                    or playlist and self._playlist_rows(db, playlist)):
+                    or playlist and self._playlist_rows(db, playlist) or discovery and db.execute(shown_before).fetchone()):
                 return None
             db.execute("BEGIN IMMEDIATE")
             current = db.execute(query, args).fetchone()
@@ -982,6 +1085,8 @@ class Library:
                 if candidates:
                     cycle_key = "art_cycle:" + playlist
             candidates = candidates or db.execute(pool_query + " ORDER BY created_at,id").fetchall()
+            if not candidates and discovery:
+                candidates = db.execute(shown_before + " ORDER BY created_at,id").fetchall()
             if not candidates:
                 return None
             previous = db.execute(

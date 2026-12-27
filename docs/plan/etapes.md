@@ -582,20 +582,20 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio « Plus comme celle-ci », Garder à l'écran.
 
-### Lot — AE. Découvrir (planned, one at a time)
+### Lot — AE. Découvrir (launched, one at a time)
 
-- **API : découverte et radio pour la télécommande** — backlog
+- **API : découverte et radio pour la télécommande** — done
   - after: Écrans de la radio « Plus comme celle-ci »
 
   Dans art_frames/api_web.py et docs/api.md, pour l’écran Art Frames de Cimaise : `/state` donne pour l’œuvre à l’écran si elle est une découverte ou gardée, sa raison, et la radio en cours (nom, fin) ; lancer une radio depuis une œuvre avec les choix par défaut, passer à la suivante, l’arrêter (`/resume`). `keep` et `hide` existent : `hide` sur l’œuvre à l’écran la remplace aussitôt, comme sur la page. Rien ne change pour les appels existants : les champs sont ajoutés, jamais retirés. Mêmes règles de jetons d’appareil et de tâches (`/jobs`).
   
   Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
 
-  - [ ] /state dit si l’œuvre à l’écran est une découverte, pourquoi, et si une radio tourne
-  - [ ] On peut lancer une radio, passer à la suivante et l’arrêter par l’API
-  - [ ] Les appels existants répondent comme avant
-  - [ ] docs/api.md est à jour avec un exemple
-- **Écrans de la radio « Plus comme celle-ci »** — backlog
+  - [x] /state dit si l’œuvre à l’écran est une découverte, pourquoi, et si une radio tourne
+  - [x] On peut lancer une radio, passer à la suivante et l’arrêter par l’API
+  - [x] Les appels existants répondent comme avant
+  - [x] docs/api.md est à jour avec un exemple
+- **Écrans de la radio « Plus comme celle-ci »** — done
   - after: Moteur : la radio « Plus comme celle-ci »
 
   Bouton « Plus comme celle-ci » sur « En ce moment » (art_frames/templates/screen.html), sur chaque œuvre de Vos œuvres (gallery.html) et d’Explorer (_explorer_works.html). Il ouvre le formulaire de la maquette (art_frames/web.py, static/app.js, static/style.css) : image, étiquettes à garder ou retirer (au moins une), rythme, durée, télé s’il y en a plusieurs, « Lancer ».
@@ -603,12 +603,12 @@ Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio
   
   Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
 
-  - [ ] On lance la radio depuis « En ce moment », Vos œuvres et Explorer
-  - [ ] Les étiquettes proposées se retirent avant de lancer
-  - [ ] Pendant la radio, on peut garder, écarter, passer, arrêter, ou en faire une playlist
-  - [ ] docs/using.md décrit Découverte et la radio
-  - [ ] Les écrans correspondent à la maquette
-- **Moteur : la radio « Plus comme celle-ci »** — backlog
+  - [x] On lance la radio depuis « En ce moment », Vos œuvres et Explorer
+  - [x] Les étiquettes proposées se retirent avant de lancer
+  - [x] Pendant la radio, on peut garder, écarter, passer, arrêter, ou en faire une playlist
+  - [x] docs/using.md décrit Découverte et la radio
+  - [x] Les écrans correspondent à la maquette
+- **Moteur : la radio « Plus comme celle-ci »** — done
   - after: « En ce moment » : Garder et Ne plus montrer l’œuvre à l’écran
 
   Une radio est un choix à la main qui avance seul : une œuvre de départ, des étiquettes retenues, un rythme (15 min ou 1 h), une fin (2 h, minuit, ou jusqu’à l’arrêt). S’appuyer sur le mécanisme de maintien d’une playlist (art_frames/rotation.py `Hold`, art_frames/controller.py `show_playlist`, art_frames/artwork.py) et sur art_frames/similar.py.
@@ -617,13 +617,13 @@ Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio
   
   Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
 
-  - [ ] Une radio lancée change d’œuvre à son rythme et s’arrête à l’heure dite
-  - [ ] Suivante montre une autre œuvre tout de suite
-  - [ ] À la fin ou à l’arrêt, la télé revient à l’automatique
-  - [ ] Elle reprend après un redémarrage
-  - [ ] Transformée en playlist, elle garde ses œuvres et continue de se remplir
-  - [ ] Le rythme général des œuvres ne change pas
-- **« En ce moment » : Garder et Ne plus montrer l’œuvre à l’écran** — backlog
+  - [x] Une radio lancée change d’œuvre à son rythme et s’arrête à l’heure dite
+  - [x] Suivante montre une autre œuvre tout de suite
+  - [x] À la fin ou à l’arrêt, la télé revient à l’automatique
+  - [x] Elle reprend après un redémarrage
+  - [x] Transformée en playlist, elle garde ses œuvres et continue de se remplir
+  - [x] Le rythme général des œuvres ne change pas
+- **« En ce moment » : Garder et Ne plus montrer l’œuvre à l’écran** — done
   - after: Source « Découverte » dans « Œuvres en continu »
 
   Sur la page de la télé (art_frames/templates/screen.html, _ui.html, art_frames/web.py `playing_view`, `keep_artwork`) : l’image, le titre, l’artiste, l’année, la raison d’une découverte (« proche des Van Gogh que vous avez gardés »), puis « Garder » et « Ne plus montrer ».
@@ -631,12 +631,12 @@ Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio
   
   Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
 
-  - [ ] Une découverte à l’écran se garde ou s’écarte sans quitter la page
-  - [ ] Écarter remplace l’œuvre sur la télé sans attendre le prochain changement
-  - [ ] La raison de la découverte est lisible
-  - [ ] Une télé éteinte ou en mode TV n’est ni allumée ni interrompue
-  - [ ] Garder peut s’annuler
-- **Source « Découverte » dans « Œuvres en continu »** — backlog
+  - [x] Une découverte à l’écran se garde ou s’écarte sans quitter la page
+  - [x] Écarter remplace l’œuvre sur la télé sans attendre le prochain changement
+  - [x] La raison de la découverte est lisible
+  - [x] Une télé éteinte ou en mode TV n’est ni allumée ni interrompue
+  - [x] Garder peut s’annuler
+- **Source « Découverte » dans « Œuvres en continu »** — done
   - after: Moteur : trouver des œuvres proches d’une œuvre ou de Ma sélection
 
   Ajouter une source réservée `discovery`, à côté de `selection`, dans art_frames/config.py (SourceId, daily_sources), art_frames/playlists.py, art_frames/artwork.py (`prepare`, `todays`), art_frames/library.py : à son tour, elle prend une œuvre proche de Ma sélection (art_frames/similar.py), préparée à l’avance comme les découvertes des playlists, rangée dans Découvertes, effacée après 30 jours si elle n’est pas gardée. Sa raison est enregistrée avec elle.
@@ -645,12 +645,12 @@ Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio
   
   Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
 
-  - [ ] Allumée avec Ma sélection, elle alterne avec elle et apporte une œuvre nouvelle à chaque tour
-  - [ ] Elle se pose aussi à heures fixes et se choisit par télé
-  - [ ] L’œuvre arrive dans Découvertes avec sa raison
-  - [ ] Sans rien à proposer, Ma sélection passe et l’écran le dit
-  - [ ] Éteinte par défaut ; les réglages existants ne changent pas
-- **Moteur : trouver des œuvres proches d’une œuvre ou de Ma sélection** — backlog
+  - [x] Allumée avec Ma sélection, elle alterne avec elle et apporte une œuvre nouvelle à chaque tour
+  - [x] Elle se pose aussi à heures fixes et se choisit par télé
+  - [x] L’œuvre arrive dans Découvertes avec sa raison
+  - [x] Sans rien à proposer, Ma sélection passe et l’écran le dit
+  - [x] Éteinte par défaut ; les réglages existants ne changent pas
+- **Moteur : trouver des œuvres proches d’une œuvre ou de Ma sélection** — done
 
   Nouveau module art_frames/similar.py, sans écran ni réglage.
   1. `labels(art)` : les étiquettes d’une œuvre (artiste, sujets, catégorie, époque, thèmes d’Explorer), depuis art_frames/explorer/catalogue.py quand elle y est, sinon depuis son titre, son artiste et son année (règles d’explorer/rules.py et de query_terms.py).
@@ -660,11 +660,11 @@ Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio
   
   Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
 
-  - [ ] Depuis une œuvre du catalogue, on obtient des œuvres nouvelles et proches, chacune avec sa raison
-  - [ ] Une œuvre absente du catalogue (Cleveland, API, Unsplash) donne aussi des résultats
-  - [ ] Les noms d’artistes avec nationalité et dates sont rapprochés ; Unknown et Anonymous ne comptent pas
-  - [ ] Une œuvre vue, écartée ou refusée par les filtres ne sort jamais
-  - [ ] Un essai publié sur la carte montre 10 propositions pour 5 œuvres variées (peinture, photo, sans artiste)
+  - [x] Depuis une œuvre du catalogue, on obtient des œuvres nouvelles et proches, chacune avec sa raison
+  - [x] Une œuvre absente du catalogue (Cleveland, API, Unsplash) donne aussi des résultats
+  - [x] Les noms d’artistes avec nationalité et dates sont rapprochés ; Unknown et Anonymous ne comptent pas
+  - [x] Une œuvre vue, écartée ou refusée par les filtres ne sort jamais
+  - [x] Un essai publié sur la carte montre 10 propositions pour 5 œuvres variées (peinture, photo, sans artiste)
 
 ### Not in a lot
 

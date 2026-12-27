@@ -136,7 +136,7 @@ def test_the_empty_timeline_shows_artwork_all_day(site):
     form = editor(page, "add-moment")
     assert 'action="/tv/main/schedule/every/blocks#add-moment"' in form
     assert 'name="start" step="900" value="07:00"' in form and "data-cancel>Cancel</a>" in form
-    assert choices(form) == {"Artwork": [("artwork:selection", "My selection")],
+    assert choices(form) == {"Artwork": [("artwork:selection", "My selection"), ("artwork:discovery", "Discovery")],
                              "Layouts": [("morning", "Morning"), ("news", "News"), ("photos", "Photos")]}
     assert picked(form) == "artwork:selection"
     assert "editor open" not in page
@@ -751,7 +751,8 @@ def block_text(page, index):
     return html.unescape(re.search(rf'data-block="{index}".*?<span class="block-text">([^<]*)</span>', page).group(1))
 
 
-@pytest.mark.parametrize("choice, name", [("selection", "My selection"), ("playlist", "Marines")])
+@pytest.mark.parametrize("choice, name", [("selection", "My selection"), ("discovery", "Discovery"),
+                                          ("playlist", "Marines")])
 def test_a_playlist_is_added_moved_and_changed(site, choice, name):
     app, configs, client = site
     playlist_id = marines(app)
@@ -760,6 +761,7 @@ def test_a_playlist_is_added_moved_and_changed(site, choice, name):
     plan(configs)
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert choices(editor(page, "add-moment"))["Artwork"] == [("artwork:selection", "My selection"),
+                                                             ("artwork:discovery", "Discovery"),
                                                              (f"artwork:{playlist_id}", "Marines")]
     assert "Everything that plays" not in page
 
@@ -861,7 +863,8 @@ def test_the_timeline_takes_artwork_blocks_without_any_layout(tmp_path, monkeypa
     configs, client = app.extensions["configs"], app.test_client()
     page = client.get("/tv/main/schedule", headers=auth()).text
     assert band(page) == "Continuous: My selection"
-    assert choices(editor(page, "add-moment")) == {"Artwork": [("artwork:selection", "My selection")]}
+    assert choices(editor(page, "add-moment")) == {"Artwork": [("artwork:selection", "My selection"),
+                                                              ("artwork:discovery", "Discovery")]}
     response = post(client, "/tv/main/schedule/every/blocks", {
         "app": "artwork", "source": "selection", "start": "18:00", "end": "20:00",
         "schedule_version": version(client)})

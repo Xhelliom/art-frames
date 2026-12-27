@@ -8,6 +8,8 @@ Art Frames has a Python controller with a Flask management UI and one scheduler,
 | `library.py` | Catalog schema, image normalization, framing, selection flags, collections, daily rotation history, saved searches, seen and blacklisted works |
 | `providers/` | One adapter per museum or image library, same contract (`base.py`): search, metadata, image size, rights checks, approved image hosts |
 | `search.py` | One search over several providers: parallel requests with a time limit, paging, criteria checked afterwards, duplicates, cache |
+| `similar.py` | New works close to one the household keeps, or to all of them, each with its reason: labels, an in-memory index of Explorer's catalogue, variety. Discovery uses it (`artwork.suggest`), and the radio (`radio.find`) |
+| `radio.py` | The radio "More like this": its labels, rhythm and end, its next work, the playlist it can become (see below) |
 | `explorer/` | Explorer's local catalogue: an SQLite index and WebP thumbnails under `explorer/` in the data folder, filled and refreshed at night from each museum's whole collection (see below) |
 | `network.py` | Bounded HTTPS, public-address validation, redirect revalidation, DNS-pinned TLS |
 | `layouts.py` | Generic layout manifests and private per-layout settings |
@@ -28,6 +30,16 @@ The separately installed website owns its content and API integrations. The webs
 Art Frames' own storage is the source of truth for original artwork, rendered images, rights metadata, selected pieces, and daily rotation history. TV storage is a display cache. Before selecting a newly uploaded image, the controller durably records that content ID as belonging to this instance. Cleanup operates only on those recorded IDs.
 
 The web server and scheduler share an in-process lock for display operations. Scheduler ticks also take a file lock across processes. SQLite uses transactions, WAL, and a busy timeout. One process schedules up to eight TVs sequentially to bound NAS rendering memory. One process-wide render lock serializes website captures across all TVs. Each TV has a stable ID, independent delivery state, pairing-token directory and preview. The original TV retains its existing storage paths. Multiple controller processes sharing runtime data are not a supported deployment topology. Web buttons do not call the controller directly: `jobs.py` keeps an in-memory queue per TV with one daemon worker thread, which takes the same locks and waits up to 10 minutes for a scheduler pass. The scheduler still never waits and skips a busy pass. Address recovery (`tv_recovery.py`) runs a search on its own daemon thread, so a sweep never delays a tick. A module-wide lock allows one search at a time across all TVs. The next tick applies the result under the TV lock. The same module keeps the activity record that `/activity.json` serves.
+
+## The radio "More like this"
+
+A radio is a hold of the built-in Artwork (`rotation.Hold` with `radio`) that goes on by itself. `art_id` is the work it shows now, so pages, the API and the cleanup on the TV treat it as an artwork chosen by hand. Everything it needs is stored with the hold: it survives a restart, belongs to one TV, and ends with the hold.
+
+- **Before.** `radio.tags(start, catalogue)` gives the labels to offer and which are on at first; `similar.tag_text()` puts one in words. `radio.plan(start, catalogue, now, kept=, every=, until=)` checks the choices: a rhythm of `radio.EVERY` (15 or 60 minutes), an end of `radio.ENDS` (`2h`, `midnight`, `stop`). The start is a work of the library or a record of Explorer's catalogue.
+- **On a TV.** `Controller.start_radio(planned, …)`, `next_in_radio(…)`, `resume()` to stop, `radio_playlist()`. The first two look for a work: run them in a job, not in a request. `radio_playlist()` belongs in the request, because it names things in the language of the page. The pages do so in `web.py` (`radio_form`, `launch_radio`, `next_in_radio`, `radio_playlist`); `radio.html` is the form, which `app.js` opens as a dialog.
+- **Rhythm.** Each scheduler pass asks `Rotation.radio_next()` whether the next work is due. It never reads or writes `art.change_every`, and the day's artwork keeps its own turns behind the radio. A TV that is off or shows a programme gets nothing; it changes when it is back in Art Mode.
+- **Works ahead.** `Controller.prepare_artwork()` keeps `radio.AHEAD` (2) works ready. They are discoveries with `search_id` `radio`, found under the same guards as Discovery's. Those never shown are deleted when the radio ends, without being marked as seen.
+- **Nothing close left.** The search widens (`similar.widened`): the labels kept, all those of the start, its genre and the genres next to it, then its period. After that the last work keeps its time, the radio ends, and the TV's page says so for six hours (`Rotation.radio_over`). A museum that does not answer never ends a radio: it is asked again after five minutes.
 
 ## Multiple TVs and reusable sites
 

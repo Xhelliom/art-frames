@@ -1,33 +1,23 @@
 Issue : codé
 
 **Fait**
-- « Œuvres en continu » : une ligne sous chaque nom (« Seulement les œuvres que vous avez gardées », « Se remplit
-  seule », « Œuvres choisies à la main »), l’état (dates, en attente) à la suite.
-- Planning comparé à la maquette : en tête « En ce moment, automatique », le nom en grand, « jusqu’à …, puis … » ;
-  interrupteurs allumés en jaune.
-- Mêmes mots dans le bandeau « En ce moment », Playlists, Réglages du foyer, Vues et les modèles de journée.
-- docs/using.md (nouveau Planning) et docs/configuration.md. Français dans translations/planning. Moteur et format
-  enregistré inchangés.
-- Correctif : sans vue installée et avec le fournisseur `art`, le bandeau dit aussi « Œuvres en continu », avec ou
-  sans œuvre livrée (il disait « Œuvres »). Testé dans les deux cas, en français et en anglais.
-- Captures 390 px et ordinateur sur la carte ; recette de cette carte écrite, trois recettes d’autres cartes
-  mises à jour.
+- `/state` : l’œuvre à l’écran et celle du jour ont en plus `kind` (« discovery » ou « selection », donc gardée) et `reason`
+  (la phrase de la page, dans la langue du foyer). `radio` donne le nom et la fin de la radio en cours, ou `null`.
+- `POST /radio` lance « Plus comme celle-ci » depuis une œuvre, avec les choix par défaut du formulaire (toutes les étiquettes
+  sauf l’époque, 15 min, 2 h). `POST /radio/next` passe à la suivante. `POST /resume` l’arrête.
+- `hide` sur l’œuvre à l’écran la remplace aussitôt, sur chaque télé qui l’a. La réponse donne alors les tâches (`jobs`).
+- La page et l’API appellent les mêmes fonctions : filtres, musées, « seen » et liste noire sont donc ceux du moteur.
+- docs/api.md décrit tout cela, avec un exemple de `/state` et de lancement.
 
-**Vérifications (sous `unshare`)** : 569 tests verts sur 19 fichiers avant le correctif ; après lui, 316 verts sur
-10 fichiers liés au bandeau et aux libellés, ruff propre. Captures dans Chromium (avant le correctif), aucun
-débordement, page Planning aussi sans JavaScript. La suite complète revient à la CI.
+**Choix à connaître**
+- Comme `/show`, `/radio` ne quitte pas un programme, sauf avec `"artMode": true`. `/radio/next` ne le fait jamais.
+- `reason` est vide dès que l’œuvre est gardée.
+- `hide` sur une œuvre qui n’est sur aucune télé répond exactement comme avant, sans `jobs`.
+- `/jobs` a de nouvelles raisons de refus : not-ready, no-radio, nothing-close, no-catalogue, museum-failed.
+- Aucun nouveau libellé : les traductions existantes servent, .po et .mo ne changent pas.
+- Pas de recette ni de rendu publié : aucun écran ne change ici, l’usage viendra avec l’écran de Cimaise.
 
-**Après l’échec de la CI (PR 65)** : un seul test tombait, `test_now_and_home_name_the_daily_artwork_and_when_it_changes`.
-Il attendait l’ancien bandeau, sans « Œuvres en continu », et je n’avais pas lancé son fichier. Attentes mises à
-jour ; `tests/test_tv_model.py` : 11 verts, ruff propre. Commit sur la branche de la carte, non poussé : la CI ne
-repassera qu’une fois le commit repris dans la branche du lot.
+**Vérifications (sous `unshare`)** : 15 tests dans tests/test_api_radio.py et les fichiers voisins (API, page de la radio,
+« En ce moment », Découverte, web), verts ; ruff et traductions propres. La suite complète revient à la CI.
 
-**Écarts avec la maquette, laissés**
-- Le titre « Planning » et sa phrase restent, comme sur les autres pages.
-- Le lien « Noms, dates et nouvelles playlists » reste sous la liste, et la note sur minuit dans le formulaire.
-- Les pastilles des playlists sont toutes jaunes (la maquette en montre une grise et une rose).
-
-**À savoir**
-- Les noms des modèles (« Les infos le matin, l’art le reste du jour ») ne changent pas, seules leurs descriptions.
-- Une playlist qui ne suit que des collections est dite « Œuvres choisies à la main ».
-- « Créer et faire tourner » (Playlists) reste : c’est le bouton, pas le nom du réglage.
+**Pas vérifié** : rien sur une vraie télé, avec de vrais musées ou depuis Cimaise.

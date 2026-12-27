@@ -1,7 +1,8 @@
 """The built-in Artwork: the day's artwork for one TV, full frame, composed in this process.
 
 prepare() gets the next one ready when it comes from a saved search, checked itself or feeding a playlist, or from
-the museum or the theme of Explorer that a playlist follows.
+the museum or the theme of Explorer that a playlist follows. Discovery's are close to the works the household keeps
+(similar.py).
 
 It needs no website app and no renderer. The picture is the one the Artwork page previews and an
 artwork layout gets as `art.image`: the library's 3840×2160 framing of the piece (fit, zoom, focal point,
@@ -17,25 +18,32 @@ import io
 import json
 import logging
 import secrets
+import threading
 from datetime import datetime, timedelta
 from http.client import HTTPException
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 
-from . import playlists, providers
+from . import playlists, providers, similar
 from .explorer.catalogue import is_feed
 from .i18n import household_text
 from .ipc import JPEG_QUALITY
 from .library import SIZE
 from .network import FetchError
-from .playlists import SELECTION, WORKS
+from .playlists import DISCOVERY, RESERVED, SELECTION, WORKS
 from .search import saved_filters
 from .site import art_period, next_art_start
 
 log = logging.getLogger(__name__)
 LEAD = timedelta(hours=3)  # how long before a change its new work is made ready
 RETRY = timedelta(minutes=30)  # before a preparation that failed is tried again
+TRIES = 3  # works Discovery tries in a row, when a museum's record or picture turns out not to fit
+MASTERPIECES = "collection:masterpieces"  # the feed of Explorer Discovery takes from while nothing is kept
+# Why this TV's last try of Discovery brought nothing: "catalogue" (Explorer has gathered nothing yet), "close"
+# (nothing new is close to the works kept) or "failed" (a museum did not answer); "" after a success.
+DISCOVERY_MISS = "discovery_miss"
+discovering = threading.Lock()  # "Show now", a radio and the scheduler never take the same work
 # Change it when the picture for the same settings changes, so each TV gets the new one.
 VERSION = 1
 FONT = Path(__file__).parent / "fonts" / "Inter-Regular.ttf"
@@ -55,23 +63,30 @@ def todays(cfg, library, now, playlist_id=None, source=None):
     """The current period's artwork row for this TV (a DisplayLibrary picks per TV), or None: none included, or turned off.
     With `playlist_id` (a playlist held on this TV) it is one of that playlist's works, as in a season,
     also with daily artwork off.
-    With `source` (the Artwork block on the schedule) it is a work of My selection or of that playlist, whatever
-    its dates, its switch or the TV's own sources. A deleted playlist is left aside."""
-    if source and source != SELECTION and not library.has_playlist(source):
+    With `source` (the Artwork block on the schedule) it is a work of My selection, of Discovery or of that playlist,
+    whatever its dates, its switch or the TV's own sources. A deleted playlist is left aside."""
+    if source and source not in RESERVED and not library.has_playlist(source):
         source = None
+    if DISCOVERY in (playlist_id, not playlist_id and source):
+        return library.choose((_hold_day if playlist_id else _block_day)(cfg, now, DISCOVERY), cfg.art.order, discovery=True)
     if playlist_id:
         # Under a key of its own: the held choice never becomes the period's own, so resuming (or the end
         # of the hold) leaves the automatic choice as it was.
-        day = f"hold:{playlist_id}:{art_period(cfg, now)}"
-        return library.choose(day, cfg.art.order, playlist=playlist_id, season=True)
+        return library.choose(_hold_day(cfg, now, playlist_id), cfg.art.order, playlist=playlist_id, season=True)
     if source:
         playlist = None if source == SELECTION else source
         return library.choose(_block_day(cfg, now, source), cfg.art.order, playlist=playlist, season=bool(playlist))
     if not cfg.art.enabled:
         return None
     day = art_period(cfg, now)
-    playlist, season = playlists.of_day(cfg, library, day)
-    return library.choose(day, cfg.art.order, playlist=playlist, season=season)
+    playing, season = playlists.source_of_day(cfg, library, day)
+    if playing == DISCOVERY:
+        return library.choose(day, cfg.art.order, discovery=True)
+    return library.choose(day, cfg.art.order, playlist=None if playing == SELECTION else playing, season=season)
+
+
+class NothingToDiscover(ValueError):
+    """Discovery found no work, and there is no other to show in its place."""
 
 
 def household_content(cfg):
@@ -85,16 +100,25 @@ def _block_day(cfg, now, source):
     return f"block:{source}:{art_period(cfg, now)}"
 
 
-def prepare(cfg, library, searcher, now, *, catalogue=None):
+def _hold_day(cfg, now, playlist_id):
+    """The key of the choice of a playlist, or of Discovery, held on the TV."""
+    return f"hold:{playlist_id}:{art_period(cfg, now)}"
+
+
+def prepare(cfg, library, searcher, now, *, catalogue=None, hold=None):
     """From LEAD before the next change, give that change its source, the sources taking turns
     (playlists.sources), and for a saved search make one new work ready: imported and framed as a discovery.
     A playlist's own works (those of its collections too), its saved searches and the museums and themes
     it follows in Explorer's ``catalogue`` take turns too. A change gets at most one new work.
     A playlist that only a schedule block names gets the same, for its block.
     Until it is ready, and when it cannot be, Library.choose takes a work already there.
+
+    Discovery also gets the work it lacks for the running change: it was switched on, placed or held since.
+    ``hold`` is the TV's rotation.Hold, if any.
     """
     if not cfg.tv.ip:
         return
+    _prepare_running(cfg, library, searcher, now, hold, catalogue)
     start = next_art_start(cfg, now)
     if start - now.replace(tzinfo=None) > LEAD:
         return
@@ -105,12 +129,115 @@ def prepare(cfg, library, searcher, now, *, catalogue=None):
     week = cfg.app_schedule.week
     named = dict.fromkeys(block.source for weekday in range(7) for block in week.day(weekday).blocks if block.source)
     for source in named:
-        if source == SELECTION or source in checked or not library.has_playlist(source):
+        if source == DISCOVERY:  # a moment has a work of its own, also when Discovery plays the rest of the time
+            _discover_for(cfg, library, searcher, _block_day(cfg, start, source), now, catalogue)
+        if source in RESERVED or source in checked or not library.has_playlist(source):
             continue
         day = _block_day(cfg, start, source)
         turn = library.art_turn(day)
         if not (turn and _settled(turn, now)):
             _feed(cfg, library, searcher, source, day, turn, now, _block_day(cfg, now, source), catalogue)
+
+
+def _prepare_running(cfg, library, searcher, now, hold, catalogue):
+    """Discovery's work for the change that runs, and for the next one of a hold that lasts until then."""
+    days = []
+    if cfg.art.enabled:
+        day = art_period(cfg, now)
+        if playlists.source_of_day(cfg, library, day)[0] == DISCOVERY:
+            days.append(day)
+    minute = now.strftime("%H:%M")
+    if any(block.source == DISCOVERY and block.end > minute for block in cfg.app_schedule.week.day(now.weekday()).blocks):
+        days.append(_block_day(cfg, now, DISCOVERY))
+    if hold and hold.playlist_id == DISCOVERY:
+        days.append(_hold_day(cfg, now, DISCOVERY))
+        start = next_art_start(cfg, now)
+        if start - now.replace(tzinfo=None) <= LEAD and (
+                hold.until is None or hold.until.astimezone(now.tzinfo).replace(tzinfo=None) > start):
+            days.append(_hold_day(cfg, start, DISCOVERY))
+    for day in days:
+        _discover_for(cfg, library, searcher, day, now, catalogue)
+
+
+def _discover_for(cfg, library, searcher, day, now, catalogue, *, again=False):
+    """Give the turn ``day`` of Discovery its new work, unless it has it or the last try is too recent for another
+    (``again`` tries anyway)."""
+    with discovering:
+        turn = library.art_turn(day)
+        if turn and turn["source"] == DISCOVERY and (turn["done"] or not again and _settled(turn, now)):
+            return
+        art_id = library.spare_discovery(art_period(cfg, now)) or suggest(cfg, library, searcher, catalogue)
+        library.set_art_turn(day, DISCOVERY, artwork_id=art_id, done=art_id is not None, tried_at=now.isoformat())
+
+
+def discover_now(cfg, library, searcher, now, catalogue):
+    """Make a work of Discovery ready to be held on this TV now. Without one, what Library.choose finds shows."""
+    _discover_for(cfg, library, searcher, _hold_day(cfg, now, DISCOVERY), now, catalogue, again=True)
+
+
+def refill(cfg, library, searcher, now, turns, catalogue):
+    """Find another work of the same source for each of the running ``turns`` (Library.turns_of) whose work the
+    household has just deleted. Without one, Library.choose takes a work already there."""
+    for turn in turns:
+        day, source, via = turn["day"], turn["source"], turn["via"]
+        if day not in (art_period(cfg, now), _block_day(cfg, now, source), _hold_day(cfg, now, source)):
+            continue
+        library.set_art_turn(day, source, via=via)  # deleting its work left the turn done
+        if source == DISCOVERY:
+            _discover_for(cfg, library, searcher, day, now, catalogue, again=True)
+            continue
+        _feed(cfg, library, searcher, source, day, {"via": via}, now, day, catalogue)
+        if library.art_turn(day)["artwork_id"]:
+            library.drop_choice(day)  # a page may have chosen a stand-in meanwhile
+
+
+def discovery_waits(cfg, library, now, *, held=False, block=False):
+    """Whether another work stands in for Discovery's now, on the hold, in the block or in the rotation it plays in."""
+    day = (_hold_day if held else _block_day)(cfg, now, DISCOVERY) if held or block else art_period(cfg, now)
+    art = todays(cfg, library, now, DISCOVERY if held else None, DISCOVERY if block else None)
+    turn = library.art_turn(day)
+    return art is None or art["kind"] == "selection" and not (turn and turn["artwork_id"] == art["id"])
+
+
+def suggest(cfg, library, searcher, catalogue):
+    """Import a new work close to those the household keeps, with its reason, or a masterpiece while it keeps none.
+    Returns its ID, or None for now: DISCOVERY_MISS then says why."""
+    content, art_id, miss = household_content(cfg), None, "close"
+    for _try in range(TRIES):
+        item = None
+        try:
+            if catalogue is None:
+                miss = "catalogue"
+                break
+            if any(art["kind"] == "selection" for art in library.all()):
+                # Variety first. When it leaves nothing (few works kept, one artist), a close work still comes.
+                for after in (library.suggested(), ()):
+                    if found := similar.near(library, catalogue, cfg.art.sources, content=content, after=after,
+                                             searcher=searcher):
+                        item = found[0]
+                        break
+            else:
+                item = catalogue.pick(MASTERPIECES, cfg.art.sources, library.is_new, content=content)
+            if not item:
+                miss = "close" if works_to_discover(cfg, catalogue) else "catalogue"
+                break
+            art_id = providers.import_discovery(library, item["source"], item["source_id"], content, search_id=DISCOVERY,
+                                                reason=item.get("reason", "masterpiece"), close_to=item.get("start", ""))
+            miss = ""
+            break
+        except Exception as error:  # whatever a museum or a picture does, My selection still shows
+            log.warning("A new work could not be prepared for Discovery: %s", type(error).__name__)
+            miss = "failed"
+            if item is None or passing(error):
+                break
+            library.mark_seen(item["source"], item["source_id"])  # it would fail again: go on to the next
+    library.set_state(DISCOVERY_MISS, miss)
+    return art_id
+
+
+def works_to_discover(cfg, catalogue):
+    """How many works of Explorer's catalogue Discovery may take, with the museums and the filters of the household."""
+    return catalogue.count(content=household_content(cfg), sources=cfg.art.sources, orientation="landscape")
 
 
 def _settled(turn, now):
@@ -131,6 +258,9 @@ def _prepare_rest(cfg, library, searcher, now, start, checked, season, catalogue
     source = current["source"] if current else playlists.following(checked, library.previous_art_source(day))
     if source == SELECTION:
         library.set_art_turn(day, source, done=True)
+        return
+    if source == DISCOVERY:
+        _discover_for(cfg, library, searcher, day, now, catalogue)
         return
     _feed(cfg, library, searcher, source, day, current, now, art_period(cfg, now), catalogue)
 
@@ -184,12 +314,12 @@ def discover(cfg, library, searcher, search_id, *, playlist=False, catalogue=Non
         return providers.import_discovery(library, item["source"], item["source_id"], content, search_id=search_id)
     except Exception as error:  # whatever a museum or a picture does, My selection still shows
         log.warning("A new work could not be prepared: %s", type(error).__name__)
-        if item and not _passing(error):
+        if item and not passing(error):
             library.mark_seen(item["source"], item["source_id"])  # it would fail again: go on to the next
         return None
 
 
-def _passing(error):
+def passing(error):
     """Whether the same work may well be imported later: the network, the disk or the museum's server."""
     if isinstance(error, FetchError):
         return error.status is not None and (error.status in (403, 429) or error.status >= 500)

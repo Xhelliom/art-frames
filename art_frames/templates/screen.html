@@ -3,6 +3,7 @@
 {% block title %}{{ cfg.tv_name }}{% endblock %}
 {% set crumbs = [(cfg.tv_name, url_for('tv_overview')), (_('Now'), none)] %}
 {% set state = tv_state(status, demo) %}
+{% set radio = now.playing.radio if now.playing else none %}
 {% block content %}
 {# The TV's own state, or what the sensor did to the screen (sensor_web.now_status). The banner says what plays. #}
 {% set said = screen_status.sentence %}
@@ -24,7 +25,7 @@
 {{ now_banner(now, screen_id, _("The schedule's layouts are not installed, so %(name)s shows %(what)s.", name=cfg.tv_name, what=schedule.text) if schedule.fallback and not now.hold else '') }}
 {% if not demo and not status.get('paired') %}<div class="alert banner" role="status">{{ icon('tv') }}<span class="banner-text">{{ _('Pair %(name)s to show pictures on it.', name=cfg.tv_name) }}</span><a class="button sm" href="{{ url_for('tv_settings', _anchor='pairing') }}">{{ _('Pair TV') }}</a></div>{% endif %}
 <div class="wall-layout now-layout">
-  <section class="now-picture" aria-label="{{ _('On the TV') }}">
+  <section class="now-picture" id="now-picture" aria-label="{{ _('On the TV') }}">
     <div class="picture-frame{% if screen_status.overlay %} has-overlay tone-{{ screen_status.overlay.tone }}{% endif %}" data-tv-artwork-stage>
       {% if screen_status.overlay %}<div class="screen-overlay" role="status"><p><strong>{{ screen_status.overlay.title }}</strong> · {{ screen_status.overlay.text }}</p></div>{% endif %}
       {% if now.on_tv and now.on_tv.state == 'switched' and now.on_tv.app_revision %}<img src="{{ url_for('sent_image', app=now.on_tv.app_id, v=now.on_tv.app_revision, size='large') }}" alt="{{ _('The picture of %(app)s that %(name)s shows', app=now.on_tv.app, name=cfg.tv_name) }}"><div class="empty-frame" data-tv-artwork-error hidden role="status"><p>{{ _('This picture changed or could not load.') }}</p><a href="{{ url_for('tv_overview') }}">{{ _('Reload') }}</a></div>
@@ -32,6 +33,30 @@
       {% elif now.on_tv %}<img src="{{ url_for('sent_image', v=now.on_tv.revision, size='large') }}" alt="{{ _('The last picture Art Frames sent to %(name)s', name=cfg.tv_name) }}"><div class="empty-frame" data-tv-artwork-error hidden role="status"><p>{{ _('This picture changed or could not load.') }}</p><a href="{{ url_for('tv_overview') }}">{{ _('Reload') }}</a></div>
       {% else %}<div class="empty-frame"><p>{{ _('Nothing shown yet') }}</p>{% if now.show and now.plan.app and now.plan.app.id in now.show.setup %}<a class="button" href="{{ url_for('app_page', app_id=now.plan.app.id, _anchor='field-' ~ now.show.setup[now.plan.app.id]) }}">{{ _('Set up %(name)s', name=source_name(now.plan.app)) }}</a>{% elif now.show and now.plan.app %}<form method="post" action="{{ url_for('show_app', tv=screen_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="hold" value="next-change"><button class="button" type="submit" name="app" value="{{ now.plan.app.id }}">{{ icon('play') }}{{ _('Show %(app)s now', app=source_name(now.plan.app)) }}</button></form>{% else %}<span>{{ _('Art Frames sends a picture when %(name)s is on in Art Mode.', name=cfg.tv_name) }}</span>{% endif %}</div>{% endif %}
     </div>
+    {# The work on the TV. A layout, or a picture Art Frames did not send, has none. #}
+    {% if work %}<div class="now-work">
+      <h2>{{ work.title }}</h2>
+      {% if work.by %}<p>{{ work.by }}</p>{% endif %}
+      {% if work.reason %}<p class="now-work-reason">{{ work.reason }}</p>{% endif %}
+      {% if work.state == 'discovery' %}<div class="now-work-actions">
+        <form method="post" action="{{ url_for('keep_artwork', art_id=work.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="now"><button class="button" type="submit">{{ _('Keep') }}</button></form>
+        <form method="post" action="{{ url_for('reject_artwork', art_id=work.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="now"><button class="button outline" type="submit">{{ _('Never show again') }}</button></form>
+      </div>
+      {% elif work.state == 'kept' %}<div class="now-work-kept"><p role="status">{{ icon('check') }}<strong>{{ pgettext('work', 'Kept') }}</strong><a class="small" href="{{ url_for('gallery') }}">{{ _('In My selection') }}</a></p>
+        <form method="post" action="{{ url_for('unkeep_artwork', art_id=work.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline" type="submit">{{ _('Undo') }}</button></form></div>
+      {% else %}<p class="now-work-mine">{{ icon('check') }}<a href="{{ url_for('gallery') }}">{{ _('In My selection') }}</a></p>{% endif %}
+      {% if not radio %}<a class="button radio-button" href="{{ url_for('radio_form', artwork=work.id) }}" data-radio-open>{{ _('More like this') }}</a>{% endif %}
+    </div>
+    {% elif watch_job and watch_job.key[1] == 'replace-artwork' %}<p class="now-work small">{{ _('Another work is on its way.') }} <a href="{{ url_for('tv_overview', view='tv', job=watch_job.id) }}">{{ _('Reload') }}</a></p>{% endif %}
+    {# The radio "More like this" that plays, also while its next work is on its way. #}
+    {% if radio %}<div class="now-radio">
+      <div class="now-work-actions">
+        <form method="post" action="{{ url_for('next_in_radio') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline" type="submit">{{ pgettext('radio', 'Next') }}</button></form>
+        <form method="post" action="{{ url_for('resume_schedule') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button outline" type="submit">{{ pgettext('radio', 'Stop') }}</button></form>
+      </div>
+      {% if radio.playlist %}<p>{{ _('In your playlists: %(name)s', name=radio.playlist) }} · <a href="{{ url_for('playlists_page') }}">{{ _('See it') }}</a></p>{% endif %}
+      {% if not radio.playlist or radio.more %}<form method="post" action="{{ url_for('radio_playlist') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="text-button" type="submit">{{ _('Add the works kept since') if radio.playlist else _('Turn it into a playlist') }}</button></form>{% endif %}
+    </div>{% endif %}
     {% if now.on_tv and now.on_tv.state == 'changed' %}
     <div class="card now-changed">
       {% if artwork and now.on_tv.tv_revision %}<img src="{{ url_for('tv_artwork_image', v=now.on_tv.tv_revision) }}" alt="{{ _('What %(name)s showed at the last check', name=cfg.tv_name) }}">{% endif %}

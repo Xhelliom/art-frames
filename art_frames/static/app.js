@@ -1951,3 +1951,55 @@ document.addEventListener("submit", async (event) => {
     form.submit();
   }
 });
+
+// "More like this": the form of a radio. A link opens it as a dialog over the page; without JavaScript, or when it
+// cannot be read, the link opens the form's own page.
+(() => {
+  const prepare = (section) => {
+    const form = section.querySelector("form");
+    if (!form) return;
+    const go = form.querySelector(".radio-go");
+    const none = form.querySelector("[data-radio-none]");
+    const update = () => {
+      const kept = form.querySelector('input[name="tag"]:checked');
+      go.disabled = !kept;
+      none.textContent = kept ? "" : none.dataset.text;
+      const tv = form.querySelector('[data-radio-tvs] input:checked');
+      if (tv) go.textContent = go.dataset.text.replace("{tv}", () => tv.parentElement.textContent.trim());
+    };
+    form.addEventListener("change", update);
+    form.addEventListener("submit", () => setTimeout(() => { go.disabled = true; go.setAttribute("aria-busy", "true"); }));
+    window.addEventListener("pageshow", update);  // "back" gives the button back
+    update();
+  };
+  document.querySelectorAll("[data-radio-form]").forEach(prepare);
+  document.addEventListener("click", async (event) => {
+    const link = event.target.closest("a[data-radio-open]");
+    if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+        || typeof HTMLDialogElement === "undefined") return;
+    event.preventDefault();
+    if (link.hasAttribute("aria-busy")) return;
+    link.setAttribute("aria-busy", "true");
+    try {
+      const response = await fetch(link.href);
+      const section = new DOMParser().parseFromString(await response.text(), "text/html").querySelector("[data-radio-form]");
+      if (!response.ok || !section) throw new Error("No form");
+      const dialog = Object.assign(document.createElement("dialog"), {className: "dialog radio-dialog"});
+      dialog.setAttribute("aria-labelledby", "radio-title");
+      dialog.append(document.importNode(section, true));
+      dialog.addEventListener("click", (press) => {
+        if (press.target !== dialog && !press.target.closest("[data-radio-cancel]")) return;
+        press.preventDefault();
+        dialog.close();
+      });
+      dialog.addEventListener("close", () => dialog.remove());
+      document.body.append(dialog);
+      prepare(dialog);
+      dialog.showModal();
+    } catch {
+      location.href = link.href;
+    } finally {
+      link.removeAttribute("aria-busy");
+    }
+  });
+})();

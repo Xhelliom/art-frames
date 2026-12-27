@@ -82,7 +82,7 @@ ARTWORK = App(ARTWORK_ID, ARTWORK_ID, Path(), None, Manifest(id=ARTWORK_ID, name
 
 def artwork_piece(art_id=None, playlist_id=None, source=None):
     """The built-in Artwork showing one chosen piece or a playlist's works, as a hold keeps it on screen,
-    or the works of a schedule block's `source`."""
+    or the works of a schedule block's `source`; without any of them, the day's."""
     return replace(ARTWORK, art_id=art_id, playlist_id=playlist_id, source=source)
 
 

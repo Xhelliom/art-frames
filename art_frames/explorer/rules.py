@@ -35,7 +35,7 @@ def _words(*patterns):
     return re.compile(r"\b(?:" + "|".join(patterns) + r")\b")
 
 
-# English words of a title, of the NGA's and the Met's terms, and of Commons' categories, as _plain() writes them.
+# English words of a title, of the NGA's and the Met's terms, and of Commons' categories, as plain() writes them.
 WORDS = {
     "portraits": _words(r"(?:self )?portraits?"),
     "still-life": _words(r"still li(?:fe|fes|ves)", r"flowers?", "floral", r"bouquets?", r"fruits?", "botanical",
@@ -99,9 +99,11 @@ JAPAN = _words("japan", "japanese", "fuji", "kyoto", "edo", "tokaido", "hokusai"
                "hoitsu", "okyo", "jakuchu", "buson", "sotatsu", "tosa", "utagawa", "zeshin")
 
 
-def _plain(text):
-    text = unicodedata.normalize("NFKD", str(text or "").casefold())
-    return " ".join(re.findall(r"[^\W_]+", "".join(c for c in text if not unicodedata.combining(c))))
+def plain(text):
+    text = str(text or "").casefold()
+    if not text.isascii():
+        text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[^\W_]+", text))
 
 
 def years(text):
@@ -129,12 +131,12 @@ def _iconclass(code):
     return ICONCLASS[max(starts, key=len)] if starts else None
 
 
-def _topics(work):
+def topics(work):
     """The texts that say what a work shows. Other Commons categories name its museum: "Palace Museum" is no city."""
     subjects = work["subjects"]
     if work["source"] == "commons":
         subjects = [text for text in subjects if DEPICTS.search(text)]
-    return [_plain(text) for text in (work["title"], *subjects)]
+    return [plain(text) for text in (work["title"], *subjects)]
 
 
 def categories(work):
@@ -143,17 +145,17 @@ def categories(work):
     if work["work_type"] == "photograph":
         found.append("photographs")
     else:
-        texts = _topics(work)
+        texts = topics(work)
         codes = {_iconclass(match[1]) for text in work["subjects"] if (match := ICONCLASS_SUBJECT.match(text))}
         found += [key for key in SHOWN if key in codes or any(WORDS[key].search(text) for text in texts)]
     if work["source"] == "met" and work["department"] == "Asian Art" \
-            or work["source"] == "commons" and ASIAN_MUSEUMS.search(_plain(work["department"])):
+            or work["source"] == "commons" and ASIAN_MUSEUMS.search(plain(work["department"])):
         found.append("asia")
     return found
 
 
 def _by(artists, work):
-    artist = _plain(work["artist"])
+    artist = plain(work["artist"])
     return bool(artists.search(artist)) and not NOT_BY.search(artist)
 
 
@@ -164,7 +166,7 @@ def _wide(work):
 def collections(work, filed):
     """The ready-made collections a work belongs to, given its categories. Each is a rule: nothing is kept by hand."""
     painting, source = work["work_type"] == "painting", work["source"]
-    texts = " | ".join(_topics(work))
+    texts = " | ".join(topics(work))
     tests = {
         "impressionists": painting and _by(IMPRESSIONISTS, work),
         "dutch-golden-age": painting and source == "rijks"
@@ -179,7 +181,7 @@ def collections(work, filed):
         "early-photography": source in ("nga", "met") and (work["end_year"] or 9999) < 1915
         and photo_era(work["work_type"], work["begin_year"], work["end_year"]) == "old",
         "japan": painting and "asia" in filed
-        and bool(JAPAN.search(" | ".join((texts, _plain(work["artist"]), _plain(work["department"]))))),
+        and bool(JAPAN.search(" | ".join((texts, plain(work["artist"]), plain(work["department"]))))),
     }
     if painting and not flags(work):
         tests |= {key: bool(words.search(texts)) for key, words in MOODS.items()}
