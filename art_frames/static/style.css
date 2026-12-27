@@ -1234,6 +1234,8 @@ main a.more-row { color: inherit; }
 .now-banner-text { display: grid; min-width: 0; }
 .now-banner-text strong { font-size: var(--text-lg); font-weight: 600; line-height: 1.35; }
 .now-banner-text small { font-size: var(--text-sm); line-height: 1.45; }
+.now-banner-cell { padding-inline: 14px; }
+.now-banner-cell strong { font-size: 15px; }
 /* Two cells side by side; a lone or third one takes the whole line. The 1px gap draws the separators. */
 .now-banner-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border-top: 1px solid var(--border); background: var(--border); }
 .now-banner-cell { background: var(--card); }
