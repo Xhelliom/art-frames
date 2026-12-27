@@ -598,6 +598,26 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio « Plus comme celle-ci », Garder à l'écran.
 
+### Lot — AG. Découverte : des photos plus justes (launched, one at a time)
+
+- **Découverte : des propositions justes à partir des photos gardées** — done
+
+  Dans art_frames/similar.py. Essai fait le 27/12 sur une copie de la vraie collection : à lire d’abord, livrable essai-reel.md de cette carte. Les tableaux donnent de bons résultats, à ne pas dégrader. Les photos, non.
+  
+  Trois défauts constatés :
+  1. Noël est perdu. « a christmas tree with ornaments and lights » n’est vu que comme un arbre : from_unsplash() chercherait « tree », et le catalogue propose les Cèdres du Liban. Il faut un sujet Noël, avec son libellé (français dans art_frames/translations, .po et .mo), que « tree » ne remplace pas.
+  2. La recherche Unsplash ne garde que les mots connus : « pink petaled flower » devient « flower ». Garder aussi ce qui décrit l’image (couleur, espèce, saison) et laisser tomber les mots de prise de vue (closeup, photo of, selective focus, low angle…).
+  3. Une époque commune suffit seule à proposer une œuvre : un exercice de pompiers pour des fleurs, une cathédrale de Constable pour un Hokusai. L’époque seule ne doit plus suffire ; elle départage des œuvres déjà proches par le sujet, le genre, le thème ou l’artiste. Regarder aussi les pas de côté depuis une photo (une côte espagnole pour une boule de Noël). S’il n’y a rien de juste, ne rien proposer : Ma sélection passe, comme aujourd’hui.
+  
+  La radio (art_frames/radio.py) utilise le même moteur : elle doit continuer de marcher, étiquettes comprises. Filtres de contenu, 4K, paysage, musées activés, « seen » et liste noire inchangés. Aucune clé ni recherche réelle dans les tests : un faux Unsplash. Publier sur la carte un essai avant / après pour les titres du livrable.
+
+  - [x] Une photo de sapin de Noël est reconnue comme Noël, et sa recherche Unsplash contient « christmas »
+  - [x] La recherche issue de « pink petaled flower » garde la couleur et le sujet, sans mots de prise de vue
+  - [x] Aucune proposition n’a l’époque pour seule raison
+  - [x] Les propositions depuis un tableau restent du même artiste, sujet, genre ou thème
+  - [x] La radio marche toujours, étiquette Noël comprise
+  - [x] Un essai avant / après est publié sur la carte
+
 ### Lot — AE. Découvrir (launched, one at a time)
 
 - **API : découverte et radio pour la télécommande** — done
