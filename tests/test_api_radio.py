@@ -131,7 +131,7 @@ def test_a_discovery_says_why_it_is_there_until_it_is_kept(remote):
     assert (shown["id"], shown["kind"]) == (art_id, "discovery")
     assert shown["reason"] == "Découverte : proche des œuvres de Someone Else que vous avez gardées"
     kept = remote.post(f"/artworks/{art_id}/keep", 200)
-    assert set(kept["artwork"]) == {"id", "title", "artist", "tile_url"}  # as before
+    assert set(kept["artwork"]) == {"id", "title", "artist", "year", "museum", "tile_url", "picture_url"}
     shown = remote.state()["artwork"]
     assert (shown["kind"], shown["reason"]) == ("selection", None)
 

@@ -20,6 +20,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from . import apps, artwork, playlists, radio, rotation, site
 from .jobs import QueueFull
 from .library import COLLECTION_NAME_MAX, TooManyPixels
+from .providers import PROVIDERS
 
 PREFIX = "/api/v1"
 PAGE_SIZE = 24
@@ -31,7 +32,7 @@ HOLDS = ("next-change", "hour", "resumed")
 SHOWN = {"published", "same-image", "selected"}
 # The results of an artMode command that are neither a success nor a failure: the TV did not reply.
 UNCONFIRMED = {"unconfirmed", "no-reply"}
-# A tile address names the framing's revision, so what it serves never changes.
+# A picture address names the framing's revision, so what it serves never changes.
 TILE_CACHE = "private, max-age=31536000, immutable"
 pages = Blueprint("api", __name__, url_prefix=PREFIX)
 
@@ -80,8 +81,10 @@ def _piece(art):
     if art is None:
         return None
     revision = current_app.extensions["library"].revision(art["id"])
-    return {"id": art["id"], "title": art["title"], "artist": art["artist"],
-            "tile_url": url_for("api.tile", art_id=art["id"], v=revision)}
+    return {"id": art["id"], "title": art["title"], "artist": art["artist"], "year": art["year"],
+            "museum": PROVIDERS.get(art["source"]),  # None for an image the household or an application added
+            "tile_url": url_for("api.tile", art_id=art["id"], v=revision),
+            "picture_url": url_for("api.picture", art_id=art["id"], v=revision)}
 
 
 def _piece_shown(art):
@@ -246,8 +249,18 @@ def hide_artwork(art_id):
 
 @pages.get("/artworks/<art_id>/tile.jpg")
 def tile(art_id):
+    return _jpeg(current_app.extensions["library"].tile, art_id)
+
+
+@pages.get("/artworks/<art_id>/picture.jpg")
+def picture(art_id):
+    return _jpeg(current_app.extensions["library"].picture, art_id)
+
+
+def _jpeg(read, art_id):
+    """What Library.tile or Library.picture reads, kept for good at the address of the current revision."""
     try:
-        data, revision = current_app.extensions["library"].tile(art_id)
+        data, revision = read(art_id)
     except (ValueError, OSError):
         return {"status": "unknown-artwork"}, 404
     if request.args.get("v") == str(revision):
@@ -274,6 +287,32 @@ def playlist_list():
                   library.get(item["works"][0]) if item["works"] else None)
               for item in library.playlists()]
     return {"playlists": found}
+
+
+@pages.get("/playlists/<playlist_id>/artworks")
+def playlist_artworks(playlist_id):
+    """The works of a playlist in its own order, PAGE_SIZE at a time as artworks(). For Discovery, every work it
+    found that is still here, kept or not, the last one first."""
+    library = current_app.extensions["library"]
+    if playlist_id == playlists.DISCOVERY:
+        ids = [art["id"] for art in reversed(library.suggested(-1))]  # SQLite: no limit
+    else:
+        try:
+            ids = library.get_playlist(playlist_id)["works"]
+        except ValueError:
+            return {"status": "unknown-playlist"}, 404
+    cursor = request.args.get("cursor")
+    if cursor is not None:
+        if cursor not in ids:
+            return {"status": "bad-cursor"}, 400
+        ids = ids[ids.index(cursor) + 1:]
+    found = []
+    for art_id in ids[:PAGE_SIZE]:
+        try:
+            found.append(_piece(library.get(art_id)))
+        except ValueError:  # deleted since the list was read
+            continue
+    return {"artworks": found, "next_cursor": ids[PAGE_SIZE - 1] if len(ids) > PAGE_SIZE else None}
 
 
 @pages.get("/layouts")

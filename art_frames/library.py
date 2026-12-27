@@ -26,7 +26,8 @@ SIZE = (3840, 2160)
 IMPORT_MIN_SIDE = 3840  # a bulk import skips a smaller image unless told otherwise
 MAX_SIDE = 7680  # a stored original is reduced to this on its long side
 TILE_SIZE = (480, 270)  # the small picture of the JSON API (api_web.py)
-VARIANTS = ("original", "display", "thumb", "plain", "tile")  # every image file of one artwork
+PICTURE_SIZE = (1040, 780)  # at most, for the whole picture of the JSON API
+VARIANTS = ("original", "display", "thumb", "plain", "tile", "picture")  # every image file of one artwork
 KEEP_DISCOVERY = timedelta(days=30)  # a discovery not kept is removed this long after it was shown
 SHOWN_FORMAT = "%Y-%m-%d %H:%M:%S"  # UTC, as SQLite writes CURRENT_TIMESTAMP
 SEARCH_NAME_MAX = 80
@@ -850,6 +851,26 @@ class Library:
                 with Image.open(io.BytesIO(data)) as display:
                     output = io.BytesIO()
                     display.resize(TILE_SIZE, Image.Resampling.LANCZOS).save(output, "JPEG", quality=90)
+                private_write(path, output.getvalue())
+            return path.read_bytes(), self.revision(art_id)
+
+    def picture(self, art_id):
+        """The whole picture, neither cropped nor matted, within PICTURE_SIZE and never enlarged, and the artwork's
+        revision. Made from the original on first use; an original that already fits is given as it is.
+
+        Raises ValueError for an unknown artwork, and OSError without its original.
+        """
+        with self.presentation_lock:
+            self.get(art_id)
+            path = self.path_for(art_id, "picture")
+            if not path.exists():
+                original = self.path_for(art_id, "original")
+                with Image.open(original) as image:
+                    if image.width <= PICTURE_SIZE[0] and image.height <= PICTURE_SIZE[1]:
+                        return original.read_bytes(), self.revision(art_id)
+                    image.thumbnail(PICTURE_SIZE, Image.Resampling.LANCZOS)
+                    output = io.BytesIO()
+                    image.save(output, "JPEG", quality=90)
                 private_write(path, output.getvalue())
             return path.read_bytes(), self.revision(art_id)
 

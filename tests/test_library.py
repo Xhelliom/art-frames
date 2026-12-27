@@ -190,7 +190,7 @@ def test_invalid_zoom_cannot_modify_saved_images(library, image_bytes, zoom):
     assert library.get(art_id)["zoom"] == 1
 
 
-VARIANTS = ("original", "display", "thumb", "plain", "tile")
+VARIANTS = ("original", "display", "thumb", "plain", "tile", "picture")
 
 
 def add_discovery(library, image_bytes, number="1"):
@@ -199,6 +199,7 @@ def add_discovery(library, image_bytes, number="1"):
     library.update(art_id, selected=True, fit="contain", x=.5, y=.5, mat_width=.04)
     library.presentation(art_id, mat=False)  # makes the plain variant
     library.tile(art_id)
+    library.path_for(art_id, "picture").write_bytes(b"jpeg")  # made only for an original larger than PICTURE_SIZE
     assert all(library.path_for(art_id, variant).exists() for variant in VARIANTS)
     return art_id
 

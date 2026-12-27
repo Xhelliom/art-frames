@@ -14,7 +14,7 @@ curl -H "Authorization: Bearer $TOKEN" http://192.0.2.10:8765/api/v1/ping
 - A token opens the API only: never a page, a setting or a form. The API accepts no password and no sign-in cookie.
 - To take a device's access away, revoke its token on the same page.
 - The API sends no CORS headers, so a web page from another origin cannot read it.
-- The tiles need the header too: a plain `<img src>` cannot send it.
+- The pictures need the header too: a plain `<img src>` cannot send it.
 - Art Frames serves plain HTTP. Do not forward its port from your router. For HTTPS, see [Access and networking](hosting.md#access-and-networking).
 
 A refused request gets a JSON body with a `status`. `signed-out` also has a `message` in the household's language:
@@ -46,14 +46,18 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
   "checked_at": "2026-12-05T08:00:00+01:00",
   "screen": {"id": "artwork", "name": "Artwork"},
   "artwork": {
-    "id": "…", "title": "Wheat Field with Cypresses", "artist": "Vincent van Gogh", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0",
+    "id": "…", "title": "Wheat Field with Cypresses", "artist": "Vincent van Gogh",
+    "year": "1889", "museum": "The Metropolitan Museum of Art",
+    "tile_url": "/api/v1/artworks/…/tile.jpg?v=0", "picture_url": "/api/v1/artworks/…/picture.jpg?v=0",
     "kind": "discovery", "reason": "Same artist"
   },
   "playlist": null,
   "radio": {"name": "More like “Roses”", "until": "2026-12-05T10:00:00+01:00"},
   "pause": {"reason": "hold", "until": "2026-12-05T10:00:00+01:00"},
   "artwork_of_day": {
-    "id": "…", "title": "Water Lilies", "artist": "Claude Monet", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0",
+    "id": "…", "title": "Water Lilies", "artist": "Claude Monet",
+    "year": "1906", "museum": "Art Institute of Chicago",
+    "tile_url": "/api/v1/artworks/…/tile.jpg?v=0", "picture_url": "/api/v1/artworks/…/picture.jpg?v=0",
     "kind": "selection", "reason": null
   }
 }
@@ -90,12 +94,29 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
 
 ```json
 {
-  "artworks": [{"id": "…", "title": "Water Lilies", "artist": "Claude Monet", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0"}],
+  "artworks": [{
+    "id": "…", "title": "Water Lilies", "artist": "Claude Monet", "year": "1906", "museum": "Art Institute of Chicago",
+    "tile_url": "/api/v1/artworks/…/tile.jpg?v=0", "picture_url": "/api/v1/artworks/…/picture.jpg?v=0"
+  }],
   "next_cursor": "…"
 }
 ```
 
-For the next page, send `next_cursor` as `cursor`, with the same `kind`. It is `null` on the last page. An unknown cursor gets 400 `{"status": "bad-cursor"}`; this includes the cursor of an artwork deleted meanwhile, such as by `hide`, so start again from the first page. `artist` can be empty. `tile_url` is relative to the address of Art Frames.
+For the next page, send `next_cursor` as `cursor`, with the same `kind`. It is `null` on the last page. An unknown cursor gets 400 `{"status": "bad-cursor"}`; this includes the cursor of an artwork deleted meanwhile, such as by `hide`, so start again from the first page.
+
+Every artwork the API gives has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Send it to `show`, `radio`, `keep` or `hide` |
+| `title` | The title |
+| `artist` | The artist. Can be empty |
+| `year` | The date as the museum writes it, so a text: `"1906"`, `"c. 1665"`. Can be empty |
+| `museum` | The name of the museum or of the source, such as `"Wikimedia Commons"`. `null` for an image added by hand or by an application |
+| `tile_url` | The small [framed picture](#get-apiv1artworksidtilejpg), for a list |
+| `picture_url` | The [whole picture](#get-apiv1artworksidpicturejpg), for a page about one artwork |
+
+Both addresses are relative to the address of Art Frames.
 
 ### `POST /api/v1/artworks`
 
@@ -119,7 +140,13 @@ curl -H "Authorization: Bearer $TOKEN" \
 A new image gets 201:
 
 ```json
-{"status": "added", "artwork": {"id": "…", "title": "The harbour", "artist": "Claude Monet", "tile_url": "/api/v1/artworks/…/tile.jpg?v=0"}}
+{
+  "status": "added",
+  "artwork": {
+    "id": "…", "title": "The harbour", "artist": "Claude Monet", "year": "", "museum": null,
+    "tile_url": "/api/v1/artworks/…/tile.jpg?v=0", "picture_url": "/api/v1/artworks/…/picture.jpg?v=0"
+  }
+}
 ```
 
 **Sending the same `external_id` again makes no duplicate.** It gets 200 with `"status": "exists"` and the artwork already there. Art Frames ignores the new image, title and artist, so a retry is safe. To add a new version of an image, send it with another `external_id`.
@@ -151,6 +178,12 @@ A refused image gets a `status`, and a `message` in the household's language:
 The framed artwork, with its mat, as a 480×270 JPEG. Art Frames makes it on first use.
 
 Use the `tile_url` from a list as it is. Its `v` changes when the framing is saved, so that address is sent with `Cache-Control: private, max-age=31536000, immutable`. Without `v`, or with an old one, the route sends the current picture with `no-store`. An unknown artwork gets 404 `{"status": "unknown-artwork"}`.
+
+### `GET /api/v1/artworks/<id>/picture.jpg`
+
+The whole picture as a JPEG, neither cropped nor matted, whatever its framing on the TV. It keeps its proportions and is at most 1040×780: a smaller image is not enlarged. Art Frames makes it on first use from the image it stored, and asks no museum.
+
+Use `picture_url` as it is: `v`, the cache and the 404 are those of `tile.jpg`.
 
 ### `POST /api/v1/artworks/<id>/keep`
 
@@ -197,6 +230,14 @@ curl -H "Authorization: Bearer $TOKEN" http://192.0.2.10:8765/api/v1/playlists
 | `ready` | `false`: the playlist has no work ready to show, and `show` answers `empty-playlist`. Always `true` for Discovery, which finds its works when asked |
 | `on` | The switch of the playlist in **Continuous artwork**, for the whole household. A playlist with dates can be on and wait for them. A TV with its own sources does not change this |
 | `tile_url` | The [tile](#get-apiv1artworksidtilejpg) of one of its works, or `null` without a work. A playlist that is not ready can have one. For Discovery, the last work it found that is still here |
+
+### `GET /api/v1/playlists/<id>/artworks?cursor=`
+
+The works of one playlist, in its order: those added to it, then those of the collections it follows, each once. A work that has not been on a TV yet is listed too. The answer has the form and the pages of [`artworks`](#get-apiv1artworkskindcursor): 24 `artworks`, then `next_cursor`.
+
+With `discovery` as `id`: the works Discovery found that are still here, the last one first, including those you kept.
+
+An unknown playlist gets 404 `{"status": "unknown-playlist"}`. A cursor that is not in the playlist, such as a work taken out of it meanwhile, gets 400 `{"status": "bad-cursor"}`: start again from the first page.
 
 ### `GET /api/v1/layouts`
 
