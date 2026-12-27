@@ -27,6 +27,7 @@ EPOCHS = {  # (the years, the style): the style only holds for Europe
     "1870-1914": ("1870 – 1914", lazy_gettext("Impressionism and Belle Époque")),
     "since-1915": (lazy_gettext("Since 1915"), lazy_gettext("Modern art")),
 }
+STYLELESS = ("asia", "photographs")  # the categories whose epochs are years alone
 COLLECTIONS = {
     "impressionists": lazy_gettext("The Impressionists"),
     "dutch-golden-age": lazy_gettext("The Dutch Golden Age"),
@@ -50,4 +51,4 @@ COLLECTIONS = {
 def epoch(key, category=None):
     """An epoch in words. Photographs and Asian art get the years alone."""
     years, style = EPOCHS[key]
-    return str(years) if category in ("asia", "photographs") else f"{years} · {style}"
+    return str(years) if category in STYLELESS else f"{years} · {style}"

@@ -4112,7 +4112,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         try:
             if not chosen:
                 return render_template("explorer.html", **shared, holds=artwork_holds(),
-                                       tiles=explorer_tiles(catalogue, by, names[by], content, enabled))
+                                       tiles=catalogue.tiles(by, names[by], content=content, sources=enabled))
             scope = {"content": content, "category": chosen if by == "category" else None,
                      "collection": chosen if by == "collection" else None,
                      "sources": [chosen] if by == "museum" else enabled}
@@ -4180,23 +4180,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         app.extensions["explorer"].fill_now()
         endpoint, values = back_page()
         return redirect(url_for(endpoint, **values))
-
-    def explorer_tiles(catalogue, by, names, content, enabled):
-        """The museums, categories or collections that have works, each with its count and a picture no other
-        tile shows."""
-        facet = {"museum": "sources", "category": "categories", "collection": "collections"}[by]
-        counts = catalogue.facets(content=content, sources=enabled)[facet]
-        tiles, used = [], set()
-        for key, name in names.items():
-            if key not in counts:
-                continue
-            scope = {"sources": [key]} if by == "museum" else {"sources": enabled, by: key}
-            covers = catalogue.covers(len(names) + 1, content=content, **scope)
-            cover = next((work for work in covers if work["id"] not in used), covers[0] if covers else None)
-            if cover:
-                used.add(cover["id"])
-                tiles.append({"key": key, "name": name, "count": counts[key], "cover": cover})
-        return tiles
 
     @app.get("/explorer/thumb/<source>/<source_id>.webp")
     def explorer_thumb(source, source_id):

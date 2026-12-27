@@ -239,6 +239,88 @@ With `discovery` as `id`: the works Discovery found that are still here, the las
 
 An unknown playlist gets 404 `{"status": "unknown-playlist"}`. A cursor that is not in the playlist, such as a work taken out of it meanwhile, gets 400 `{"status": "bad-cursor"}`: start again from the first page.
 
+### `GET /api/v1/explorer`
+
+The rows of **Explore**: what the household can browse by theme, genre, museum and epoch. Names are in the household's language. The household's content filter and museums apply, as on the Explore page.
+
+No route under `/explorer` asks a museum: they read the catalogue that Art Frames stored.
+
+```json
+{
+  "themes": [{"key": "winter", "name": "Snow and winter", "count": 498, "tile_url": "/api/v1/explorer/thumbs/commons/29840616.webp"}],
+  "genres": [{"key": "landscapes", "name": "Landscapes", "count": 7261, "tile_url": "…"}],
+  "museums": [{"key": "rijks", "name": "Rijksmuseum", "count": 2844, "tile_url": "…"}],
+  "epochs": [{"key": "1870-1914", "name": "1870 – 1914", "style": "Impressionism and Belle Époque", "count": 9915, "tile_url": "…"}]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `key` | Send it to `explorer/works` and `explorer/filters` as `theme`, `genre`, `museum` or `epoch` |
+| `count` | How many works `explorer/works` gives for it |
+| `tile_url` | The [thumbnail](#get-apiv1explorerthumbsmuseumnumberwebp) of one of its works. In one row, two entries have the same one only when there is no other |
+| `style` | Epochs only: the style of these years, for a second line |
+
+An entry without a work is left out, and so is a theme of fewer than 40 works. A row is empty while the catalogue is not filled yet.
+
+### `GET /api/v1/explorer/works?theme=&genre=&museum=&epoch=&cursor=`
+
+The works that all the filters given let through, 24 per page. Every filter is optional.
+
+```json
+{
+  "total": 215,
+  "works": [{
+    "work": "commons:29840616", "id": null, "kind": null,
+    "title": "Street in Røros in Winter", "artist": "Harald Sohlberg", "year": "1903", "museum": "Wikimedia Commons",
+    "tile_url": "/api/v1/explorer/thumbs/commons/29840616.webp", "picture_url": "/api/v1/explorer/thumbs/commons/29840616.webp"
+  }],
+  "next_cursor": "24"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `total` | How many works the filters let through, on all pages |
+| `work` | The name of the work in Explore: the museum's key, `:`, the museum's number |
+| `id`, `kind` | When the work is already in Art Frames: its artwork `id`, and `"selection"` (My selection) or `"discovery"`. Otherwise both are `null` |
+| `title`, `artist`, `year`, `museum` | As for [every artwork](#get-apiv1artworkskindcursor) |
+| `tile_url` | The [thumbnail](#get-apiv1explorerthumbsmuseumnumberwebp) of the catalogue: the whole work, without a mat |
+| `picture_url` | With an `id`, the [whole picture](#get-apiv1artworksidpicturejpg). Without one, the thumbnail again: Art Frames has nothing larger |
+
+For the next page, send `next_cursor` as `cursor`, with the same filters. It is `null` on the last page. The catalogue grows at night: a list read meanwhile can repeat or miss a work.
+
+### `GET /api/v1/explorer/filters?theme=&genre=&museum=&epoch=`
+
+What these works can be narrowed by, with the same filters as `explorer/works`:
+
+```json
+{
+  "theme": {"total": 9915, "values": [{"key": "winter", "name": "Snow and winter", "count": 215}]},
+  "genre": {"total": 215, "values": [{"key": "landscapes", "name": "Landscapes", "count": 150}]},
+  "museum": {"total": 215, "values": [{"key": "rijks", "name": "Rijksmuseum", "count": 12}]},
+  "epoch": {"total": 498, "values": [{"key": "1870-1914", "name": "1870 – 1914", "style": "Impressionism and Belle Époque", "count": 215}]}
+}
+```
+
+- **Each list follows the other filters but not its own.** With `theme=winter&epoch=1870-1914`, `epoch` has every epoch of the theme, and `genre` counts only the works of that theme and epoch.
+- `count` is the `total` of `explorer/works` once that value is chosen.
+- `total` is the count without this filter, for a line "All". It is not the sum of the list: a work can have several genres and themes, or no genre and no epoch.
+- A value that would give no work is left out.
+- `style` is `null` with the genre `asia` or `photographs`, which these styles do not describe.
+
+`explorer/works` and `explorer/filters` can refuse a request, and all three routes can answer 503:
+
+| Code | `status` | Why |
+| --- | --- | --- |
+| 400 | `bad-filter` | No such theme, genre, museum or epoch, or the household has turned that museum off |
+| 400 | `bad-cursor` | `explorer/works`: not a `next_cursor` |
+| 503 | `unreadable-catalogue` | The catalogue cannot be read for now |
+
+### `GET /api/v1/explorer/thumbs/<museum>/<number>.webp`
+
+The catalogue's thumbnail of a work: the whole work as a WebP image, 400 px on its long side at most. Use `tile_url` as it is. It is sent with `Cache-Control: private, max-age=86400`. A thumbnail that is not stored gets 404 `{"status": "unknown-work"}` and is never downloaded.
+
 ### `GET /api/v1/layouts`
 
 The installed layouts. The built-in Artwork is not listed.

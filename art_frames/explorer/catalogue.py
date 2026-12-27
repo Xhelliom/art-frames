@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS work(
     UNIQUE(source, source_id)
 );
 CREATE INDEX IF NOT EXISTS work_shown ON work(source, doubts, thumb_bytes);
+-- All that browsing asks of a work: it counts and sorts tens of thousands of them without reading their rows.
+CREATE INDEX IF NOT EXISTS work_browsed ON work(source, highlight DESC, id, doubts, work_type, nudity, violence, category,
+    epoch, department, width, height, thumb_bytes) WHERE thumb_bytes IS NOT NULL;
 CREATE TABLE IF NOT EXISTS work_category(
     category TEXT NOT NULL, work_id INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,
     PRIMARY KEY(category, work_id)
@@ -77,6 +80,9 @@ CREATE TABLE IF NOT EXISTS progress(
 );
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
+
+
+BROWSED = "work w INDEXED BY work_browsed"  # for a query whose condition is _where()'s
 
 
 def _shown(content, prefix="", *, described=False):
@@ -163,11 +169,12 @@ class Catalogue:
         main = [category] * 2 if category in rules.CATEGORIES else []
         with self.connection() as db:
             rows = db.execute(
-                f"""SELECT * FROM (
-                        SELECT w.*, {aside} AS aside, ROW_NUMBER() OVER (
+                f"""SELECT work.* FROM (
+                        SELECT w.id, w.source, {aside} AS aside, ROW_NUMBER() OVER (
                             PARTITION BY source, {aside} ORDER BY highlight DESC, id) AS turn
-                        FROM work w WHERE {where})
-                    ORDER BY aside, turn, source LIMIT ? OFFSET ?""",
+                        FROM {BROWSED} WHERE {where}
+                        ORDER BY aside, turn, source LIMIT ? OFFSET ?) page
+                    JOIN work ON work.id=page.id ORDER BY page.aside, page.turn, page.source""",
                 (*main, *values, limit, offset)).fetchall()
         return [self._work(row) for row in rows]
 
@@ -177,7 +184,7 @@ class Catalogue:
         where, values = self._where(content, sources, category, epoch, collection, department, work_type, orientation,
                                     described=described)
         with self.connection() as db:
-            return db.execute(f"SELECT COUNT(*) FROM work w WHERE {where}", values).fetchone()[0]
+            return db.execute(f"SELECT COUNT(*) FROM {BROWSED} WHERE {where}", values).fetchone()[0]
 
     def pick(self, feed, enabled, is_new, *, content=STRICT):
         """A work of a feed, at random among those for which ``is_new(source, source_id)`` holds, as {"source",
@@ -213,18 +220,11 @@ class Catalogue:
         ``described``: as in count()."""
         where, values = self._where(content, sources, orientation=orientation, described=described)
         with self.connection() as db:
-            def counted(sql):
-                return {row[0]: row[1] for row in db.execute(sql, values)}
-
-            categories = counted(f"SELECT c.category, COUNT(*) FROM work_category c JOIN work w ON w.id=work_id "
-                                 f"WHERE {where} GROUP BY c.category")
-            collections = counted(f"SELECT collection, COUNT(*) FROM work_collection JOIN work w ON w.id=work_id "
-                                  f"WHERE {where} GROUP BY collection")
-            epochs = counted(f"SELECT epoch, COUNT(*) FROM work w WHERE {where} GROUP BY epoch")
-            museums = counted(f"SELECT source, COUNT(*) FROM work w WHERE {where} GROUP BY source")
-            other = db.execute(f"SELECT COUNT(*) FROM work w WHERE {where} AND category IS NULL", values).fetchone()[0]
+            categories, collections, epochs, museums = (
+                self._counted(db, by, where, values) for by in ("category", "collection", "epoch", "museum"))
+            other = db.execute(f"SELECT COUNT(*) FROM {BROWSED} WHERE {where} AND category IS NULL", values).fetchone()[0]
             departments = {}
-            for row in db.execute(f"SELECT source, department, COUNT(*) FROM work w WHERE {where} AND department!='' "
+            for row in db.execute(f"SELECT source, department, COUNT(*) FROM {BROWSED} WHERE {where} AND department!='' "
                                   "GROUP BY source, department ORDER BY COUNT(*) DESC, department", values):
                 departments.setdefault(row[0], {})[row[1]] = row[2]
         return {
@@ -243,31 +243,81 @@ class Catalogue:
         with self.connection() as db:
             where, values = self._where(content, sources, category, None, collection, department)
             epochs = {row[0]: row[1] for row in db.execute(
-                f"SELECT epoch, COUNT(*) FROM work w WHERE {where} GROUP BY epoch", values)}
+                f"SELECT epoch, COUNT(*) FROM {BROWSED} WHERE {where} GROUP BY epoch", values)}
             where, values = self._where(content, sources, category, epoch, collection)
             departments = {}
-            for row in db.execute(f"SELECT source, department, COUNT(*) FROM work w WHERE {where} AND department!='' "
+            for row in db.execute(f"SELECT source, department, COUNT(*) FROM {BROWSED} WHERE {where} AND department!='' "
                                   "GROUP BY source, department ORDER BY source, COUNT(*) DESC, department", values):
                 departments.setdefault(row[0], {})[row[1]] = row[2]
         return {key: epochs[key] for key, _, _ in rules.EPOCHS if key in epochs}, departments
 
-    def covers(self, limit, *, content=STRICT, sources=None, category=None, collection=None):
-        """A few works that can stand for a museum, a category or a collection: the best known first."""
-        where, values = self._where(content, sources, category, None, collection)
-        if category in rules.CATEGORIES:  # a work that only shows some of it says little
-            where, values = f"{where} ORDER BY w.category IS NOT ?, ", [*values, category]
+    @staticmethod
+    def _counted(db, by, where, values):
+        """How many works that ``where`` lets through each museum, category, collection or epoch has: {key: count}."""
+        if by in ("category", "collection"):
+            sql = (f"SELECT filed.{by}, COUNT(*) FROM {BROWSED} CROSS JOIN work_{by} filed ON filed.work_id=w.id "
+                   f"WHERE {where} GROUP BY 1")  # CROSS: SQLite reads the works first, half the time
         else:
-            where += " ORDER BY "
+            sql = f"SELECT {'source' if by == 'museum' else by}, COUNT(*) FROM {BROWSED} WHERE {where} GROUP BY 1"
+        return {row[0]: row[1] for row in db.execute(sql, values)}
+
+    def choices(self, *, sources, content=STRICT, museum=None, category=None, collection=None, epoch=None):
+        """What the works of these four filters can be narrowed by: {filter: (count without it, {key: count})}. As in
+        narrowing(), each list follows the other filters but not its own. A collection too small to be shown
+        (COLLECTION_MINIMUM) is not offered, however many of its works are left here."""
+        chosen = {"museum": museum, "category": category, "collection": collection, "epoch": epoch}
+        order = {"museum": sources, "category": rules.CATEGORIES, "collection": rules.COLLECTIONS,
+                 "epoch": [key for key, _, _ in rules.EPOCHS]}
+        found = {}
+        with self.connection() as db:
+            for by in chosen:
+                others = {**chosen, by: None}
+                within = [others.pop("museum")] if others["museum"] else sources
+                others.pop("museum", None)
+                where, values = self._where(content, within, **others)
+                counts = self._counted(db, by, where, values)
+                total = db.execute(f"SELECT COUNT(*) FROM {BROWSED} WHERE {where}", values).fetchone()[0]
+                if by == "collection":
+                    held = self._counted(db, by, *self._where(content, sources))
+                    counts = {key: count for key, count in counts.items() if held.get(key, 0) >= rules.COLLECTION_MINIMUM}
+                found[by] = total, {key: counts[key] for key in order[by] if key in counts}
+        return found
+
+    def tiles(self, by, names, *, sources, content=STRICT, facets=None):
+        """Those of ``names`` ({key: name}: museums, categories, collections or epochs, as ``by`` says) that have works, each
+        with its count and a picture no other tile shows. ``facets``: those of the same works, when already read."""
+        facets = facets or self.facets(content=content, sources=sources)
+        counts = facets[{"museum": "sources", "category": "categories", "collection": "collections", "epoch": "epochs"}[by]]
+        tiles, used = [], set()
+        for key, name in names.items():
+            if key not in counts:
+                continue
+            scope = {"sources": [key]} if by == "museum" else {"sources": sources, by: key}
+            covers = self.covers(len(names) + 1, content=content, **scope)
+            cover = next((work for work in covers if work["id"] not in used), covers[0] if covers else None)
+            if cover:
+                used.add(cover["id"])
+                tiles.append({"key": key, "name": name, "count": counts[key], "cover": cover})
+        return tiles
+
+    def covers(self, limit, *, content=STRICT, sources=None, category=None, collection=None, epoch=None):
+        """A few works that can stand for a museum, a category, a collection or an epoch: the best known first."""
+        where, values = self._where(content, sources, category, epoch, collection)
+        order, main = "highlight DESC, id", []
+        if category in rules.CATEGORIES:  # a work that only shows some of it says little
+            order, main = f"category IS NOT ?, {order}", [category]
         with self.connection() as db:
             return [self._work(row) for row in db.execute(
-                f"SELECT w.* FROM work w WHERE {where} highlight DESC, id LIMIT ?", (*values, limit))]
+                f"SELECT * FROM work WHERE id IN (SELECT w.id FROM {BROWSED} WHERE {where} ORDER BY {order} LIMIT ?) "
+                f"ORDER BY {order}", (*values, *main, limit, *main))]
 
     @staticmethod
     def _where(content, sources=None, category=None, epoch=None, collection=None, department=None, work_type=None,
                orientation=None, *, described=False):
         where, values = [_shown(content, "w.", described=described), "w.thumb_bytes IS NOT NULL"], []
         if sources is not None:
-            where.append(f"w.source IN ({','.join('?' * len(sources))})")
+            # No museum: '' has no work. With "IN ()", SQLite could not use the index that BROWSED asks for.
+            where.append(f"w.source IN ({','.join('?' * len(sources)) or repr('')})")
             values += sources
         if category == "other":
             where.append("w.category IS NULL")
