@@ -456,14 +456,15 @@ def test_show_now_menu_and_hold_banner_on_now_home_and_schedule(site):
         page = client.get(path, headers=auth()).text
         assert words in page and ">Back to automatic</button>" in page, path
     page = client.get("/tv/main", headers=auth()).text
-    assert "Chosen by hand · On screen: Photos" in page and "until you resume" in page and "Back to automatic" in page
+    assert "<strong>Chosen by hand</strong>" in page and "<strong>Photos</strong>" in page
+    assert "Until you resume" in page and "Back to automatic" in page
     # A choice with no end: what comes next is the return to automatic.
     french = {**auth(), "Accept-Language": "fr"}
     assert "<dd>When you go back to automatic</dd>" in client.get("/", headers=auth()).text
     assert "<dd>Quand vous reviendrez à l’automatique</dd>" in client.get("/", headers=french).text
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("photos", datetime(2099, 1, 1, tzinfo=UTC)))
     page = client.get("/tv/main", headers=auth()).text
-    assert re.search(r"until \w{3} [^<]+, then [^<]+", page)
+    assert re.search(r"<strong>\w{3} [^<]+</strong><small>Until</small>", page) and "<small>Then</small>" in page
 
 
 # The first choice of Show now, on a Monday: News starts at 7:00 on weekdays.
@@ -507,7 +508,8 @@ def test_a_timed_hold_names_the_plan_at_its_end_on_now_and_schedule(site):
     Rotation(app.extensions["library"], configs.load().tv.identity).set_hold(Hold("news", end))
     photos = apps.find("photos", apps.installed()).name
     page = html.unescape(client.get("/tv/main", headers=auth()).text)
-    assert re.search(rf"until \w{{3}} 12:00 PM, then {photos}", page)
+    assert re.search(r"<strong>\w{3} 12:00 PM</strong><small>Until</small>", page)
+    assert f"<strong>{photos}</strong><small>Then</small>" in page
     page = html.unescape(client.get("/tv/main/schedule", headers=auth()).text)
     assert re.search(rf"On screen: News, until \w{{3}} 12:00 PM, then {photos}\.", page)
 
@@ -1019,7 +1021,7 @@ def test_the_now_banner_says_continuous_artwork_in_the_free_hours(site):
     plan(configs)
     for headers, words in ((ENGLISH, "Continuous artwork"), (FRENCH, "Œuvres en continu")):
         page = html.unescape(client.get("/tv/main", headers={**auth(), **headers}).text)
-        assert words in re.search(r'id="now-playing".*?</strong>', page, re.S).group()
+        assert words in re.search(r'id="now-playing".*?</section>', page, re.S).group()
 
 
 def test_no_page_calls_the_continuous_artwork_the_old_way(site):

@@ -1643,7 +1643,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 }.get(miss, "")
 
     def hold_view(cfg, status, now, available):
-        """The hold's words, or None without a hold: {"app", "until"}. A chosen artwork is named by its title,
+        """The hold's words, or None without a hold: {"app", "until", "time"}. A chosen artwork is named by its title,
         and its banner has its own "text" (on which TV it shows)."""
         hold = status.hold
         if hold is None:
@@ -1659,10 +1659,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if hold.radio:
                 text = (_("%(name)s plays on %(tv)s until you resume", name=name, tv=cfg.tv_name) if hold.until is None else
                         _("%(name)s plays on %(tv)s until %(time)s", name=name, tv=cfg.tv_name, time=moment))
-            return {"app": name, "until": until,
-                    "text": text}
+            return {"app": name, "until": until, "time": moment, "text": text}
         shown = apps.find(hold.app, available)
-        return {"app": source_name(shown) if shown else hold.app, "until": until}
+        return {"app": source_name(shown) if shown else hold.app, "until": until, "time": moment}
 
     def artwork_holds():
         """(TV ID, hold banner) for each TV that holds a chosen artwork, for the Artwork pages."""
@@ -2091,30 +2090,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         piece = artwork.todays(cfg, screen.library, now) or {}
         return _("My selection") if piece.get("kind") == "selection" else pgettext("tab", "Artwork")
 
-    def coming_back(screen, cfg, moment, plan):
-        """What shows when a hold ends at `moment`, in the banner's words. `plan` is the schedule's then."""
-        if any(not item.builtin for item in plan.apps):
-            return names_text(source_name(item) for item in plan.apps)
-        if not plan.apps and (plan.custom_site or "art" not in cfg.site.providers):
-            return _("Custom page") if plan.custom_site else _("Starter page")
-        lists = {item["id"]: item for item in screen.library.playlists()}
-        source = slot_source(plan)
-        continuous = not (source in playlists.RESERVED or source in lists)
-        if not continuous:
-            chosen = [source]
-        elif cfg.art.enabled:
-            chosen, _season = playlists.sources(cfg, screen.library, site.art_period(cfg, moment))
-        else:
-            return _("back to the continuous artwork")
-        # My selection also stands in for a playlist that has no work yet.
-        names = [_("playlist %(name)s", name=lists[item]["name"]) if item in lists and lists[item]["works"]
-                 else _("Discovery") if item == playlists.DISCOVERY else _("My selection")
-                 for item in chosen or [playlists.SELECTION]]
-        which = names_text(dict.fromkeys(names))
-        if continuous:
-            return _("back to the continuous artwork: %(which)s", which=which)
-        return _("back to the artwork: %(which)s", which=which)
-
     def following_names(screen, cfg, moment, plan):
         """What the schedule shows at `moment` by name: the layouts, and for Artwork the sources it takes."""
         if not plan.apps and (plan.custom_site or "art" not in cfg.site.providers):
@@ -2150,10 +2125,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return _("On screen: %(what)s, %(until)s, then %(next)s.", what=what, until=until,
                  next=following_names(screen, cfg, moment, line["after"]))
 
-    def playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen):
-        """The Now page's banner: what plays, why, until when, and what comes next. Stored state only.
+    def playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen, available):
+        """The Now page's banner, part by part: the mode, what plays and why, and the cells of what changes next.
+        Stored state only. A part with nothing to say is left out; the work's title is under the picture.
 
-        "title" says what and why, "details" until when and what follows. None when there is nothing to name.
+        "what" and each cell's "value" say the thing, "why" and "label" say what it is.
         """
         # Without a confirmed or sent picture, or after the remote, the page says what is planned, not what shows.
         sure = demo or on_screen is not None and on_screen["state"] != "changed"
@@ -2165,26 +2141,40 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return {"discovery": plays, "note": discovery_note(screen, cfg, item["waiting"]) if plays else "",
                     "playlist": bool(item) and not plays}
 
+        def cell(icon, value, label=""):
+            return {"icon": icon, "value": value, "label": label}
+
+        def hold_cells(held, endless):
+            """Until when the choice stays, and what follows it."""
+            cells = [cell("hourglass", hold["time"], _("Until")) if held.until
+                     else cell("hourglass", _("No end time"), endless)]
+            if held.until or held.radio:
+                moment = held.until.astimezone(now.tzinfo) if held.until else now
+                cells.append(cell("sync", following_names(screen, cfg, moment, line["after"]), _("Then")))
+            return cells
+
         if hold and status.hold.radio:
-            until = status.hold.until
-            moment = until.astimezone(now.tzinfo) if until else now
-            return {"title": hold["app"], "manual": True, "radio": radio_view(screen, status.hold.radio),
-                    "details": [first_upper(_("%(until)s, then %(next)s", until=hold["until"] if until else _("until you stop it"),
-                                              next=following_names(screen, cfg, moment, line["after"])))],
-                    "switch": None, "waiting": "", **discovery(None)}
+            return {"manual": True, "mode": _("More like this"), "mode_icon": "sensor",
+                    "what": status.hold.radio["start"]["title"], "what_icon": "collection",
+                    "why": [_("Starting point")], "cells": hold_cells(status.hold, _("Until you stop it")),
+                    "radio": radio_view(screen, status.hold.radio), "switch": None, "waiting": "", **discovery(None)}
         if hold:
             held = status.hold
             waiting = playlist["name"] if playlist_waits and held.playlist_id else ""
-            what = (standing_in(screen, cfg, now) if waiting
-                    else named({"id": held.playlist_id, "name": hold["app"]}) if held.playlist_id
-                    else _("« %(title)s »", title=hold["app"]) if held.art_id and not held.radio else hold["app"])
-            until = hold["until"]
-            if held.until:
-                moment = held.until.astimezone(now.tzinfo)
-                until = _("%(until)s, then %(next)s", until=until, next=coming_back(screen, cfg, moment, line["after"]))
-            return {"title": pgettext("origin", "Chosen by hand") + " · " + _("On screen: %(what)s", what=what), "manual": True,
-                    "details": [until], "switch": None, "waiting": waiting,
-                    **discovery(playlist if held.playlist_id else None)}
+            icon, why = "collection", []
+            if waiting:
+                what = standing_in(screen, cfg, now)
+            elif held.playlist_id:
+                what = hold["app"]
+                why = [_("New works, close to those you keep") if held.playlist_id == playlists.DISCOVERY
+                       else _("Playlist")]
+            else:
+                what = _("One artwork") if held.art_id else hold["app"]
+                icon = "collection" if held.art_id else "app"
+                why = [_("It stays on screen")]
+            return {"manual": True, "mode": pgettext("origin", "Chosen by hand"), "mode_icon": "hand",
+                    "what": what, "what_icon": icon, "why": why, "cells": hold_cells(held, _("Until you resume")),
+                    "switch": None, "waiting": waiting, **discovery(playlist if held.playlist_id else None)}
         # Without an installed layout the starter website shows: the day's artwork when it asks for it.
         starter = not plan.apps and not plan.custom_site
         current = next((item for item in plan.apps if item.id == status.current_app), None) if plan.rotate else None
@@ -2192,45 +2182,48 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         art = (starter and "art" in cfg.site.providers) or shown is not None and shown.id == apps.ARTWORK.id
         slot = shown.source if art and shown else None
         playlist = playlist if art or plan.custom_site else None
-        details, following, piece = [], None, None
+        following, redrawn = None, ""
         if art:
-            piece = delivered_piece(screen, cfg, now, status, slot)
-            what = (", ".join(filter(None, (_("« %(title)s »", title=piece["title"]), piece["artist"]))) if piece
-                    else pgettext("tab", "Artwork"))
+            what = pgettext("tab", "Artwork")
             if (cfg.art.enabled or slot) and artwork.todays(cfg, screen.library, now, source=slot):
                 following = site.next_art_start(cfg, now).replace(tzinfo=now.tzinfo)  # the TV's clock
         elif not plan.apps:
             what = _("Custom page") if plan.custom_site else _("Starter page")
-            details.append(_("redrawn %(every)s", every=every(cfg.site.refresh_minutes * 60)))
+            redrawn = _("redrawn %(every)s", every=every(cfg.site.refresh_minutes * 60))
         else:
             what = source_name(shown) if shown else line["text"]  # which layouts take turns, and how often
             if not plan.rotate:
-                details.append(_("redrawn %(every)s", every=every(cfg.site.refresh_minutes * 60)))
-        # Why it is on screen, in the words of the Schedule page: the schedule's block, then where the work is from.
+                redrawn = _("redrawn %(every)s", every=every(cfg.site.refresh_minutes * 60))
         own = bool(art and not slot and playlists.exception(cfg, screen.library))
-        source = ""
         waiting = playlist["name"] if playlist and playlist["waiting"] else ""
-        if playlist and not waiting and playlist["last"]:
-            source = _("playlist %(name)s, alone until %(date)s", name=playlist["name"], date=playlist["last"])
-        elif playlist and not waiting:
-            source = named(playlist)
+        kind = last = ""
+        if playlist and not waiting:
+            what = playlist["name"]
+            kind = _("Playlist") if playlist["id"] != playlists.DISCOVERY else ""
+            last = _("Alone until %(date)s", date=playlist["last"]) if playlist["last"] else ""
         elif art and (artwork.todays(cfg, screen.library, now, source=slot) or {}).get("kind") == "selection":
-            source = _("My selection")
+            what = _("My selection")
         # In the free hours, the Schedule page's name for what rotates.
         continuous = bool(art and not slot and (starter or plan.key == "default"))
-        if continuous and not piece:
-            what = _("Continuous artwork")
-        reasons = (_("on the schedule") if plan.apps and plan.key != "default" else "",
-                   _("Continuous artwork") if continuous and piece else "",
-                   _("This TV’s setting") if own else "", source)
+        scheduled = bool(plan.apps and plan.key != "default")
+        why = (_("Planned, not on screen yet") if not sure else "", _("At set times") if scheduled else "", kind,
+               _("Continuous artwork") if continuous else "", last, redrawn)
+        cells = []
         # A slot that starts first takes the artwork off the TV before it changes.
         if following and (plan.next_change is None or following <= plan.next_change):
-            details.append(_("next artwork %(time)s", time=at(following, now)))
-        if line["next"]:
-            details.append(_("then %(next)s", next=line["next"]))
-        title = _("On screen: %(what)s", what=what) if sure else _("Planned: %(what)s", what=what)
-        return {"title": " · ".join(filter(None, (pgettext("origin", "Automatic"), title, *reasons))), "manual": False, "details": details,
-                "waiting": waiting, **discovery(playlist), "own": own}
+            cells.append(cell("clock", when(following, now), _("Next artwork")))
+        if plan.next_change:
+            upcoming = screen.controller.plan(cfg, plan.next_change, available)
+            names = following_names(screen, cfg, plan.next_change, upcoming)
+            icon = "app" if any(not item.builtin for item in upcoming.apps) else "collection"
+            time = when(plan.next_change, now)
+            if scheduled:  # the block ends then
+                cells += [cell("hourglass", time, _("Until")), cell(icon, names, _("Then"))]
+            else:
+                cells.append(cell(icon, time, names))
+        return {"manual": False, "mode": pgettext("origin", "Automatic"), "mode_icon": "sync",
+                "what": what, "what_icon": "collection" if art else "app", "why": list(filter(None, why)),
+                "cells": cells, "waiting": waiting, **discovery(playlist), "own": own}
 
     def radio_view(screen, item):
         """The playlist that a radio became, for the Now page: {"playlist": its name or "", "more": whether works kept
@@ -2283,11 +2276,12 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                     and (shows_artwork or "art" in cfg.site.providers)
                     and not (status.hold and status.hold.art_id) else None)
         on_screen = on_tv(screen, cfg, now, shown, status)
-        playing = playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen)
-        if playing and not hold:
+        playing = playing_view(screen, cfg, now, plan, status, line, hold, playlist, on_screen,
+                               apps.sources(cfg, available))
+        if not hold:
             playing["switch"] = switch
-            if not playing["details"] and not switch:
-                playing["details"] = [_("No change planned")]
+            if not playing["cells"] and not switch:
+                playing["cells"] = [{"icon": "clock", "value": _("No change planned"), "label": ""}]
         return {
             "checked": ago(checked, now) if checked else "",
             "plan": plan, "status": status, "line": line, "switch": switch, "playing": playing,

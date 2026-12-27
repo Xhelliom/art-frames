@@ -430,7 +430,7 @@ def test_overview_shows_the_rotation_and_the_next_change(three_apps, tmp_path):
         {"apps": ["morning"], "start": "00:00", "end": "00:01", "days": [0, 1, 2, 3, 4, 5, 6]}])))
     page = app.test_client().get("/tv/main", headers=auth()).get_data(as_text=True)
     assert "News and Photos take turns, switching every minute" in page
-    assert re.search(r"then Morning (at|on \w{3} at) 12:00 AM", page)
+    assert re.search(r"<strong>\w{3} 12:00 AM</strong><small>Until</small>", page) and "<strong>Morning</strong><small>Then</small>" in page
     assert 'id="preview-dialog"' in page and 'name="app"' in page
 
 
@@ -897,7 +897,7 @@ def test_the_overview_shows_a_hold_on_a_single_app_schedule(three_apps, tmp_path
     configs.mutate(lambda raw: raw.update(app_schedule=rest("morning")))
     Rotation(library, configs.load().tv.identity).set_hold(Hold("news"))
     page = app.test_client().get("/tv/main", headers=auth()).get_data(as_text=True)
-    assert "Chosen by hand · On screen: News" in page and "until you resume" in page
+    assert "<strong>Chosen by hand</strong>" in page and "<strong>News</strong>" in page and "Until you resume" in page
     assert ">Back to automatic</button>" in page
 
 

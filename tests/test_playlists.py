@@ -558,7 +558,7 @@ def around_today(app):
 
 
 def banner(page):
-    return re.search(r'id="now-playing".*?</div>', page, re.S).group()
+    return re.search(r'id="now-playing".*?</section>', page, re.S).group()
 
 
 def test_now_names_the_playlist_and_until_when(app, on_artwork):
@@ -568,7 +568,7 @@ def test_now_names_the_playlist_and_until_when(app, on_artwork):
     period, end = around_today(app)
     playlist(library, period=period, works=1)
     block = banner(read(client, "/tv/main"))
-    assert "playlist Noël" in block and f"until {end.strftime('%B')} {end.day}" in block
+    assert ">Noël</a></strong>" in block and f"Alone until {end.strftime('%B')} {end.day}" in block
     french = banner(read(client, "/tv/main", {"Accept-Language": "fr"}))
     assert "jusqu’au" in french
 
@@ -578,7 +578,7 @@ def test_now_names_a_checked_playlist_until_the_next_change(app, on_artwork):
     playlist_id, _ = playlist(library, "Marines", None, works=1)
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(daily_sources=[playlist_id]))
     block = banner(read(client, "/tv/main"))
-    assert "playlist Marines" in block and re.search(r"next artwork on \w+ at 12:00 AM", block)
+    assert ">Marines</a></strong>" in block and re.search(r"<strong>\w+ 12:00 AM</strong><small>Next artwork</small>", block)
 
 
 def keywords_of(library, playlist_id):

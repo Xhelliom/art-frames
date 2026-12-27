@@ -361,7 +361,7 @@ def test_the_banner_and_the_api_name_the_slot_s_playlist(site):
     plan_block(site, marines)
     library.set_state("tv_status", {"awake": True, "playing": False, "paired": True, "known": True})
     page = html.unescape(get(site, "/tv/main").text)
-    assert "playlist Marines" in page
+    assert ">Marines</a></strong>" in page
     client = site.test_client()
     token = site.extensions["auth"].devices.create("Frame")
     state = client.get("/api/v1/state", headers={"Authorization": "Bearer " + token}).get_json()

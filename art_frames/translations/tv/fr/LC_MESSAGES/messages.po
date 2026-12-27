@@ -394,11 +394,6 @@ msgid "%(names)s %(time)s"
 msgstr "%(names)s %(time)s"
 
 #: art_frames/web.py
-#, python-format
-msgid "%(schedule)s, back to automatic."
-msgstr "%(schedule)s, au retour à l’automatique."
-
-#: art_frames/web.py
 msgid "Not confirmed by the TV yet."
 msgstr "Pas encore confirmé par le téléviseur."
 
@@ -2305,16 +2300,6 @@ msgid "This playlist has no artwork ready to show."
 msgstr "Cette playlist n’a aucune œuvre prête à afficher."
 
 #: art_frames/web.py
-#, python-format
-msgid "On screen: %(what)s"
-msgstr "À l’écran : %(what)s"
-
-#: art_frames/web.py
-#, python-format
-msgid "Planned: %(what)s"
-msgstr "Prévu : %(what)s"
-
-#: art_frames/web.py
 msgctxt "origin"
 msgid "Chosen by hand"
 msgstr "Choisi à la main"
@@ -2325,15 +2310,6 @@ msgid "Automatic"
 msgstr "Automatique"
 
 #: art_frames/web.py
-msgid "on the schedule"
-msgstr "au planning"
-
-#: art_frames/web.py
-#, python-format
-msgid "playlist %(name)s, alone until %(date)s"
-msgstr "playlist %(name)s, seule jusqu’au %(date)s"
-
-#: art_frames/web.py
 #, python-format
 msgid "playlist %(name)s"
 msgstr "playlist %(name)s"
@@ -2342,16 +2318,6 @@ msgstr "playlist %(name)s"
 #, python-format
 msgid "« %(title)s »"
 msgstr "« %(title)s »"
-
-#: art_frames/web.py
-#, python-format
-msgid "next artwork %(time)s"
-msgstr "prochaine œuvre %(time)s"
-
-#: art_frames/web.py
-#, python-format
-msgid "then %(next)s"
-msgstr "puis %(next)s"
 
 #: art_frames/web.py
 msgid "No change planned"
@@ -2415,14 +2381,45 @@ msgstr "Aucune vue n’est installée."
 
 #: art_frames/web.py
 #, python-format
-msgid "%(until)s, then %(next)s"
-msgstr "%(until)s, puis %(next)s"
+msgid "Alone until %(date)s"
+msgstr "Seule jusqu’au %(date)s"
 
 #: art_frames/web.py
-msgid "back to the artwork"
-msgstr "retour aux œuvres"
+msgid "It stays on screen"
+msgstr "Elle reste à l’écran"
 
 #: art_frames/web.py
-#, python-format
-msgid "back to the artwork: %(which)s"
-msgstr "retour aux œuvres : %(which)s"
+msgid "Next artwork"
+msgstr "Prochaine œuvre"
+
+#: art_frames/web.py
+msgid "No end time"
+msgstr "Sans heure de fin"
+
+#: art_frames/web.py
+msgid "One artwork"
+msgstr "Une œuvre"
+
+#: art_frames/web.py
+msgid "Planned, not on screen yet"
+msgstr "Prévu, pas encore à l’écran"
+
+#: art_frames/web.py
+msgid "Starting point"
+msgstr "Point de départ"
+
+#: art_frames/web.py
+msgid "Then"
+msgstr "Ensuite"
+
+#: art_frames/web.py
+msgid "Until"
+msgstr "Jusqu’à"
+
+#: art_frames/web.py
+msgid "Until you resume"
+msgstr "Jusqu’à la reprise"
+
+#: art_frames/web.py
+msgid "Until you stop it"
+msgstr "Jusqu’à l’arrêt"
