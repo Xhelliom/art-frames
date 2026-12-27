@@ -170,6 +170,34 @@ Without `jobs`, nothing is sent to a TV. A TV that is off or shows a programme i
 
 Neither request needs a body. `keep` never sends anything to a TV.
 
+### `GET /api/v1/playlists`
+
+What [`show`](#post-apiv1show) takes as `playlist`: **Discovery** first, then the household's playlists, oldest first. It reads what Art Frames stored and contacts neither a TV nor a museum.
+
+**My selection is not in this list**: `show` does not take it as a playlist. Its works are in [`artworks`](#get-apiv1artworkskindcursor).
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" http://192.0.2.10:8765/api/v1/playlists
+```
+
+```json
+{
+  "playlists": [
+    {"id": "discovery", "name": "Discovery", "ready": true, "on": false, "tile_url": null},
+    {"id": "…", "name": "Flowers", "ready": true, "on": true, "tile_url": "/api/v1/artworks/…/tile.jpg?v=0"},
+    {"id": "…", "name": "Winter", "ready": false, "on": true, "tile_url": null}
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Send it to `show` as `playlist` |
+| `name` | The playlist's name. For Discovery, its name in the household's language |
+| `ready` | `false`: the playlist has no work ready to show, and `show` answers `empty-playlist`. Always `true` for Discovery, which finds its works when asked |
+| `on` | The switch of the playlist in **Continuous artwork**, for the whole household. A playlist with dates can be on and wait for them. A TV with its own sources does not change this |
+| `tile_url` | The [tile](#get-apiv1artworksidtilejpg) of one of its works, or `null` without a work. A playlist that is not ready can have one. For Discovery, the last work it found that is still here |
+
 ### `GET /api/v1/layouts`
 
 The installed layouts. The built-in Artwork is not listed.
