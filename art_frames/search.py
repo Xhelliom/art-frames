@@ -26,7 +26,7 @@ from itertools import zip_longest
 
 from .filters import SearchFilters
 from .providers import ADAPTERS, WORK_TYPES, ContentFilter, Criteria, covers_4k, keys
-from .providers.content import screen, triggers
+from .providers.content import hurtful, screen, triggers
 from .query_terms import dutch
 from .query_terms import terms as translations
 
@@ -309,7 +309,8 @@ class Searcher:
                     break  # nobody answers: the stored place is kept
                 cursor, restarted = None, True  # the museums left do not answer: the others may have new works
                 continue
-            new = [item for item in results.items if library.is_new(item["source"], item["source_id"])]
+            new = [item for item in results.items  # nobody looks at it before the TV does: see hurtful()
+                   if library.is_new(item["source"], item["source_id"]) and not hurtful(item)]
             found = (pick(new) if pick else new[0]) if new else None
             if not found:
                 cursor = results.cursor

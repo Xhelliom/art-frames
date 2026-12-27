@@ -25,7 +25,7 @@ from . import (
     unsplash,
 )
 from .base import CATEGORIES, ERAS, LICENSES, STRICT, WORK_TYPES, ContentFilter, Criteria, covers_4k, pixels
-from .content import screen
+from .content import hurtful, screen
 
 ADAPTERS = {
     "cleveland": cleveland, "met": met, "artic": artic, "nga": nga, "rijks": rijks, "commons": commons,
@@ -129,7 +129,8 @@ def import_artwork(library, source: str, object_id):
 
 def import_discovery(library, source: str, object_id, content=STRICT, *, search_id=None, reason="", close_to=""):
     """Import a work nobody looked at, as the saved search ``search_id`` does: a discovery. ``reason`` and
-    ``close_to`` are kept with it (Library.add). Raises Filtered for a flag or a doubt."""
+    ``close_to`` are kept with it (Library.add). Raises Filtered for a flag or a doubt,
+    and for what Art Frames never chooses by itself (content.hurtful)."""
     adapter = _adapter(source)
     item = adapter.artwork(object_id)
 
@@ -137,6 +138,7 @@ def import_discovery(library, source: str, object_id, content=STRICT, *, search_
         if reasons:
             raise Filtered("The content filter left this work out: " + ", ".join(reasons))
 
+    check(hurtful(item))  # the museum's record may say more than what chose the work
     check([reason for reason in screen(item, content) if reason != "size"])  # before any download
     image = fetch(item["image"], hosts=adapter.HOSTS)
     if not item.get("width"):  # some records hold no size: read it from the image itself

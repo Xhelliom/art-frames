@@ -961,13 +961,20 @@ class Library:
             row = db.execute(query, (display_id, playlist_id, day)).fetchone()
             return row[0] if row else None
 
+    @staticmethod
+    def _may_choose(row):
+        """Whether Art Frames may still show by itself a work it made ready, maybe before the rule knew its title."""
+        from .providers.content import hurtful  # the providers import this module
+
+        return not hurtful({"title": row["title"]})
+
     def unshown_discovery(self, search_id, day, *, display_id="main"):
         """A discovery of this search made ready for an earlier day of this TV and never shown, or None."""
-        query = ("SELECT a.id FROM art_turns t JOIN artwork a ON a.id=t.artwork_id WHERE t.display_id=? AND t.day<? "
-                 "AND a.search_id=? AND a.kind='discovery' AND a.selected=1 AND a.shown_at IS NULL ORDER BY t.day LIMIT 1")
+        query = ("SELECT a.id, a.title FROM art_turns t JOIN artwork a ON a.id=t.artwork_id WHERE t.display_id=? "
+                 "AND t.day<? AND a.search_id=? AND a.kind='discovery' AND a.selected=1 AND a.shown_at IS NULL ORDER BY t.day")
         with self.connection() as db:
-            row = db.execute(query, (display_id, day, search_id)).fetchone()
-            return row[0] if row else None
+            rows = db.execute(query, (display_id, day, search_id))
+            return next((row["id"] for row in rows if self._may_choose(row)), None)
 
     def spare_discovery(self, now: str):
         """A work Discovery made ready that no TV showed, and that no change from ``now`` (an art period) on waits
@@ -979,8 +986,9 @@ class Library:
                 "SELECT day, artwork_id FROM art_turns WHERE source=? AND artwork_id IS NOT NULL", (DISCOVERY,))
                 if row["day"].rpartition(f":{DISCOVERY}:")[2] >= now}
             return next((row["id"] for row in db.execute(
-                "SELECT id FROM artwork WHERE search_id=? AND kind='discovery' AND selected=1 AND shown_at IS NULL "
-                "AND created_at>? ORDER BY rowid", (DISCOVERY, limit)) if row["id"] not in waited), None)
+                "SELECT id, title FROM artwork WHERE search_id=? AND kind='discovery' AND selected=1 AND shown_at IS NULL "
+                "AND created_at>? ORDER BY rowid", (DISCOVERY, limit))
+                if row["id"] not in waited and self._may_choose(row)), None)
 
     def suggested(self, limit=100):
         """The last works Discovery brought that are still here, the last one at the end, as similar.near() takes

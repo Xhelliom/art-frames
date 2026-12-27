@@ -15,7 +15,7 @@ from art_frames import providers
 from art_frames.config import Art
 from art_frames.providers import Criteria, artic, cleveland, commons, met, nga
 from art_frames.providers.base import ContentFilter
-from art_frames.providers.content import flags, screen, triggers
+from art_frames.providers.content import flags, hurtful, screen, triggers
 from art_frames.search import Searcher
 from art_frames.web import create_app
 
@@ -346,3 +346,61 @@ def test_a_work_without_any_subject_stays_hidden_in_manual_search():
     item = {**record("met", "436535"), "subjects": []}
     assert screen(item, OPEN) == ("content",)
     assert screen(item, STRICT) == ("content",)
+
+
+# What Art Frames never chooses by itself. The titles and the subjects are those of the real catalogue.
+
+
+@pytest.mark.parametrize("title, subjects", [
+    ('"An Aesthetic Darkey" from the "Aiken and Vicinity" series', ["Boys", "Portraits", "Flowers"]),
+    ("Negro Boys on the Quayside", ["Genre scene", "Docks"]),
+    ("Slaves' Dance - Saukie", ["North American Indian"]),
+    ("White Slave Trade", ["1895 paintings in Spain"]),
+    ("A Ride for Liberty -- The Fugitive Slaves", []),
+    ('Negro drinking at "Colored" water cooler in streetcar terminal', ["Jim Crow laws"]),
+    # The title says nothing: the museum's subjects do.
+    ("Lunch counter", ["Racial segregation in Oklahoma"]),
+    ("A Young Girl with a Dog and a Page", ["18th-century portrait paintings with black slaves"]),
+    ("Colored Army Teamsters, Cobb Hill, Virginia", []),
+    ("Marché aux esclaves", []), ("Jeune nègre", []), ("Portrait of a Mulatto Woman", []),
+    ("Hollandse koopman met twee tot slaaf gemaakte mannen", []), ("The Kislar Aghassi, Chief of the Black Eunuchs", []),
+    ("View of the Coffee Plantation Marienbosch in Surinam", []), ("[Ku Klux Klansman]", []),
+    ("Negro fishermen on the Rio Negro", []),  # the river hides nothing else
+])
+def test_insults_slavery_and_segregation_are_never_chosen(title, subjects):
+    assert hurtful({"title": title, "subjects": subjects})
+
+
+@pytest.mark.parametrize("title, subjects", [
+    ("Caño Negro Wildlife Refuge 01", ["Refugio Nacional de Vida Silvestre Caño Negro"]),
+    ("Coon Hunt", ["sports", "Hunting", "Racoon"]),
+    ("Lady Lloyd and Her Son, Richard Savage Lloyd, of Hintlesham Hall, Suffolk", ["Savage family"]),
+    ("Landscape with the baptism of the Eunuch", ["The baptism of the eunuch"]),
+    ("Gypsies in a Landscape", ["Gypsies"]), ("Head of a Gypsy Boy", []),  # kept on purpose (operator, 2026-12-27)
+    ("Still life with colored eggs", []), ("Actress wearing hand-colored pink dress", []),
+    ("Bessie Lynch, from the Actresses series", []), ("Revolver, Montenegro", []), ("Pont de la Mulatière", []),
+    ("Chevaux sauvages en Camargue", []), ("Torre di Schiavi", []), ("The Artist's Shelter on the Moors", []),
+    ("Plantation d'un arbre de la Liberté", []), ("Cultivating the Tea Plant", ["Tea plantations in art"]),
+    ("Study", None), (None, []),
+])
+def test_the_same_words_with_another_meaning_stay(title, subjects):
+    assert hurtful({"title": title, "subjects": subjects}) == ()
+
+
+def test_a_search_by_hand_still_shows_what_is_never_chosen():
+    item = {**record("met", "436535"), "title": "Negro Boys on the Quayside", **SIZE}
+    results = Searcher({"met": Museum([item])}).search(Criteria("x"), ["met"])
+    assert [(found["title"], found["flagged"]) for found in results.items] == [(item["title"], ())]
+    assert results.hidden == 0
+
+
+def test_an_automatic_import_reads_the_rule_in_the_fresh_record(monkeypatch, library):
+    """What chose the work may not have had these subjects. Added by hand, the same work comes in."""
+    item = {**record("met", "436535"), "subjects": ["Slavery"], **SIZE}
+    monkeypatch.setattr(met, "artwork", lambda object_id: dict(item))
+    monkeypatch.setattr(providers, "fetch", lambda *args, **kwargs: jpeg())
+    with pytest.raises(providers.Filtered):
+        providers.import_discovery(library, "met", "436535")
+    assert library.all() == []
+    providers.import_artwork(library, "met", "436535")
+    assert [art["source_id"] for art in library.all()] == ["436535"]

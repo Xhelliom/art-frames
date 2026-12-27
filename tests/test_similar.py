@@ -55,6 +55,17 @@ def ids(found):
     return {(item["source"], item["source_id"]) for item in found}
 
 
+def test_a_hurtful_work_is_never_suggested(library, catalogue, image_bytes):
+    """Its record is in the catalogue as any other: the rule is read when a work is chosen. Explorer still shows it."""
+    fill(catalogue, photo("met", 761731, '"An Aesthetic Darkey" from the "Aiken and Vicinity" series', year=1882,
+                          subjects=["Boys", "Portraits", "Flowers"]),
+         photo("commons", 1, "Flowers of the field", subjects=["Slavery in art"]), photo("nga", 2, "Flowers in a vase"))
+    start = add(library, image_bytes, "Flowers", source="unsplash", source_id="abcdefg")
+    assert ids(near(library, catalogue, count=9)) == {("nga", "2")}
+    assert ids(near(library, catalogue, count=9, start=start, wanted=similar.only(["subject:flowers"]))) == {("nga", "2")}
+    assert catalogue.count() == len(catalogue.browse()) == 3
+
+
 # Artists
 
 
@@ -352,6 +363,13 @@ def test_a_photograph_of_unsplash_goes_on_there_with_a_key(library, catalogue, l
     assert set(adapter.asked) == {("lake mountains", "landscape")}
     # Turned off by the household, it is not asked.
     assert ids(near(library, catalogue, **options)) == {("commons", "1")}
+
+
+def test_a_hurtful_photograph_of_unsplash_gives_way_to_the_next(library, catalogue, lake):
+    keys.set("unsplash", "a-key-for-tests")
+    searcher = Searcher({"unsplash": Unsplash("slave quarters by a lake", "green mountains")})
+    found = near(library, catalogue, ["unsplash"], start=lake, searcher=searcher)
+    assert ids(found) == {("unsplash", "photo-1")}
 
 
 @pytest.mark.parametrize(("title", "query"), [

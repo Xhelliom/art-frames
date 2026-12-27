@@ -213,6 +213,21 @@ def test_a_museum_switched_off_and_a_rejected_work_stay_out(library, museum):
     assert run(on, library, catalogue, 1, DAY + timedelta(days=5))[0]["id"] == kept
 
 
+def test_with_an_empty_selection_no_hurtful_masterpiece_comes(library, museum):
+    works = [record(1, "The Slave Market", highlight=True), record(2, "A River", highlight=True)]
+    run(settings("discovery"), library, fill(museum, library.root, *works), 3)
+    assert [art["source_id"] for art in discoveries(library)] == ["2"]
+
+
+def test_a_hurtful_work_made_ready_before_the_rule_is_not_reused(library):
+    for title in ("Slave Pen, Alexandria", "Roses"):
+        art_id = library.add(picture(f"#{len(title):02}4455"), title=title, source="met", source_id=title, kind="discovery",
+                             search_id="discovery")
+        library.set_art_turn(f"2026-12-0{len(title) % 4 + 1}", "discovery", artwork_id=art_id, done=True)
+    roses = art_id
+    assert library.spare_discovery("2026-12-20") == library.unshown_discovery("discovery", "2026-12-20") == roses
+
+
 def test_with_an_empty_selection_it_brings_masterpieces_at_once(library, museum):
     catalogue = fill(museum, library.root, record(1), *(record(n, highlight=True) for n in (2, 3, 4)))
     cfg = settings("selection", "discovery")

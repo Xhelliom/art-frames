@@ -196,6 +196,12 @@ def test_a_work_already_in_the_catalog_is_not_a_candidate(tmp_path):
     assert searcher.next_candidate(library, saved(library), ENABLED)["source_id"] == "3"
 
 
+def test_a_hurtful_work_is_never_a_candidate(tmp_path):
+    library = Library(tmp_path)
+    searcher = Searcher({"met": museum([[work("met", "1", "Slave Pen, Alexandria")], met("2", subjects=["Slavery"]), met("3")])})
+    assert searcher.next_candidate(library, saved(library), ENABLED)["source_id"] == "3"
+
+
 def test_a_blacklisted_work_is_never_a_candidate(tmp_path):
     library = Library(tmp_path)
     searcher = Searcher({"met": museum([met("1"), met("2", "3")])})
