@@ -1,0 +1,726 @@
+{
+ "met": {
+  "438661": {
+   "objectID": 438661,
+   "isPublicDomain": true,
+   "primaryImage": "https://images.metmuseum.org/CRDImages/ep/original/DP103071.jpg",
+   "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP103071.jpg",
+   "title": "Study of a Female Nude",
+   "artistDisplayName": "Henri Lehmann",
+   "objectDate": "1840",
+   "classification": "Paintings",
+   "objectName": "Painting",
+   "tags": [
+    {
+     "term": "Female Nudes"
+    }
+   ]
+  },
+  "437794": {
+   "objectID": 437794,
+   "isPublicDomain": true,
+   "primaryImage": "https://images.metmuseum.org/CRDImages/ep/original/DT2944.jpg",
+   "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DT2944.jpg",
+   "title": "The Battle of Vercellae",
+   "artistDisplayName": "Giovanni Battista Tiepolo",
+   "objectDate": "1725–29",
+   "classification": "Paintings",
+   "objectName": "Painting",
+   "tags": [
+    {
+     "term": "Battles"
+    },
+    {
+     "term": "Soldiers"
+    },
+    {
+     "term": "Horses"
+    },
+    {
+     "term": "Death"
+    }
+   ]
+  },
+  "437172": {
+   "objectID": 437172,
+   "isPublicDomain": true,
+   "primaryImage": "https://images.metmuseum.org/CRDImages/ep/original/DT10248.jpg",
+   "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DT10248.jpg",
+   "title": "The Crucifixion",
+   "artistDisplayName": "Bartolomé Estebán Murillo",
+   "objectDate": "ca. 1675",
+   "classification": "Paintings",
+   "objectName": "Painting",
+   "tags": [
+    {
+     "term": "Christ"
+    },
+    {
+     "term": "Cross"
+    },
+    {
+     "term": "Crucifixion"
+    }
+   ]
+  },
+  "436535": {
+   "objectID": 436535,
+   "isPublicDomain": true,
+   "primaryImage": "https://images.metmuseum.org/CRDImages/ep/original/DP-42549-001.jpg",
+   "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP-42549-001.jpg",
+   "title": "Wheat Field with Cypresses",
+   "artistDisplayName": "Vincent van Gogh",
+   "objectDate": "1889",
+   "classification": "Paintings",
+   "objectName": "Painting",
+   "tags": [
+    {
+     "term": "Landscapes"
+    },
+    {
+     "term": "Cypresses"
+    },
+    {
+     "term": "Summer"
+    }
+   ]
+  },
+  "711647": {
+   "objectID": 711647,
+   "isPublicDomain": true,
+   "primaryImage": "https://images.metmuseum.org/CRDImages/ph/original/DP248310.jpg",
+   "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ph/web-large/DP248310.jpg",
+   "title": "[Civil War View]",
+   "artistDisplayName": "Thomas C. Roche",
+   "objectDate": "1860s",
+   "classification": "Photographs",
+   "objectName": "Photograph",
+   "tags": [
+    {
+     "term": "Soldiers"
+    },
+    {
+     "term": "American Civil War"
+    }
+   ]
+  }
+ },
+ "artic": {
+  "39560": {
+   "id": 39560,
+   "is_public_domain": true,
+   "image_id": "31f0a9a3-8a0d-44ed-6de8-66142b75c4c0",
+   "title": "The Bathers",
+   "artist_title": "William Adolphe Bouguereau",
+   "date_display": "1884",
+   "artwork_type_id": 1,
+   "subject_titles": [
+    "women",
+    "clouds",
+    "landscape",
+    "woman",
+    "nudes",
+    "bath",
+    "bathers",
+    "lake",
+    "water"
+   ],
+   "term_titles": [
+    "oil on canvas",
+    "oil painting",
+    "19th century",
+    "women",
+    "oil paint (paint)",
+    "clouds",
+    "landscape",
+    "woman",
+    "nudes",
+    "bath",
+    "bathers",
+    "lake",
+    "water",
+    "french",
+    "oil paintings (visual works)",
+    "paint",
+    "canvas",
+    "paint",
+    "painting",
+    "painting",
+    "painting (image making)",
+    "painting techniques",
+    "painting",
+    "european painting"
+   ],
+   "thumbnail": {
+    "width": 10057,
+    "height": 15780
+   }
+  },
+  "111618": {
+   "id": 111618,
+   "is_public_domain": true,
+   "image_id": "6bde48ea-58f0-33eb-2d0b-a45aff7131e6",
+   "title": "The Battle of Zama",
+   "artist_title": "After Cornelis Cort",
+   "date_display": "After 1567",
+   "artwork_type_id": 1,
+   "subject_titles": [
+    "battles",
+    "Roman",
+    "flags",
+    "shields",
+    "swords",
+    "spears",
+    "violence",
+    "death",
+    "horses",
+    "horse",
+    "soldiers",
+    "elephants",
+    "animals",
+    "war"
+   ],
+   "term_titles": [
+    "oil on panel",
+    "battles",
+    "panel (wood)",
+    "panel painting",
+    "16th Century",
+    "Roman",
+    "flags",
+    "shields",
+    "swords",
+    "spears",
+    "violence",
+    "death",
+    "horses",
+    "horse",
+    "soldiers",
+    "elephants",
+    "animals",
+    "war",
+    "oil paintings (visual works)",
+    "paint",
+    "oil paint (paint)",
+    "organic material",
+    "paint",
+    "painting",
+    "plant material",
+    "wood (plant material)",
+    "oil painting",
+    "painting",
+    "painting (image making)",
+    "painting techniques",
+    "painting",
+    "european painting"
+   ],
+   "thumbnail": {
+    "width": 2978,
+    "height": 2250
+   }
+  },
+  "80084": {
+   "id": 80084,
+   "is_public_domain": true,
+   "image_id": "c8ee825f-bc8c-c76b-1f05-5d692d9a6b47",
+   "title": "The Crucifixion",
+   "artist_title": "Francisco de Zurbarán",
+   "date_display": "1627",
+   "artwork_type_id": 1,
+   "subject_titles": [
+    "crucifixions",
+    "man",
+    "biblical",
+    "Christianity",
+    "Christian subjects",
+    "religious",
+    "religion",
+    "Jesus",
+    "crosses"
+   ],
+   "term_titles": [
+    "oil on canvas",
+    "crucifixions",
+    "oil painting",
+    "oil paint (paint)",
+    "Renaissance",
+    "man",
+    "biblical",
+    "Christianity",
+    "Christian subjects",
+    "religious",
+    "religion",
+    "oil paintings (visual works)",
+    "paint",
+    "spanish",
+    "paint",
+    "painting",
+    "painting",
+    "painting techniques",
+    "17th Century",
+    "Jesus",
+    "crosses",
+    "painting (image making)",
+    "canvas",
+    "painting",
+    "european painting"
+   ],
+   "thumbnail": {
+    "width": 9583,
+    "height": 16906
+   }
+  },
+  "16568": {
+   "id": 16568,
+   "is_public_domain": true,
+   "image_id": "3c27b499-af56-f0d5-93b5-a7f2f1ad5813",
+   "title": "Water Lilies",
+   "artist_title": "Claude Monet",
+   "date_display": "1906",
+   "artwork_type_id": 1,
+   "subject_titles": [
+    "landscapes",
+    "Nymphaea",
+    "blue",
+    "blue (color)",
+    "green (color)",
+    "reflections",
+    "weather/seasons",
+    "water",
+    "water lilies",
+    "plants",
+    "flowers"
+   ],
+   "term_titles": [
+    "oil on canvas",
+    "Impressionism",
+    "oil painting",
+    "landscapes",
+    "oil paint (paint)",
+    "20th Century",
+    "painting techniques",
+    "painting",
+    "painting",
+    "paint",
+    "canvas",
+    "paint",
+    "oil paintings (visual works)",
+    "french",
+    "european painting",
+    "Nymphaea",
+    "blue",
+    "blue (color)",
+    "green (color)",
+    "reflections",
+    "painting (image making)",
+    "painting",
+    "modern and contemporary art",
+    "weather/seasons",
+    "water",
+    "water lilies",
+    "plants",
+    "flowers"
+   ],
+   "thumbnail": {
+    "width": 8808,
+    "height": 8460
+   }
+  }
+ },
+ "commons": {
+  "29674261": {
+   "pageid": 29674261,
+   "ns": 6,
+   "title": "File:Gustave Caillebotte - Nude on a Couch - Google Art Project.jpg",
+   "imagerepository": "local",
+   "imageinfo": [
+    {
+     "size": 9345138,
+     "width": 5251,
+     "height": 3497,
+     "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Gustave_Caillebotte_-_Nude_on_a_Couch_-_Google_Art_Project.jpg/3840px-Gustave_Caillebotte_-_Nude_on_a_Couch_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "thumbwidth": 3840,
+     "thumbheight": 2557,
+     "thumbattribs": {
+      "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Gustave_Caillebotte_-_Nude_on_a_Couch_-_Google_Art_Project.jpg/3840px-Gustave_Caillebotte_-_Nude_on_a_Couch_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "decoding": "async",
+      "loading": "lazy",
+      "width": 3840,
+      "height": 2557
+     },
+     "url": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Gustave_Caillebotte_-_Nude_on_a_Couch_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "descriptionurl": "https://commons.wikimedia.org/wiki/File:Gustave_Caillebotte_-_Nude_on_a_Couch_-_Google_Art_Project.jpg",
+     "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/29674261",
+     "extmetadata": {
+      "ObjectName": {
+       "value": "Nude on a Couch",
+       "source": "commons-desc-page"
+      },
+      "Categories": {
+       "value": "PD-old-100-expired|PD-Art (PD-old-100-expired)|Artworks with Wikidata item|Artworks with known accession number|Featured pictures on Wikipedia, Persian|CC-PD-Mark|Artworks with accession number from Wikidata|Paintings of nude women, bare feet apparent|Google Art Project works in Minneapolis Institute of Art|Google Art Project works by Gustave Caillebotte|1880s nude paintings|Artworks digital representation of 2D work|Files with Assessments template missing SDC Commons no value quality assessment|Nude or partially nude people on couches|Works by Gustave Caillebotte by Berhaut 1994 number|People on couches in art|Portrait paintings by Gustave Caillebotte",
+       "source": "commons-categories",
+       "hidden": ""
+      },
+      "Assessments": {
+       "value": "",
+       "source": "commons-categories",
+       "hidden": ""
+      },
+      "Artist": {
+       "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Gustave_Caillebotte\" class=\"extiw\" title=\"w:en:Gustave Caillebotte\"><span title=\"French painter (1848–1894)\">Gustave Caillebotte</span></a></bdi>",
+       "source": "commons-desc-page"
+      },
+      "DateTimeOriginal": {
+       "value": "1875/1885",
+       "source": "commons-desc-page"
+      },
+      "Credit": {
+       "value": "<a rel=\"nofollow\" class=\"external text\" href=\"//www.google.com/culturalinstitute/asset-viewer/ZgFIsewGY20qKw\">ZgFIsewGY20qKw at Google Cultural Institute</a>, zoom level maximum",
+       "source": "commons-desc-page"
+      },
+      "LicenseShortName": {
+       "value": "Public domain",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "Copyrighted": {
+       "value": "False",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "Restrictions": {
+       "value": "",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "License": {
+       "value": "pd",
+       "source": "commons-templates",
+       "hidden": ""
+      }
+     },
+     "mime": "image/jpeg"
+    }
+   ]
+  },
+  "12887939": {
+   "pageid": 12887939,
+   "ns": 6,
+   "title": "File:Vernet-Battle of Hanau.jpg",
+   "imagerepository": "local",
+   "imageinfo": [
+    {
+     "size": 15240059,
+     "width": 6948,
+     "height": 4226,
+     "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Vernet-Battle_of_Hanau.jpg/3840px-Vernet-Battle_of_Hanau.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "thumbwidth": 3840,
+     "thumbheight": 2336,
+     "thumbattribs": {
+      "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Vernet-Battle_of_Hanau.jpg/3840px-Vernet-Battle_of_Hanau.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "decoding": "async",
+      "loading": "lazy",
+      "width": 3840,
+      "height": 2336
+     },
+     "url": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Vernet-Battle_of_Hanau.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "descriptionurl": "https://commons.wikimedia.org/wiki/File:Vernet-Battle_of_Hanau.jpg",
+     "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/12887939",
+     "extmetadata": {
+      "ObjectName": {
+       "value": "<div class=\"fn\">\n<div style=\"font-weight:bold;display:inline-block;\"><div style=\"display:inline-block\" dir=\"ltr\" lang=\"en\"><i>The Battle of Hanau <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q26689525#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span></i></div></div><div style=\"display: none;\">label QS:Les,\"<a href=\"https://es.wikipedia.org/wiki/Batalla_de_Hanau\" class=\"extiw\" title=\"es:Batalla de Hanau\">Batalla de Hanau</a>\"</div><div style=\"display: none;\">label QS:Lhu,\"<a href=\"https://hu.wikipedia.org/wiki/Hanaui_csata\" class=\"extiw\" title=\"hu:Hanaui csata\">Hanaui csata</a>\"</div><div style=\"display: none;\">label QS:Lde,\"<a href=\"https://de.wikipedia.org/wiki/Schlacht_bei_Hanau\" class=\"extiw\" title=\"de:Schlacht bei Hanau\">Die Schlacht bei Hanau</a>\"</div><div style=\"display: none;\">label QS:Lro,\"<a href=\"https://ro.wikipedia.org/wiki/B%C4%83t%C4%83lia_de_la_Hanau\" class=\"extiw\" title=\"ro:Bătălia de la Hanau\">Bătălia de la Hanau</a>\"</div><div style=\"display: none;\">label QS:Lpl,\"<a href=\"https://pl.wikipedia.org/wiki/Bitwa_pod_Hanau\" class=\"extiw\" title=\"pl:Bitwa pod Hanau\">Bitwa pod Hanau</a>\"</div><div style=\"display: none;\">label QS:Lla,\"<a href=\"https://la.wikipedia.org/wiki/Pugna_apud_Hanau\" class=\"extiw\" title=\"la:Pugna apud Hanau\">Pugna apud Hanau</a>\"</div><div style=\"display: none;\">label QS:Lit,\"<a href=\"https://it.wikipedia.org/wiki/Battaglia_di_Hanau\" class=\"extiw\" title=\"it:Battaglia di Hanau\">Battaglia di Hanau</a>\"</div><div style=\"display: none;\">label QS:Lko,\"<a href=\"https://ko.wikipedia.org/wiki/%ED%95%98%EB%82%98%EC%9A%B0_%EC%A0%84%ED%88%AC\" class=\"extiw\" title=\"ko:하나우 전투\">하나우 전투</a>\"</div><div style=\"display: none;\">label QS:Len,\"<a href=\"https://en.wikipedia.org/wiki/Battle_of_Hanau\" class=\"extiw\" title=\"en:Battle of Hanau\">Battle of Hanau</a>\"</div><div style=\"display: none;\">label QS:Lfr,\"<a href=\"https://fr.wikipedia.org/wiki/Bataille_de_Hanau\" class=\"extiw\" title=\"fr:Bataille de Hanau\">Bataille de Hanau</a>\"</div><div style=\"display: none;\">label QS:Lru,\"<a href=\"https://ru.wikipedia.org/wiki/%D0%91%D0%BE%D0%B9_%D0%BF%D1%80%D0%B8_%D0%A5%D0%B0%D0%BD%D0%B0%D1%83\" class=\"extiw\" title=\"ru:Бой при Ханау\">Бой при Ханау</a>\"</div></div>",
+       "source": "commons-desc-page"
+      },
+      "Categories": {
+       "value": "1824 paintings|Antoine Drouot|Étienne Marie Antoine Champion de Nansouty|Images with annotations|Battle of Hanau|PD-old-100-expired|PD-Art (PD-old-100-expired)|Artworks with Wikidata item|Artworks with known accession number|French paintings in the National Gallery, London|Featured pictures of Hesse|Files with derivative versions|French artillery of the Napoleonic army|CC-PD-Mark|19th-century paintings of cavalry in battle|Featured pictures of paintings from France|Artworks with Wikidata item missing genre|PD-Art missing SDC copyright status|Featured pictures in the public domain|PD-old missing SDC copyright status|Featured pictures of paintings in London|Artworks digital representation of 2D work|Works by Horace Vernet by Renaudeau number|Battle paintings by Horace Vernet|1824 paintings by Horace Vernet",
+       "source": "commons-categories",
+       "hidden": ""
+      },
+      "Assessments": {
+       "value": "featured",
+       "source": "commons-categories",
+       "hidden": ""
+      },
+      "Artist": {
+       "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Horace_Vernet\" class=\"extiw\" title=\"w:en:Horace Vernet\"><span title=\"French painter (1789–1863)\">Horace Vernet</span></a></bdi>",
+       "source": "commons-desc-page"
+      },
+      "DateTimeOriginal": {
+       "value": "1824<div style=\"display: none;\">date QS:P571,+1824-00-00T00:00:00Z/9</div>",
+       "source": "commons-desc-page"
+      },
+      "Credit": {
+       "value": "<a rel=\"nofollow\" class=\"external text\" href=\"http://gallerix.ru/album/National-Gallery-London-2/pic/glrx-1746326653\">gallerix.ru/National-Gallery-London</a>",
+       "source": "commons-desc-page"
+      },
+      "LicenseShortName": {
+       "value": "Public domain",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "Copyrighted": {
+       "value": "False",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "Restrictions": {
+       "value": "",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "License": {
+       "value": "pd",
+       "source": "commons-templates",
+       "hidden": ""
+      }
+     },
+     "mime": "image/jpeg"
+    }
+   ]
+  },
+  "61865634": {
+   "pageid": 61865634,
+   "ns": 6,
+   "title": "File:Oscar Pereira da Silva - Desembarque de Pedro Álvares Cabral em Porto Seguro, 1500, Acervo do Museu Paulista da USP.jpg",
+   "imagerepository": "local",
+   "imageinfo": [
+    {
+     "size": 6638624,
+     "width": 4634,
+     "height": 2616,
+     "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Oscar_Pereira_da_Silva_-_Desembarque_de_Pedro_%C3%81lvares_Cabral_em_Porto_Seguro%2C_1500%2C_Acervo_do_Museu_Paulista_da_USP.jpg/3840px-Oscar_Pereira_da_Silva_-_Desembarque_de_Pedro_%C3%81lvares_Cabral_em_Porto_Seguro%2C_1500%2C_Acervo_do_Museu_Paulista_da_USP.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "thumbwidth": 3840,
+     "thumbheight": 2168,
+     "thumbattribs": {
+      "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Oscar_Pereira_da_Silva_-_Desembarque_de_Pedro_%C3%81lvares_Cabral_em_Porto_Seguro%2C_1500%2C_Acervo_do_Museu_Paulista_da_USP.jpg/3840px-Oscar_Pereira_da_Silva_-_Desembarque_de_Pedro_%C3%81lvares_Cabral_em_Porto_Seguro%2C_1500%2C_Acervo_do_Museu_Paulista_da_USP.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "decoding": "async",
+      "loading": "lazy",
+      "width": 3840,
+      "height": 2168
+     },
+     "url": "https://upload.wikimedia.org/wikipedia/commons/f/f1/Oscar_Pereira_da_Silva_-_Desembarque_de_Pedro_%C3%81lvares_Cabral_em_Porto_Seguro%2C_1500%2C_Acervo_do_Museu_Paulista_da_USP.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "descriptionurl": "https://commons.wikimedia.org/wiki/File:Oscar_Pereira_da_Silva_-_Desembarque_de_Pedro_%C3%81lvares_Cabral_em_Porto_Seguro,_1500,_Acervo_do_Museu_Paulista_da_USP.jpg",
+     "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/61865634",
+     "extmetadata": {
+      "ObjectName": {
+       "value": "<div class=\"fn\">\nDesembarque de Pedro Álvares Cabral em Porto Seguro, 1500</div>",
+       "source": "commons-desc-page"
+      },
+      "Categories": {
+       "value": "Children in art|Paintings of trees|NeuroMat's partnership with Museu Paulista USP|Women in art|Desembarque de Pedro Álvares Cabral em Porto Seguro em 1500|Uploaded with pattypan|Armarium|Nude people in art|Artworks with Wikidata item|Artworks with known accession number|Paintings in the Museu Paulista|People of Portugal in art|Indigenous peoples of the Americas in art|PD-old-80-expired|1900s marine paintings|CC-PD-Mark|Traditional clothing in art|Brazil in history paintings|PD-Museu Paulista|History paintings in the Museu Paulista|Artworks digital representation of 2D work|Forests in art|Priests in art|People wearing armour in art|Canoes in art|Caravels in art|Accessories in art|Portuguese Colonialism in art",
+       "source": "commons-categories",
+       "hidden": ""
+      },
+      "Assessments": {
+       "value": "",
+       "source": "commons-categories",
+       "hidden": ""
+      },
+      "Artist": {
+       "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Oscar_Pereira_da_Silva\" class=\"extiw\" title=\"w:en:Oscar Pereira da Silva\"><span title=\"Brazilian painter, illustrator, professor (1867-1939)\">Oscar Pereira da Silva</span></a></bdi>",
+       "source": "commons-desc-page"
+      },
+      "DateTimeOriginal": {
+       "value": "1900<div style=\"display: none;\">date QS:P571,+1900-00-00T00:00:00Z/9</div>",
+       "source": "commons-desc-page"
+      },
+      "Credit": {
+       "value": "José Rosael/Hélio Nobre/Museu Paulista da USP",
+       "source": "commons-desc-page"
+      },
+      "LicenseShortName": {
+       "value": "Public domain",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "Copyrighted": {
+       "value": "False",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "Restrictions": {
+       "value": "",
+       "source": "commons-desc-page",
+       "hidden": ""
+      },
+      "License": {
+       "value": "pd",
+       "source": "commons-templates",
+       "hidden": ""
+      }
+     },
+     "mime": "image/jpeg"
+    }
+   ]
+  }
+ },
+ "nga": {
+  "35093": {
+   "object": {
+    "objectid": "35093",
+    "title": "The Bather",
+    "displaydate": "1846/1848",
+    "beginyear": "1846",
+    "endyear": "1848",
+    "attribution": "Jean-François Millet",
+    "classification": "Painting",
+    "subclassification": ""
+   },
+   "images": [
+    {
+     "uuid": "3f06ff12-3da9-499e-976e-5f2361f7e2ff",
+     "iiifurl": "https://api.nga.gov/iiif/3f06ff12-3da9-499e-976e-5f2361f7e2ff",
+     "viewtype": "primary",
+     "sequence": "0",
+     "width": "5757",
+     "height": "4444",
+     "openaccess": "1",
+     "depictstmsobjectid": "35093",
+     "maxpixels": ""
+    }
+   ],
+   "terms": [
+    {
+     "termid": "2034545",
+     "objectid": "35093",
+     "termtype": "Theme",
+     "term": "female"
+    },
+    {
+     "termid": "2034647",
+     "objectid": "35093",
+     "termtype": "Keyword",
+     "term": "Seated figure"
+    },
+    {
+     "termid": "2034854",
+     "objectid": "35093",
+     "termtype": "Keyword",
+     "term": "Nude"
+    }
+   ]
+  },
+  "42489": {
+   "object": {
+    "objectid": "42489",
+    "title": "Attack on Bunker's Hill, with the Burning of Charles Town",
+    "displaydate": "1783 or after",
+    "beginyear": "1783",
+    "endyear": "1783",
+    "attribution": "American 18th Century",
+    "classification": "Painting",
+    "subclassification": ""
+   },
+   "images": [
+    {
+     "uuid": "887b3c98-f27b-469a-a98a-c8d013d0cca8",
+     "iiifurl": "https://api.nga.gov/iiif/887b3c98-f27b-469a-a98a-c8d013d0cca8",
+     "viewtype": "primary",
+     "sequence": "0",
+     "width": "6911",
+     "height": "5129",
+     "openaccess": "1",
+     "depictstmsobjectid": "42489",
+     "maxpixels": ""
+    }
+   ],
+   "terms": [
+    {
+     "termid": "2035360",
+     "objectid": "42489",
+     "termtype": "Theme",
+     "term": "United States"
+    },
+    {
+     "termid": "2043839",
+     "objectid": "42489",
+     "termtype": "Keyword",
+     "term": "Naval Battle"
+    },
+    {
+     "termid": "2046476",
+     "objectid": "42489",
+     "termtype": "Keyword",
+     "term": "Boston"
+    },
+    {
+     "termid": "2055764",
+     "objectid": "42489",
+     "termtype": "Keyword",
+     "term": "Charlestown"
+    }
+   ]
+  },
+  "102195": {
+   "object": {
+    "objectid": "102195",
+    "title": "Fallen Tree",
+    "displaydate": "1839/1845",
+    "beginyear": "1839",
+    "endyear": "1845",
+    "attribution": "Alexandre Calame",
+    "classification": "Painting",
+    "subclassification": ""
+   },
+   "images": [
+    {
+     "uuid": "e6e386ba-4857-470c-b4cb-15ab7dacbcdc",
+     "iiifurl": "https://api.nga.gov/iiif/e6e386ba-4857-470c-b4cb-15ab7dacbcdc",
+     "viewtype": "primary",
+     "sequence": "0",
+     "width": "11294",
+     "height": "6687",
+     "openaccess": "1",
+     "depictstmsobjectid": "102195",
+     "maxpixels": ""
+    }
+   ],
+   "terms": [
+    {
+     "termid": "2034582",
+     "objectid": "102195",
+     "termtype": "Keyword",
+     "term": "Landscape"
+    },
+    {
+     "termid": "2034584",
+     "objectid": "102195",
+     "termtype": "Theme",
+     "term": "topographical"
+    },
+    {
+     "termid": "2034860",
+     "objectid": "102195",
+     "termtype": "Keyword",
+     "term": "Tree"
+    }
+   ]
+  },
+  "130880": {
+   "object": {
+    "objectid": "130880",
+    "title": "On the Bay of Naples",
+    "displaydate": "c. 1830",
+    "beginyear": "1830",
+    "endyear": "1830",
+    "attribution": "Léon-François-Antoine Fleury",
+    "classification": "Painting",
+    "subclassification": ""
+   },
+   "images": [
+    {
+     "uuid": "d25ae4f0-6e09-4ae3-9229-5d45ca3dec56",
+     "iiifurl": "https://api.nga.gov/iiif/d25ae4f0-6e09-4ae3-9229-5d45ca3dec56",
+     "viewtype": "primary",
+     "sequence": "0",
+     "width": "6012",
+     "height": "4628",
+     "openaccess": "1",
+     "depictstmsobjectid": "130880",
+     "maxpixels": ""
+    }
+   ],
+   "terms": []
+  }
+ }
+}

@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from pydantic import ValidationError
@@ -196,3 +197,19 @@ def test_shared_site_can_be_unlinked_without_js_or_losing_art_provider(tmp_path)
     assert manager.configs.load().displays[0].site is None
     assert manager.get(second).configs.load().site.refresh_minutes == 45
     assert "TVs with their own website settings" not in client.get("/household").text
+
+
+def test_the_scheduler_purges_old_discoveries(configs, library, image_bytes):
+    old = library.add(image_bytes, title="Old find", source="met", source_id="1", kind="discovery")
+    library.mark_shown(old, datetime.now(UTC) - timedelta(days=31))
+    Displays(configs, library, Controller(configs, library, demo=True), demo=True).tick()
+    assert library.all() == []
+
+
+def test_a_discovery_shown_by_hand_records_when(configs, library, image_bytes):
+    configs.save(Config(tv={"ip": "192.168.1.50"}))
+    displays = Displays(configs, library, Controller(configs, library, demo=True), demo=True)
+    found = library.add(image_bytes, title="Find", source="met", source_id="1", kind="discovery")
+    second = displays.add("Den", "192.168.1.51")
+    assert displays.get(second).controller.show_artwork(found, None) in {"published", "unconfirmed", "same-image"}
+    assert library.get(found)["shown_at"]

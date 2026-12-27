@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('More like this') }}{% endblock %}
+{% set crumbs = [(_('Artwork'), url_for('gallery')), (_('More like this'), none)] %}
+{# One choice of a form: a chip over a real checkbox or radio button. #}
+{% macro choice(type, name, value, text, on) %}<label class="chip choice"><input type="{{ type }}" name="{{ name }}" value="{{ value }}"{% if on %} checked{% endif %}><span>{{ text }}</span></label>{% endmacro %}
+{% block content %}
+{# app.js [data-radio-open] shows this section in a dialog over the page that asked for it. #}
+<section class="card radio-form" data-radio-form aria-labelledby="radio-title">
+  <h1 id="radio-title">{{ _('More like this') }}</h1>
+  <p class="small radio-start">{{ by }}</p>
+  <div class="radio-picture"><img src="{{ picture }}" alt=""></div>
+  {% if error %}<p role="alert" class="alert notice error">{{ error }}</p>{% endif %}
+  {% if offers %}
+  <form method="post" action="{{ url_for('launch_radio') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="cancel" value="{{ cancel }}">
+    {% for name, value in named.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <fieldset><legend>{{ _('In the same spirit') }}</legend>
+      <div class="chip-choices">{% for offer in offers %}{{ choice('checkbox', 'tag', offer.tag, offer.text, offer.on) }}{% endfor %}</div>
+      <p class="small radio-none" role="status" data-radio-none data-text="{{ _('Keep at least one label.') }}"></p>
+    </fieldset>
+    <fieldset><legend>{{ _('A new work') }}</legend>
+      <div class="chip-choices">{{ choice('radio', 'every', '15', _('Every 15 min'), every == '15') }}{{ choice('radio', 'every', '60', _('Every hour'), every == '60') }}</div></fieldset>
+    <fieldset><legend>{{ pgettext('radio', 'Until') }}</legend>
+      <div class="chip-choices">{{ choice('radio', 'until', '2h', _('In 2 hours'), until == '2h') }}{{ choice('radio', 'until', 'midnight', _('Midnight'), until == 'midnight') }}{{ choice('radio', 'until', 'stop', _('I stop it'), until == 'stop') }}</div></fieldset>
+    {% if screens | length > 1 %}<fieldset data-radio-tvs><legend>{{ _('On which TV') }}</legend>
+      <div class="chip-choices">{% for item in screens %}{{ choice('radio', 'tv', item.id, item.name, item.id == chosen_tv) }}{% endfor %}</div></fieldset>
+    {% else %}<input type="hidden" name="tv" value="{{ screen_id }}">{% endif %}
+    <button class="button radio-go" type="submit"{% if screens | length > 1 %} data-text="{{ _('Start on {tv}') }}"{% endif %}>{{ _('Start on %(name)s', name=cfg.tv_name) if screens | length == 1 else pgettext('radio', 'Start') }}</button>
+  </form>
+  {% else %}<p class="alert neutral">{{ _('Too little is known about this work to find others like it.') }}</p>{% endif %}
+  <a class="button ghost radio-cancel" href="{{ cancel }}" data-radio-cancel>{{ _('Cancel') }}</a>
+</section>
+{% endblock %}

@@ -28,6 +28,8 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from flask_babel import gettext as _
+
 from . import __version__
 from .config import SCOPE, Config, private_write
 
@@ -143,33 +145,33 @@ def read(data: bytes):
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as error:
-        raise BackupError("This file is not an Art Frames backup. Choose the .zip file that Export made.") from error
+        raise BackupError(_("This file is not an Art Frames backup. Choose the .zip file that Export made.")) from error
     with archive:
         entries = archive.infolist()
         if len(entries) > MAX_ENTRIES:
-            raise BackupError("This backup has too many files.")
+            raise BackupError(_("This backup has too many files."))
         files = {}
         for entry in entries:
             if entry.is_dir():
                 continue
             if not _allowed(entry.filename):
-                raise BackupError(f"This backup has a file Art Frames does not know: {entry.filename[:80]}")
+                raise BackupError(_("This backup has a file Art Frames does not know: %(name)s", name=entry.filename[:80]))
             if entry.file_size > MAX_FILE:
-                raise BackupError("A file in this backup is too large.")
+                raise BackupError(_("A file in this backup is too large."))
             try:
                 files[entry.filename] = archive.read(entry).decode()
             except (UnicodeDecodeError, zipfile.BadZipFile, RuntimeError) as error:
-                raise BackupError("This backup is damaged. Export a new one.") from error
+                raise BackupError(_("This backup is damaged. Export a new one.")) from error
     try:
         manifest = json.loads(files.get("manifest.json", ""))
     except ValueError:
         manifest = None
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
-        raise BackupError("This file is not an Art Frames backup. Choose the .zip file that Export made.")
+        raise BackupError(_("This file is not an Art Frames backup. Choose the .zip file that Export made."))
     if manifest.get("format_version") != FORMAT_VERSION:
-        raise BackupError("A newer Art Frames made this backup. Update Art Frames, then import it.")
+        raise BackupError(_("A newer Art Frames made this backup. Update Art Frames, then import it."))
     if "settings.json" not in files:
-        raise BackupError("This backup has no settings.")
+        raise BackupError(_("This backup has no settings."))
     return files
 
 
@@ -181,16 +183,16 @@ def restore(root: Path, configs, data: bytes, *, now=None):
         if not isinstance(raw, dict):
             raise ValueError
     except ValueError as error:
-        raise BackupError("The settings in this backup are not valid for this version of Art Frames.") from error
+        raise BackupError(_("The settings in this backup are not valid for this version of Art Frames.")) from error
     app_values = {}
     for name, text in files.items():
         if name.startswith("layout-settings/"):
             try:
                 values = json.loads(text)
             except ValueError as error:
-                raise BackupError("A layout's settings in this backup are damaged.") from error
+                raise BackupError(_("A layout's settings in this backup are damaged.")) from error
             if not isinstance(values, dict):
-                raise BackupError("A layout's settings in this backup are damaged.")
+                raise BackupError(_("A layout's settings in this backup are damaged."))
             app_values[name.split("/")[1]] = values
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     with configs._lock:
@@ -200,9 +202,9 @@ def restore(root: Path, configs, data: bytes, *, now=None):
             cfg = Config.model_validate(raw)
         except ValueError as error:
             if "wake needs both" in str(error):
-                raise BackupError("A schedule in this backup wakes a TV, but the backup has no MAC address for it. "
-                                  "Export again with private values, or add the MAC address first.") from error
-            raise BackupError("The settings in this backup are not valid for this version of Art Frames.") from error
+                raise BackupError(_("A schedule in this backup wakes a TV, but the backup has no MAC address for it. "
+                                    "Export again with private values, or add the MAC address first.")) from error
+            raise BackupError(_("The settings in this backup are not valid for this version of Art Frames.")) from error
         kept = root / f"settings.before-import-{stamp}.json"
         written = False
         try:
@@ -210,16 +212,16 @@ def restore(root: Path, configs, data: bytes, *, now=None):
                 private_write(kept, configs.overrides.read_bytes())
                 written = True
         except OSError as error:
-            raise BackupError("Art Frames could not write to its data folder. Nothing changed.") from error
+            raise BackupError(_("Art Frames could not write to its data folder. Nothing changed.")) from error
         try:
             pairings = _write_files(root, files, app_values)
             configs.save(cfg)  # last: a failure before this point leaves the old settings in place
         except OSError as error:
             if written:
-                raise BackupError(f"Art Frames could not finish the import. Your settings before the import are in "
-                                  f"{kept.name} in the data folder.") from error
-            raise BackupError("Art Frames could not finish the import. Some layout settings or TV pairings may have "
-                              "changed. The TV settings did not change.") from error
+                raise BackupError(_("Art Frames could not finish the import. Your settings before the import are in "
+                                    "%(name)s in the data folder.", name=kept.name)) from error
+            raise BackupError(_("Art Frames could not finish the import. Some layout settings or TV pairings may have "
+                                "changed. The TV settings did not change.")) from error
     return {"settings": 1, "apps": len(app_values), "pairings": pairings}
 
 

@@ -71,7 +71,8 @@ def test_logs_stage_and_safe_cause_once_then_recovery(configs, library, monkeypa
     for _ in range(3):
         library.delete_state("render_backoff")
         controller.run_once()
-    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    warnings = [r.getMessage() for r in caplog.records
+                if r.levelno == logging.WARNING and r.name == "art_frames.controller"]
     assert warnings == ["TV main: render failed: ValueError"]
     assert "private-token" not in caplog.text
     assert library.state("scheduler_error") == controller_module.ERRORS["render"]

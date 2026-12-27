@@ -563,6 +563,23 @@ Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
 
 ### Not in a lot
 
+- **« En ce moment » : un bandeau plus clair, avec des pictogrammes** — backlog
+
+  Demande de l’opérateur (27/12) : le bandeau de « En ce moment » est une longue phrase, à refaire plus claire, avec des pictogrammes. MAQUETTE À VALIDER AVANT TOUT CODE : livrable maquette-bandeau.png de cette carte.
+  
+  Dans art_frames/templates/_ui.html (now_banner), art_frames/web.py (playing_view), art_frames/static/style.css :
+  - en tête, le mode avec son pictogramme (Automatique, Choisi à la main, Plus comme celle-ci) et le lien Planning ;
+  - une ligne : ce qui passe (Ma sélection, playlist, Découverte ou vue) et pourquoi (Œuvres en continu, À heures fixes) ;
+  - deux cases : la prochaine œuvre ou la fin, et ce qui suit ;
+  - le titre et l’artiste ne sont plus répétés : ils sont sous l’image. Pour une vue, son nom reste dans le bandeau.
+  
+  playing_view() doit rendre des champs séparés, au lieu d’une phrase assemblée. Garder tous les cas actuels : prévu mais pas encore à l’écran, télé en pause, vues qui alternent avec compte à rebours, aucun changement prévu, réglage propre à cette télé, playlist sans œuvre prête, note de Découverte, radio terminée, fallback. Une case sans information n’apparaît pas. Pictogrammes : icon() de _ui.html, toujours avec un mot à côté. Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair, sombre, sans débordement à 360 px. Publier des captures à 390 px.
+
+  - [ ] L’opérateur a validé la maquette
+  - [ ] Mode, contenu, prochain changement et suite se lisent séparément, chacun avec son pictogramme
+  - [ ] Le titre de l’œuvre n’est plus répété dans le bandeau
+  - [ ] Tous les cas actuels du bandeau restent dits
+  - [ ] Lisible en clair et en sombre, sans débordement à 360 px
 - **Maquette : le Planning avec les œuvres en fond** — done
 
   Maquette faite par l’orchestrateur, à valider par l’opérateur avant tout code. Principe : les œuvres sont le fond, toujours là et réglable en haut du Planning (interrupteurs, rythme) ; les vues et les playlists à heures fixes se posent par-dessus. Livrable : maquette-planning.html.
@@ -734,3 +751,59 @@ Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio
   Faite par l’orchestrateur. Maquette (maquette-decouvrir.html, .png) : Découverte dans « Œuvres en continu », Garder / Ne plus montrer pendant l’affichage, radio « Plus comme celle-ci ». Mesure du catalogue réel : mesure.md. À valider par l’opérateur avant tout code.
 
   - [x] L’opérateur valide la maquette ou dit quoi changer
+
+## Phase 10 — Parcourir depuis la TV
+
+À la télécommande, choisir une œuvre par playlist, thème, genre, musée ou époque : l’API, pour les écrans de Cimaise.
+
+### Lot — AJ. L’API pour parcourir depuis la TV (launched, one at a time)
+
+- **API : afficher, garder et prolonger une œuvre d’Explorer** — done
+  - after: API : parcourir Explorer par thème, genre, musée et époque
+
+  Pour les boutons de la fiche de Cimaise, sur une œuvre d’Explorer qui n’est pas encore dans la bibliothèque. Dans art_frames/api_web.py, art_frames/providers/__init__.py, docs/api.md, tests/test_api_show.py et tests/test_api_radio.py :
+  1. POST /api/v1/show accepte « work » (« musée:numéro »), en plus d’artwork, layout et playlist, un seul à la fois. Le téléchargement se fait dans la tâche, pas pendant la requête : Cimaise abandonne après 10 s. L’œuvre devient une découverte, PAS une œuvre de Ma sélection : Afficher et Garder sont deux boutons. Déjà dans la bibliothèque : elle est reprise telle quelle, sans doublon.
+  2. POST /api/v1/explorer/keep avec « work » : l’ajoute à Ma sélection, ou garde la découverte existante. Le téléchargement est aussi une tâche, suivie par /jobs, qui donne à la fin l’identifiant de l’œuvre.
+  3. POST /api/v1/radio accepte « work », comme le formulaire du site le fait déjà (radio_start() de web.py).
+  4. GET /jobs/<id> donne l’identifiant de l’œuvre obtenue, pour que la fiche puisse ensuite la garder ou l’écarter.
+  Attention : import_discovery() refuse les œuvres dont le musée ne donne pas le sujet, et celles que hurtful() écarte, car personne ne les a choisies. Ici une personne a vu et choisi l’œuvre : appliquer les mêmes contrôles que import_artwork(), qui sert déjà à « Afficher maintenant » dans Explorer. Une œuvre « Ne plus montrer » reste choisissable à la main, comme sur le site. Une œuvre seulement affichée suit la règle des découvertes : retirée 30 jours après.
+  
+  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
+
+  - [x] Afficher une œuvre d’Explorer la montre sans l’ajouter à Ma sélection
+  - [x] Une œuvre sans description peut être affichée et gardée
+  - [x] La requête répond tout de suite, le téléchargement est dans la tâche, et un échec du musée donne un motif clair
+  - [x] Afficher deux fois la même œuvre ne crée pas de doublon
+  - [x] Garder et Plus comme celle-ci marchent depuis une œuvre d’Explorer
+  - [x] docs/api.md à jour
+- **API : parcourir Explorer par thème, genre, musée et époque** — done
+  - after: API : les œuvres d’une playlist et la fiche d’une œuvre
+
+  Pour l’onglet Explorer de Cimaise. Dans art_frames/api_web.py, art_frames/explorer/catalogue.py, docs/api.md, et un nouveau tests/test_api_explorer.py :
+  1. GET /api/v1/explorer : les rangées Thèmes, Genres, Musées, Époques ; pour chaque entrée sa clé, son nom, son nombre d’œuvres et une vignette (tile_url). Les noms viennent d’explorer/labels.py et des musées, dans la langue du foyer. Même choix de vignettes distinctes que explorer_tiles() de web.py : partager ce code plutôt que le copier.
+  2. GET /api/v1/explorer/works?theme=&genre=&museum=&epoch=&cursor= : les œuvres, 24 par page, les quatre filtres cumulables, avec le total. Chaque œuvre : « work » (« musée:numéro »), title, artist, year, museum, tile_url, picture_url, et l’identifiant et le genre (selection ou discovery) de l’œuvre déjà présente dans la bibliothèque, sinon null.
+  3. GET /api/v1/explorer/filters avec les mêmes paramètres : pour chaque filtre, ses valeurs et leur nombre. Chaque liste suit les autres filtres mais pas le sien, comme narrowing().
+  4. La vignette du catalogue (WebP, 400 px de grand côté), servie sous /api/v1 avec le jeton. Aucun appel à un musée : une vignette absente répond 404.
+  Le filtre de contenu du foyer et les musées activés s’appliquent comme sur la page Explorer. Catalogue illisible : 503 avec un status. Le vrai catalogue montre près de 40 000 œuvres, bientôt 48 000 : mesurer chaque route sur un catalogue de cette taille, écrire les temps dans le bilan, et ajouter un index ou un cache si l’une dépasse 500 ms.
+  
+  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
+
+  - [x] Les quatre rangées sortent avec noms français, nombres et vignettes
+  - [x] Les quatre filtres se cumulent, et les nombres annoncés sont ceux des listes obtenues
+  - [x] Filtre de contenu et musées désactivés respectés, comme sur la page Explorer
+  - [x] Temps mesurés sur environ 48 000 œuvres et notés dans le bilan, 500 ms au plus par route
+  - [x] docs/api.md à jour
+- **API : les œuvres d’une playlist et la fiche d’une œuvre** — done
+
+  Pour les écrans « playlist » et « fiche » de Cimaise. Dans art_frames/api_web.py (et library.py si besoin), docs/api.md, tests/test_api_playlists.py et tests/test_api_read.py :
+  1. GET /api/v1/playlists/<id>/artworks?cursor= : les œuvres d’une playlist, dans son ordre, même forme et même pagination que GET /artworks. Pour l’identifiant « discovery » : les œuvres trouvées par Découverte, encore là, les plus récentes d’abord. Playlist inconnue : 404 unknown-playlist.
+  2. Chaque œuvre rendue par l’API (_piece) gagne « year », « museum » (nom affiché du musée ou de la source, null pour une image ajoutée à la main) et « picture_url ».
+  3. GET /api/v1/artworks/<id>/picture.jpg : l’image entière, sans recadrage ni passe-partout, 1040 × 780 au plus, avec le même cache immuable que tile.jpg. La vignette 480 × 270 est recadrée : elle ne convient pas à la fiche. Réutiliser une variante existante si elle convient.
+  Les champs actuels ne changent pas : la version de Cimaise installée doit continuer à marcher. Lecture seule, aucun appel à la télé ni à un musée.
+  
+  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
+
+  - [x] GET /playlists/<id>/artworks rend toutes les œuvres de la playlist, page par page, y compris pour discovery
+  - [x] Chaque œuvre porte year, museum et picture_url
+  - [x] picture.jpg rend l’image entière, sans recadrage, 1040 × 780 au plus
+  - [x] Les réponses existantes gardent leurs champs ; docs/api.md décrit les ajouts
