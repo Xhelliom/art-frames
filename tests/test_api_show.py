@@ -14,6 +14,9 @@ from test_web import PASSWORD, auth, csrf
 
 from art_frames import apps, artwork, providers
 from art_frames.config import Config
+from art_frames.explorer.listings import Step
+from art_frames.library import KEEP_DISCOVERY
+from art_frames.network import FetchError
 from art_frames.rotation import MAX_HOLD
 from art_frames.web import create_app
 
@@ -219,6 +222,10 @@ def test_an_unknown_job_is_not_found(house):
     ({"tv": "main"}, 400, "bad-request"),
     ({"tv": "main", "artwork": "x", "layout": "news"}, 400, "bad-request"),
     ({"tv": "main", "artwork": 3}, 400, "bad-request"),
+    ({"tv": "main", "work": 3}, 400, "bad-request"),
+    ({"tv": "main", "work": "met:7", "artwork": "x"}, 400, "bad-request"),
+    ({"tv": "main", "work": "met:7"}, 404, "unknown-work"),
+    ({"tv": "main", "work": "upload:7"}, 404, "unknown-work"),
     ({"tv": "main", "layout": "news", "hold": "forever"}, 400, "bad-hold"),
     ({"tv": "main", "layout": "news", "hold": ["hour"]}, 400, "bad-hold"),
     ({"tv": "nope", "layout": "news"}, 404, "unknown-tv"),
@@ -708,3 +715,158 @@ def test_the_playlists_page_says_a_playlist_plays_until_resumed(house):
     show(client, playlist=playlist_of(app, ids, "blue"), hold="resumed")
     (banner,) = hold_banners(read(app.test_client(), "/playlists"))
     assert re.search(r"Marines plays on .+ until you resume", banner)
+
+
+# A work of Explorer, named "museum:number". The museum is fake.
+
+KEEP = "/api/v1/explorer/keep"
+
+
+class Museum:
+    """The Met with two works: 7 says nothing of its subject, 8 has a title that hurtful() refuses."""
+
+    FILTERS, HOSTS = frozenset(), {"example.org"}
+
+    def __init__(self):
+        self.error, self.fetched = None, 0
+
+    def artwork(self, object_id):
+        title = {"7": "Untitled", "8": "Two Negroes"}[object_id]
+        return {"source": "met", "source_id": object_id, "title": title, "artist": "Someone", "year": "1880",
+                "begin_year": 1880, "end_year": 1880, "work_type": "painting", "era": None, "license": "CC0",
+                "rights": "Public domain", "source_url": "https://example.org/1", "image": "https://example.org/i.jpg",
+                "thumb": "https://example.org/t.jpg", "small": "https://example.org/s.jpg", "width": 6000, "height": 4000,
+                "subjects": [], "department": "", "classification": ""}
+
+    def fetch(self, url, **options):
+        self.fetched += 1
+        if self.error:
+            raise self.error
+        return painting("blue")
+
+
+@pytest.fixture
+def museum(house, monkeypatch):
+    fake = Museum()
+    monkeypatch.setitem(providers.ADAPTERS, "met", fake)
+    monkeypatch.setattr(providers, "fetch", fake.fetch)
+    app = house[0]
+    app.extensions["configs"].mutate(lambda raw: raw["art"].update(sources=["met"]))
+    catalogue = app.extensions["explorer"].catalogue
+    catalogue.progress("met")
+    catalogue.save("met", Step({}, [fake.artwork(number) for number in ("7", "8")]), now=1)
+    return fake
+
+
+def keep(client, work, **headers):
+    response = client.post(KEEP, json={"work": work})
+    assert response.status_code == 202, response.json
+    return client.get(JOBS + response.json["job"], headers=headers).json
+
+
+def works_of(app, number="7"):
+    return [art for art in app.extensions["library"].all() if (art["source"], art["source_id"]) == ("met", number)]
+
+
+@pytest.mark.parametrize("number", ["7", "8"])
+def test_show_a_work_of_explorer_makes_it_a_discovery(house, museum, number):
+    app, client, screen, _ = house
+    work = {"source": "met", "source_id": number}
+    with pytest.raises(providers.Filtered):  # Art Frames would not choose it by itself
+        providers.import_discovery(app.extensions["library"], *work.values())
+    job = show(client, work=f"met:{number}")
+    (art,) = works_of(app, number)
+    assert (job["state"], job["artwork"], art["kind"]) == ("shown", art["id"], "discovery")
+    assert "art_mode" not in job and hold_of(app).art_id == art["id"] and len(screen.publications) == 1
+    assert client.get(STATE).json["artwork"]["kind"] == "discovery"
+
+
+def test_the_download_of_a_shown_work_is_in_the_job(house, museum):
+    app, client, _, _ = house
+    app.extensions["jobs"].mode = "manual"
+    job_id = client.post(SHOW, json={"work": "met:7", "artMode": True}).json["job"]
+    assert museum.fetched == 0 and "artwork" not in client.get(JOBS + job_id).json
+    app.extensions["jobs"].drain()
+    job = client.get(JOBS + job_id).json
+    assert museum.fetched == 1 and (job["state"], job["art_mode"]) == ("shown", "already")
+    assert job["artwork"] == works_of(app)[0]["id"]
+
+
+def test_showing_a_work_twice_makes_no_duplicate(house, museum):
+    app, client, _, _ = house
+    first, second = show(client, work="met:7"), show(client, work="met:7", hold="hour")
+    assert first["artwork"] == second["artwork"] and len(works_of(app)) == 1 and museum.fetched == 1
+
+
+def test_showing_a_kept_work_leaves_it_in_my_selection(house, museum):
+    app, client, _, _ = house
+    kept = keep(client, "met:7")
+    assert show(client, work="met:7")["artwork"] == kept["artwork"]
+    assert works_of(app)[0]["kind"] == "selection" and museum.fetched == 1
+
+
+@pytest.mark.parametrize("awake", [True, False])
+def test_a_work_only_shown_goes_after_30_days(house, museum, awake):
+    app, client, screen, _ = house
+    screen.awake = awake
+    job = show(client, work="met:7")
+    assert (job["state"] == "shown") is awake and job["artwork"]  # it can be kept even when the TV refused it
+    library = app.extensions["library"]
+    assert library.purge(now() + KEEP_DISCOVERY - timedelta(hours=1)) == []
+    assert library.purge(now() + KEEP_DISCOVERY + timedelta(hours=1)) == [job["artwork"]]
+
+
+def test_a_shown_work_can_be_kept_or_hidden_with_the_id_of_its_job(house, museum):
+    app, client, _, _ = house
+    first = show(client, work="met:7")["artwork"]
+    assert client.post(f"/api/v1/artworks/{first}/keep").status_code == 200
+    second = show(client, work="met:8")["artwork"]
+    assert client.post(f"/api/v1/artworks/{second}/hide").status_code == 200
+    assert works_of(app)[0]["kind"] == "selection" and not works_of(app, "8")
+    assert show(client, work="met:8")["state"] == "shown"  # "Never show again" binds Art Frames, not a person
+
+
+def test_keep_a_work_of_explorer(house, museum):
+    app, client, screen, _ = house
+    app.extensions["jobs"].mode = "manual"
+    job_id = client.post(KEEP, json={"work": "met:7"}).json["job"]
+    assert museum.fetched == 0 and client.get(JOBS + job_id).json["state"] == "queued"
+    app.extensions["jobs"].drain()
+    job = client.get(JOBS + job_id, headers=FRENCH).json
+    (art,) = works_of(app)
+    assert (job["state"], job["reason"], job["artwork"], art["kind"]) == ("kept", None, art["id"], "selection")
+    assert job["message"] == "« Untitled » est dans Ma sélection." and screen.publications == []
+
+
+def test_keep_a_work_that_is_a_discovery(house, museum):
+    app, client, _, _ = house
+    shown = show(client, work="met:7")["artwork"]
+    assert keep(client, "met:7")["artwork"] == shown == keep(client, "met:7")["artwork"]
+    assert [art["kind"] for art in works_of(app)] == ["selection"] and museum.fetched == 1
+
+
+@pytest.mark.parametrize("error, reason, words", [
+    (FetchError("busy", status=503), "museum-failed", "Un musée n’a pas répondu"),
+    (TimeoutError(), "museum-failed", "Un musée n’a pas répondu"),
+    (FetchError("gone", status=404), "no-image", "Le musée ne donne pas"),
+])
+def test_a_museum_that_fails_gives_a_clear_reason(house, museum, error, reason, words):
+    app, client, screen, _ = house
+    museum.error = error
+    for path in (SHOW, KEEP):
+        job_id = client.post(path, json={"work": "met:7"}).json["job"]
+        job = client.get(JOBS + job_id, headers=FRENCH).json
+        assert (job["state"], job["reason"], job["artwork"]) == ("refused", reason, None) and words in job["message"]
+    assert screen.publications == [] and hold_of(app) is None and not works_of(app)
+
+
+@pytest.mark.parametrize("body, code, status", [
+    (None, 400, "bad-request"), ({}, 400, "bad-request"), ({"work": 7}, 400, "bad-request"),
+    ({"work": "met:99"}, 404, "unknown-work"), ({"work": "rijks:7"}, 404, "unknown-work")])
+def test_what_keep_refuses(house, museum, body, code, status):
+    response = house[1].post(KEEP, json=body)
+    assert (response.status_code, response.json) == (code, {"status": status})
+
+
+def test_keep_needs_a_token(house):
+    assert house[0].test_client().post(KEEP, json={}).status_code == 401

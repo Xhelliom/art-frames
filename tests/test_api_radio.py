@@ -204,6 +204,27 @@ def test_what_it_refuses(remote, body, code, status):
     assert remote.post("/radio", code, **body) == {"status": status}
 
 
+def test_a_radio_from_a_work_of_explorer_does_not_import_that_work(remote):
+    assert remote.run("/radio", work="met:3")["state"] == "shown"
+    state = remote.state()
+    assert state["radio"]["name"] == "Plus comme « Flowers 3 »" and state["artwork"]["title"] != "Flowers 3"
+    assert remote.library.find("met", "3") is None
+
+
+def test_a_radio_from_a_work_of_explorer_already_in_the_library(remote):
+    remote.library.add(picture(3), title="Flowers 3", artist="Painter 3", source="met", source_id="3", kind="discovery")
+    remote.app.extensions["configs"].mutate(lambda raw: raw["art"].update(sources=["met", "rijks"]))
+    assert remote.run("/radio", work="met:3")["state"] == "shown"
+    assert remote.state()["radio"]["name"] == "Plus comme « Flowers 3 »"
+
+
+def test_a_radio_starts_from_one_known_work_only(remote):
+    for work in ("met:99", "rijks:1", "nowhere:1", "met", ""):
+        assert remote.post("/radio", 404, work=work) == {"status": "unknown-work"}
+    for body in ({"work": 3}, {"work": "met:3", "artwork": remote.roses}):
+        assert remote.post("/radio", 400, **body) == {"status": "bad-request"}
+
+
 def test_a_work_too_little_known(remote):
     unknown = remote.library.add(picture(9), title="Untitled", artist="")
     refused = remote.post("/radio", 409, artwork=unknown)

@@ -1,6 +1,6 @@
 # JSON API
 
-Devices and scripts on your home network can read Art Frames, add an image and choose what a TV shows through a small JSON API under `/api/v1`. No route changes a setting. One route adds to Your artwork: [`POST /artworks`](#post-apiv1artworks). These routes act on what a TV shows: [`show`](#post-apiv1show), [`radio`](#post-apiv1radio), [`radio/next`](#post-apiv1radionext) and [`resume`](#post-apiv1resume), and [`hide`](#post-apiv1artworksidhide) for a work that is on screen.
+Devices and scripts on your home network can read Art Frames, add an image and choose what a TV shows through a small JSON API under `/api/v1`. No route changes a setting. These routes add to Your artwork: [`POST /artworks`](#post-apiv1artworks), [`explorer/keep`](#post-apiv1explorerkeep), and [`show`](#post-apiv1show) with a `work`. These routes act on what a TV shows: [`show`](#post-apiv1show), [`radio`](#post-apiv1radio), [`radio/next`](#post-apiv1radionext) and [`resume`](#post-apiv1resume), and [`hide`](#post-apiv1artworksidhide) for a work that is on screen.
 
 ## Authentication
 
@@ -243,7 +243,7 @@ An unknown playlist gets 404 `{"status": "unknown-playlist"}`. A cursor that is 
 
 The rows of **Explore**: what the household can browse by theme, genre, museum and epoch. Names are in the household's language. The household's content filter and museums apply, as on the Explore page.
 
-No route under `/explorer` asks a museum: they read the catalogue that Art Frames stored.
+No `GET` route under `/explorer` asks a museum: they read the catalogue that Art Frames stored. To act on a work of Explore, send its `work` to [`show`](#post-apiv1show), [`explorer/keep`](#post-apiv1explorerkeep) or [`radio`](#post-apiv1radio).
 
 ```json
 {
@@ -282,7 +282,7 @@ The works that all the filters given let through, 24 per page. Every filter is o
 | Field | Meaning |
 | --- | --- |
 | `total` | How many works the filters let through, on all pages |
-| `work` | The name of the work in Explore: the museum's key, `:`, the museum's number |
+| `work` | The name of the work in Explore: the museum's key, `:`, the museum's number. Send it to `show`, `explorer/keep` or `radio` |
 | `id`, `kind` | When the work is already in Art Frames: its artwork `id`, and `"selection"` (My selection) or `"discovery"`. Otherwise both are `null` |
 | `title`, `artist`, `year`, `museum` | As for [every artwork](#get-apiv1artworkskindcursor) |
 | `tile_url` | The [thumbnail](#get-apiv1explorerthumbsmuseumnumberwebp) of the catalogue: the whole work, without a mat |
@@ -321,6 +321,24 @@ What these works can be narrowed by, with the same filters as `explorer/works`:
 
 The catalogue's thumbnail of a work: the whole work as a WebP image, 400 px on its long side at most. Use `tile_url` as it is. It is sent with `Cache-Control: private, max-age=86400`. A thumbnail that is not stored gets 404 `{"status": "unknown-work"}` and is never downloaded.
 
+### `POST /api/v1/explorer/keep`
+
+Adds a work of Explore to **My selection**. A work that is already a discovery is kept, and one already in My selection stays there: no duplicate, so a retry is safe. Nothing is sent to a TV.
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"work": "commons:29840616"}' http://192.0.2.10:8765/api/v1/explorer/keep
+```
+
+The answer is 202 `{"job": "…"}` at once: the job downloads the image from the museum. Follow it with [`jobs`](#get-apiv1jobsid) until `state` is `kept` or `refused`; `artwork` is then the `id` of the work. It does not wait for the commands of a TV.
+
+| Code | `status` | Why |
+| --- | --- | --- |
+| 400 | `bad-request` | Not a JSON object, or no `work` |
+| 404 | `unknown-work` | No such work in Explore, or the household has turned that museum off |
+| 429 | `queue-full` | Too many works are waiting to be kept |
+| 503 | `unreadable-catalogue` | The catalogue cannot be read for now |
+
 ### `GET /api/v1/layouts`
 
 The installed layouts. The built-in Artwork is not listed.
@@ -333,7 +351,7 @@ The installed layouts. The built-in Artwork is not listed.
 
 ### `POST /api/v1/show`
 
-Shows one artwork, one layout or one playlist on a TV now, then holds it there. Send a JSON object:
+Shows one artwork, one work of Explore, one layout or one playlist on a TV now, then holds it there. Send a JSON object:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -343,7 +361,8 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 | Field | Meaning |
 | --- | --- |
 | `tv` | The TV's ID, `main` by default |
-| `artwork` | An artwork's `id`. Send one of `artwork`, `layout` and `playlist`, not several |
+| `artwork` | An artwork's `id`. Send one of `artwork`, `work`, `layout` and `playlist`, not several |
+| `work` | A work of [Explore](#get-apiv1explorerworksthemegenremuseumepochcursor), such as `commons:29840616`. See [below](#work) |
 | `layout` | A layout's `id`, as "Show now" on the pages |
 | `playlist` | A playlist's `id`, or `discovery`: a new work is then found first, so the job takes longer. A work of it shows at once, and until the hold ends every change of work on this TV takes one of its works, at the artwork rhythm of Household settings. Other TVs and what is switched on in **Playing** do not change. `resume`, or the end of the hold, gives the automatic choice back |
 | `hold` | `next-change` (default: until the schedule changes next, 4 hours at most), `hour`, or `resumed` (until you resume) |
@@ -353,12 +372,21 @@ The answer is 202 `{"job": "…"}`: the command waits in the TV's queue. Follow 
 
 | Code | `status` | Why |
 | --- | --- | --- |
-| 400 | `bad-request` | Not a JSON object, not exactly one of `artwork`, `layout` and `playlist`, or `artMode` that is not `true` or `false` |
+| 400 | `bad-request` | Not a JSON object, not exactly one of `artwork`, `work`, `layout` and `playlist`, or `artMode` that is not `true` or `false` |
 | 400 | `bad-hold` | An unknown `hold` |
 | 404 | `unknown-tv`, `unknown-artwork`, `unknown-layout`, `unknown-playlist` | No such TV, artwork, layout or playlist |
+| 404 | `unknown-work` | No such work in Explore, or the household has turned that museum off |
 | 409 | `empty-playlist` | The playlist has no work ready to show. No hold started |
 | 409 | `needs-setup` | The layout still needs a private setting |
 | 429 | `queue-full` | This TV already has too many commands waiting |
+| 503 | `unreadable-catalogue` | `work`: the catalogue cannot be read for now |
+
+#### `work`
+
+- **The job downloads the image, not the request.** It takes longer than for an `artwork`. When the museum fails, the job is `refused` with `museum-failed` or `no-image`.
+- **Showing is not keeping.** The work becomes a discovery, not a work of My selection. Art Frames removes it 30 days after a TV last showed it, or 30 days after the download if no TV took it. To keep it, send the `artwork` of the job to [`keep`](#post-apiv1artworksidkeep), or the same `work` to [`explorer/keep`](#post-apiv1explorerkeep).
+- A work already in Art Frames is shown as it is, without a new download or a duplicate.
+- A person chose this work, so what Art Frames never picks by itself is accepted: a work without a description, or one hidden with **Never show again**.
 
 #### `artMode`
 
@@ -384,7 +412,8 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 | Field | Meaning |
 | --- | --- |
 | `tv` | The TV's ID, `main` by default |
-| `artwork` | The `id` of the artwork to start from: a discovery or a work of My selection |
+| `artwork` | The `id` of the artwork to start from: a discovery or a work of My selection. Send `artwork` or `work`, not both |
+| `work` | A work of [Explore](#get-apiv1explorerworksthemegenremuseumepochcursor) to start from. It is not added to Your artwork |
 | `artMode` | As for [`show`](#artmode): `false` by default |
 
 The choices are those the form starts with: every label of the work except its period, a new work every 15 minutes, for 2 hours. The household's filters, museums and "Never show again" list apply, as everywhere.
@@ -398,10 +427,11 @@ curl -H "Authorization: Bearer $TOKEN" "http://192.0.2.10:8765/api/v1/state?tv=m
 
 | Code | `status` | Why |
 | --- | --- | --- |
-| 400 | `bad-request` | Not a JSON object, no `artwork`, or `artMode` that is not `true` or `false` |
-| 404 | `unknown-tv`, `unknown-artwork` | No such TV or artwork |
+| 400 | `bad-request` | Not a JSON object, not exactly one of `artwork` and `work`, or `artMode` that is not `true` or `false` |
+| 404 | `unknown-tv`, `unknown-artwork`, `unknown-work` | No such TV, artwork or work of Explore |
 | 409 | `too-little-known` | Too little is known about this artwork to find others like it. Has a `message` in the household's language |
 | 429 | `queue-full` | This TV already has too many commands waiting |
+| 503 | `unreadable-catalogue` | `work`: the catalogue cannot be read for now |
 
 ### `POST /api/v1/radio/next`
 
@@ -421,7 +451,9 @@ Ends the hold of a TV, a radio included: `{"tv": "main"}` gets `{"status": "resu
 {"id": "…", "tv": "main", "state": "refused", "reason": "watching", "message": "A TV programme is playing. Switch to Art Mode before sending an image."}
 ```
 
-`state` is `queued`, `running`, `shown`, `refused` or, with `artMode` only, `unconfirmed`: the TV did not reply, so this is neither a success nor a failure. `reason` is set for `refused` and `unconfirmed`, and `message` says the result in the household's language.
+`state` is `queued`, `running`, `shown`, `kept` (`explorer/keep` only), `refused` or, with `artMode` only, `unconfirmed`: the TV did not reply, so this is neither a success nor a failure. `reason` is set for `refused` and `unconfirmed`, and `message` says the result in the household's language.
+
+A finished `show` with `work`, or `explorer/keep`, also has `artwork`: the `id` of the work in Your artwork, for `keep` or `hide`. It is set even when the TV refused the picture, and `null` when the work could not be downloaded.
 
 A finished command that asked for `artMode` also has `art_mode`:
 
@@ -450,7 +482,8 @@ A finished command that asked for `artMode` also has `art_mode`:
 | `no-radio` | `radio/next`: the radio ended before the command ran |
 | `nothing-close` | `radio`: nothing new is close to this artwork for now |
 | `no-catalogue` | `radio`: Explore has gathered no work to offer yet |
-| `museum-failed` | `radio`: a museum did not answer. Try again in a few minutes |
+| `museum-failed` | `radio`, `work`: a museum did not answer. Try again in a few minutes |
+| `no-image` | `work`: the museum gives no image of this work that Art Frames can use. Another try rarely helps |
 | `backoff` | The last update failed. The scheduler tries again in a few minutes |
 | `cancelled` | The command was cancelled before it started |
 | `failed` | The update failed |

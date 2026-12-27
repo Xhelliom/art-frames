@@ -22,13 +22,36 @@ msgstr ""
 msgid "Discovery"
 msgstr "Découverte"
 
+#: art_frames/api_web.py art_frames/radio.py art_frames/web.py
+msgid "A museum did not answer. Try again in a few minutes."
+msgstr "Un musée n’a pas répondu. Réessayez dans quelques minutes."
+
+#: art_frames/api_web.py
+msgid "The museum gives no image of this work that Art Frames can use."
+msgstr "Le musée ne donne pas d’image de cette œuvre qu’Art Frames puisse utiliser."
+
+#: art_frames/api_web.py art_frames/web.py
+#, python-format
+msgid "“%(title)s” is in My selection."
+msgstr "« %(title)s » est dans Ma sélection."
+
+#: art_frames/api_web.py
+#, python-format
+msgid "Keep “%(title)s”"
+msgstr "Garder « %(title)s »"
+
+#: art_frames/api_web.py
+msgid "Downloading the work"
+msgstr "Téléchargement de l’œuvre"
+
+#: art_frames/api_web.py art_frames/radio.py
+#, python-format
+msgid "More like “%(title)s”"
+msgstr "Plus comme « %(title)s »"
+
 #: art_frames/radio.py art_frames/web.py
 msgid "Explore has no work to offer yet."
 msgstr "Explorer n’a pas encore d’œuvre à proposer."
-
-#: art_frames/radio.py art_frames/web.py
-msgid "A museum did not answer. Try again in a few minutes."
-msgstr "Un musée n’a pas répondu. Réessayez dans quelques minutes."
 
 #: art_frames/radio.py art_frames/web.py
 msgid "Nothing new is close to this work for now."
@@ -41,11 +64,6 @@ msgstr "On en sait trop peu sur cette œuvre pour en trouver d’autres qui lui 
 #: art_frames/radio.py art_frames/templates/radio.html
 msgid "Keep at least one label."
 msgstr "Gardez au moins une étiquette."
-
-#: art_frames/radio.py art_frames/web.py
-#, python-format
-msgid "More like “%(title)s”"
-msgstr "Plus comme « %(title)s »"
 
 #: art_frames/similar.py
 msgctxt "subject of works"
@@ -234,6 +252,16 @@ msgid "A step aside: same period, %(genre)s"
 msgstr "Un pas de côté : même époque, %(genre)s"
 
 #: art_frames/web.py
+#, python-format
+msgid "Discovery: close to the works by %(artist)s that you kept"
+msgstr "Découverte : proche des œuvres de %(artist)s que vous avez gardées"
+
+#: art_frames/web.py
+#, python-format
+msgid "Discovery: close to “%(title)s”, which you kept"
+msgstr "Découverte : proche de « %(title)s », que vous avez gardée"
+
+#: art_frames/web.py
 msgid "My selection is empty, so Discovery brings museum masterpieces."
 msgstr "Ma sélection est vide : Découverte apporte des chefs-d’œuvre de musées."
 
@@ -273,23 +301,8 @@ msgid "Close to “%(title)s”"
 msgstr "Proche de « %(title)s »"
 
 #: art_frames/web.py
-#, python-format
-msgid "Discovery: close to the works by %(artist)s that you kept"
-msgstr "Découverte : proche des œuvres de %(artist)s que vous avez gardées"
-
-#: art_frames/web.py
-#, python-format
-msgid "Discovery: close to “%(title)s”, which you kept"
-msgstr "Découverte : proche de « %(title)s », que vous avez gardée"
-
-#: art_frames/web.py
 msgid "This work changed or was removed meanwhile. Nothing was done."
 msgstr "Cette œuvre a changé ou a été retirée entre-temps. Rien n’a été fait."
-
-#: art_frames/web.py
-#, python-format
-msgid "“%(title)s” is in My selection."
-msgstr "« %(title)s » est dans Ma sélection."
 
 #: art_frames/web.py
 msgid "It will never show again."

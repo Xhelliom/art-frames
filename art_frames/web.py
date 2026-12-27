@@ -4672,6 +4672,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                                                          "network settings.")), "error"
         except artwork.NothingToDiscover:
             return lazy_gettext("Discovery found no work, and My selection is empty. Add artwork first."), "error"
+        except api_web.NotImported as error:
+            return error.text, "error"
         except radio.NothingClose as error:  # its own text was written outside the page's language
             return {"catalogue": lazy_gettext("Explore has no work to offer yet."),
                     "failed": lazy_gettext("A museum did not answer. Try again in a few minutes."),
@@ -4735,6 +4737,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                     raise
                 except radio.NoRadio:
                     outcome["result"] = "no-radio"
+                    raise
+                except api_web.NotImported as error:
+                    outcome["result"] = error.reason
                     raise
                 except radio.NothingClose as error:
                     outcome["result"] = {"catalogue": "no-catalogue", "failed": "museum-failed"}.get(error.miss, "nothing-close")

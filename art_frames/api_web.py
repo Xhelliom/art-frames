@@ -7,6 +7,7 @@ sign-in cookie, so its requests need no CSRF token. It sends no CORS headers.
 
 from __future__ import annotations
 
+import logging
 import re
 import sqlite3
 from datetime import datetime, timedelta
@@ -18,10 +19,10 @@ from flask_babel import lazy_gettext
 from PIL import Image
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from . import apps, artwork, playlists, radio, rotation, site
+from . import apps, artwork, playlists, providers, radio, rotation, site
 from .explorer import labels
 from .explorer.listings import LISTINGS
-from .jobs import QueueFull
+from .jobs import Job, QueueFull
 from .library import COLLECTION_NAME_MAX, TooManyPixels
 from .providers import PROVIDERS
 
@@ -33,12 +34,14 @@ TEXT_MAX = 300  # characters of a title, an artist or an external ID, as Library
 HOLDS = ("next-change", "hour", "resumed")
 # The delivery results after which the TV shows what was asked.
 SHOWN = {"published", "same-image", "selected"}
+KEPT = "kept"  # the result of POST /explorer/keep
 # The results of an artMode command that are neither a success nor a failure: the TV did not reply.
 UNCONFIRMED = {"unconfirmed", "no-reply"}
 # A picture address names the framing's revision, so what it serves never changes.
 TILE_CACHE = "private, max-age=31536000, immutable"
 # The filters of Explorer, in the order of its rows: what a request calls each, and what the catalogue calls it.
 FILTERS = {"theme": "collection", "genre": "category", "museum": "museum", "epoch": "epoch"}
+log = logging.getLogger(__name__)
 pages = Blueprint("api", __name__, url_prefix=PREFIX)
 
 
@@ -409,6 +412,72 @@ def _explorer_piece(work, art):
             "tile_url": _thumb(work), "picture_url": _piece(art)["picture_url"] if art else _thumb(work)}
 
 
+class NotImported(ValueError):
+    """A work chosen in Explorer could not be imported. ``reason`` is for the API, ``text`` for people."""
+
+    def __init__(self, reason, text):
+        super().__init__(reason)
+        self.reason, self.text = reason, text
+
+
+def _import_chosen(library, work, *, keep=False):
+    """providers.import_chosen() for a job, which needs no request. Raises NotImported."""
+    try:
+        return providers.import_chosen(library, work["source"], work["source_id"], keep=keep)
+    except Exception as error:  # whatever a museum or a picture does, the job says why
+        log.warning("A work from %s could not be imported: %s", work["source"], type(error).__name__)
+        if artwork.passing(error) or isinstance(error, providers.nga.IndexNotReady):
+            raise NotImported("museum-failed", lazy_gettext("A museum did not answer. Try again in a few minutes.")) from error
+        raise NotImported("no-image", lazy_gettext("The museum gives no image of this work that Art Frames can use.")) from error
+
+
+def _chosen_work(name):
+    """The work that explorer_works() calls ``name``, as (work, None): from Your artwork, else from the catalogue. Or
+    (None, the refusal to send)."""
+    source, _colon, ident = name.partition(":")
+    library, work = current_app.extensions["library"], None
+    if source in PROVIDERS:
+        known = library.find(source, ident)
+        if known:
+            return library.get(known), None
+        if source in current_app.extensions["configs"].load().art.sources and providers.usable(source):
+            found = _read_catalogue(lambda catalogue: (catalogue.get(source, ident),))
+            if found is None:
+                return None, ({"status": "unreadable-catalogue"}, 503)
+            work = found[0]
+    return (work, None) if work else (None, ({"status": "unknown-work"}, 404))
+
+
+@pages.post("/explorer/keep")
+def keep_work():
+    """Add a work of Explorer to My selection, or keep the discovery it already is. The job downloads it, in a queue
+    of its own: it waits for no TV."""
+    body = _body()
+    if body is None or not isinstance(body.get("work"), str):
+        return {"status": "bad-request"}, 400
+    work, refusal = _chosen_work(body["work"])
+    if refusal:
+        return refusal
+    library, screen = current_app.extensions["library"], find_screen("main")
+
+    def run():
+        try:
+            art_id = _import_chosen(library, work, keep=True)
+        except NotImported as error:
+            return error.text, "error", {"result": error.reason, "artwork": None}
+        return (lazy_gettext("“%(title)s” is in My selection.", title=work["title"]), "success",
+                {"result": KEPT, "artwork": art_id})
+
+    queued = Job(screen.id, screen.configs.load().tv_name, lazy_gettext("Keep “%(title)s”", title=work["title"]),
+                 ("keep-work", work["source"], work["source_id"]), run=run, lane="keep-work", locked=True,
+                 step_text=lazy_gettext("Downloading the work"), place="artwork")
+    try:
+        queued, _new = current_app.extensions["jobs"].submit(queued)
+    except QueueFull:
+        return {"status": "queue-full"}, 429
+    return {"job": queued.id}, 202
+
+
 @pages.get("/explorer/filters")
 def explorer_filters():
     """What the works of these filters can be narrowed by. Each list follows the other filters but not its own; "total" is
@@ -481,6 +550,19 @@ def queue_artwork(screen, art_id, hold, switch, **options):
                   lambda ctl: ctl.show_artwork(art_id, until, art_mode=report), report, **options)
 
 
+def queue_work(screen, work, hold, switch, **options):
+    """Queue a work of Explorer (_chosen_work) for a TV, then hold it: POST /show with "work". The job downloads it
+    first when it is not here yet: it is then a discovery. Returns the job. Raises QueueFull."""
+    until = hold_end(screen, screen.configs.load(), hold)
+    library, report = current_app.extensions["library"], {"artwork": None, **({"art_mode": None} if switch else {})}
+
+    def action(ctl):
+        report["artwork"] = _import_chosen(library, work)
+        return ctl.show_artwork(report["artwork"], until, art_mode=report if switch else None)
+    return _queue(screen, work["title"], ("show-work", work["source"], work["source_id"], hold, switch), action, report,
+                  **options)
+
+
 class EmptyPlaylist(ValueError):
     """The playlist exists but has no work ready to show."""
 
@@ -526,7 +608,7 @@ def _queue(screen, title, key, action, report, **options):
 
 @pages.post("/show")
 def show():
-    """Queue one artwork or one layout for a TV, then hold it. As "Show now" on the pages, it never wakes
+    """Queue one artwork, work of Explorer, layout or playlist for a TV, then hold it. As "Show now" on the pages, it never wakes
     the TV or leaves a programme; the job says why nothing was shown. With "artMode": true, and only then,
     a TV in TV mode is switched to Art Mode."""
     from .web import lazy_source_name, missing_secrets  # web.py imports this module
@@ -534,8 +616,8 @@ def show():
     body = _body()
     if body is None:
         return {"status": "bad-request"}, 400
-    art_id, layout, playlist = body.get("artwork"), body.get("layout"), body.get("playlist")
-    wanted = [item for item in (art_id, layout, playlist) if item is not None]
+    art_id, layout, playlist, name = (body.get(key) for key in ("artwork", "layout", "playlist", "work"))
+    wanted = [item for item in (art_id, layout, playlist, name) if item is not None]
     if len(wanted) != 1 or not isinstance(wanted[0], str):
         return {"status": "bad-request"}, 400
     hold = body.get("hold", "next-change")
@@ -552,6 +634,11 @@ def show():
             job = queue_playlist(screen, playlist, hold, switch)
         elif art_id is not None:
             job = queue_artwork(screen, art_id, hold, switch)
+        elif name is not None:
+            work, refusal = _chosen_work(name)
+            if refusal:
+                return refusal
+            job = queue_work(screen, work, hold, switch)
         else:
             cfg = screen.configs.load()
             chosen = apps.find(layout, apps.sources(cfg))
@@ -574,10 +661,13 @@ def show():
 
 @pages.post("/radio")
 def start_radio():
-    """Start the radio "More like this" on a TV from one artwork, with the choices its form starts with. As show(),
+    """Start the radio "More like this" on a TV from one artwork or work of Explorer, with the choices its form starts with. As show(),
     it leaves a programme only with "artMode": true. The job finds the first work, then shows it."""
     body = _body()
-    if body is None or not isinstance(body.get("artwork"), str):
+    if body is None:
+        return {"status": "bad-request"}, 400
+    art_id, name = body.get("artwork"), body.get("work")
+    if (art_id is None) == (name is None) or not isinstance(name if art_id is None else art_id, str):
         return {"status": "bad-request"}, 400
     switch = body.get("artMode", False)
     if not isinstance(switch, bool):
@@ -585,10 +675,15 @@ def start_radio():
     screen = find_screen(body.get("tv", "main"))
     if screen is None:
         return {"status": "unknown-tv"}, 404
-    try:
-        start = screen.library.get(body["artwork"])
-    except ValueError:
-        return {"status": "unknown-artwork"}, 404
+    if name is not None:  # the work itself is not imported
+        start, refusal = _chosen_work(name)
+        if refusal:
+            return refusal
+    else:
+        try:
+            start = screen.library.get(art_id)
+        except ValueError:
+            return {"status": "unknown-artwork"}, 404
     try:
         job = queue_radio(screen, start, switch)
     except QueueFull:
@@ -633,8 +728,9 @@ def resume():
 
 @pages.get("/jobs/<job_id>")
 def job(job_id):
-    """Where a queued command is: "queued", "running", "shown" or "refused", with the reason. A finished
-    command with artMode also says what happened to Art Mode, and can end "unconfirmed": no reply."""
+    """Where a queued command is: "queued", "running", "shown", "kept" or "refused", with the reason. A finished
+    command with artMode also says what happened to Art Mode, and can end "unconfirmed": no reply. One that named a
+    work of Explorer also gives the artwork it became, or None."""
     found = current_app.extensions["jobs"].get(job_id)
     if found is None:
         return {"status": "unknown-job"}, 404
@@ -645,6 +741,8 @@ def job(job_id):
         result = found.extra.get("result")
         if state != "cancelled" and (result in SHOWN or result is None and state == "done"):
             state = "shown"
+        elif result == KEPT:
+            state = "kept"
         elif asked and result in UNCONFIRMED:
             state, reason = "unconfirmed", result
         else:
@@ -652,4 +750,6 @@ def job(job_id):
     answer = {"id": found.id, "tv": found.tv, "state": state, "reason": reason, "message": record["message"]}
     if asked:
         answer["art_mode"] = found.extra["art_mode"]
+    if "artwork" in found.extra:
+        answer["artwork"] = found.extra["artwork"]
     return answer
