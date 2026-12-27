@@ -186,6 +186,12 @@ def test_a_museum_that_fails_is_tried_again_and_the_work_then_takes_its_place(li
     assert library.state(artwork.DISCOVERY_MISS) == ""
 
 
+def test_works_without_subjects_are_not_counted_as_works_to_discover(library, museum):
+    catalogue = fill(museum, library.root, record(1), record(2, subjects=[]))
+    cfg = Config(tv={"ip": "192.168.1.50", "mac": "AA:BB:CC:DD:EE:FF"}, art={"sources": ["met"]})
+    assert artwork.works_to_discover(cfg, catalogue) == 1
+
+
 def test_a_doubtful_record_is_left_out_and_the_next_one_comes(library, museum, catalogue):
     keep(library)
     for ident in list(museum.works)[:-2]:  # the museum's record changed since the catalogue read it

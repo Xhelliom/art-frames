@@ -180,7 +180,7 @@ msgstr "Nuit et crépuscule"
 msgid "Painters of Japan"
 msgstr "Peintres du Japon"
 
-#: art_frames/templates/_explorer_works.html
+#: art_frames/templates/_explorer_works.html art_frames/templates/screen.html
 msgid "In My selection"
 msgstr "Dans Ma sélection"
 
@@ -300,6 +300,10 @@ msgstr "Tous les départements"
 #: art_frames/templates/explorer.html
 msgid "All periods"
 msgstr "Toutes les époques"
+
+#: art_frames/templates/explorer.html
+msgid "The museum does not describe what this picture shows."
+msgstr "Le musée ne décrit pas ce que montre cette image."
 
 #: art_frames/templates/explorer.html
 msgid "Adding… the picture is being downloaded."

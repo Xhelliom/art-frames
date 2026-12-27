@@ -6,8 +6,8 @@ where it got to (a cursor of plain JSON values), so that the filler can stop aft
 museum does not answer: nothing is saved, and the same step is made again later.
 
 The adapters judge the works: a listing only finds them. Left out, for now (docs/explorer.md, section 7): Chicago
-and Cleveland, which have no 4K image, Getty, whose records have no subjects, so that the search's own filters would
-hide every one of their works; and the Rijksmuseum's photographs, scanned with their mounts.
+and Cleveland, which have no 4K image, Getty, whose records have no subjects, so that the app could never choose
+one of its works by itself; and the Rijksmuseum's photographs, scanned with their mounts.
 """
 
 from __future__ import annotations

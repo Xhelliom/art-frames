@@ -237,7 +237,8 @@ def suggest(cfg, library, searcher, catalogue):
 
 def works_to_discover(cfg, catalogue):
     """How many works of Explorer's catalogue Discovery may take, with the museums and the filters of the household."""
-    return catalogue.count(content=household_content(cfg), sources=cfg.art.sources, orientation="landscape")
+    return catalogue.count(content=household_content(cfg), sources=cfg.art.sources, orientation="landscape",
+                           described=True)
 
 
 def _settled(turn, now):

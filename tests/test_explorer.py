@@ -539,13 +539,47 @@ def test_the_app_has_the_filler_but_does_not_start_it(tmp_path):
 
 
 @pytest.mark.parametrize("changes, doubt", [
-    ({"width": 3000, "height": 2000}, "4k"), ({"width": None, "height": None}, "size"), ({"subjects": []}, "content"),
+    ({"width": 3000, "height": 2000}, "4k"), ({"width": None, "height": None}, "size"),
     ({"license": "BY"}, "license"), ({"work_type": None}, "type"),
+    ({"width": 3000, "height": 2000, "subjects": []}, "content 4k"),
+    ({"width": None, "height": None, "subjects": []}, "content size"),
+    ({"license": "BY", "subjects": []}, "content license"), ({"work_type": None, "subjects": []}, "type content"),
 ])
 def test_a_work_the_search_would_refuse_is_kept_but_never_shown_nor_downloaded(catalogue, changes, doubt):
     run(fill(catalogue, Museum("nga", [[work(1, **changes)]]), fetch=lambda *_, **__: pytest.fail("downloaded")))
     assert catalogue.get("nga", "1")["doubts"] == doubt
     assert catalogue.browse(content=ContentFilter(frozenset(), frozenset())) == []
+
+
+def test_a_work_without_subjects_is_browsed_and_counted_but_never_chosen_by_the_app(catalogue):
+    add(catalogue, work(1), work(2, subjects=[], begin_year=1650, end_year=1660, department="Dutch"))
+    assert ids(catalogue.browse()) == ids(catalogue.covers(5)) == ["1", "2"]
+    assert catalogue.count() == 2 and catalogue.count(described=True) == 1
+    facets = catalogue.facets()
+    assert facets["sources"] == {"nga": 2} and facets["categories"] == {"landscapes": 2}
+    assert catalogue.facets(described=True)["sources"] == {"nga": 1}
+    assert catalogue.narrowing() == ({"1600-1699": 1, "1800-1869": 1}, {"nga": {"Dutch": 1, "French": 1}})
+    assert [item["source_id"] for item, _filed, _themes in catalogue.suggestible()] == ["1"]
+    assert catalogue.pick("museum:nga", ["nga"], lambda _source, number: number != "1") is None
+
+
+def test_the_title_of_a_work_without_subjects_still_follows_the_content_filter(catalogue):
+    add(catalogue, work(1, title="Nude", subjects=[]), work(2, title="Battle", subjects=[]),
+        work(3, title="Battle", subjects=[], work_type="photograph"))
+    assert ids(catalogue.browse()) == ["2"] and catalogue.count() == 1
+    assert ids(catalogue.browse(content=ContentFilter(frozenset({"violence"}), frozenset()))) == ["1", "3"]
+
+
+def test_a_catalogue_already_filled_only_downloads_the_thumbnails_of_its_works_without_subjects(catalogue):
+    museum = Museum("nga", [[work(1), work(2, subjects=[]), work(3, title="Nude", subjects=[])]])
+    catalogue.progress("nga")
+    catalogue.begin("nga", complete=True, now=NIGHT)
+    catalogue.save("nga", Step(None, museum.pages[0]), now=NIGHT)
+    catalogue.put_thumb(catalogue.get("nga", "1"), b"webp")
+    asked = []
+    run(fill(Catalogue(catalogue.root), museum, fetch=lambda url, **_: asked.append(url) or jpeg()))
+    assert asked == ["https://example.org/2.jpg"] and museum.asked_pages == []
+    assert ids(catalogue.browse()) == ["1", "2"]
 
 
 def test_the_content_filter_is_applied_when_browsing(catalogue):

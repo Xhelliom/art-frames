@@ -48,6 +48,7 @@
     <img alt="">
     <p class="eyebrow" data-preview-museum></p><h2 id="work-dialog-title"></h2><p data-preview-artist></p>
     <p class="small"><span data-preview-facts></span> · <a target="_blank" rel="noopener noreferrer" data-preview-record>{{ _('Museum record ↗') }}</a></p>
+    <p class="small" data-preview-undescribed hidden>{{ _('The museum does not describe what this picture shows.') }}</p>
     <form method="post" action="{{ url_for('import_image', page=page, **values) }}" data-explorer-form>
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="explorer"><input type="hidden" name="only" data-preview-only>
       <div class="work-dialog-actions">{{ collection_into(collections, into) }}<button class="button sm" type="submit" data-preview-add>{{ icon('plus') }}{{ _('Add to My selection') }}</button></div>
