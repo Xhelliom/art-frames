@@ -3729,13 +3729,14 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 **{f"collection:{key}": name for key, name in explorer_labels.COLLECTIONS.items()}}
 
     def explorer_feeds(cfg):
-        """feed_names() with, for each, how many works Explorer offers there ("count": none when the museum is turned
+        """feed_names() with, for each, how many works Explorer can feed a playlist with ("count": none when the museum is turned
         off, the theme too small or the catalogue not filled yet), and how many a playlist that follows it can take
         ("held": a small theme too)."""
         enabled = [key for key in EXPLORER_MUSEUMS if key in cfg.art.sources]
         try:
             found = app.extensions["explorer"].catalogue.facets(
-                content=household_content(cfg), sources=enabled, orientation=FEED_ORIENTATION, minimum=1)
+                content=household_content(cfg), sources=enabled, orientation=FEED_ORIENTATION, minimum=1,
+                described=True)
         except sqlite3.Error as error:
             app.logger.warning("The Explorer catalogue could not be read: %s", failure(error))
             found = {"sources": {}, "collections": {}}

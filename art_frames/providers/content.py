@@ -2,6 +2,7 @@
 
 Only texts are read, never the picture, so the filter errs on the side of leaving out: a work without
 subjects, or whose type, size or licence is unknown, is a doubt, and a doubt is left out like a flag.
+Explorer alone shows the works whose only doubt is that they have no subjects.
 
 ``hurtful()`` is another rule, without a setting: what Art Frames never chooses by itself. A person who browses
 Explorer or searches still sees those works.
@@ -68,7 +69,7 @@ NAMES = _words(
 
 # What Art Frames never chooses by itself: a racist insult in the words of a title or of a museum's subjects, or a scene
 # of slavery or of segregation. In doubt it is left out: the museums have thousands of other works. "Gypsy" is not here
-# (operator, 2026-12-27): it is the usual title of a great many paintings.
+# (the orchestrator's choice, 2026-12-27, not the operator's): it is the usual title of a great many paintings.
 HURTFUL = _words(
     # Insults, and the words of the racial castes.
     r"nigg(?:er|a)\w*|negro(?:e?s)?|negress(?:es)?|negras?|negrit[oa]s?|negrinh[oa]s?",
@@ -146,7 +147,9 @@ def screen(item, content: ContentFilter):
     reasons = [category for category in flags(item) if category in excluded]
     doubts = (
         kind not in WORK_TYPES,
-        not item.get("subjects"),  # Kept on purpose (operator, 2026-12-06): no subject stays hidden in manual search.
+        # No subject: hidden in the search by hand and never chosen by the app. Explorer shows such a work, unless its
+        # title is flagged (operator, 2026-12-27, instead of the decision of 2026-12-06): explorer/catalogue.py, _shown().
+        not item.get("subjects"),
         not (item.get("width") and item.get("height")),
         item.get("license") not in LICENSES,
     )

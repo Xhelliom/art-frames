@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS work(
     highlight INTEGER NOT NULL, subjects TEXT NOT NULL, license TEXT, rights TEXT NOT NULL,
     width INTEGER, height INTEGER, image TEXT NOT NULL, thumb TEXT NOT NULL, source_url TEXT NOT NULL,
     small TEXT NOT NULL,           -- the address the stored thumbnail is made from
-    doubts TEXT NOT NULL,          -- why no filter setting can show it ("4k", "content"…); empty: it may be shown
+    doubts TEXT NOT NULL,          -- why no filter setting can show it ("4k", "size"…); empty or "content" alone: see _shown()
     nudity INTEGER NOT NULL, violence INTEGER NOT NULL,
     seen INTEGER NOT NULL,         -- the last complete listing that had it
     thumb_bytes INTEGER,           -- of the stored thumbnail; NULL: not stored
@@ -79,14 +79,17 @@ CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
 
-def _shown(content, prefix=""):
-    """The SQL condition of a work the content filter lets through, after its doubts."""
+def _shown(content, prefix="", *, described=False):
+    """The SQL condition of a work the content filter lets through, after its doubts. A person who browses also sees
+    the works whose only doubt is "content": their museum gives no subject, and their title was read all the same.
+    ``described`` leaves them out: what the app chooses by itself, and the counts of those choices, must ask it."""
     hidden = []
     for kind in WORK_TYPES:
         for category in SENSITIVE:
             if category in content.excluded(kind):
                 hidden.append(f"({prefix}work_type='{kind}' AND {prefix}{category})")
-    return f"{prefix}doubts=''" + (f" AND NOT ({' OR '.join(hidden)})" if hidden else "")
+    doubts = f"{prefix}doubts=''" if described else f"{prefix}doubts IN ('','content')"
+    return doubts + (f" AND NOT ({' OR '.join(hidden)})" if hidden else "")
 
 
 # A playlist can be fed by a museum or a theme. Its "feed" is written as in Explorer's address: "museum:rijks" or
@@ -169,15 +172,18 @@ class Catalogue:
         return [self._work(row) for row in rows]
 
     def count(self, *, content=STRICT, sources=None, category=None, epoch=None, collection=None, department=None,
-              work_type=None, orientation=None):
-        where, values = self._where(content, sources, category, epoch, collection, department, work_type, orientation)
+              work_type=None, orientation=None, described=False):
+        """How many works browse() has; with ``described``, how many of them the app may choose by itself."""
+        where, values = self._where(content, sources, category, epoch, collection, department, work_type, orientation,
+                                    described=described)
         with self.connection() as db:
             return db.execute(f"SELECT COUNT(*) FROM work w WHERE {where}", values).fetchone()[0]
 
     def pick(self, feed, enabled, is_new, *, content=STRICT):
         """A work of a feed, at random among those for which ``is_new(source, source_id)`` holds, as {"source",
-        "source_id"}; None when there is none. Never one that content.hurtful() leaves out: nobody chose it."""
-        where, values = self._where(content, orientation=FEED_ORIENTATION, **within(feed, enabled))
+        "source_id"}; None when there is none. Never one that content.hurtful() leaves out, nor one its museum does not
+        describe: nobody chose it."""
+        where, values = self._where(content, orientation=FEED_ORIENTATION, described=True, **within(feed, enabled))
         with self.connection() as db:
             rows = db.execute(f"SELECT w.source, w.source_id, w.title, w.subjects FROM work w WHERE {where}", values).fetchall()
         secrets.SystemRandom().shuffle(rows)
@@ -186,8 +192,9 @@ class Catalogue:
 
     def suggestible(self, *, content=STRICT, sources=None):
         """Every work that can be suggested, for similar.py: [(work, its categories, its themes)], without those that
-        content.hurtful() leaves out. The categories are in the order of rules.CATEGORIES, after the main one."""
-        where, values = self._where(content, sources, orientation=FEED_ORIENTATION)
+        content.hurtful() leaves out or that their museum does not describe. The categories are in the order of
+        rules.CATEGORIES, after the main one."""
+        where, values = self._where(content, sources, orientation=FEED_ORIENTATION, described=True)
         with self.connection() as db:
             filed, themes = {}, {}
             for key, work_id in db.execute("SELECT category, work_id FROM work_category"):
@@ -200,10 +207,11 @@ class Catalogue:
                  sorted(filed.get(work["id"], ()), key=lambda key: (key != work["category"], rules.CATEGORIES.index(key))),
                  themes.get(work["id"], ())) for work in map(self._work, rows) if not hurtful(work)]
 
-    def facets(self, *, content=STRICT, sources=None, orientation=None, minimum=None):
+    def facets(self, *, content=STRICT, sources=None, orientation=None, minimum=None, described=False):
         """How many works each museum, category, epoch, collection and museum department has to browse. A collection
-        too small to be shown (``minimum``, COLLECTION_MINIMUM) is left out; "other" counts the works without a category."""
-        where, values = self._where(content, sources, orientation=orientation)
+        too small to be shown (``minimum``, COLLECTION_MINIMUM) is left out; "other" counts the works without a category.
+        ``described``: as in count()."""
+        where, values = self._where(content, sources, orientation=orientation, described=described)
         with self.connection() as db:
             def counted(sql):
                 return {row[0]: row[1] for row in db.execute(sql, values)}
@@ -256,8 +264,8 @@ class Catalogue:
 
     @staticmethod
     def _where(content, sources=None, category=None, epoch=None, collection=None, department=None, work_type=None,
-               orientation=None):
-        where, values = [_shown(content, "w."), "w.thumb_bytes IS NOT NULL"], []
+               orientation=None, *, described=False):
+        where, values = [_shown(content, "w.", described=described), "w.thumb_bytes IS NOT NULL"], []
         if sources is not None:
             where.append(f"w.source IN ({','.join('?' * len(sources))})")
             values += sources

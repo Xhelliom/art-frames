@@ -223,6 +223,17 @@ def at(app, hour):
     return made
 
 
+def test_a_work_without_subjects_says_so_and_can_be_added(app, imports):
+    add(app, work("nga", 1), work("nga", 2, subjects=[]))
+    assert tiles(page(app, "/explorer")) == [(providers.PROVIDERS["nga"], "2 œuvres")]
+    text = page(app, "/explorer?by=museum&museum=nga")
+    cards = re.findall(r'<article class="card art-card"( data-undescribed)?>.*?<h2>([^<]+)</h2>', text, re.S)
+    assert cards == [("", "River 1"), (" data-undescribed", "River 2")]
+    assert 'data-preview-undescribed hidden>Le musée ne décrit pas ce que montre cette image.</p>' in text
+    assert post(app, "/import", {"only": "nga:2"}).status_code == 302
+    assert imports == [("nga", "2")]
+
+
 def test_the_empty_tab_offers_to_fill_now_and_shows_the_series(app):
     made = at(app, 12)
     text = page(app, "/explorer")

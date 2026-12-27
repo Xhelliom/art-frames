@@ -251,6 +251,18 @@ def test_a_playlist_is_made_from_a_museum_without_a_keyword(filled):
     assert card.count("Tirée de «\u00a0Rijksmuseum\u00a0»") == 5 and "/explorer?by=museum&museum=rijks" in card
 
 
+def test_the_works_without_subjects_are_not_announced_nor_taken(site, museums):
+    app, client, library = site
+    fill(app.extensions["explorer"].catalogue, museums, work("rijks", 1), work("nga", 2, subjects=[]))
+    text = read(client, "/playlists")
+    assert '<option value="museum:rijks">' in text and '<option value="museum:nga">' not in text
+    post(client, "/playlists", {"name": "Salon", "fill": "on", "feed": RIJKS})
+    playlist_id = library.playlists()[0]["id"]
+    library.follow_explorer(playlist_id, ["museum:nga"])
+    assert artwork.discover(app.extensions["configs"].load(), library, None, "museum:nga", playlist=True,
+                            catalogue=app.extensions["explorer"].catalogue) is None
+
+
 def test_a_keyword_is_still_searched_beside_a_theme(filled):
     _, client, library = filled
     post(client, "/playlists", {"name": "Salon", "fill": "on", "keywords": "neige", "feed": VENICE})

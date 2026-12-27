@@ -1591,6 +1591,7 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     facts: dialog.querySelector("[data-preview-facts]"), record: dialog.querySelector("[data-preview-record]"),
     close: dialog.querySelector("[data-preview-close]"),
     only: dialog.querySelector("[data-preview-only]"),
+    undescribed: dialog.querySelector("[data-preview-undescribed]"),  // Explorer's only
   };
   let shown = null;
   const label = () => {
@@ -1608,6 +1609,7 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
     part.record.href = card.querySelector("[data-work-record]").href;
     part.only.value = shown.value;
+    if (part.undescribed) part.undescribed.hidden = !card.hasAttribute("data-undescribed");
     // A work already in Your artwork is filed from the bar.
     const into = dialog.querySelector("[data-collection-into]");
     part.add.hidden = into.hidden = into.disabled = shown.hasAttribute("data-owned");
