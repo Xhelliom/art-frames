@@ -31,9 +31,9 @@ def api(app):
     return client
 
 
-def painting(color="#668877"):
+def painting(color="#668877", size=(600, 400)):
     stream = io.BytesIO()
-    Image.new("RGB", (600, 400), color).save(stream, "PNG")
+    Image.new("RGB", size, color).save(stream, "PNG")
     return stream.getvalue()
 
 
@@ -65,7 +65,7 @@ def install_layouts(tmp_path, monkeypatch):
     assert [item.id for item in apps.installed()] == ["weather", "photos"]
 
 
-@pytest.mark.parametrize("path", [STATE, ARTWORKS, LAYOUTS, ARTWORKS + "/x/tile.jpg"])
+@pytest.mark.parametrize("path", [STATE, ARTWORKS, LAYOUTS, ARTWORKS + "/x/tile.jpg", ARTWORKS + "/x/picture.jpg"])
 def test_the_read_routes_need_a_token(app, path):
     assert app.test_client().get(path).status_code == 401
 
@@ -153,7 +153,7 @@ def test_artworks_come_in_pages_of_24_with_a_tile_url(app, api):
     assert [item["id"] for item in listed] == [item["id"] for item in app.extensions["library"].all()
                                                if item["selected"]]  # the order of the Artwork page
     first = listed[0]
-    assert sorted(first) == ["artist", "id", "tile_url", "title"] and first["artist"] == "Claude Monet"
+    assert sorted(first) == ["artist", "id", "museum", "picture_url", "tile_url", "title", "year"] and first["artist"] == "Claude Monet"
     assert api.get(first["tile_url"]).status_code == 200
 
 
@@ -208,6 +208,54 @@ def test_a_tile_of_no_artwork_is_not_found(api, art_id):
     response = api.get(f"{ARTWORKS}/{art_id}/tile.jpg")
     assert response.status_code == 404 and response.json == {"status": "unknown-artwork"}
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_each_artwork_has_its_year_and_its_museum(app, api):
+    add(app, title="Found", year="1875", source="commons", source_id="1")
+    add(app, title="By hand")
+    app.extensions["library"].import_image(painting("#112233"), "Imported.png", force=True)
+    found = {item["title"]: (item["year"], item["museum"]) for item in api.get(ARTWORKS).json["artworks"]}
+    assert found == {"Found": ("1875", "Wikimedia Commons"), "By hand": ("", None), "Imported": ("", None)}
+    assert api.get(STATE).json["artwork_of_day"].keys() >= {"year", "museum", "picture_url"}
+
+
+def bands(size):
+    """A blue picture with a red band on its left and right edges: a cut or a mat shows."""
+    image, edge = Image.new("RGB", size, "#0000ff"), size[0] // 10
+    for left in (0, size[0] - edge):
+        image.paste("#ff0000", (left, 0, left + edge, size[1]))
+    stream = io.BytesIO()
+    image.save(stream, "PNG")
+    return stream.getvalue()
+
+
+@pytest.mark.parametrize("size, expected", [
+    ((2080, 1040), (1040, 520)),  # wide
+    ((1000, 2000), (390, 780)),  # tall
+    ((600, 400), (600, 400)),  # never enlarged
+])
+def test_the_picture_is_whole_whatever_the_framing(app, api, size, expected):
+    library = app.extensions["library"]
+    art_id = library.add(bands(size), title="Bands")
+    library.update(art_id, selected=True, fit="crop", x=0.5, y=0.5, zoom=1.5, mat_width=0.1)
+    response = api.get(api.get(ARTWORKS).json["artworks"][0]["picture_url"])
+    assert response.status_code == 200 and response.mimetype == "image/jpeg"
+    assert response.headers["Cache-Control"] == "private, max-age=31536000, immutable"
+    with Image.open(io.BytesIO(response.data)) as image:
+        assert image.size == expected and image.format == "JPEG"
+        width, height = image.size
+        for x, y in ((3, 3), (width - 4, height - 4)):
+            red, _green, blue = image.getpixel((x, y))
+            assert red > 200 and blue < 60
+        assert image.getpixel((width // 2, 3))[2] > 200
+    again = api.get(f"{ARTWORKS}/{art_id}/picture.jpg")
+    assert again.data == response.data and again.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("art_id", ["nope", "00000000-0000-0000-0000-000000000000"])
+def test_a_picture_of_no_artwork_is_not_found(api, art_id):
+    response = api.get(f"{ARTWORKS}/{art_id}/picture.jpg")
+    assert response.status_code == 404 and response.json == {"status": "unknown-artwork"}
 
 
 def test_layouts_lists_the_installed_screens_and_whether_they_are_ready(app, api, tmp_path, monkeypatch):

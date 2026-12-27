@@ -98,3 +98,63 @@ def test_discovery_shows_the_last_work_it_brought(app, api):
     add(app, kind="discovery", search_id="discovery")
     art_id = add(app, "#112233", kind="discovery", search_id="discovery")
     assert listed(api)["discovery"]["tile_url"].startswith(f"{API}/artworks/{art_id}/tile.jpg")
+
+
+def works(api, playlist_id):
+    """The IDs of every page, and the size of each page."""
+    ids, sizes, cursor = [], [], None
+    while True:
+        response = api.get(f"{PLAYLISTS}/{playlist_id}/artworks", query_string={"cursor": cursor} if cursor else {})
+        assert response.status_code == 200
+        page, cursor = response.json["artworks"], response.json["next_cursor"]
+        ids += [item["id"] for item in page]
+        sizes.append(len(page))
+        if cursor is None:
+            return ids, sizes
+
+
+def test_the_works_of_a_playlist_come_in_its_order_page_by_page(app, api):
+    library = app.extensions["library"]
+    playlist, collection = library.add_playlist("Flowers"), library.add_collection("Roses")
+    ids = [add(app) for _ in range(50)]
+    added, followed = ids[:30][::-1], ids[29:]  # one work is in both: listed once
+    library.add_to_playlist(playlist, added)
+    library.add_to_collection(collection, followed)
+    library.follow_collections(playlist, [collection])
+    found, sizes = works(api, playlist)
+    assert found == library.get_playlist(playlist)["works"]
+    assert found[:30] == added and sorted(found) == sorted(ids) and sizes == [24, 24, 2]
+    # The same fields as in GET /artworks.
+    shapes = {frozenset(api.get(path).json["artworks"][0]) for path in (f"{PLAYLISTS}/{playlist}/artworks", API + "/artworks")}
+    assert len(shapes) == 1
+
+
+def test_a_full_last_page_and_an_empty_playlist_have_no_next_page(app, api):
+    library = app.extensions["library"]
+    full, empty = library.add_playlist("Full"), library.add_playlist("Empty")
+    library.add_to_playlist(full, [add(app) for _ in range(24)])
+    assert works(api, full)[1] == [24]
+    assert api.get(f"{PLAYLISTS}/{empty}/artworks").json == {"artworks": [], "next_cursor": None}
+
+
+def test_discovery_lists_all_it_found_that_is_still_here_newest_first(app, api):
+    library = app.extensions["library"]
+    assert works(api, "discovery") == ([], [0])
+    found = [add(app, kind="discovery", search_id="discovery", source="met", source_id=str(number))
+             for number in range(30)]
+    add(app)
+    add(app, kind="discovery", search_id="radio", source="met", source_id="radio")
+    library.keep(found[3])  # a kept work was still found by Discovery
+    library.reject(found[4])
+    del found[4]
+    assert works(api, "discovery") == (found[::-1], [24, 5])
+
+
+def test_an_unknown_playlist_or_cursor_is_refused(app, api):
+    playlist, other = app.extensions["library"].add_playlist("Flowers"), add(app)
+    response = api.get(f"{PLAYLISTS}/nope/artworks")
+    assert response.status_code == 404 and response.json == {"status": "unknown-playlist"}
+    for source in (playlist, "discovery"):
+        response = api.get(f"{PLAYLISTS}/{source}/artworks", query_string={"cursor": other})
+        assert response.status_code == 400 and response.json == {"status": "bad-cursor"}
+    assert app.test_client().get(f"{PLAYLISTS}/{playlist}/artworks").status_code == 401

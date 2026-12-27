@@ -1,20 +1,19 @@
 Issue : codé
 
-Fait (commit c7f3eee) :
-- Explorer montre une œuvre dont le seul doute est « content » : liste, filtres, nombres, couvertures, et téléchargement de sa vignette au rythme habituel.
-- Rien n’est relu : le catalogue note déjà le doute de chaque œuvre, seule la condition de lecture change (`_shown()` dans art_frames/explorer/catalogue.py).
-- Le titre signalé (nudité, violence) suit toujours le filtre du foyer. « 4k », « size », « type » et « license » restent cachés, seuls ou avec « content ».
-- `pick()` et `suggestible()` ignorent ces œuvres. `count()` et `facets()` aussi quand on leur passe `described=True` : nombres annoncés pour Découverte et la radio (artwork.py), et liste des musées et thèmes de la page Playlists (web.py).
-- La fiche dit « Le musée ne décrit pas ce que montre cette image. » (.po et .mo).
-- Les deux commentaires de content.py sont corrigés. docs/using.md et docs/architecture.md à jour.
+Commit « feat: API : les œuvres d’une playlist et l’image entière pour la télécommande », sur la branche de la carte (non poussé).
 
-Vérifié :
-- ruff, et 801 tests des modules touchés et voisins (un test de navigateur, optionnel, est sauté). La suite complète est laissée à la CI.
-- Dans un vrai navigateur, sur des œuvres d’exemple : la phrase apparaît sur la fiche sans sujet, pas sur l’autre. Deux captures publiées.
+Fait :
+- GET /api/v1/playlists/<id>/artworks?cursor= : les œuvres dans l’ordre de la playlist, 24 par page, même forme que GET /artworks. « discovery » : tout ce que Découverte a trouvé et qui est encore là, œuvres gardées comprises, la dernière d’abord. 404 unknown-playlist, 400 bad-cursor.
+- Chaque œuvre porte en plus year, museum et picture_url, partout où l’API en rend une (state, keep et POST /artworks aussi). museum est null pour une image envoyée, importée ou ajoutée par une application.
+- GET /api/v1/artworks/<id>/picture.jpg : image entière, 1040 × 780 au plus, jamais agrandie, même cache que tile.jpg.
+- docs/api.md décrit les ajouts. Aucun champ existant retiré ni changé.
 
-Limites :
-- Pas essayé sur le vrai catalogue, ni avec un vrai téléchargement ou une vraie télé.
-- Les œuvres apparaissent au fur et à mesure que leurs vignettes arrivent, la nuit ou avec « Remplir maintenant » (200 par musée) : pas toutes dès la mise à jour.
-- La page Playlists peut donc annoncer moins d’œuvres qu’Explorer pour un même thème : c’est voulu.
-- Le filtre lit le titre, pas l’image : un nu au titre neutre et sans sujet se verra dans Explorer.
-- Branche ni poussée ni mise en PR.
+À savoir :
+- Aucune variante existante ne convenait (thumb, display et plain suivent le cadrage) : nouvelle variante « picture », faite depuis l’original au premier appel et effacée avec l’œuvre. Un original déjà assez petit est servi tel quel.
+- year est un texte, tel que le musée l’écrit ; il peut être vide.
+- Si l’œuvre du curseur est retirée de la playlist pendant le parcours : 400 bad-cursor, reprendre à la première page.
+- tests/test_api_radio.py et tests/test_library.py ajustés : ils listaient les champs et les variantes exacts.
+
+Vérifié : ruff, et les tests test_api_playlists, test_api_read, test_api_radio, test_api_add, test_api_show, test_library. Suite complète laissée à la CI. Pas essayé avec la Cimaise installée.
+
+Recette : aucune, rien n’est visible tant que les écrans de Cimaise n’utilisent pas ces routes. Aucun rendu visuel produit.
