@@ -21,7 +21,7 @@ from pathlib import Path
 from ..config import private_write
 from ..providers.base import CATEGORIES as SENSITIVE
 from ..providers.base import STRICT, WORK_TYPES, covers_4k
-from ..providers.content import flags, screen
+from ..providers.content import flags, hurtful, screen
 from . import rules
 
 SCHEMA = 1  # another number in the file: it is deleted and filled again
@@ -176,16 +176,17 @@ class Catalogue:
 
     def pick(self, feed, enabled, is_new, *, content=STRICT):
         """A work of a feed, at random among those for which ``is_new(source, source_id)`` holds, as {"source",
-        "source_id"}; None when there is none."""
+        "source_id"}; None when there is none. Never one that content.hurtful() leaves out: nobody chose it."""
         where, values = self._where(content, orientation=FEED_ORIENTATION, **within(feed, enabled))
         with self.connection() as db:
-            rows = [dict(row) for row in db.execute(f"SELECT w.source, w.source_id FROM work w WHERE {where}", values)]
+            rows = db.execute(f"SELECT w.source, w.source_id, w.title, w.subjects FROM work w WHERE {where}", values).fetchall()
         secrets.SystemRandom().shuffle(rows)
-        return next((row for row in rows if is_new(**row)), None)
+        return next(({"source": row["source"], "source_id": row["source_id"]} for row in rows
+                     if is_new(row["source"], row["source_id"]) and not hurtful(self._work(row))), None)
 
     def suggestible(self, *, content=STRICT, sources=None):
-        """Every work that can be suggested, for similar.py: [(work, its categories, its themes)]. The categories are
-        in the order of rules.CATEGORIES, after the main one."""
+        """Every work that can be suggested, for similar.py: [(work, its categories, its themes)], without those that
+        content.hurtful() leaves out. The categories are in the order of rules.CATEGORIES, after the main one."""
         where, values = self._where(content, sources, orientation=FEED_ORIENTATION)
         with self.connection() as db:
             filed, themes = {}, {}
@@ -195,9 +196,9 @@ class Catalogue:
                 themes.setdefault(work_id, []).append(key)
             rows = db.execute("SELECT id, source, source_id, title, artist, year, work_type, era, category, epoch, "
                               f"department, subjects FROM work w WHERE {where} ORDER BY id", values).fetchall()
-        return [(self._work(row),
-                 sorted(filed.get(row["id"], ()), key=lambda key: (key != row["category"], rules.CATEGORIES.index(key))),
-                 themes.get(row["id"], ())) for row in rows]
+        return [(work,
+                 sorted(filed.get(work["id"], ()), key=lambda key: (key != work["category"], rules.CATEGORIES.index(key))),
+                 themes.get(work["id"], ())) for work in map(self._work, rows) if not hurtful(work)]
 
     def facets(self, *, content=STRICT, sources=None, orientation=None, minimum=None):
         """How many works each museum, category, epoch, collection and museum department has to browse. A collection

@@ -137,6 +137,19 @@ def test_only_wide_works_that_the_filters_let_through_are_taken(library, catalog
     assert catalogue.pick("museum:nga", ["rijks"], library.is_new) is None  # turned off
 
 
+def test_a_hurtful_work_is_never_taken_but_explorer_shows_it(library, catalogue, museums):
+    fill(catalogue, museums, work("nga", 177155, "Negro Boys on the Quayside, Venice"),
+         work("nga", 31, "Venice", subjects=["Slavery"]))
+    for feed, expected in (("museum:nga", {"11", "12", "13"}), (VENICE, {"11", "12"})):
+        taken = set()
+        while found := catalogue.pick(feed, ["nga"], lambda source, source_id, taken=taken: source_id not in taken):
+            assert set(found) == {"source", "source_id"}
+            taken.add(found["source_id"])
+        assert taken == expected
+    assert {"177155", "31"} <= {item["source_id"] for item in catalogue.browse(sources=["nga"])}
+    assert catalogue.facets()["sources"]["nga"] == 5
+
+
 def test_a_work_already_here_or_rejected_is_not_taken_again(library, catalogue):
     library.add(picture(), title="Mine", source="rijks", source_id="1")
     library.reject(library.add(picture(), title="No", source="rijks", source_id="2", kind="discovery"))

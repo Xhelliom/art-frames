@@ -2,12 +2,16 @@
 
 Only texts are read, never the picture, so the filter errs on the side of leaving out: a work without
 subjects, or whose type, size or licence is unknown, is a doubt, and a doubt is left out like a flag.
+
+``hurtful()`` is another rule, without a setting: what Art Frames never chooses by itself. A person who browses
+Explorer or searches still sees those works.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 
 from .base import CATEGORIES, LICENSES, WORK_TYPES, ContentFilter
 
@@ -16,8 +20,10 @@ DOUBTS = ("type", "content", "size", "license")
 
 def _folded(text):
     """Words in lower case without accents, one space apart."""
-    text = unicodedata.normalize("NFKD", text.casefold())
-    return " ".join(re.findall(r"[^\W_]+", "".join(c for c in text if not unicodedata.combining(c))))
+    text = text.casefold()
+    if not text.isascii():
+        text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[^\W_]+", text))
 
 
 def _words(*patterns):
@@ -59,6 +65,55 @@ NAMES = _words(
     r"dead (?:(?:beech|oak|pine|elm|willow|birch) )?(?:trees?|branch(?:es)?)",
     r"bleeding hearts?|dragon s blood|(?:man|men) of war|joueu(?:r|se) de viole|prince(?:ss|sse)? of the blood",
 )
+
+# What Art Frames never chooses by itself: a racist insult in the words of a title or of a museum's subjects, or a scene
+# of slavery or of segregation. In doubt it is left out: the museums have thousands of other works. "Gypsy" is not here
+# (operator, 2026-12-27): it is the usual title of a great many paintings.
+HURTFUL = _words(
+    # Insults, and the words of the racial castes.
+    r"nigg(?:er|a)\w*|negro(?:e?s)?|negress(?:es)?|negras?|negrit[oa]s?|negrinh[oa]s?",
+    r"negres?|negresses?|negrillons?|negers?|negerin(?:nen)?|dark(?:ey|ie|y)s?|pick?aninn(?:y|ies)|piccaninn(?:y|ies)",
+    r"coons?|sambos?|mammy|mammies|golliwo[gk]\w*|gollywog\w*|jigaboos?|blackamoors?|zwarte piet\w*|aunt jemima",
+    r"mulatt?(?:oe?s?|as?|res?|ress(?:es?)?|ten|tin)|quadroons?|octoroons?|half (?:breeds?|castes?)",
+    r"casta paintings?|pinturas? de castas?|savages|noble savage|(?:les|des|aux) sauvages|redskins?|squaws?|injuns?",
+    r"eskimos?|esquimaux|coolies?|chinam[ae]n|chinks?|japs?|gooks?|kaffirs?|kaffers?|hottentots?|wetbacks?|kikes?",
+    r"wogs?|bougnoules?|jewess(?:es)?",
+    # Slavery.
+    r"slaves?|slavery|slavers?|slaving|slave(?:holder|owner|trader)s?|enslav\w+|esclav(?:es?|age|os?|as?|itud)",
+    r"escrav(?:os?|as?|idao)|schiav[oaie]|schiavitu|sklav(?:e|en|in|innen|erei)|slaaf|slavin(?:nen)?|(?:christen)?slaven",
+    r"slavernij|traite des (?:noirs|blanches)|negriers?|traite negriere|middle passage|underground railroad",
+    r"emancipat(?:ion|ed)|contrabands?|freedm[ae]n|uncle tom s cabin|(?:black|white) eunuchs?",
+    r"plantations?|cotton pick(?:ers?|ing)",
+    # Segregation, and the terror that went with it.
+    r"segregation|racially segregated|segregated (?:schools?|bus(?:es)?|facilit(?:y|ies))|jim crow|apartheid",
+    r"whites only|(?<!hand )(?<!multi )colou?red (?:people|persons?|m[ae]n|wom[ae]n|boys?|girls?|child(?:ren)?|folks?"
+    r"|troops?|soldiers?|infantry|cavalry|artillery|battery|regiments?|army|teamsters?|schools?|only|text|waiting)",
+    r"ku klux|kkk|klans(?:man|men)|lynch(?:ings?|ed|ers?| mobs?| law)|blackface|minstrel shows?",
+)
+# The same words with another meaning: places and colours in Spanish, a family of Genoa, a ruin near Rome, the raccoon,
+# plants, trees.
+HARMLESS = _words(
+    r"(?:cano|rio|cerro|monte|cabo|arroyo|lago|laguna|playa|punta|pena|piedras?|sierra|isla|pico|valle|mar|bosque|selva"
+    r"|puerto|casa|torre|toro|gato|perro|caballo|cisne|aguila|oso|espana|pinturas?|virgen|vestido|traje|sombrero|fondo)"
+    r" negr[oa]s?",
+    r"(?:di|dal) negro|torre (?:di|dei|degli) schiavi",
+    r"coon (?:hunt(?:s|ers?|ing)?|dogs?|hounds?|skins?|cats?)|maine coons?",
+    r"kaffir (?:lil(?:y|ies)|limes?)|hottentots? (?:holland|figs?)|(?:great |lesser )slave lake|slave river",
+    r"(?:tea|trees?|pine|spruce|fir|larch|poplar|eucalyptus|olive|bamboo|palm|teak|banana|forest) plantations?",
+    r"plantations? d(?:es?|u)?",  # in French, any planting
+)
+
+
+@lru_cache(maxsize=20_000)  # thousands of works share the same subjects
+def _hurtful(text):
+    return tuple(m[0] for m in HURTFUL.finditer(HARMLESS.sub(" ", _folded(text))))
+
+
+def hurtful(item):
+    """The words of a candidate's title or subjects for which Art Frames never chooses it by itself. Empty: it may.
+    Every choice nobody makes asks this one rule, at the time it chooses: it needs nothing stored in a catalogue."""
+    texts = [str(text) for text in (item.get("title"), *(item.get("subjects") or [])) if text]
+    return tuple(dict.fromkeys(word for text in texts for word in _hurtful(text)))
 
 
 def triggers(item):

@@ -28,6 +28,7 @@ from flask_babel import lazy_pgettext
 from .explorer import labels as names
 from .explorer import rules
 from .providers import ADAPTERS, STRICT, Criteria, covers_4k
+from .providers.content import hurtful
 from .query_terms import english
 
 log = logging.getLogger(__name__)
@@ -583,7 +584,7 @@ class _Chooser:
             new = []
             for item in results.items:
                 if item["source"] != "unsplash" or not covers_4k(item["width"], item["height"]) \
-                        or item["width"] <= item["height"] \
+                        or item["width"] <= item["height"] or hurtful(item) \
                         or not self._new(item["source"], item["source_id"], item["title"], item["artist"]):
                     continue
                 found = labels(item)
@@ -627,7 +628,7 @@ def near(library, catalogue, enabled, *, start=None, wanted=None, content=STRICT
     than ``count`` when the catalogue has no more, and none for a work that says nothing of itself.
 
     Only landscape 4K works that the household's ``content`` filter lets through, of the museums ``enabled``, that it
-    has not and never removed. ``after`` is the suggestions made before, the last one at the end: these keep
+    has not and never removed, and none that content.hurtful() leaves out. ``after`` is the suggestions made before, the last one at the end: these keep
     their variety from one call to the next (the last ASIDE_EVERY - 1 are enough for that).
 
     ``wanted``, some Labels, is what to look for in place of all that ``start`` is about: only its kind still counts.
