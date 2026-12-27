@@ -17,7 +17,7 @@ from flask_babel import lazy_gettext
 from PIL import Image
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from . import apps, artwork, playlists, radio, rotation
+from . import apps, artwork, playlists, radio, rotation, site
 from .jobs import QueueFull
 from .library import COLLECTION_NAME_MAX, TooManyPixels
 
@@ -253,6 +253,27 @@ def tile(art_id):
     if request.args.get("v") == str(revision):
         g.cache_control = TILE_CACHE  # web.py sets the response headers
     return Response(data, mimetype="image/jpeg")
+
+
+@pages.get("/playlists")
+def playlist_list():
+    """Discovery, then the household's playlists, oldest first, as a remote offers them to POST /show. "on" is the
+    switch of "Continuous artwork", for the whole household. Stored state only."""
+    library = current_app.extensions["library"]
+    cfg = current_app.extensions["configs"].load()
+    day = site.art_period(cfg, datetime.now(ZoneInfo(cfg.timezone)))
+    states = playlists.playing(cfg.model_copy(update={"daily_sources": None}), library, day)
+
+    def row(source, name, ready, art):
+        return {"id": source, "name": name, "ready": ready, "on": states[source] != playlists.STOPPED,
+                "tile_url": _piece(art)["tile_url"] if art else None}
+
+    # Discovery finds its work when asked, so /show never finds it empty.
+    found = [row(playlists.DISCOVERY, _("Discovery"), True, next(iter(library.suggested(1)), None))]
+    found += [row(item["id"], item["name"], library.playlist_ready(item["id"]),
+                  library.get(item["works"][0]) if item["works"] else None)
+              for item in library.playlists()]
+    return {"playlists": found}
 
 
 @pages.get("/layouts")
