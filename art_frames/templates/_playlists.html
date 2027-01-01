@@ -18,12 +18,13 @@
 
 {# Your artwork, choosing several works: the bar at the bottom and its two panels (app.js [data-choose]). Each is a
    <details>, so it opens without JavaScript. Their form holds the boxes ("artwork"). #}
-{% macro choose_sheet(key, picture, word, title, one, many) %}
+{% macro choose_sheet(key, picture, word, title, one, many, note='') %}
 <details class="choose-action" name="choose-sheet" data-sheet="{{ key }}">
   <summary>{{ icon(picture) }}<span>{{ word }}</span></summary>
   <div class="choose-sheet" role="dialog" aria-labelledby="sheet-{{ key }}" data-sheet-panel>
     <div class="choose-sheet-head"><h2 id="sheet-{{ key }}" data-count-text data-none="{{ title }}" data-one="{{ one }}" data-many="{{ many }}">{{ title }}</h2>
       <button type="button" class="button ghost icon sm" data-sheet-close hidden>{{ icon('close') }}<span class="sr-only">{{ _('Close') }}</span></button></div>
+    {% if note %}<p class="small choose-sheet-note">{{ note }}</p>{% endif %}
     <div class="choose-rows">{{ caller() }}</div>
   </div></details>
 {% endmacro %}

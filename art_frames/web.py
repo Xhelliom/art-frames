@@ -4049,6 +4049,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         def back(**more):
             kept = kept_checks(works) if found else {} if sheet else checked_values(works) or {"choose": "1"}
+            if endpoint == "explorer" and not works:
+                kept = {"choose": "1"}
             return redirect(url_for(endpoint, **values, **kept, **more))
 
         if not works:
@@ -4077,6 +4079,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def import_into(source, object_id):
             shelf.add_to_playlist(playlist_id, [import_filed(screen, into, source, object_id)])
 
+        owned = owned_ids(shelf, works)
+        if found and len(owned) == len(works):  # nothing to download: no job
+            shelf.add_to_playlist(playlist_id, owned)
+            if into:
+                shelf.add_to_collection(into, owned)
+            if created:
+                playlists.switch(displays.configs, library, playlist_id, True)
+            flash(_("Playlist created.") if created else _("Added to the playlist."), "success")
+            return back()
         job = import_job(screen.id, screen.configs.load().tv_name, works, import_into,
                          into=(playlist_id, *([into] if into else [])), collection=collection)
         try:
@@ -4088,11 +4099,15 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return back()
         if created:
             playlists.switch(displays.configs, library, playlist_id, True)
+        if endpoint == "explorer":  # the choice is over: only an error keeps the works chosen
+            kept_after = {}
+        else:
+            kept_after = kept_checks(works)
         if not job.finished:
             said = (_("Queued: %(label)s", label=job.label) if added
                     else _("Already queued: %(label)s", label=job.label))
             flash(said, "info queued")
-        return back(job=job.id)
+        return redirect(url_for(endpoint, job=job.id, **values, **kept_after))
 
     @app.get("/discover")
     def discover():
@@ -4229,7 +4244,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                   **({"into": filing["into"]} if filing["into"] else {})}
         owned = {(art["source"], art["source_id"]) for art in library.all() if art["kind"] == "selection"}
         shown = {"works": works, "values": values, "page": page, "owned": owned,
-                 "kept": set(request.args.getlist("work")), "has_more": page * EXPLORER_PAGE < total}
+                 "kept": set(request.args.getlist("work")), "has_more": page * EXPLORER_PAGE < total,
+                 # "Choose" without JavaScript, or the works an error left chosen.
+                 "choosing": "choose" in request.args or "work" in request.args}
         if part:
             return render_template("_explorer_works.html", **shown)
         groups = []
@@ -4305,9 +4322,16 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             raise ValueError("Museum is not enabled")
         return providers.import_artwork(screen.library, source, object_id)
 
+    def owned_ids(shelf, works):
+        """The IDs of the ``works``, as (source, source_id), that are in Your artwork already."""
+        found = (shelf.find(source, object_id) for source, object_id in works)
+        return [art_id for art_id in found if art_id and shelf.get(art_id)["kind"] == "selection"]
+
     def import_filed(screen, into, source, object_id):
-        """import_work, then file the work in the collection ``into``, if there is one. Returns the work's ID."""
-        art_id = import_work(screen, source, object_id)
+        """import_work, then file the work in the collection ``into``, if there is one. Returns the work's ID.
+        A work of Your artwork is not downloaded again."""
+        owned = owned_ids(screen.library, [(source, object_id)])
+        art_id = owned[0] if owned else import_work(screen, source, object_id)
         if into:
             screen.library.add_to_collection(into, [art_id])
         return art_id
@@ -4328,7 +4352,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         endpoint, values = back_page()
         if not works:
             flash(_("Check at least one work."), "error")
-            return redirect(url_for(endpoint, **values))
+            return redirect(url_for(endpoint, **values, **({"choose": "1"} if endpoint == "explorer" else {})))
         kept = kept_checks(works) if endpoint in FOUND_PAGES else {}
         try:
             into, collection = collection_into()
@@ -4338,17 +4362,23 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if endpoint in FOUND_PAGES:
             values["into"] = into or None
         screen = g.screen
+        owned = owned_ids(screen.library, works)
+        if into and len(owned) == len(works):  # they are here already: only filed, without a job
+            added = screen.library.add_to_collection(into, owned)
+            flash(ngettext("%(num)s work filed in %(name)s.", "%(num)s works filed in %(name)s.", added, name=collection)
+                  if added else _("Already in %(name)s.", name=collection), "success")
+            return redirect(url_for(endpoint, **values, **({} if endpoint == "explorer" else kept)))
         job = import_job(screen.id, screen.configs.load().tv_name, works, partial(import_filed, screen, into),
                          into=(into,) if into else (), collection=collection)
         try:
             job, added = jobs.submit(job)
         except QueueFull as error:
             flash(str(error), "error")
-            return redirect(url_for(endpoint, **values))
+            return redirect(url_for(endpoint, **values, **kept))
         if not job.finished:
             said = _("Queued: %(label)s", label=job.label) if added else _("Already queued: %(label)s", label=job.label)
             flash(said, "info queued")
-        return redirect(url_for(endpoint, job=job.id, **values, **kept))
+        return redirect(url_for(endpoint, job=job.id, **values, **({} if endpoint == "explorer" else kept)))
 
     @app.post("/screen/show-playlist")
     def show_playlist():

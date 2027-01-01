@@ -335,3 +335,38 @@ msgstr "Choisissez un autre département ou une autre époque."
 msgid "In My selection"
 msgstr "Dans Ma sélection"
 
+
+#: art_frames/templates/explorer.html
+msgid "They also join My selection."
+msgstr "Elles rejoignent aussi Ma sélection."
+
+#: art_frames/templates/explorer.html
+msgctxt "button"
+msgid "Add"
+msgstr "Ajouter"
+
+#: art_frames/templates/explorer.html
+msgctxt "button"
+msgid "Show"
+msgstr "Afficher"
+
+#: art_frames/templates/explorer.html
+msgid "Show on which TV?"
+msgstr "Afficher sur quelle TV ?"
+
+#: art_frames/static/app.js
+msgctxt "js"
+msgid "Adding 1 work…"
+msgstr "Ajout d’1 œuvre…"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "Adding {count} works…"
+msgstr "Ajout de {count} œuvres…"
+
+#: art_frames/static/app.js
+#, python-brace-format
+msgctxt "js"
+msgid "{done} of {total} · you can keep browsing"
+msgstr "{done} sur {total} · vous pouvez continuer à parcourir"

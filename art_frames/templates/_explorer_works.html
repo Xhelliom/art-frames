@@ -9,12 +9,12 @@
     <label class="tile-check"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}{% if key in kept %} checked{% endif %}></label>
     <span class="work-mine" data-work-owned{% if not mine %} hidden{% endif %}>{{ icon('check') }}{{ pgettext('artwork', 'Yours') }}</span>
   </div>
-  {# The facts and actions of the sheet. Without JavaScript they show under the tile; the last two then use the TV
-     and the playlist chosen in the bar of the checked works. #}
+  {# The facts and actions of the sheet. Without JavaScript they show under the tile; "Add to a
+     playlist" then leads to the same page with this work chosen, whose bar has the playlists. #}
   <div class="art-info"><p class="eyebrow">{{ providers[art.source] }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p data-work-artist>{{ art.artist }}</p>
     <div class="explorer-actions">
       <button class="button sm" type="submit" name="only" value="{{ key }}" data-work-add{% if mine %} hidden{% endif %}>{{ icon('plus') }}{{ _('Add to My selection') }}<span class="sr-only"> {{ art.title }}</span></button>
-      <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('add_to_playlist', page=page, **values) }}">{{ _('Add to a playlist') }}<span class="sr-only"> {{ art.title }}</span></button>
+      <a class="button outline sm" href="{{ url_for('explorer', page=page if page > 1 else none, work=key, **values) }}">{{ _('Add to a playlist') }}<span class="sr-only"> {{ art.title }}</span></a>
       <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('show_artwork', page=page, **values) }}">{{ icon('play') }}{{ _('Show now') }}<span class="sr-only"> {{ art.title }}</span></button>
       <a class="button outline sm" data-work-similar href="{{ url_for('radio_form', work=key) }}" data-radio-open>{{ _('More like this') }}<span class="sr-only"> {{ art.title }}</span></a>
     </div>

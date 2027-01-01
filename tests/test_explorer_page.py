@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from art_frames import jobs as jobs_module
 from art_frames import providers
 from art_frames.explorer import catalogue as catalogue_module
 from art_frames.explorer import listings
@@ -377,3 +378,46 @@ def test_the_demo_never_asks_a_museum(tmp_path):
     with client.session_transaction() as session:
         token = session["csrf"]
     assert client.post("/explorer/fill", data={"csrf": token}).status_code == 404
+
+
+def test_the_bar_of_the_chosen_works_and_its_panels(filled, imports):
+    library, address = filled.extensions["library"], "/explorer?by=museum&museum=nga"
+    library.add_playlist("Noel")
+    library.add_collection("Ma galerie")
+    text = page(filled, address)
+    # "Choose" is a link to the same page in the mode; out of it the style hides the boxes and the bar.
+    assert 'class="explorer-page chosen" data-choose' in text and "choose=1" in text
+    assert 'class="explorer-page chosen choosing"' in page(filled, address + "&choose=1")
+    bar = re.search(r'<div class="choose-actions".*?</form>', text, re.S).group(0)
+    assert [word in bar for word in ("Ajouter", "Playlist", "Ranger", "Afficher")] == [True] * 4
+    assert bar.count("Elles rejoignent aussi Ma sélection.") == 2 and "data-collection-into" not in bar
+    # A row of the "File" panel adds the works, then files them; one that is yours is only filed.
+    shelf = library.collections()[0]["id"]
+    post(filled, "/import?by=museum&museum=nga", {"only": "nga:1"})
+    post(filled, "/import?by=museum&museum=nga", {"work": ["nga:1", "nga:2"], "into": shelf})
+    post(filled, "/import?by=museum&museum=nga", {"work": ["nga:1", "nga:2"], "into_name": "Eaux"})
+    assert imports == [("nga", "1"), ("nga", "2")]
+    assert [item["count"] for item in library.collections()] == [2, 2]
+    post(filled, "/playlists/works?by=museum&museum=nga", {"work": ["nga:1", "nga:2"], "playlist": library.playlists()[0]["id"]})
+    assert len(library.playlists()[0]["works"]) == 2 and len(imports) == 2
+
+
+def test_a_work_that_fails_is_named_in_the_job_and_the_others_are_added(filled, monkeypatch):
+    def import_artwork(library, source, source_id):
+        if source_id == "2":
+            raise OSError("museum down")
+        return library.add(picture("JPEG"), title=f"Work {source_id}", source=source, source_id=source_id)
+
+    monkeypatch.setattr(providers, "import_artwork", import_artwork)
+    response = post(filled, "/import?by=museum&museum=nga", {"work": ["nga:1", "nga:2", "nga:3"]})
+    # The choice is over: no work stays chosen.
+    assert "work=" not in response.headers["Location"] and "job=" in response.headers["Location"]
+    assert filled.extensions["displays"].jobs.history[0].public()["progress"]["missed"] == ["nga:2"]
+    assert len(filled.extensions["library"].all()) == 2
+
+
+def test_a_full_queue_is_said_and_the_works_stay_chosen(filled, imports, monkeypatch):
+    monkeypatch.setattr(jobs_module, "QUEUE_LIMIT", 0)
+    response = post(filled, "/import?by=museum&museum=nga", {"work": ["nga:1", "nga:3"]})
+    assert "work=nga:1&work=nga:3" in response.headers["Location"].replace("%3A", ":")
+    assert imports == []

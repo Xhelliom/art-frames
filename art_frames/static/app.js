@@ -221,9 +221,9 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
   // A job started from this page: show its result where the page shows results.
   const watched = main && main.dataset.job;
   const settle = () => {
-    for (const [id, resolve] of waiters) {
+    for (const [id, {resolve, step}] of waiters) {
       const entry = entries().find(job => job.id === id);
-      if (entry && finished(entry)) { waiters.delete(id); resolve(entry); }
+      if (entry && finished(entry)) { waiters.delete(id); resolve(entry); } else if (entry && step) step(entry);
     }
     if (!watched || reloading || !main.dataset.job) return;
     const entry = entries().find(job => job.id === watched);
@@ -329,8 +329,9 @@ const t = (message, values = {}) => (i18n.messages[message] || message)
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else poll(); });
-  window.artFramesJob = (id, deadline) => new Promise((resolve) => {
-    waiters.set(id, resolve);
+  // `step` hears of the job at each poll until it ends.
+  window.artFramesJob = (id, deadline, step) => new Promise((resolve) => {
+    waiters.set(id, {resolve, step});
     setTimeout(() => { if (waiters.delete(id)) resolve(null); }, Math.max(0, deadline - Date.now()));
     poll();
   });
@@ -497,8 +498,10 @@ document.querySelectorAll('[data-pause-form]').forEach((form) => {
 (() => {
   const page = document.querySelector('[data-choose]');
   if (!page) return;
-  const form = document.getElementById('playlist-pick');
-  const boxes = [...page.querySelectorAll('.tile-check input')];
+  const form = page.querySelector('[data-choose-form]');
+  const boxes = () => [...page.querySelectorAll('.tile-check input')];  // Explorer adds some while one scrolls
+  // Explorer sends its actions without leaving the page, and keeps the grid where it is.
+  const inPlace = form.hasAttribute('data-explorer-form');
   const start = page.querySelector('[data-choose-start]');
   const sheets = [...form.querySelectorAll('[data-sheet]')];
   const actions = [...form.querySelectorAll('[data-sheet] > summary, [data-choose-act]')];
@@ -508,6 +511,7 @@ document.querySelectorAll('[data-pause-form]').forEach((form) => {
     const next = new URL(url, location.href);
     next.searchParams.delete('checked');
     next.searchParams.delete('choose');
+    if (inPlace) next.searchParams.delete('work');
     if (choosing) next.searchParams.set('choose', '1');
     return next.href;
   };
@@ -519,27 +523,37 @@ document.querySelectorAll('[data-pause-form]').forEach((form) => {
   });
 
   const update = () => {
-    const count = boxes.filter((box) => box.checked).length;
+    const checked = boxes().filter((box) => box.checked);
+    const count = checked.length;
     page.querySelectorAll('[data-count-text]').forEach((text) => {
       const words = count === 0 ? text.dataset.none : count === 1 ? text.dataset.one : text.dataset.many;
       text.textContent = words.replace('{count}', count);
     });
-    actions.forEach((action) => action.setAttribute('aria-disabled', String(!count)));
+    // "Add" has nothing to do for works that are all yours; a TV shows one work.
+    const off = (action) => !count
+      || (action.matches('[data-choose-add]') && checked.every((box) => box.hasAttribute('data-owned')))
+      || (action.matches('[data-choose-show], [data-sheet="show"] > summary') && count !== 1);
+    actions.forEach((action) => action.setAttribute('aria-disabled', String(off(action))));
     // One of the two: "Resume" when every checked work is paused.
     const pause = form.querySelector('[data-choose-pause]'), resume = form.querySelector('[data-choose-resume]');
     if (pause && resume) {
-      resume.hidden = !count || !boxes.every((box) => !box.checked || 'paused' in box.dataset);
+      resume.hidden = !count || !checked.every((box) => 'paused' in box.dataset);
       pause.hidden = !resume.hidden;
     }
   };
   const choosing = () => page.classList.contains('choosing');
   const mode = (on) => {
+    // The head changes height with the mode: the first tile in sight stays where it is.
+    const anchor = inPlace && on !== choosing()
+      && [...page.querySelectorAll('.art-tile')].find((tile) => tile.getBoundingClientRect().bottom > 0);
+    const top = anchor && anchor.getBoundingClientRect().top;
     page.classList.toggle('choosing', on);
+    if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top);
     page.querySelectorAll('.tile-link').forEach((link) => {
       if (on) { link.setAttribute('tabindex', '-1'); link.setAttribute('aria-hidden', 'true'); }
       else { link.removeAttribute('tabindex'); link.removeAttribute('aria-hidden'); }
     });
-    if (!on) boxes.forEach((box) => { box.checked = false; });
+    if (!on) boxes().forEach((box) => { box.checked = false; });
     update();
   };
   // A panel holds the focus: all the rest of the page is inert while it is open.
@@ -559,6 +573,7 @@ document.querySelectorAll('[data-pause-form]').forEach((form) => {
   };
   const enter = () => {
     if (choosing()) return;
+    if (inPlace) history.scrollRestoration = 'manual';  // saved with both entries: Back must not move the grid
     history.replaceState({choose: 0}, '');
     history.pushState({choose: 1}, '', address(true));
     mode(true);
@@ -568,12 +583,13 @@ document.querySelectorAll('[data-pause-form]').forEach((form) => {
   start.addEventListener('click', (event) => {
     event.preventDefault();
     enter();
-    if (boxes[0]) boxes[0].focus({preventScroll: true});
+    const first = boxes().find((box) => box.getBoundingClientRect().bottom > 0);
+    if (first) first.focus({preventScroll: true});
   });
   page.querySelector('[data-choose-exit]').addEventListener('click', (event) => { event.preventDefault(); back(); });
-  page.querySelector('[data-choose-all]').addEventListener('click', (event) => {
+  page.querySelector('[data-choose-all]')?.addEventListener('click', (event) => {
     event.preventDefault();
-    boxes.forEach((box) => { box.checked = true; });
+    boxes().forEach((box) => { box.checked = true; });
     update();
   });
   page.addEventListener('change', (event) => { if (event.target.matches('.tile-check input')) update(); });
@@ -611,10 +627,14 @@ document.querySelectorAll('[data-pause-form]').forEach((form) => {
     panel(level() === 2 ? open : null);
     if (was && !choosing()) start.focus({preventScroll: true});
   });
+  // Explorer: an action went through, so the choice is over; or more works came.
+  page.addEventListener('art-frames:done', () => { if (level()) history.go(-level()); });
+  page.addEventListener('art-frames:refused', () => { if (level() === 2) history.back(); });
+  page.addEventListener('art-frames:works', () => { mode(choosing()); });
 
   // A form sent from the mode first goes back to the grid's own entry: the answer then follows it, and one Back
   // from that answer leaves the mode. Registered before the handler that disables the buttons.
-  form.addEventListener('submit', (event) => {
+  if (!inPlace) form.addEventListener('submit', (event) => {
     if (!level()) return;
     if (submitting) { submitted = true; sessionStorage.setItem(returning, '1'); return; }
     event.preventDefault();
@@ -666,6 +686,7 @@ document.querySelectorAll('[data-pause-form]').forEach((form) => {
   const loaded = location.href;  // it may name the checked works: a reload keeps them
   let answer = false;
   try { answer = sessionStorage.getItem(returning) === '1'; sessionStorage.removeItem(returning); } catch { /* private mode */ }
+  if (inPlace && choosing()) history.scrollRestoration = 'manual';
   if (choosing() && level() !== 1) {
     if (!answer) history.replaceState({choose: 0}, '', address(false));
     history[answer ? 'replaceState' : 'pushState']({choose: 1}, '', loaded);
@@ -1758,12 +1779,10 @@ document.querySelectorAll("[data-multiselect]").forEach((list) => {
 });
 
 // Enter in the name of a new playlist creates it: the form's first button does something else.
-document.querySelectorAll("[data-playlist-name]").forEach((input) => {
-  input.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    input.closest("[data-playlist-choice]").querySelector('button[value="create"]').click();
-  });
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || !event.target.matches("[data-playlist-name]")) return;
+  event.preventDefault();
+  event.target.closest("[data-playlist-choice]").querySelector('button[value="create"]').click();
 });
 
 // "File in", next to what adds works (_playlists.html collection_into): the name shows for a new collection only.
@@ -1793,15 +1812,13 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
   const show = bar.querySelector("[data-selection-show]");
   const clear = bar.querySelector("[data-selection-clear]");
   const playlist = bar.querySelector("[data-playlist-choice]");
-  const explorer = form.hasAttribute("data-explorer-form");
   const boxes = () => [...form.querySelectorAll('input[name="work"]')];
   const update = () => {
     const checked = boxes().filter((box) => box.checked);
     const fresh = checked.filter((box) => !box.hasAttribute("data-owned")).length;
     // A chosen collection also counts for the button of each card: it stays in sight.
     const into = bar.querySelector('select[name="into"]').value;
-    // In Explorer the sheet of a work has its own choice, so the bar only serves the checked works.
-    bar.hidden = !checked.length && (explorer || !into);
+    bar.hidden = !checked.length && !into;
     add.hidden = !fresh && !(into && checked.length);
     // Works that are all in Your artwork already are only filed.
     const [one, many, count] = fresh ? [add.dataset.one, add.dataset.many, fresh]
@@ -1824,7 +1841,6 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
 
   const dialog = document.querySelector("[data-preview-work]");
   if (typeof dialog.showModal !== "function") return;  // the icon then opens the museum record
-  if (explorer) { explorerSheet(form, dialog, update); return; }
   const part = {
     add: dialog.querySelector("[data-preview-add]"), check: dialog.querySelector("[data-preview-check]"),
     museum: dialog.querySelector("[data-preview-museum]"), artist: dialog.querySelector("[data-preview-artist]"),
@@ -1895,14 +1911,16 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
 // Explorer: touching a picture opens the work's sheet, which has every action; the tiles then show no text
 // (explorer.html and _explorer_works.html). The sheet is an entry of the history, so the phone's Back closes it and
 // the grid is where it was. Without this, each tile keeps its facts and buttons under it.
-function explorerSheet(form, dialog, update) {
+document.querySelectorAll('#found[data-explorer-form]').forEach((form) => {
+  const dialog = document.querySelector('[data-preview-work]');
+  if (typeof dialog.showModal !== 'function') return;  // a picture then opens the museum record
   const part = {
     image: dialog.querySelector("img"), title: dialog.querySelector("h2"),
     byline: dialog.querySelector("[data-preview-byline]"), facts: dialog.querySelector("[data-preview-facts]"),
     record: dialog.querySelector("[data-preview-record]"), similar: dialog.querySelector("[data-preview-similar]"),
     only: dialog.querySelector("[data-preview-only]"), undescribed: dialog.querySelector("[data-preview-undescribed]"),
     add: dialog.querySelector("[data-preview-add]"), mine: dialog.querySelector("[data-preview-mine]"),
-    check: dialog.querySelector("[data-preview-check]"), close: dialog.querySelector("[data-preview-close]"),
+    close: dialog.querySelector("[data-preview-close]"),
     file: dialog.querySelector("[data-preview-file]"),
     playlist: dialog.querySelector('[data-preview-fold="playlist"]'),
     collection: dialog.querySelector('[data-preview-fold="collection"]'),
@@ -1911,10 +1929,6 @@ function explorerSheet(form, dialog, update) {
   const fields = sheet.elements;
   let shown = null;
   form.querySelector("[data-explorer-works]").classList.add("enhanced");
-  const label = () => {
-    const button = part.check;
-    button.textContent = shown.checked ? button.dataset.uncheck : button.dataset.check;
-  };
   const filing = () => { part.file.disabled = !fields.into.value || (fields.into.value === "new" && !fields.into_name.value.trim()); };
   const open = (card) => {
     shown = card.querySelector('input[name="work"]');
@@ -1935,7 +1949,6 @@ function explorerSheet(form, dialog, update) {
     sheet.querySelectorAll("[data-playlist-name]").forEach((name) => { name.value = ""; });
     // A chosen collection also counts for "Add": it stays in sight.
     part.collection.open = Boolean(fields.into.value);
-    label();
     filing();
     history.pushState({work: shown.value}, "");
     dialog.showModal();
@@ -1949,7 +1962,6 @@ function explorerSheet(form, dialog, update) {
   });
   sheet.addEventListener("input", filing);
   sheet.addEventListener("change", filing);
-  part.check.addEventListener("click", () => { shown.checked = !shown.checked; label(); update(); });
   part.close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });  // the backdrop
   dialog.addEventListener("close", () => { if (history.state && history.state.work) history.back(); });
@@ -1960,7 +1972,7 @@ function explorerSheet(form, dialog, update) {
   });
   // Loaded again on a sheet's entry (a reload, or Back from another page): go back to the grid's own.
   if (history.state && history.state.work) history.back();
-}
+});
 
 // Bulk import in Your artwork: one request per file (a request is limited in size), then one summary.
 (() => {
@@ -2078,6 +2090,7 @@ document.querySelectorAll("[data-explorer-works]").forEach((grid) => {
       });
       part.querySelectorAll("[data-explorer-previous]").forEach((previous) => previous.remove());
       next.replaceWith(...part.body.childNodes);
+      grid.dispatchEvent(new Event('art-frames:works', {bubbles: true}));
       loading = false;
       watch();
     } catch {
@@ -2137,64 +2150,128 @@ if (document.querySelector("[data-explorer-fill][data-running]")) {
 }
 
 // Explorer: an action keeps the page where it is. The form is sent as usual, and the messages of the page that
-// comes back, then the job's result, show at the top of the window. Without JavaScript, it is a plain form.
-document.querySelectorAll("[data-explorer-form]").forEach((form) => {
-  const status = document.querySelector("[data-explorer-status]");
+// comes back show at the bottom of the window, then how far the job is and its result. Chosen works stay chosen
+// when the server refuses (a full queue), and the choice ends otherwise. Without JavaScript, it is a plain form.
+(() => {
+  const status = document.querySelector('[data-explorer-status]');
+  const forms = [...document.querySelectorAll('[data-explorer-form]')];
+  if (!status || !forms.length) return;
   let hide = null;
-  const say = (message, kind, done) => {
+  const show = (node, done) => {
     clearTimeout(hide);
-    status.replaceChildren(Object.assign(document.createElement("div"), {textContent: message, className: `alert notice ${kind}`}));
+    status.replaceChildren(node);
     status.hidden = false;
     if (done) hide = setTimeout(() => { status.hidden = true; }, 8000);
   };
-  const own = (names) => document.querySelectorAll('[data-explorer-works] input[name="work"]').forEach((box) => {
-    if (!names.includes(box.value)) return;
-    const card = box.closest("article");
-    box.setAttribute("data-owned", "");
-    card.querySelector("[data-work-owned]").hidden = false;
-    card.querySelector("[data-work-add]").hidden = true;
-    box.dispatchEvent(new Event("change", {bubbles: true}));  // the bar counts the works to add
+  const say = (message, kind, done) => show(
+    Object.assign(document.createElement('div'), {textContent: message, className: `alert notice ${kind}`}), done);
+  const advance = (count, done) => {
+    const card = Object.assign(document.createElement('div'), {className: 'explorer-progress'});
+    const title = count === 1 ? t('Adding 1 work…') : t('Adding {count} works…', {count});
+    const detail = t('{done} of {total} · you can keep browsing', {done, total: count});
+    const bar = Object.assign(document.createElement('progress'), {max: count, value: done});
+    bar.setAttribute('aria-label', title);
+    card.append(Object.assign(document.createElement('strong'), {textContent: title}),
+      Object.assign(document.createElement('span'), {textContent: detail}), bar);
+    show(card, false);
+  };
+  const boxes = () => [...document.querySelectorAll('[data-explorer-works] input[name="work"]')];
+  // The tile of the work being downloaded turns.
+  const busy = (names, done) => boxes().forEach((box) => {
+    const at = names.indexOf(box.value);
+    if (at >= 0) box.closest('.art-tile').classList.toggle('adding', at === done);
   });
-  form.addEventListener("submit", async (event) => {
+  const own = (names) => boxes().forEach((box) => {
+    if (!names.includes(box.value)) return;
+    const card = box.closest('article');
+    box.setAttribute('data-owned', '');
+    card.querySelector('[data-work-owned]').hidden = false;
+    card.querySelector('[data-work-add]').hidden = true;
+    box.dispatchEvent(new Event('change', {bubbles: true}));  // the bar counts the works to add
+  });
+  // The page that came back knows a playlist or a collection made here: the panels and the sheet offer it.
+  const refresh = (page, fromSheet) => {
+    const rows = '#found .choose-rows, [data-preview-work] .choose-rows';
+    const fresh = page.querySelectorAll(rows);
+    document.querySelectorAll(rows).forEach((list, index) => {
+      if (fresh[index]) list.replaceChildren(...[...fresh[index].childNodes].map((node) => document.importNode(node, true)));
+    });
+    const choices = page.querySelectorAll('[data-collection-into]');
+    document.querySelectorAll('[data-collection-into]').forEach((choice, index) => {
+      if (!choices[index]) return;
+      const before = choice.querySelector('select').value;
+      const next = document.importNode(choices[index], true);
+      // Filed from the bar: the sheet keeps its own choice.
+      if (!fromSheet) next.querySelector('select').value = before;
+      choice.replaceWith(next);
+    });
+    fileIntoAll();
+  };
+  forms.forEach((form) => form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = event.submitter;
     const data = new FormData(form);
+    const chosen = form.matches('#found');
     if (button && button.name) data.set(button.name, button.value);
-    const names = data.has("only") ? data.getAll("only") : data.getAll("work");
-    const dialog = form.closest("dialog");
-    if (dialog) dialog.close();
-    if (button) button.disabled = true;
-    say(status.dataset.working, "info");
-    try {
-      const target = button && button.hasAttribute("formaction") ? button.formAction : form.action;
-      const response = await fetch(target, {method: "POST", body: data});
-      if (!response.ok) throw new Error("Not done");
-      const page = new DOMParser().parseFromString(await response.text(), "text/html");
-      const job = page.getElementById("main").dataset.job;
-      const note = page.querySelector("[data-job-notes] .notice") || page.querySelector("#main > .notice");
-      if (note) say(note.textContent.trim(), note.classList.contains("error") ? "error" : note.classList.contains("success") ? "success" : "info", !job);
-      else status.hidden = true;
-      // The page that came back knows a collection created here, and keeps it chosen.
-      const choices = note && note.classList.contains("error") ? [] : page.querySelectorAll("[data-collection-into]");
-      document.querySelectorAll("[data-collection-into]").forEach((choice, index) => {
-        if (choices[index]) choice.replaceWith(document.importNode(choices[index], true));
-      });
-      fileIntoAll();
-      let done = Boolean(note) && note.classList.contains("success");
-      if (job) {
-        const entry = await window.artFramesJob(job, Date.now() + 10 * 60000);
-        if (!entry) { status.hidden = true; return; }
-        say(entry.message, entry.state === "skipped" ? "neutral" : entry.category, true);
-        done = entry.category === "success";
+    if (chosen) {  // a name typed in a panel counts for its own button only
+      const panel = button && button.closest('[data-sheet]');
+      if (!panel || panel.dataset.sheet !== 'playlist') data.delete('playlist_name');
+      if (!panel || panel.dataset.sheet !== 'file') data.delete('into_name');
+      if (button && button.matches('[data-choose-add]')) {  // those that are yours already are not added
+        data.delete('work');
+        boxes().filter((box) => box.checked && !box.hasAttribute('data-owned')).forEach((box) => data.append('work', box.value));
       }
-      if (done) own(names);
-    } catch {
-      say(status.dataset.failed, "error", true);
-    } finally {
-      if (button) button.disabled = false;
     }
-  });
-});
+    const names = data.has('only') ? data.getAll('only') : data.getAll('work');
+    const dialog = form.closest('dialog');
+    if (dialog) dialog.close();
+    if (form.hasAttribute('aria-busy')) return;  // a second tap while the first is being sent
+    form.setAttribute('aria-busy', 'true');
+    say(status.dataset.working, 'info');
+    const sent = () => form.removeAttribute('aria-busy');
+    try {
+      const target = button && button.hasAttribute('formaction') ? button.formAction : form.action;
+      const response = await fetch(target, {method: 'POST', body: data});
+      if (!response.ok) throw new Error('Not done');
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const job = new URL(response.url).searchParams.get('job');
+      const note = page.querySelector('[data-job-notes] .notice') || page.querySelector('#main > .notice');
+      const refused = !job && note && note.classList.contains('error');
+      sent();
+      if (note) say(note.textContent.trim(), ['error', 'success'].find((kind) => note.classList.contains(kind)) || 'info', !job);
+      else status.hidden = true;
+      if (refused) {
+        if (chosen) form.dispatchEvent(new Event('art-frames:refused', {bubbles: true}));
+        return;
+      }
+      refresh(page, !chosen);
+      if (chosen) form.dispatchEvent(new Event('art-frames:done', {bubbles: true}));
+      let added = note && note.classList.contains('success') ? names : [];
+      if (job) {
+        let importing = false;
+        const entry = await window.artFramesJob(job, Date.now() + 10 * 60000, (step) => {
+          if (!step.progress) return;
+          importing = true;
+          advance(step.progress.total, step.progress.done);
+          // Works that are yours already are in the job of a playlist too: they come first to no harm.
+          busy(names, step.progress.done);
+        });
+        busy(names, -1);
+        if (!entry) { status.hidden = true; return; }
+        say(entry.message, entry.state === 'skipped' ? 'neutral' : entry.category, true);
+        const missed = (entry.progress && entry.progress.missed) || [];
+        if (entry.progress || importing) added = names.filter((name) => !missed.includes(name));
+        else if (entry.category === 'success') added = names;
+        if (entry.state === 'cancelled') added = [];
+      }
+      own(added);
+    } catch {
+      say(status.dataset.failed, 'error', true);
+    } finally {
+      sent();
+    }
+  }));
+})();
 
 // Household settings: the Test buttons of the museums and image banks. The server words each result.
 (() => {
