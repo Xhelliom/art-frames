@@ -1,4 +1,4 @@
-"""Your artwork, My selection: the collection filters, "File in…" and one collection open (docs/collections.md)."""
+"""Your artwork, My selection: the collection filters, "File" and one collection open (docs/collections.md)."""
 
 import base64
 import html
@@ -81,7 +81,7 @@ def test_filing_the_checked_works_keeps_them_checked(site):
     client, library, works = site
     gallery = library.add_collection("Ma galerie")
     page = read(client, "/gallery")
-    assert "File in…" in page and checked(page) == set()
+    assert "<span>File</span>" in page and checked(page) == set()
     page = post(client, "/collections/works", {"back": "gallery", "collection": gallery, "artwork": works[:2]})
     assert "2 works filed in Ma galerie." in page and checked(page) == set(works[:2])
     assert chips(page)["Ma galerie 2"] is False and chips(page)["All 3"]

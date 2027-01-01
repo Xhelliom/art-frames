@@ -1,3 +1,4 @@
+{% from '_ui.html' import icon with context %}
 {# What deleting artworks changes, named before the button that deletes them. `places`: web.py deletion_places. #}
 {% macro deletion_effects(places) %}
 {%- if places.playlists %} {{ ngettext('Playlist affected: %(names)s.', 'Playlists affected: %(names)s.', places.playlists, names=places.playlist_names) }}{% endif %}
@@ -15,15 +16,26 @@
 </span>
 {% endmacro %}
 
-{# "File in…": the collections that can take the checked works, and a new one. Its form is the playlists' one;
-   data-playlist-choice makes Enter in the name press the "create" button (app.js). #}
-{% macro collection_choice(collections, action) %}
-<details class="collection-choice"><summary class="button sm">{{ _('File in…') }}</summary>
-  <div class="collection-panel" role="group" aria-label="{{ _('Collections') }}">
-    {% for item in collections %}<button class="button ghost sm" type="submit" name="collection" value="{{ item.id }}" formaction="{{ action }}">{{ item.name }}</button>{% endfor %}
-    <span class="playlist-choice" data-playlist-choice><label><span class="sr-only">{{ _('Name of the new collection') }}</span><input name="collection_name" maxlength="80" placeholder="{{ _('New collection: its name') }}" data-playlist-name></label>
-    <button class="button outline sm" type="submit" name="do" value="create" formaction="{{ action }}">{{ _('Create and file') }}</button></span>
+{# Your artwork, choosing several works: the bar at the bottom and its two panels (app.js [data-choose]). Each is a
+   <details>, so it opens without JavaScript. Their form holds the boxes ("artwork"). #}
+{% macro choose_sheet(key, picture, word, title, one, many) %}
+<details class="choose-action" name="choose-sheet" data-sheet="{{ key }}">
+  <summary>{{ icon(picture) }}<span>{{ word }}</span></summary>
+  <div class="choose-sheet" role="dialog" aria-labelledby="sheet-{{ key }}" data-sheet-panel>
+    <div class="choose-sheet-head"><h2 id="sheet-{{ key }}" data-count-text data-none="{{ title }}" data-one="{{ one }}" data-many="{{ many }}">{{ title }}</h2>
+      <button type="button" class="button ghost icon sm" data-sheet-close hidden>{{ icon('close') }}<span class="sr-only">{{ _('Close') }}</span></button></div>
+    <div class="choose-rows">{{ caller() }}</div>
   </div></details>
+{% endmacro %}
+
+{% macro choose_row(picture, name, count, field, value, action=none) %}
+<button class="choose-row" type="submit" name="{{ field }}" value="{{ value }}"{% if action %} formaction="{{ action }}"{% endif %}><span class="art-row-tile">{{ icon(picture) }}</span><span class="art-row-text"><strong>{{ name }}</strong><span class="small">{{ ngettext('%(num)s artwork', '%(num)s artworks', count) }}</span></span>{{ icon('plus') }}</button>
+{% endmacro %}
+
+{% macro choose_new(word, label, placeholder, field, button, action=none) %}
+<details class="choose-new"><summary class="choose-row"><span class="art-row-tile">{{ icon('plus') }}</span><span class="art-row-text"><strong>{{ word }}</strong></span></summary>
+  <span class="playlist-choice" data-playlist-choice><label><span class="sr-only">{{ label }}</span><input name="{{ field }}" maxlength="80" placeholder="{{ placeholder }}" data-playlist-name></label>
+  <button class="button sm" type="submit" name="do" value="create"{% if action %} formaction="{{ action }}"{% endif %}>{{ button }}</button></span></details>
 {% endmacro %}
 
 {# Where the works being added are filed: no collection, one that exists, or a new one (web.py collection_into).

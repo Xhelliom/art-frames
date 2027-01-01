@@ -2976,7 +2976,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     @app.get("/gallery")
     def gallery():
         """Your artwork. "collection" narrows My selection to one collection, or to the artworks in none (UNFILED);
-        "checked" keeps artworks checked after they were filed (checked_values)."""
+        "checked" keeps artworks checked after they were filed (checked_values); it or "choose" shows the boxes
+        and the bar that act on several artworks."""
         view = "discovery" if request.args.get("view") == "discoveries" else "selection"
         everything = library.all()
         listed, filed, chosen = [], {}, None  # filed: {artwork ID: its collections}
@@ -3003,7 +3004,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                                followers=len(followers), follower_names=names_text(followers), collections=listed, filed=filed, chosen=chosen,
                                opened=chosen if chosen and chosen["id"] != UNFILED else None, unfiled_key=UNFILED,
                                unfiled=len(unfiled) if view == "selection" else 0, checked=checked,
-                               artworks=artworks, counts=Counter(art["kind"] for art in everything))
+                               artworks=artworks, counts=Counter(art["kind"] for art in everything),
+                               choosing=bool(checked) or "choose" in request.args,
+                               all_checked=checked_values([art["id"] for art in artworks]).get("checked"))
 
     def grid_place():
         """The grid an artwork's page was opened from, as address values: its forms keep them, and Back uses them."""
@@ -3073,7 +3076,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             artworks = [art for art in library.all() if art["id"] in chosen and art["kind"] == "selection"]
             if not artworks:
                 flash(_("Check at least one work."), "error")
-                return redirect(url_for("gallery", **values))
+                return redirect(url_for("gallery", **values, choose=1))
             ids = [art["id"] for art in artworks]
             return render_template("delete-artworks.html", artworks=artworks, back=values,
                                    cancel={**values, **checked_values(ids)},
@@ -3135,7 +3138,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         works = request.form.getlist("artwork")
         endpoint, values = back_page()
         sheet = values.pop("art_id", None) if endpoint == "artwork_page" else None
-        values.update(checked_values(works))
+        values.update(checked_values(works) if works or sheet else {"choose": "1"})
         if not works:
             flash(_("Check at least one work."), "error")
             return redirect(url_for("gallery", **values))
@@ -3994,7 +3997,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         sheet = endpoint == "artwork_page"
 
         def back(**more):
-            kept = kept_checks(works) if found else {} if sheet else checked_values(works)
+            kept = kept_checks(works) if found else {} if sheet else checked_values(works) or {"choose": "1"}
             return redirect(url_for(endpoint, **values, **kept, **more))
 
         if not works:
@@ -4016,7 +4019,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if created:
                 playlists.switch(displays.configs, library, playlist_id, True)
             flash(_("Playlist created.") if created else _("Added to the playlist."), "success")
-            return back() if sheet else redirect(url_for("playlists_page", _anchor="playlist-" + playlist_id))
+            return back()  # from Your artwork the works stay checked: filing can follow
         screen = g.screen
         shelf = screen.library  # not `library`: that one needs the request, and the job runs after it
 

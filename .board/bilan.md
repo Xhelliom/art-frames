@@ -1,24 +1,25 @@
 Issue : codé
 
-# Œuvres sur téléphone : la grille et la fiche d’une œuvre
+# Œuvres : choisir plusieurs œuvres, avec une petite barre et des panneaux
 
 ## Fait
-- Grille à deux colonnes sur téléphone (plus sur ordinateur) ; toucher une vignette ouvre `/artwork/<id>`.
-- Fiche : toutes les actions de l’ancienne carte, œuvre gardée et découverte ; Retour revient à la même collection et au même endroit ; œuvre disparue : grille et message.
-- « + » réunit « Ajouter une image » et « Importer des images » ; la barre du bas n’apparaît qu’une case cochée ; « Activité » réduit à son pictogramme.
-- docs/using.md, français (.po et .mo), tests adaptés et `tests/test_artwork_page.py`.
-- Captures 390 px claires et sombres publiées sur la carte ; recette écrite, 18 étapes d’autres cartes réécrites.
+- « Choisir » à côté de « + », ou appui long : cases rondes, « N choisies », croix, « Tout choisir ».
+- Barre du bas sur une ligne : Playlist, Ranger, Supprimer (une quatrième place tient). Panneaux avec le nombre d’œuvres, puis « Nouvelle… ».
+- Retour ferme le panneau, puis le mode. Sans JavaScript, « Choisir » est un lien et les panneaux s’ouvrent aussi.
+- Français (.po et .mo), docs/using.md, `tests/test_choose_artworks.py`.
+- Captures 390 px claires et sombres sur la carte ; recette écrite, 4 étapes de 3 autres cartes réécrites.
 
-## Écarts avec la maquette
-- L’interrupteur reste « Tourne sur la télé » (la carte « En pause » le renomme) ; pas de bouton « Choisir » (carte suivante).
-- Les rangées de la fiche se déplient sur place, elles n’ouvrent pas d’autres écrans.
-- L’onglet garde « Trouver des œuvres », en 13 px sur téléphone pour que les quatre onglets tiennent.
+## Ce qui change au-delà de la carte
+- Ajouter à une playlist depuis Vos œuvres reste sur la grille (avant : saut vers la page Playlists), pour que les œuvres restent choisies.
+- La barre du choix d’Explorer et de Trouver est inchangée.
+- 4 tests échouaient déjà sur la base (artiste et crédit Pexels cherchés dans la grille) : ils lisent maintenant la fiche.
 
 ## Vérifications
-- 583 tests des fichiers touchés ou voisins : verts ; ruff propre. La suite complète est laissée à la CI.
-- En navigateur (images d’essai) : 10 vignettes visibles à 390 px, pas de débordement à 360 px, retour au même défilement, ajout, import, suppression, Garder, et l’interrupteur sans JavaScript.
-- Pas essayé sur un vrai téléphone.
+- Dernier lot de fichiers touchés ou voisins, rendu navigateur compris : 596 tests, dont 2 en échec, ensuite repris.
+  Le test navigateur neuf est corrigé (6 verts, 3 fois de suite) ; `test_a_failed_download_does_not_stop_the_other_works`
+  a échoué une fois avec 8 processus, puis passé 2 fois avec un seul. La suite complète est laissée à la CI.
+- En navigateur (images d’essai) : les parcours de la carte, 360 px sans débordement, clavier, sans JavaScript.
+- Pas essayé sur un vrai téléphone (appui long et geste Retour simulés dans Chromium).
 
 ## À savoir
-- Sur la fiche, éteindre « Tourne sur la télé » ne met à jour la ligne « Playlists » qu’au rechargement.
-- Commits locaux 7887d99 et b7c876c ; rien n’est poussé.
+- Commits locaux sur la branche ; rien n’est poussé.
