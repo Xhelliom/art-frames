@@ -139,6 +139,7 @@ def import_job(tv, tv_name, works, import_one, *, into=(), collection=""):
             except Exception as error:  # whatever one museum or picture does, the others are still imported
                 log.warning("A work from %s could not be imported: %s: %s", work[0], type(error).__name__, error, exc_info=True)
                 progress["failed"] += 1
+                progress.setdefault("missed", []).append(":".join(work))  # the page keeps them to be added
             progress["done"] += 1
         failed = progress["failed"]
         category = "success" if not failed else "error" if failed == len(works) else "info"

@@ -671,13 +671,22 @@ label.discovery-image { position: relative; width: 100%; height: 240px; margin: 
 .explorer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 12px; }
 .explorer-actions [hidden] { display: none; }
 .explorer-next { grid-column: 1 / -1; display: flex; justify-content: center; gap: var(--space-2); margin: var(--space-3) 0; }
-.explorer-status { position: fixed; top: 72px; right: 16px; left: 16px; z-index: var(--z-overlay); width: fit-content; max-width: 480px; margin: 0 auto; box-shadow: var(--shadow-lg); }
+.explorer-status { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); right: 16px; left: 16px; z-index: var(--z-overlay); width: fit-content; max-width: 480px; margin: 0 auto; box-shadow: var(--shadow-lg); }
 .explorer-status[hidden] { display: none; }
 .explorer-fill { display: grid; justify-items: center; gap: var(--space-2); margin-top: var(--space-4); }
 .explorer-fill p { margin: 0; }
 .explorer-museums { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; text-align: center; }
 .explorer-fill progress { width: min(100%, 360px); accent-color: var(--accent); }
 .explorer-status .notice { margin: 0; }
+.explorer-page.choosing .explorer-status { bottom: calc(80px + env(safe-area-inset-bottom)); }
+/* A job that adds works: how far it is, and the tile of the work being downloaded. */
+.explorer-progress { display: grid; gap: 4px; width: min(480px, calc(100vw - 32px)); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--shell); color: var(--shell-foreground); border: 1px solid var(--shell-border); }
+.explorer-progress span { font-size: var(--text-sm); }
+.explorer-progress progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.art-tile.adding .tile-link img { opacity: .45; }
+.art-tile.adding::after { content: ''; position: absolute; top: calc(50% - 16px); left: calc(50% - 16px); width: 32px; height: 32px; border: 3px solid #fff6; border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; pointer-events: none; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .art-tile.adding::after { animation: none; } }
 .work-dialog.explorer-dialog { width: min(560px, calc(100vw - 24px)); padding: 0; overscroll-behavior: contain; }
 html:has(.explorer-dialog[open]) { overflow: hidden; }  /* the grid behind stays where it is */
 .work-dialog.explorer-dialog img { width: 100%; max-height: 50vh; margin: 0; }
@@ -898,9 +907,9 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .art-tile.paused .tile-link img { filter: grayscale(.8); opacity: .55; }
 .tile-paused { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #000c; color: #fff; pointer-events: none; }
 .choose-action[hidden] { display: none; }
-.gallery-page:not(.choosing) :is(.tile-check, .choose-head, .choose-actions) { display: none; }
-.gallery-page.choosing :is(.gallery-intro, .page-tabs, .library-bar, .collection-new, .collection-head) { display: none; }
-.gallery-page.choosing .tile-check { place-items: start; width: 100%; height: 100%; padding: 11px; border-radius: inherit; }
+[data-choose]:not(.choosing) :is(.tile-check, .choose-head, .choose-actions) { display: none; }
+[data-choose].choosing :is(.gallery-intro, .page-tabs, .library-bar, .collection-new, .collection-head, .explorer-by, .explorer-head) { display: none; }
+[data-choose].choosing .tile-check { place-items: start; width: 100%; height: 100%; padding: 11px; border-radius: inherit; }
 .choose-start { margin-left: auto; }
 .choose-head { position: sticky; top: calc(var(--panel-inset) + var(--topbar-height)); z-index: var(--z-header); display: flex; align-items: center; gap: var(--space-2); min-height: var(--topbar-height); margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--accent); color: var(--accent-foreground); }
 .choose-head h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--text-lg); }
@@ -914,11 +923,13 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .choose-action > summary::-webkit-details-marker { display: none; }
 .choose-action .icon { width: 22px; height: 22px; }
 .choose-action.destructive { color: var(--danger-foreground); }
+.choose-action.primary { color: var(--accent); }
+.choose-sheet-note { margin: 0 0 var(--space-2); color: var(--muted-foreground); }
 .choose-actions [aria-disabled='true'] { opacity: .4; cursor: default; }
 /* A panel at the bottom. Without JavaScript it stays above the bar, whose button closes it. */
 .choose-sheet { position: fixed; right: 0; bottom: 76px; left: 0; z-index: var(--z-sheet); max-width: 520px; max-height: 70vh; max-height: 70dvh; margin: 0 auto; padding: var(--space-4) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: 0 0 0 100vmax var(--overlay), var(--shadow-lg); }
-.gallery-page.enhanced .choose-sheet { bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
-.gallery-page.enhanced:has(.choose-action[open]) :is(.choose-actions, .choose-head) { z-index: var(--z-sheet); }
+[data-choose].enhanced .choose-sheet { bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+[data-choose].enhanced:has(.choose-action[open]) :is(.choose-actions, .choose-head) { z-index: var(--z-sheet); }
 .choose-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
 .choose-sheet-head h2 { margin: 0; }
 .choose-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding: 6px 0; border: 0; background: none; text-align: left; list-style: none; cursor: pointer; }
@@ -1013,7 +1024,7 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
   /* Phone: the count takes the top bar's place, and the bar sits at the bottom with room kept under the grid. */
   .choose-head { position: fixed; top: 0; right: 0; left: 0; z-index: var(--z-frame); margin: 0; border-radius: 0; }
   .choose-actions { position: fixed; right: 0; bottom: 0; left: 0; border-width: 1px 0 0; border-radius: 0; }
-  .gallery-page.choosing { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  [data-choose].choosing { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   /* Explorer: two tiles across, and inside a museum, category or theme a short head. Without the script the
      cards keep one column. */
   .explorer-grid { grid-template-columns: minmax(0, 1fr); margin-top: 0; }

@@ -39,7 +39,7 @@
   {% if view == 'selection' %}<label class="tile-check"><input type="checkbox" autocomplete="off" name="artwork" value="{{ art.id }}" form="playlist-pick"{% if not art.selected %} data-paused{% endif %}{% if art.id in checked %} checked{% endif %}><span class="sr-only">{{ pgettext('button', 'Choose') }} {{ art.title }}{% if not art.selected %} · {{ pgettext('artworks', 'Paused') }}{% endif %}</span></label>{% endif %}
 </article>{% endfor %}</div>
 {% if view == 'selection' %}
-<form id="playlist-pick" class="choose-actions" method="post" action="{{ url_for('add_to_playlist', collection=here) }}" aria-label="{{ _('Checked works') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="gallery">
+<form id="playlist-pick" class="choose-actions" data-choose-form method="post" action="{{ url_for('add_to_playlist', collection=here) }}" aria-label="{{ _('Checked works') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="gallery">
   <button type="submit" disabled hidden></button>{# Enter on a box must not file or add anything. #}
   {% call choose_sheet('playlist', 'playlist', _('Playlist'), _('Add to a playlist'), _('Add 1 artwork to a playlist'), _('Add {count} artworks to a playlist')) %}
     {% for item in playlists %}{{ choose_row('playlist', item.name, item.works | length, 'playlist', item.id) }}{% endfor %}
