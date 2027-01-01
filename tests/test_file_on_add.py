@@ -164,8 +164,9 @@ def test_the_pages_offer_the_collections_and_keep_the_choice(client, library, mo
         monkeypatch.setattr(providers.ADAPTERS[source], "search",
                             lambda criteria, cursor=None, source=source: ([dict(item)] if source == "met" else [], None))
     page = read(client, "/discover?q=a")
-    assert chosen(page) == [[], []] and page.count(f'<option value="{shelf}">Ma galerie</option>') == 2  # the bar, the larger view
+    assert chosen(page) == [[]] and page.count(f'<option value="{shelf}">Ma galerie</option>') == 1  # the work's sheet
+    assert re.search(rf'name="into" value="{shelf}" formaction="/import', page)  # the bar's "File"
     page = read(client, f"/discover?q=a&into={shelf}")
-    assert chosen(page) == [[shelf], [shelf]]
+    assert chosen(page) == [[shelf]]
     assert f"into={shelf}" in re.search(r'href="([^"]+)" id="view-mosaic"', page).group(1)
-    assert chosen(read(client, "/discover?q=a&into=gone")) == [[], []]
+    assert chosen(read(client, "/discover?q=a&into=gone")) == [[]]

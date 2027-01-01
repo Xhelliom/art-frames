@@ -286,9 +286,14 @@ msgstr "Un musée n’a pas répondu : Ma sélection passe à la place. Art Fram
 msgid "Radio playing: %(what)s, %(until)s, then %(next)s."
 msgstr "Radio en cours : %(what)s, %(until)s, puis %(next)s."
 
-#: art_frames/web.py
-msgid "until you stop it"
-msgstr "jusqu’à ce que vous l’arrêtiez"
+#: art_frames/templates/_works.html art_frames/templates/artwork.html art_frames/templates/radio.html
+#: art_frames/templates/screen.html art_frames/web.py
+msgid "More like this"
+msgstr "Plus comme celle-ci"
+
+#: art_frames/templates/_ui.html art_frames/web.py
+msgid "New works, close to those you keep"
+msgstr "De nouvelles œuvres, proches de celles que vous gardez"
 
 #: art_frames/web.py
 #, python-format
@@ -327,10 +332,6 @@ msgstr "L’image de %(name)s changera dans quelques minutes."
 msgid "Show another artwork"
 msgstr "Montrer une autre œuvre"
 
-#: art_frames/templates/_ui.html art_frames/web.py
-msgid "New works, close to those you keep"
-msgstr "De nouvelles œuvres, proches de celles que vous gardez"
-
 #: art_frames/web.py
 msgid "Discovery switched on."
 msgstr "Découverte allumée."
@@ -366,14 +367,17 @@ msgstr "La radio est déjà terminée. Rien n’a été fait."
 msgid "Discovery found no work, and My selection is empty. Add artwork first."
 msgstr "Découverte n’a rien trouvé, et Ma sélection est vide. Ajoutez d’abord une œuvre."
 
-#: art_frames/templates/_explorer_works.html art_frames/templates/gallery.html art_frames/templates/radio.html
-#: art_frames/templates/screen.html
-msgid "More like this"
-msgstr "Plus comme celle-ci"
-
 #: art_frames/templates/_ui.html
 msgid "Discovery is still looking for a new work, so My selection shows."
 msgstr "Découverte cherche encore une nouvelle œuvre : Ma sélection passe en attendant."
+
+#: art_frames/templates/discover.html
+#, python-format
+msgid "%(num)s active"
+msgid_plural "%(num)s active"
+msgstr[0] "%(num)s actif"
+msgstr[1] "%(num)s actifs"
+msgstr[2] "%(num)s actifs"
 
 #: art_frames/templates/radio.html
 msgid "In the same spirit"

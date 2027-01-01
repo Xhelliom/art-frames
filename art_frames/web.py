@@ -4049,7 +4049,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
         def back(**more):
             kept = kept_checks(works) if found else {} if sheet else checked_values(works) or {"choose": "1"}
-            if endpoint == "explorer" and not works:
+            if found and not works:
                 kept = {"choose": "1"}
             return redirect(url_for(endpoint, **values, **kept, **more))
 
@@ -4099,15 +4099,11 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             return back()
         if created:
             playlists.switch(displays.configs, library, playlist_id, True)
-        if endpoint == "explorer":  # the choice is over: only an error keeps the works chosen
-            kept_after = {}
-        else:
-            kept_after = kept_checks(works)
         if not job.finished:
             said = (_("Queued: %(label)s", label=job.label) if added
                     else _("Already queued: %(label)s", label=job.label))
             flash(said, "info queued")
-        return redirect(url_for(endpoint, job=job.id, **values, **kept_after))
+        return redirect(url_for(endpoint, job=job.id, **values))  # the choice is over
 
     @app.get("/discover")
     def discover():
@@ -4146,7 +4142,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             unavailable = next(iter(failed.values()))
         asked = filters.sources(enabled)
         values = filters.to_args(household)
-        removable = ("museums", "types", "period", "artist", "orientation", "uhd")
+        removable = ("museums", "types", "era", "period", "artist", "orientation", "uhd")
         if filters.content != household:
             removable += ("content",)
         remove = {name: url_for("discover", **shape, **filters.without(name, household).to_args(household))
@@ -4159,6 +4155,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             saved=saved_searches(enabled, household, shape),
             results=found.items,
             filters=filters,
+            # What the phone's filter button counts: one per chip that narrows, as its cross takes it off.
+            active_filters=sum((bool(filters.museums), bool(filters.types), filters.era is not None,
+                                filters.date_begin is not None or filters.date_end is not None, filters.artist,
+                                filters.uhd, filters.orientation is not None, filters.content != household)),
             museums=museum_choices(enabled),
             values=values,
             remove=remove,
@@ -4187,6 +4187,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             reveal=reveal,
             holds=artwork_holds(),
             kept=set(request.args.getlist("work")),
+            # "Choose" without JavaScript, or the works an error left chosen.
+            choosing="choose" in request.args or "work" in request.args,
             proxied={key for key, adapter in providers.ADAPTERS.items() if getattr(adapter, "THUMB_HOSTS", None)},
         )
 
@@ -4312,7 +4314,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         return works
 
     def kept_checks(works):
-        """The address values that keep ``works`` checked on Find art after a bulk action ("work", each "source:id")."""
+        """The address values that keep ``works`` chosen after an action that failed ("work", each "source:id")."""
         return {"work": [f"{source}:{ident}" for source, ident in works]}
 
     def import_work(screen, source, object_id):
@@ -4352,7 +4354,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         endpoint, values = back_page()
         if not works:
             flash(_("Check at least one work."), "error")
-            return redirect(url_for(endpoint, **values, **({"choose": "1"} if endpoint == "explorer" else {})))
+            return redirect(url_for(endpoint, **values, **({"choose": "1"} if endpoint in FOUND_PAGES else {})))
         kept = kept_checks(works) if endpoint in FOUND_PAGES else {}
         try:
             into, collection = collection_into()
@@ -4367,7 +4369,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             added = screen.library.add_to_collection(into, owned)
             flash(ngettext("%(num)s work filed in %(name)s.", "%(num)s works filed in %(name)s.", added, name=collection)
                   if added else _("Already in %(name)s.", name=collection), "success")
-            return redirect(url_for(endpoint, **values, **({} if endpoint == "explorer" else kept)))
+            return redirect(url_for(endpoint, **values))
         job = import_job(screen.id, screen.configs.load().tv_name, works, partial(import_filed, screen, into),
                          into=(into,) if into else (), collection=collection)
         try:
@@ -4378,7 +4380,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if not job.finished:
             said = _("Queued: %(label)s", label=job.label) if added else _("Already queued: %(label)s", label=job.label)
             flash(said, "info queued")
-        return redirect(url_for(endpoint, job=job.id, **values, **({} if endpoint == "explorer" else kept)))
+        return redirect(url_for(endpoint, job=job.id, **values))  # the choice is over: only an error keeps it
 
     @app.post("/screen/show-playlist")
     def show_playlist():
