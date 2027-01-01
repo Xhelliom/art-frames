@@ -57,13 +57,13 @@ def test_the_page_has_every_action_of_a_kept_work_and_of_a_discovery(site):
     client, _, mine, found, _ = site
     page = read(client, f"/artwork/{mine}")
     for action in ("/screen/show-artwork", f"/radio?artwork={mine}", f"/artwork/{mine}?", "/playlists/works",
-                   "/collections/works", "/remove", "/gallery/delete", 'name="selected"', 'name="zoom"',
+                   "/collections/works", "/remove", "/gallery/delete", 'name="paused"', 'name="zoom"',
                    'name="mat_width"', 'class="art-fold rights"'):
         assert action in page, action
     assert "/keep" not in page
     page = read(client, f"/artwork/{found}")
     for action in ("/screen/show-artwork", f"/radio?artwork={found}", f"/artwork/{found}/keep",
-                   f"/artwork/{found}/reject", 'name="selected"', 'name="zoom"'):
+                   f"/artwork/{found}/reject", 'name="paused"', 'name="zoom"'):
         assert action in page, action
     assert "/gallery/delete" not in page and "view=discoveries" in back(page)
 

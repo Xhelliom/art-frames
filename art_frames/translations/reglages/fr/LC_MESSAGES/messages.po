@@ -641,10 +641,6 @@ msgid "Shared by all TVs"
 msgstr "Communes à tous les téléviseurs"
 
 #: art_frames/templates/gallery.html
-msgid "Each artwork you add has “Plays on the TV” checked by default."
-msgstr "Chaque œuvre ajoutée a « Tourne sur la télé » coché par défaut."
-
-#: art_frames/templates/gallery.html
 msgid "Changes save automatically."
 msgstr "Les changements s’enregistrent automatiquement."
 
@@ -735,13 +731,40 @@ msgstr "Ne plus montrer"
 msgid "Delete this artwork and never show it again?"
 msgstr "Effacer cette œuvre et ne plus jamais la montrer ?"
 
-#: art_frames/templates/gallery.html
-msgid "Plays on the TV"
-msgstr "Tourne sur la télé"
+#: art_frames/templates/artwork.html art_frames/templates/gallery.html
+msgctxt "artworks"
+msgid "Paused"
+msgstr "En pause"
 
 #: art_frames/templates/gallery.html
-msgid "Off, it also leaves every playlist."
-msgstr "Éteint, elle sort aussi de toutes les playlists."
+msgctxt "artworks"
+msgid "Pause"
+msgstr "Mettre en pause"
+
+#: art_frames/templates/gallery.html
+msgctxt "artworks"
+msgid "Resume"
+msgstr "Remettre"
+
+#: art_frames/templates/artwork.html
+msgid "No longer shows by itself, even in a playlist"
+msgstr "Ne passe plus toute seule, même en playlist"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s work paused."
+msgid_plural "%(num)s works paused."
+msgstr[0] "%(num)s œuvre mise en pause."
+msgstr[1] "%(num)s œuvres mises en pause."
+msgstr[2] "%(num)s œuvres mises en pause."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(num)s work resumed."
+msgid_plural "%(num)s works resumed."
+msgstr[0] "%(num)s œuvre remise."
+msgstr[1] "%(num)s œuvres remises."
+msgstr[2] "%(num)s œuvres remises."
 
 #: art_frames/templates/gallery.html
 msgid "Framing"
@@ -808,9 +831,9 @@ msgstr ""
 "Ce passe-partout vaut pour cette œuvre. Les réglages d’affichage disent si un téléviseur montre les passe-"
 "partout."
 
-#: art_frames/templates/gallery.html
-msgid "Save selection & framing →"
-msgstr "Enregistrer la sélection et le cadrage →"
+#: art_frames/templates/artwork.html
+msgid "Save framing →"
+msgstr "Enregistrer le cadrage →"
 
 #: art_frames/templates/gallery.html
 msgid "Source"

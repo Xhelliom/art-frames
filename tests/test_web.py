@@ -291,6 +291,8 @@ def test_upload_xss_escape_and_persistent_selection(app, image_bytes):
     client.post(
         f"/artwork/{art['id']}", headers=auth(), data={"csrf": token, "fit": "crop", "x": ".2", "y": ".3"}
     )
+    assert library.get(art["id"])["selected"]  # saving a framing never pauses
+    client.post(f"/artwork/{art['id']}/pause", headers=auth(), data={"csrf": token, "paused": "1"})
     assert not library.get(art["id"])["selected"]
 
 

@@ -868,6 +868,11 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .art-tile:has(.tile-check input:checked) { outline: 3px solid var(--accent); outline-offset: -1px; }
 /* Choosing several works: no box and no bar outside the mode. In it, the whole picture is the box. */
 .tile-link, .tile-link img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+/* A paused artwork: greyed, with its pictogram. */
+.art-tile.paused { background: var(--muted); }
+.art-tile.paused .tile-link img { filter: grayscale(.8); opacity: .55; }
+.tile-paused { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #000c; color: #fff; pointer-events: none; }
+.choose-action[hidden] { display: none; }
 .gallery-page:not(.choosing) :is(.tile-check, .choose-head, .choose-actions) { display: none; }
 .gallery-page.choosing :is(.gallery-intro, .page-tabs, .library-bar, .collection-new, .collection-head) { display: none; }
 .gallery-page.choosing .tile-check { place-items: start; width: 100%; height: 100%; padding: 11px; border-radius: inherit; }
@@ -878,7 +883,7 @@ a.saved-search-name { text-decoration: underline; text-underline-offset: 3px; }
 .choose-head .button:hover { background: color-mix(in srgb, var(--accent-foreground) 16%, transparent); }
 .choose-head :focus-visible { outline-color: var(--accent-foreground); }
 /* The bar: one line of equal places, each a pictogram over its word. */
-.choose-actions { position: sticky; bottom: var(--panel-inset); z-index: var(--z-header); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.choose-actions { position: sticky; bottom: var(--panel-inset); z-index: var(--z-header); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); margin: 0; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .choose-action { min-width: 0; }
 .choose-action > summary, button.choose-action { display: grid; justify-items: center; align-content: center; gap: 4px; width: 100%; min-height: 56px; padding: 4px 2px; border: 0; border-radius: var(--radius-md); background: none; font-size: var(--text-xs); font-weight: 600; text-align: center; list-style: none; cursor: pointer; }
 .choose-action > summary::-webkit-details-marker { display: none; }

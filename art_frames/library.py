@@ -887,7 +887,15 @@ class Library:
             query = f"SELECT * FROM artwork WHERE {where} ORDER BY created_at DESC, id LIMIT ?"
             return [dict(row) for row in db.execute(query, (*args, limit))]
 
-    def update(self, art_id, *, selected: bool, fit: str, x: float, y: float, zoom: float | None = None,
+    def set_paused(self, art_ids, paused: bool) -> int:
+        """Pause artworks, or put them back: a paused one (selected = 0) is never picked to show by itself. Its
+        playlists, collections and pictures stay as they are. Returns how many artworks there were."""
+        art_ids = list(art_ids)
+        with self.connection() as db:
+            return db.execute(f"UPDATE artwork SET selected=? WHERE id IN ({','.join('?' * len(art_ids))})",
+                              (not paused, *art_ids)).rowcount
+
+    def update(self, art_id, *, selected: bool | None = None, fit: str, x: float, y: float, zoom: float | None = None,
                mat_width: float | None = None, mat_color: str | None = None):
         with self.presentation_lock:
             return self._update(art_id, selected=selected, fit=fit, x=x, y=y, zoom=zoom, mat_width=mat_width, mat_color=mat_color)
@@ -909,7 +917,7 @@ class Library:
         self.path_for(art_id, "plain").unlink(missing_ok=True)  # stale framing
         with self.connection() as db:
             db.execute(
-                "UPDATE artwork SET selected=?,fit=?,focal_x=?,focal_y=?,zoom=?,mat_width=?,mat_color=?,fit_manual=? WHERE id=?",
+                "UPDATE artwork SET selected=COALESCE(?,selected),fit=?,focal_x=?,focal_y=?,zoom=?,mat_width=?,mat_color=?,fit_manual=? WHERE id=?",
                 (selected, fit, x, y, zoom, mat_width, mat_color, int(bool(manual)), art_id),
             )
             key = "art_revision:" + art_id

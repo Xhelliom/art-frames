@@ -43,6 +43,7 @@ une vue au planning maintenant ?  ──oui──▶  cette vue
 
 ### Comment l'œuvre est tirée (étage 3)
 
+- **Une œuvre en pause n'est jamais tirée** (`artwork.selected = 0`), ni dans Ma sélection ni dans une playlist. Elle garde ses playlists et collections : « Remettre » rend tout. « Afficher sur la TV » la montre quand même.
 - **Une playlist dans ses dates passe seule** (`playlists.sources`, `in_season`). Cochée ou non, pour toutes les télés. Elle remplace même l'œuvre déjà tirée pour la journée (`Library.choose`, `season`). Deux playlists dans leurs dates alternent.
 - **Sinon, les sources cochées jouent à tour de rôle** (`cfg.art.daily_sources`, `playlists.following`) : une source par période. Trois sortes de sources : « Ma sélection », une recherche enregistrée, une playlist.
 - **Dans la source, le tirage est au hasard** sans redite tant que tout n'est pas passé (`order = shuffle`), ou dans l'ordre (`sequential`).
@@ -204,4 +205,4 @@ Chaque carte prend la valeur entre parenthèses, faute de réponse.
 5. **Les recherches enregistrées cochées** deviennent des playlists du même nom. D'accord ? (Oui.)
 6. **Les découvertes d'une playlist** : les garder tant que la playlist existe (plus de place sur le disque, la playlist grossit), ou les laisser s'effacer après 30 jours sans passage, comme aujourd'hui ? (Les garder.)
 7. **« Écran » ou « Vue »** pour Météo, Matin… Déjà posée dans l'étude du lot J. Cette étude plaide pour « Vue » : « écran » veut déjà dire la télé. (« Vue ».)
-8. **L'interrupteur par œuvre** : « Inclure dans l'œuvre du jour » devient « Tourne sur la télé » ? (Oui, si la question 1 retient « Ce qui tourne ».)
+8. **L'interrupteur par œuvre** : « Inclure dans l'œuvre du jour » devient « Tourne sur la télé » ? (Oui, si la question 1 retient « Ce qui tourne ».) Tranché depuis : l'interrupteur est inversé et dit « En pause ».

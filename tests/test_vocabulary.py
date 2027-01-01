@@ -110,13 +110,13 @@ def test_a_layout_has_one_name_on_every_page(site, three_apps, headers, name, ot
 
 
 @pytest.mark.parametrize(("headers", "effect"), [
-    (ENGLISH, "Off, it also leaves every playlist."),
-    (FRENCH, "Éteint, elle sort aussi de toutes les playlists."),
+    (ENGLISH, "No longer shows by itself, even in a playlist"),
+    (FRENCH, "Ne passe plus toute seule, même en playlist"),
 ])
-def test_the_artwork_switch_says_it_takes_the_work_out_of_playlists(site, image_bytes, headers, effect):
+def test_the_artwork_switch_says_a_paused_work_leaves_playlists_too(site, image_bytes, headers, effect):
     _, library, client = site
     art_id = library.add(image_bytes, title="Piece")
-    card = re.search(r'<input type="checkbox" class="switch" name="selected".*?<details',
+    card = re.search(r'<input type="checkbox" class="switch" name="paused".*?<details',
                      html.unescape(read(client, f"/artwork/{art_id}", headers)), re.S).group()
     assert effect in card
 
@@ -170,8 +170,8 @@ def test_the_now_page_has_a_visible_check_button(site):
 def test_the_artwork_page_says_works_are_included_and_shows_one_way_to_save(site, image_bytes):
     _, library, client = site
     art_id = library.add(image_bytes, title="Piece")
-    assert "Chaque œuvre ajoutée a « Tourne sur la télé » coché par défaut." in read(client, "/gallery", FRENCH)
     page = read(client, f"/artwork/{art_id}", FRENCH)
+    assert "En pause" in page and "Tourne sur la télé" not in page + read(client, "/gallery", FRENCH)
     # Without JavaScript only the button shows; app.js hides it and shows the note instead.
     assert re.search(r"<span data-autosave-note hidden>[^<]+</span>", page)
     assert "[data-autosave-note]" in (ROOT / "art_frames/static/app.js").read_text(encoding="utf-8")
