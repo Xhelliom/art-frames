@@ -216,6 +216,25 @@ def test_each_work_is_added_put_in_a_playlist_or_shown(filled, imports):
     assert text.count("data-work-owned>") == 3  # all three now say "In My selection"
 
 
+def test_each_work_is_a_tile_that_says_yours_and_opens_a_sheet_with_every_action(filled, imports):
+    library, address = filled.extensions["library"], "/explorer?by=museum&museum=nga"
+    library.add_playlist("Noel")
+    library.add_collection("Ma galerie")
+    post(filled, "/import?by=museum&museum=nga", {"only": "nga:1"})
+    text = page(filled, address)
+    # The tile: the picture, named for a screen reader, the box and "Yours" on the work already here.
+    tiles_ = re.findall(r'<div class="work-picture art-tile">(.*?)</div>', text, re.S)
+    assert len(tiles_) == 3
+    assert all('data-work-preview' in tile and 'name="work"' in tile and "<button" not in tile for tile in tiles_)
+    assert '<span class="sr-only">River 1 · Someone</span>' in tiles_[0]
+    assert ["À vous" in tile and "data-work-owned>" in tile for tile in tiles_] == [True, False, False]
+    sheet = re.search(r"<dialog[^>]+data-preview-work.*?</dialog>", text, re.S).group(0)
+    for label in ("Ajouter à Ma sélection", "Afficher sur la TV", "Plus comme celle-ci", "Ajouter à une playlist",
+                  "Ranger dans une collection", "Fiche du musée", "Noel ou une nouvelle", "Ma galerie ou une nouvelle"):
+        assert label in sheet
+    assert 'formaction="/screen/show-artwork?' in sheet and 'formaction="/playlists/works?' in sheet
+
+
 def at(app, hour):
     made = app.extensions["explorer"]
     made.clock = datetime(2026, 12, 12, hour).astimezone().timestamp

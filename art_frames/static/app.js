@@ -1793,13 +1793,15 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
   const show = bar.querySelector("[data-selection-show]");
   const clear = bar.querySelector("[data-selection-clear]");
   const playlist = bar.querySelector("[data-playlist-choice]");
+  const explorer = form.hasAttribute("data-explorer-form");
   const boxes = () => [...form.querySelectorAll('input[name="work"]')];
   const update = () => {
     const checked = boxes().filter((box) => box.checked);
     const fresh = checked.filter((box) => !box.hasAttribute("data-owned")).length;
     // A chosen collection also counts for the button of each card: it stays in sight.
     const into = bar.querySelector('select[name="into"]').value;
-    bar.hidden = !checked.length && !into;
+    // In Explorer the sheet of a work has its own choice, so the bar only serves the checked works.
+    bar.hidden = !checked.length && (explorer || !into);
     add.hidden = !fresh && !(into && checked.length);
     // Works that are all in Your artwork already are only filed.
     const [one, many, count] = fresh ? [add.dataset.one, add.dataset.many, fresh]
@@ -1822,13 +1824,13 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
 
   const dialog = document.querySelector("[data-preview-work]");
   if (typeof dialog.showModal !== "function") return;  // the icon then opens the museum record
+  if (explorer) { explorerSheet(form, dialog, update); return; }
   const part = {
     add: dialog.querySelector("[data-preview-add]"), check: dialog.querySelector("[data-preview-check]"),
     museum: dialog.querySelector("[data-preview-museum]"), artist: dialog.querySelector("[data-preview-artist]"),
     facts: dialog.querySelector("[data-preview-facts]"), record: dialog.querySelector("[data-preview-record]"),
     close: dialog.querySelector("[data-preview-close]"),
     only: dialog.querySelector("[data-preview-only]"),
-    undescribed: dialog.querySelector("[data-preview-undescribed]"),  // Explorer's only
   };
   let shown = null;
   const label = () => {
@@ -1846,7 +1848,6 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
     part.record.href = card.querySelector("[data-work-record]").href;
     part.only.value = shown.value;
-    if (part.undescribed) part.undescribed.hidden = !card.hasAttribute("data-undescribed");
     // A work already in Your artwork is filed from the bar.
     const into = dialog.querySelector("[data-collection-into]");
     part.add.hidden = into.hidden = into.disabled = shown.hasAttribute("data-owned");
@@ -1890,6 +1891,76 @@ document.querySelectorAll("[data-selection]").forEach((form) => {
     open(icon.closest("article"));
   });
 });
+
+// Explorer: touching a picture opens the work's sheet, which has every action; the tiles then show no text
+// (explorer.html and _explorer_works.html). The sheet is an entry of the history, so the phone's Back closes it and
+// the grid is where it was. Without this, each tile keeps its facts and buttons under it.
+function explorerSheet(form, dialog, update) {
+  const part = {
+    image: dialog.querySelector("img"), title: dialog.querySelector("h2"),
+    byline: dialog.querySelector("[data-preview-byline]"), facts: dialog.querySelector("[data-preview-facts]"),
+    record: dialog.querySelector("[data-preview-record]"), similar: dialog.querySelector("[data-preview-similar]"),
+    only: dialog.querySelector("[data-preview-only]"), undescribed: dialog.querySelector("[data-preview-undescribed]"),
+    add: dialog.querySelector("[data-preview-add]"), mine: dialog.querySelector("[data-preview-mine]"),
+    check: dialog.querySelector("[data-preview-check]"), close: dialog.querySelector("[data-preview-close]"),
+    file: dialog.querySelector("[data-preview-file]"),
+    playlist: dialog.querySelector('[data-preview-fold="playlist"]'),
+    collection: dialog.querySelector('[data-preview-fold="collection"]'),
+  };
+  const sheet = dialog.querySelector("form");
+  const fields = sheet.elements;
+  let shown = null;
+  form.querySelector("[data-explorer-works]").classList.add("enhanced");
+  const label = () => {
+    const button = part.check;
+    button.textContent = shown.checked ? button.dataset.uncheck : button.dataset.check;
+  };
+  const filing = () => { part.file.disabled = !fields.into.value || (fields.into.value === "new" && !fields.into_name.value.trim()); };
+  const open = (card) => {
+    shown = card.querySelector('input[name="work"]');
+    const title = card.querySelector("h2").textContent;
+    part.image.src = card.querySelector(".tile-link img").src;
+    part.image.alt = title;
+    part.title.textContent = title;
+    const [museum, year] = card.querySelector(".eyebrow").textContent.split(" · ");
+    part.byline.textContent = [card.querySelector("[data-work-artist]").textContent, year, museum].filter(Boolean).join(" · ");
+    part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
+    part.record.href = card.querySelector("[data-work-record]").href;
+    part.similar.href = card.querySelector("[data-work-similar]").href;
+    part.only.value = shown.value;
+    part.undescribed.hidden = !card.hasAttribute("data-undescribed");
+    part.add.hidden = shown.hasAttribute("data-owned");
+    part.mine.hidden = !part.add.hidden;
+    dialog.querySelectorAll("details").forEach((fold) => { fold.open = false; });
+    sheet.querySelectorAll("[data-playlist-name]").forEach((name) => { name.value = ""; });
+    // A chosen collection also counts for "Add": it stays in sight.
+    part.collection.open = Boolean(fields.into.value);
+    label();
+    filing();
+    history.pushState({work: shown.value}, "");
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  };
+  form.addEventListener("click", (event) => {
+    const link = event.target.closest("[data-work-preview]");
+    if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    open(link.closest("article"));
+  });
+  sheet.addEventListener("input", filing);
+  sheet.addEventListener("change", filing);
+  part.check.addEventListener("click", () => { shown.checked = !shown.checked; label(); update(); });
+  part.close.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });  // the backdrop
+  dialog.addEventListener("close", () => { if (history.state && history.state.work) history.back(); });
+  window.addEventListener("popstate", () => {
+    if (history.state && history.state.work) return;
+    document.querySelectorAll(".radio-dialog").forEach((radio) => radio.close());
+    if (dialog.open) dialog.close();
+  });
+  // Loaded again on a sheet's entry (a reload, or Back from another page): go back to the grid's own.
+  if (history.state && history.state.work) history.back();
+}
 
 // Bulk import in Your artwork: one request per file (a request is limited in size), then one summary.
 (() => {
