@@ -231,10 +231,10 @@ def test_the_credit_is_kept_with_the_work_and_says_unsplash_licence_in_french(tm
     keys.set("unsplash", KEY)
     art_id = providers.import_artwork(app.extensions["displays"].get("main").library, "unsplash", PHOTO["id"])
     french = {**auth(), "Accept-Language": "fr"}
-    page = client.get("/gallery", headers=french).text
+    page = client.get(f"/artwork/{art_id}", headers=french).text
     assert art_id in page and "Photo de <a href=\"https://unsplash.com/@ada?" in page and "Licence Unsplash" in page
     assert "domaine public" not in page.lower()
-    english = client.get("/gallery", headers=auth()).text
+    english = client.get(f"/artwork/{art_id}", headers=auth()).text
     assert "Photo by <a" in english and "Unsplash License" in english
 
 

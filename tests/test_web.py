@@ -378,7 +378,7 @@ def test_artwork_zoom_is_saved_and_displayed_in_collection(app, image_bytes):
     )
     assert response.status_code == 302
     assert library.get(art_id)["zoom"] == 1.12
-    page = client.get("/gallery", headers=auth())
+    page = client.get(f"/artwork/{art_id}", headers=auth())
     assert b"112%" in page.data and b'name="zoom"' in page.data
 
 
@@ -394,7 +394,9 @@ def test_gallery_separates_my_selection_from_discoveries_with_keep_and_never_sho
     assert "Chosen painting" in page and "Found keeper" not in page and "/keep" not in page
     page = client.get("/gallery?view=discoveries", headers=auth()).text
     assert "Found keeper" in page and "Found unwanted" in page and "Chosen painting" not in page
-    assert f"/artwork/{keeper}/keep" in page and f"/artwork/{unwanted}/reject" in page
+    assert f'href="/artwork/{keeper}?view=discoveries' in page and "/keep" not in page
+    assert f"/artwork/{keeper}/keep" in client.get(f"/artwork/{keeper}", headers=auth()).text
+    assert f"/artwork/{unwanted}/reject" in client.get(f"/artwork/{unwanted}", headers=auth()).text
     for action in ("keep", "reject"):
         assert client.post(f"/artwork/{keeper}/{action}", headers=auth()).status_code == 400  # no CSRF token
     response = client.post(f"/artwork/{keeper}/keep", headers=auth(), data={"csrf": token})
@@ -416,10 +418,10 @@ def test_keep_and_never_show_again_work_on_an_added_tv(app, image_bytes):
     second = app.extensions["displays"].add("Den", "192.168.1.51")
     keeper = library.add(image_bytes, title="Found keeper", source="met", source_id="1", kind="discovery")
     unwanted = library.add(image_bytes, title="Found unwanted", source="met", source_id="2", kind="discovery")
-    page = client.get(f"/gallery?view=discoveries&tv={second}", headers=auth()).text
     for art_id, action in ((keeper, "keep"), (unwanted, "reject")):
         url = f"/artwork/{art_id}/{action}?tv={second}"
-        assert url in page
+        page = client.get(f"/artwork/{art_id}?tv={second}", headers=auth()).text
+        assert f"/artwork/{art_id}/{action}?" in page and f"tv={second}" in page
         response = client.post(url, headers=auth(), data={"csrf": token}, follow_redirects=True)
         assert "That action could not be completed" not in response.text
     assert [(art["id"], art["kind"]) for art in library.all()] == [(keeper, "selection")]

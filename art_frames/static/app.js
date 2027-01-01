@@ -356,11 +356,13 @@ document.querySelectorAll('[data-range-value]').forEach((output) => {
 
 document.querySelectorAll('[data-autosave-note]').forEach((note) => { note.hidden = false; });
 document.querySelectorAll("[data-fit-form]").forEach((form) => {
-  const image = form.closest(".art-card").querySelector("[data-art-preview]");
-  const stage = form.closest(".art-card").querySelector("[data-art-stage]");
+  // The artwork's page: some fields of this form stand outside it (form="…"), so the card hears them.
+  const card = form.closest("[data-art-card]");
+  const image = card.querySelector("[data-art-preview]");
+  const stage = card.querySelector("[data-art-stage]");
   const viewport = image.parentElement;
-  const status = form.querySelector('[data-framing-status]');
-  const retry = form.querySelector('button[type="submit"]');
+  const status = card.querySelector('[data-framing-status]');
+  const retry = card.querySelector('[data-framing-retry]');
   let version = 0, savedVersion = 0, saving = false, timer;
   retry.hidden = true;
   status.textContent = '';  // the page says changes save automatically; a card speaks only while saving or after an error
@@ -434,7 +436,8 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
   };
   image.addEventListener("load", () => { if (editing) preview(); });
   new ResizeObserver(() => { if (editing) preview(); }).observe(stage);
-  form.addEventListener("input", () => {
+  card.addEventListener("input", (event) => {
+    if (event.target.form !== form) return;
     version += 1;
     status.textContent = t('Saving…');
     retry.hidden = true;
@@ -445,6 +448,29 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     preview();
   });
 });
+// Your artwork: Back from an artwork's page finds the grid where it was left. Without this, the address
+// (#art-<id>) brings that artwork into view.
+(() => {
+  const grid = document.querySelector('.gallery-page');
+  if (!grid) return;
+  const key = `art-frames-grid:${location.pathname}${location.search}`;
+  grid.addEventListener('click', (event) => {
+    if (!event.target.closest('.tile-link')) return;
+    try { sessionStorage.setItem(key, String(window.scrollY)); } catch { /* private mode */ }
+  });
+  let left = null;
+  try { left = sessionStorage.getItem(key); sessionStorage.removeItem(key); } catch { /* private mode */ }
+  if (left !== null && location.hash.startsWith('#art-')) {
+    window.addEventListener('load', () => window.scrollTo(0, Number(left)));
+  }
+  const open = grid.querySelector('.collection-bar [aria-current]');
+  if (open) {  // the open collection's chip, brought into the one-line bar when it is beyond its edge
+    const bar = open.closest('.collection-bar');
+    const chip = open.getBoundingClientRect(), box = bar.getBoundingClientRect();
+    if (chip.right > box.right) bar.scrollLeft += chip.right - box.right + 16;
+  }
+})();
+
 // Explorer's forms stay on their page for the next action, and hold their own button.
 document.querySelectorAll('form[method="post"]:not([data-explorer-form])').forEach((form) => {
   form.addEventListener("submit", (event) => {

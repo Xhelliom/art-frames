@@ -211,7 +211,7 @@ def test_the_card_is_translated(tmp_path):
 def test_the_gallery_offers_the_framing_an_artwork_is_shown_with(tmp_path):
     app = create_app(tmp_path / "data", password=PASSWORD, testing=True)
     client = app.test_client()
-    app.extensions["library"].add(png((600, 600)), title="Square")
+    art_id = app.extensions["library"].add(png((600, 600)), title="Square")
     app.extensions["library"].set_default_fit("fill")
-    text = client.get("/gallery", headers=auth()).text
+    text = client.get(f"/artwork/{art_id}", headers=auth()).text
     assert re.search(r'<option value="crop"\s+selected', text)

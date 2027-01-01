@@ -226,6 +226,7 @@ PAGE_OF = {
     **dict.fromkeys(("server.change_password", "server.save_updates", "server.check_updates", "server.import_settings"),
                     "server.server_page"),
     "delete_artworks": "gallery", "radio_form": "gallery", "launch_radio": "gallery",
+    "artwork_page": "gallery", "artwork_settings": "gallery",
 }
 
 
@@ -1448,7 +1449,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         cfg = configs.load()
         job = jobs.get(request.args.get("job", "")) if "job" in request.args else None
         # Home shows every TV, and the Artwork pages send to any TV, so they watch a job of any TV.
-        every_tv = request.endpoint in ("dashboard", "gallery", "explorer", "discover", "playlists_page")
+        every_tv = request.endpoint in ("dashboard", "gallery", "artwork_page", "explorer", "discover", "playlists_page")
         job = job if job and (job.tv == g.screen.id or every_tv) and job.source == "you" else None
         finished = bool(job) and job.finished  # read once, so the page shows the note or the watcher
         tvs = [{**item, "state": tv_state(displays.get(item["id"]).library.state("tv_status", {}), demo)}
@@ -2998,13 +2999,37 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 artworks = [art for art in artworks if chosen in filed.get(art["id"], ())]
         lists = library.playlists()
         followers = [item["name"] for item in lists if chosen and chosen["id"] in item["collections"]]
-        touched = {art["id"]: deletion_places([art["id"]], lists, filed) for art in artworks} if view == "selection" else {}
-        return render_template("gallery.html", view=view, reasons=discovery_reasons(artworks, everything), holds=artwork_holds(), playlists=lists,
+        return render_template("gallery.html", view=view, holds=artwork_holds(), playlists=lists,
                                followers=len(followers), follower_names=names_text(followers), collections=listed, filed=filed, chosen=chosen,
                                opened=chosen if chosen and chosen["id"] != UNFILED else None, unfiled_key=UNFILED,
                                unfiled=len(unfiled) if view == "selection" else 0, checked=checked,
-                               artworks=[shown_framing(art) for art in artworks],
-                               counts=Counter(art["kind"] for art in everything), touched=touched)
+                               artworks=artworks, counts=Counter(art["kind"] for art in everything))
+
+    def grid_place():
+        """The grid an artwork's page was opened from, as address values: its forms keep them, and Back uses them."""
+        return {key: request.args[key] for key in ("collection", "view") if request.args.get(key)}
+
+    @app.get("/artwork/<art_id>")
+    def artwork_page(art_id):
+        """One artwork with all its actions. Gone meanwhile: back to its grid, which says so."""
+        place = grid_place()
+        everything = library.all()
+        art = next((item for item in everything if item["id"] == art_id), None)
+        if art is None:
+            if not session.get("_flashes"):  # the action that led here may have said it already
+                flash(_("Artwork was not found"), "error")
+            return redirect(url_for("gallery", **place))
+        listed = library.collections()
+        filed = filed_in(listed).get(art_id, [])
+        lists = library.playlists()
+        came = {**place, "view": "discoveries"} if art["kind"] == "discovery" and not place else place
+        return render_template(
+            "artwork.html", art=shown_framing(art), place=place, filed=filed,
+            others=[item for item in listed if item not in filed], playlists=lists,
+            playing=[item["name"] for item in lists if art_id in item["works"]],
+            touched=deletion_places([art_id], lists, {art_id: filed}),
+            reason=discovery_reasons([art], everything).get(art_id), holds=artwork_holds(),
+            back_url=url_for("gallery", _anchor="art-" + art_id, **came))
 
     def discovery_reasons(artworks, everything):
         """{artwork ID: why Discovery chose it, in words}, for those it brought."""
@@ -3041,7 +3066,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def delete_artworks():
         """Delete kept artworks ("artwork") and their image files. Without "confirmed", the page that asks first."""
         works = list(dict.fromkeys(request.form.getlist("artwork")))
-        _endpoint, values = back_page()
+        endpoint, values = back_page()
+        sheet = values.pop("art_id", None) if endpoint == "artwork_page" else None
         if "confirmed" not in request.form:
             chosen = set(works)
             artworks = [art for art in library.all() if art["id"] in chosen and art["kind"] == "selection"]
@@ -3072,12 +3098,19 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                            "%(num)s works could not be deleted. Try again.", len(failed)), "error")
         if not deleted and not failed:
             flash(_("Artwork was not found"), "error")
+        if sheet and failed:
+            return redirect(url_for("artwork_page", art_id=sheet, **values))
         return redirect(url_for("gallery", **values, **checked_values(failed)))
 
     def checked_values(art_ids):
         """The address value that keeps these artworks checked in My selection. Only the start of each ID, so that
         hundreds of them still fit in an address."""
         return {"checked": ",".join(art_id[:CHECKED_LENGTH] for art_id in art_ids)} if art_ids else {}
+
+    def sheet_page():
+        """The artwork's page a form came from, or None."""
+        endpoint, values = back_page()
+        return redirect(url_for(endpoint, **values)) if endpoint == "artwork_page" else None
 
     def change_collections(change, done, **values):
         """Run a change to the collections, say how it went and return to My selection, at ``values``. The change
@@ -3088,7 +3121,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(str(error), "error")
         else:
             flash(done, "success")
-        return redirect(url_for("gallery", **values))
+        return sheet_page() or redirect(url_for("gallery", **values))
 
     @app.post("/collections")
     def create_collection():
@@ -3100,7 +3133,8 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         """File the artworks checked in My selection ("artwork") in a collection ("collection"), or in a new one
         ("do" = "create", "collection_name"). They stay checked: a playlist can follow."""
         works = request.form.getlist("artwork")
-        _endpoint, values = back_page()
+        endpoint, values = back_page()
+        sheet = values.pop("art_id", None) if endpoint == "artwork_page" else None
         values.update(checked_values(works))
         if not works:
             flash(_("Check at least one work."), "error")
@@ -3115,7 +3149,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             name = next(item["name"] for item in library.collections() if item["id"] == collection_id)
             flash(ngettext("%(num)s work filed in %(name)s.", "%(num)s works filed in %(name)s.", added, name=name)
                   if added else _("Already in %(name)s.", name=name), "success")
-        return redirect(url_for("gallery", **values))
+        return sheet_page() if sheet else redirect(url_for("gallery", **values))
 
     def collection_into():
         """The collection a form that adds works files them in, as (ID, name): "into", or the one named "into_name",
@@ -3242,8 +3276,10 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             library.get(art_id)
             if variant != "original":
                 library.ensure_framing(art_id)  # a changed household default reaches the pictures one by one
+            if variant == "tile":
+                library.tile(art_id)  # drawn on first use
             path = library.path_for(art_id, variant)
-        except (ValueError, FileNotFoundError):
+        except (ValueError, OSError):
             abort(404)
         return send_file(path, mimetype="image/jpeg")
 
@@ -3270,12 +3306,17 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
                 app.logger.warning("Artwork framing could not be saved: %s", failure(error))
                 return {"status": "failed", "message": _("Your changes could not be saved. Try again.")}, 500
             return {"status": "saved"}
+        if request.form.get("back", "").startswith("artwork:"):
+            text, category = saved(save, request.endpoint)
+            flash(str(text), category)
+            return sheet_page()
         return operation(save)
 
-    def discovery_action(fn):
+    def discovery_action(fn, stays=False):
+        """Run an action on a discovery and return to Discoveries; with ``stays``, to the artwork's page."""
         text, category = saved(fn, request.endpoint)
         flash(str(text), category)
-        return redirect(url_for("gallery", view="discoveries"))
+        return (stays and sheet_page()) or redirect(url_for("gallery", view="discoveries"))
 
     def now_page(**values):
         return redirect(url_for("tv_overview", view="tv", **values))
@@ -3288,7 +3329,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
     def keep_artwork(art_id):
         """Keep a discovery, from Discoveries or, with back=now, from the TV's page, which then offers to undo it."""
         if request.form.get("back") != "now":
-            return discovery_action(lambda: library.keep(art_id))
+            return discovery_action(lambda: library.keep(art_id), stays=True)
         try:
             library.keep(art_id)
             title = library.get(art_id)["title"]
@@ -3947,10 +3988,13 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         first, and filed in the collection chosen with them (collection_into)."""
         found = request.form.get("back") in FOUND_PAGES
         works = checked_works() if found else request.form.getlist("artwork")
-        endpoint, values = back_page() if found else ("gallery", back_page()[1])
+        endpoint, values = back_page()
+        if not found and endpoint != "artwork_page":
+            endpoint = "gallery"
+        sheet = endpoint == "artwork_page"
 
         def back(**more):
-            kept = kept_checks(works) if found else checked_values(works)
+            kept = kept_checks(works) if found else {} if sheet else checked_values(works)
             return redirect(url_for(endpoint, **values, **kept, **more))
 
         if not works:
@@ -3972,7 +4016,7 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             if created:
                 playlists.switch(displays.configs, library, playlist_id, True)
             flash(_("Playlist created.") if created else _("Added to the playlist."), "success")
-            return redirect(url_for("playlists_page", _anchor="playlist-" + playlist_id))
+            return back() if sheet else redirect(url_for("playlists_page", _anchor="playlist-" + playlist_id))
         screen = g.screen
         shelf = screen.library  # not `library`: that one needs the request, and the job runs after it
 
@@ -4827,6 +4871,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         Playlists, Explorer and Find art (with their filters in the address), a layout's page ("app:<id>", an installed layout) or, by
         default, the TV's Now page."""
         back = request.form.get("back", "")
+        if sheet := re.fullmatch(r"artwork:([\w-]+)", back):
+            return "artwork_page", {"art_id": sheet[1], **grid_place(),
+                                    **({"tv": request.args["current"]} if "current" in request.args else {})}
         if back in ("gallery", "explorer", "discover", "playlists"):
             # Find art keeps its search and filters (museum, type and hide_* are lists).
             kept = (("q", "museum", "source", "page", "artist", "type", "era", "from", "to", "orientation", "uhd",

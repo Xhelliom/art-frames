@@ -22,9 +22,9 @@
   <div class="sheet-overlay sidebar-overlay" data-sidebar-overlay hidden></div>
   <div class="app-main">
   <header class="topbar">
-    <a class="button ghost icon sm sidebar-trigger" href="#sidebar" data-sidebar-toggle aria-controls="sidebar">{{ icon('menu') }}<span class="sr-only">{{ _('Open menu') }}</span></a>
+    {% block topbar_start %}<a class="button ghost icon sm sidebar-trigger" href="#sidebar" data-sidebar-toggle aria-controls="sidebar">{{ icon('menu') }}<span class="sr-only">{{ _('Open menu') }}</span></a>{% endblock %}
     <nav class="breadcrumb" aria-label="{{ _('Breadcrumb') }}"><ol>{% for label, url in (crumbs if crumbs is defined else [(self.title(), none)]) %}<li>{% if not loop.first %}{{ icon('chevron') }}{% endif %}{% if url and not loop.last %}<a href="{{ url }}">{{ label }}</a>{% else %}<span {% if loop.last %}aria-current="page"{% endif %}>{{ label }}</span>{% endif %}</li>{% endfor %}</ol></nav>
-    <div class="topbar-actions"><a class="button outline sm activity-button" href="{{ url_for('activity') }}" data-activity-toggle aria-controls="activity-drawer">{{ icon('activity') }}{{ _('Activity') }}<span class="badge activity-count" data-activity-count aria-hidden="true" {% if not activity_count %}hidden{% endif %}>{{ activity_count }}</span><span class="sr-only" data-activity-count-text>{% if activity_count %}{{ _(': %(count)s running or queued', count=activity_count) }}{% endif %}</span></a></div>
+    <div class="topbar-actions"><a class="button outline sm activity-button" href="{{ url_for('activity') }}" data-activity-toggle aria-controls="activity-drawer">{{ icon('activity') }}<span class="activity-word">{{ _('Activity') }}</span><span class="badge activity-count" data-activity-count aria-hidden="true" {% if not activity_count %}hidden{% endif %}>{{ activity_count }}</span><span class="sr-only" data-activity-count-text>{% if activity_count %}{{ _(': %(count)s running or queued', count=activity_count) }}{% endif %}</span></a></div>
   </header>
   <main id="main" {% if watch_job %}data-job="{{ watch_job.id }}" data-job-place="{{ watch_job.place }}"{% endif %} {% if job_note %}data-job-done{% endif %}>
     {% for category, message in panel_notes('notice') %}

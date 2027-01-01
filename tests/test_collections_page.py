@@ -127,7 +127,7 @@ def test_removing_from_a_collection_leaves_the_work_in_your_artwork(site):
     client, library, works = site
     gallery = library.add_collection("Ma galerie")
     library.add_to_collection(gallery, works)
-    assert "Remove from Ma galerie" in read(client, f"/gallery?collection={gallery}")
+    assert "Remove from Ma galerie" in read(client, f"/artwork/{works[0]}?collection={gallery}")
     page = post(client, f"/collections/{gallery}/remove", {"artwork": works[0]})
     assert chips(page)["Ma galerie 2"] and titles(page) == {"Piece 1", "Piece 2"}
     assert "The work is still in Your artwork." in page

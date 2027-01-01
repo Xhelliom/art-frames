@@ -406,11 +406,12 @@ def test_a_discovery_says_why_it_was_chosen(site, museum):
     keep(library, "Roses")
     catalogue = fill(museum, library.root, record(1))
     run(settings("discovery"), library, catalogue, 1)
-    text = page(client, "/gallery?view=discoveries", FRENCH)
+    (found,) = [art["id"] for art in library.all() if art["kind"] == "discovery"]
+    text = page(client, f"/artwork/{found}", FRENCH)
     assert re.search(r'discovery-reason">Proche de « Roses » · Fleurs</p>', text)
     with library.connection() as db:
         db.execute("UPDATE artwork SET reason='subject:gone'")
-    assert "Close to “Roses”</p>" in page(client, "/gallery?view=discoveries")
+    assert "Close to “Roses”</p>" in page(client, f"/artwork/{found}")
 
 
 def test_the_settings_survive_a_reload(tmp_path):
