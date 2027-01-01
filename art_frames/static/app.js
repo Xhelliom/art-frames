@@ -471,6 +471,191 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
   }
 })();
 
+// Your artwork, choosing several works (gallery.html [data-choose]): "Choose" or a long press on a picture shows
+// the boxes and the bar, without a reload. Each step is an entry of the history, so the phone's Back closes the
+// panel, then leaves the mode. Without this, "Choose" is a link to the same page with the boxes and the bar.
+(() => {
+  const page = document.querySelector('[data-choose]');
+  if (!page) return;
+  const form = document.getElementById('playlist-pick');
+  const boxes = [...page.querySelectorAll('.tile-check input')];
+  const start = page.querySelector('[data-choose-start]');
+  const sheets = [...form.querySelectorAll('[data-sheet]')];
+  const actions = [...form.querySelectorAll('[data-sheet] > summary, [data-choose-act]')];
+  const returning = 'art-frames-choose';  // set when the page that follows has the plain grid behind it
+  const level = () => (history.state && history.state.choose) || 0;  // 0 the grid, 1 choosing, 2 a panel
+  const address = (choosing, url = location.href) => {
+    const next = new URL(url, location.href);
+    next.searchParams.delete('checked');
+    next.searchParams.delete('choose');
+    if (choosing) next.searchParams.set('choose', '1');
+    return next.href;
+  };
+  let inert = [], submitting = false, submitted = false;
+  page.classList.add('enhanced');
+  sheets.forEach((sheet) => {
+    sheet.querySelector('[data-sheet-panel]').setAttribute('aria-modal', 'true');
+    sheet.querySelector('[data-sheet-close]').hidden = false;
+  });
+
+  const update = () => {
+    const count = boxes.filter((box) => box.checked).length;
+    page.querySelectorAll('[data-count-text]').forEach((text) => {
+      const words = count === 0 ? text.dataset.none : count === 1 ? text.dataset.one : text.dataset.many;
+      text.textContent = words.replace('{count}', count);
+    });
+    actions.forEach((action) => action.setAttribute('aria-disabled', String(!count)));
+  };
+  const choosing = () => page.classList.contains('choosing');
+  const mode = (on) => {
+    page.classList.toggle('choosing', on);
+    page.querySelectorAll('.tile-link').forEach((link) => {
+      if (on) { link.setAttribute('tabindex', '-1'); link.setAttribute('aria-hidden', 'true'); }
+      else { link.removeAttribute('tabindex'); link.removeAttribute('aria-hidden'); }
+    });
+    if (!on) boxes.forEach((box) => { box.checked = false; });
+    update();
+  };
+  // A panel holds the focus: all the rest of the page is inert while it is open.
+  const panel = (sheet) => {
+    inert.forEach((node) => { node.inert = false; });
+    inert = [];
+    const was = sheets.find((item) => item.open && item !== sheet);
+    sheets.forEach((item) => { if (item !== sheet) item.open = false; });
+    if (!sheet) { if (was) was.querySelector('summary').focus(); return; }
+    sheet.open = true;
+    for (let node = sheet.querySelector('[data-sheet-panel]'); node !== document.body; node = node.parentElement) {
+      for (const other of node.parentElement.children) {
+        if (other !== node && !other.inert) { other.inert = true; inert.push(other); }
+      }
+    }
+    sheet.querySelector('.choose-row').focus();
+  };
+  const enter = () => {
+    if (choosing()) return;
+    history.replaceState({choose: 0}, '');
+    history.pushState({choose: 1}, '', address(true));
+    mode(true);
+  };
+  const back = () => history.back();
+
+  start.addEventListener('click', (event) => {
+    event.preventDefault();
+    enter();
+    if (boxes[0]) boxes[0].focus({preventScroll: true});
+  });
+  page.querySelector('[data-choose-exit]').addEventListener('click', (event) => { event.preventDefault(); back(); });
+  page.querySelector('[data-choose-all]').addEventListener('click', (event) => {
+    event.preventDefault();
+    boxes.forEach((box) => { box.checked = true; });
+    update();
+  });
+  page.addEventListener('change', (event) => { if (event.target.matches('.tile-check input')) update(); });
+  page.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.matches('.tile-check input')) { event.preventDefault(); event.target.click(); }
+  });
+  // Another collection starts with nothing chosen, and takes this one's place in the history.
+  page.querySelectorAll('[data-chip]').forEach((chip) => chip.addEventListener('click', (event) => {
+    if (!choosing() || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    location.replace(address(true, chip.href));
+  }));
+
+  actions.forEach((action) => action.addEventListener('click', (event) => {
+    if (action.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
+    const sheet = action.matches('summary') && action.parentElement;
+    if (!sheet) return;
+    event.preventDefault();
+    history.pushState({choose: 2, sheet: sheet.dataset.sheet}, '');
+    panel(sheet);
+  }));
+  sheets.forEach((sheet) => sheet.querySelector('[data-sheet-close]').addEventListener('click', back));
+  document.addEventListener('click', (event) => {  // a tap beside the panel closes it
+    if (level() !== 2 || event.target.closest('[data-sheet-panel], [data-sheet] > summary')) return;
+    event.preventDefault();
+    back();
+  });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && choosing()) back(); });
+
+  window.addEventListener('popstate', () => {
+    if (submitting) return;
+    const open = sheets.find((sheet) => history.state && sheet.dataset.sheet === history.state.sheet);
+    const was = choosing();
+    mode(level() > 0);
+    panel(level() === 2 ? open : null);
+    if (was && !choosing()) start.focus({preventScroll: true});
+  });
+
+  // A form sent from the mode first goes back to the grid's own entry: the answer then follows it, and one Back
+  // from that answer leaves the mode. Registered before the handler that disables the buttons.
+  form.addEventListener('submit', (event) => {
+    if (!level()) return;
+    if (submitting) { submitted = true; sessionStorage.setItem(returning, '1'); return; }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const button = event.submitter;
+    submitting = true;
+    window.addEventListener('popstate', () => { form.requestSubmit(button); submitting = false; }, {once: true});
+    history.go(-level());
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && submitted) location.reload();  // the grid as it was before the change
+    update();
+  });
+
+  // A long press on a picture starts the mode with that work chosen. A finger that moves is scrolling.
+  let timer = null, held = false, from = null;
+  const cancel = () => clearTimeout(timer);
+  page.addEventListener('pointerdown', (event) => {
+    const tile = event.target.closest('.tile-link');
+    held = false;
+    cancel();
+    if (!tile || event.button || choosing()) return;
+    from = [event.clientX, event.clientY];
+    timer = setTimeout(() => {
+      held = true;
+      enter();
+      const box = tile.closest('article').querySelector('.tile-check input');
+      box.checked = true;
+      update();
+    }, 500);
+  });
+  page.addEventListener('pointermove', (event) => {
+    if (from && Math.hypot(event.clientX - from[0], event.clientY - from[1]) > 10) cancel();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => page.addEventListener(type, cancel));
+  page.addEventListener('contextmenu', (event) => { if (event.target.closest('.art-tile')) event.preventDefault(); });
+  // The click that ends the press must neither open a work nor check one, wherever it lands: entering the mode
+  // moves the grid under the finger. A touch screen may send none, so the next gesture drops the mark.
+  document.addEventListener('pointerdown', () => { held = false; }, true);
+  document.addEventListener('keydown', () => { held = false; }, true);
+  document.addEventListener('click', (event) => {
+    if (!held) return;
+    held = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  // Loaded in the mode (a link, or the answer of a form): put the plain grid behind it.
+  const loaded = location.href;  // it may name the checked works: a reload keeps them
+  let answer = false;
+  try { answer = sessionStorage.getItem(returning) === '1'; sessionStorage.removeItem(returning); } catch { /* private mode */ }
+  if (choosing() && level() !== 1) {
+    if (!answer) history.replaceState({choose: 0}, '', address(false));
+    history[answer ? 'replaceState' : 'pushState']({choose: 1}, '', loaded);
+  } else if (!choosing() && level()) {
+    history.replaceState({choose: 0}, '');
+  }
+  mode(choosing());
+})();
+
+// Cancel on the page that asks before deleting: back to choosing, without leaving that page in the history.
+document.querySelectorAll('.delete-artworks a.button').forEach((link) => link.addEventListener('click', (event) => {
+  event.preventDefault();
+  sessionStorage.setItem('art-frames-choose', '1');
+  location.replace(link.href);
+}));
+
 // Explorer's forms stay on their page for the next action, and hold their own button.
 document.querySelectorAll('form[method="post"]:not([data-explorer-form])').forEach((form) => {
   form.addEventListener("submit", (event) => {

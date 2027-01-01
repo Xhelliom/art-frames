@@ -85,7 +85,7 @@ def test_the_checked_works_are_deleted_only_once_confirmed(site):
     playlist, gallery = library.add_playlist("Noël"), library.add_collection("Ma galerie")
     library.add_to_playlist(playlist, works[:1])
     library.add_to_collection(gallery, works[1:2])
-    assert "Delete…" in read(client, "/gallery")
+    assert "choose-actions" in read(client, "/gallery")
     response = send(client, {"artwork": works[:2]})
     asked = html.unescape(response.text)
     assert response.status_code == 200 and "Delete 2 works?" in asked

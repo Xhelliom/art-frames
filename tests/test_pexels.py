@@ -155,7 +155,8 @@ def test_the_pexels_credit_is_translated(tmp_path, api):
     app, client = make(tmp_path)
     keys.set("pexels", KEY)
     providers.import_artwork(app.extensions["displays"].get("main").library, "pexels", 1234567)
-    french = client.get("/gallery", headers={**auth(), "Accept-Language": "fr"}).text
+    sheet = f"/artwork/{app.extensions['displays'].get('main').library.all()[0]['id']}"
+    french = client.get(sheet, headers={**auth(), "Accept-Language": "fr"}).text
     assert "Photo de <a href=\"https://www.pexels.com/@ada" in french and "Licence Pexels" in french
-    english = client.get("/gallery", headers=auth()).text
+    english = client.get(sheet, headers=auth()).text
     assert "Photo by <a" in english and "Pexels License" in english

@@ -49,7 +49,9 @@ def test_an_image_appears_in_your_artwork_with_its_title_and_artist(app, api, ki
     assert api.get(piece["tile_url"]).mimetype == "image/jpeg"
     browser = app.test_client()
     page = browser.get("/gallery", auth=("art-frames", "a-long-test-password-not-a-real-secret"))
-    assert page.status_code == 200 and "The harbour" in page.text and "Claude Monet" in page.text
+    assert page.status_code == 200 and "The harbour" in page.text
+    sheet = browser.get(f"/artwork/{piece['id']}", auth=("art-frames", "a-long-test-password-not-a-real-secret"))
+    assert "Claude Monet" in sheet.text
 
 
 def test_the_same_external_id_makes_no_duplicate(app, api):
