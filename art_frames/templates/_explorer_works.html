@@ -3,18 +3,20 @@
 {% from '_ui.html' import icon %}
 {% for art in works %}{% set key = art.source ~ ':' ~ art.source_id %}{% set mine = (art.source, art.source_id) in owned %}
 <article class="card art-card"{% if not art.subjects %} data-undescribed{% endif %}>
-  <div class="work-picture">
-    <label class="discovery-image"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}{% if key in kept %} checked{% endif %}><img src="{{ url_for('explorer_thumb', source=art.source, source_id=art.source_id) }}" alt="" loading="lazy"><span class="work-check" aria-hidden="true">{{ icon('check') }}</span></label>
-    <a class="button secondary icon sm work-preview" href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-preview aria-label="{{ _('Larger view: %(title)s', title=art.title) }}">{{ icon('info') }}</a>
+  {# The tile: touching the picture opens its sheet (app.js), the box in its corner checks it. #}
+  <div class="work-picture art-tile">
+    <a class="tile-link" href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-preview draggable="false"><img src="{{ url_for('explorer_thumb', source=art.source, source_id=art.source_id) }}" alt="" loading="lazy" draggable="false"><span class="sr-only">{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}</span></a>
+    <label class="tile-check"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}{% if key in kept %} checked{% endif %}></label>
+    <span class="work-mine" data-work-owned{% if not mine %} hidden{% endif %}>{{ icon('check') }}{{ pgettext('artwork', 'Yours') }}</span>
   </div>
-  <div class="art-info"><p class="eyebrow">{{ providers[art.source] }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p>{{ art.artist }}</p>
-    {# Without JavaScript, the last two use the TV and the playlist chosen in the bar of the checked works. #}
+  {# The facts and actions of the sheet. Without JavaScript they show under the tile; the last two then use the TV
+     and the playlist chosen in the bar of the checked works. #}
+  <div class="art-info"><p class="eyebrow">{{ providers[art.source] }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p data-work-artist>{{ art.artist }}</p>
     <div class="explorer-actions">
-      <span class="badge secondary work-owned" data-work-owned{% if not mine %} hidden{% endif %}>{{ icon('check') }}{{ _('In My selection') }}</span>
       <button class="button sm" type="submit" name="only" value="{{ key }}" data-work-add{% if mine %} hidden{% endif %}>{{ icon('plus') }}{{ _('Add to My selection') }}<span class="sr-only"> {{ art.title }}</span></button>
-      <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('add_to_playlist', page=page, **values) }}" data-work-preview>{{ _('Add to a playlist') }}<span class="sr-only"> {{ art.title }}</span></button>
-      <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('show_artwork', page=page, **values) }}"{% if screens | length > 1 %} data-work-preview{% endif %}>{{ icon('play') }}{{ _('Show now') }}<span class="sr-only"> {{ art.title }}</span></button>
-      <a class="button outline sm" href="{{ url_for('radio_form', work=key) }}" data-radio-open>{{ _('More like this') }}<span class="sr-only"> {{ art.title }}</span></a>
+      <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('add_to_playlist', page=page, **values) }}">{{ _('Add to a playlist') }}<span class="sr-only"> {{ art.title }}</span></button>
+      <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('show_artwork', page=page, **values) }}">{{ icon('play') }}{{ _('Show now') }}<span class="sr-only"> {{ art.title }}</span></button>
+      <a class="button outline sm" data-work-similar href="{{ url_for('radio_form', work=key) }}" data-radio-open>{{ _('More like this') }}<span class="sr-only"> {{ art.title }}</span></a>
     </div>
     <p class="rights"><span data-work-facts>{{ art.width }} × {{ art.height }} · {{ art.rights }}</span> · <a href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-record>{{ _('Museum record ↗') }}</a></p>
   </div>

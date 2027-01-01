@@ -180,15 +180,16 @@ msgstr "Nuit et crépuscule"
 msgid "Painters of Japan"
 msgstr "Peintres du Japon"
 
-#: art_frames/templates/_explorer_works.html art_frames/templates/screen.html
-msgid "In My selection"
-msgstr "Dans Ma sélection"
+#: art_frames/templates/_explorer_works.html art_frames/templates/explorer.html
+msgctxt "artwork"
+msgid "Yours"
+msgstr "À vous"
 
 #: art_frames/templates/_explorer_works.html art_frames/templates/explorer.html
 msgid "Add to My selection"
 msgstr "Ajouter à Ma sélection"
 
-#: art_frames/templates/_explorer_works.html
+#: art_frames/templates/_explorer_works.html art_frames/templates/explorer.html art_frames/templates/gallery.html
 msgid "Add to a playlist"
 msgstr "Ajouter à une playlist"
 
@@ -290,6 +291,10 @@ msgid "← All the themes"
 msgstr "← Tous les thèmes"
 
 #: art_frames/templates/explorer.html
+msgid "All periods"
+msgstr "Toutes les époques"
+
+#: art_frames/templates/explorer.html
 msgid "Museum department"
 msgstr "Département du musée"
 
@@ -298,12 +303,17 @@ msgid "All departments"
 msgstr "Tous les départements"
 
 #: art_frames/templates/explorer.html
-msgid "All periods"
-msgstr "Toutes les époques"
-
-#: art_frames/templates/explorer.html
 msgid "The museum does not describe what this picture shows."
 msgstr "Le musée ne décrit pas ce que montre cette image."
+
+#: art_frames/templates/explorer.html
+#, python-format
+msgid "%(names)s or a new one"
+msgstr "%(names)s ou une nouvelle"
+
+#: art_frames/templates/explorer.html
+msgid "A new one"
+msgstr "Une nouvelle"
 
 #: art_frames/templates/explorer.html
 msgid "Adding… the picture is being downloaded."
@@ -320,4 +330,8 @@ msgstr "Aucune œuvre ici"
 #: art_frames/templates/explorer.html
 msgid "Choose another department or another period."
 msgstr "Choisissez un autre département ou une autre époque."
+
+#: art_frames/templates/screen.html
+msgid "In My selection"
+msgstr "Dans Ma sélection"
 

@@ -1,25 +1,24 @@
 Issue : codé
 
-# Œuvres : « En pause » au lieu de « Tourne sur la télé »
+# Explorer sur téléphone : la grille et la fiche d’une œuvre
 
 ## Fait
-- Fiche : interrupteur « En pause », « Ne passe plus toute seule, même en playlist ».
-- Grille : vignette grisée, pictogramme pause, nom accessible. Filtre « En pause N », seulement s’il y en a.
-- Barre du choix : « Mettre en pause », ou « Remettre » quand toutes les choisies sont en pause ; une seule écriture, sans refaire les images.
-- La donnée reste `artwork.selected` : les œuvres déjà éteintes sont en pause sans migration.
-- Enregistrer un cadrage ne touche plus à la pause : elle a ses propres routes.
-- La phrase « Chaque œuvre ajoutée a « Tourne sur la télé » coché par défaut » est retirée.
-- Français (.po, .mo), docs, `tests/test_pause.py` ; captures 390 px claires et sombres sur la carte ; recette écrite, 2 étapes d’autres cartes réécrites.
-- Page Playlists : une œuvre en pause dit « En pause » (et non plus « Ne tourne pas sur la télé ») ; rien à changer dans Planning.
-- docs/using.md ne demande plus d’activer « Plays on the TV » sur la fiche.
+- Grille d’un thème, d’une catégorie ou d’un musée : vignettes sur deux colonnes sur téléphone (plus sur ordinateur), sans texte dessous, titre et artiste pour le lecteur d’écran, « À vous », case sur chaque vignette.
+- Haut réduit (flèche, nom, nombre ; période et département sur une ligne) ; la première page se réduit comme Vos œuvres.
+- Fiche en plein écran sur téléphone : ajouter, afficher sur la TV, plus comme celle-ci, playlist, collection, dimensions, droits, fiche du musée, note « le musée ne décrit pas ». Retour du téléphone la ferme.
+- La barre des cochées ne se montre que si une œuvre est cochée.
+- Styles de vignette, de case, de fiche et rangées de playlist repris de « Vos œuvres ». Trouver des œuvres n’est pas touché.
+- Français (.po, .mo), docs/using.md, tests/test_explorer_page.py ; captures 390 px claires et sombres ; recette écrite, étapes de 5 autres cartes réécrites.
 
 ## À savoir
-- Sans JavaScript, la barre montre « Mettre en pause » et « Remettre » ensemble quand la grille mêle les deux, et la fiche a un bouton « Enregistrer » pour la pause.
-- Dans les captures de la carte, les images sont des images d’essai ; pas essayé sur un vrai téléphone.
-- La liste de l’API (`kind=selection`) laisse déjà de côté les œuvres en pause ; seule sa doc a changé.
-- Les études datées (docs/collections.md, docs/audit-interface.md) citent encore « Tourne sur la télé » : laissées telles quelles.
+- Sans JavaScript, chaque vignette garde ses faits et ses boutons dessous (une colonne sur téléphone), et la barre reste toujours visible, comme avant.
+- La fiche garde le bouton « Cocher » de l’ancienne boîte, absent de la maquette.
+- La fiche range avec la liste « Ranger dans » et un bouton « Ranger », pas avec des rangées comme les playlists : le choix reste valable pour les ajouts suivants, comme avant.
+- L’appui long sur une vignette d’Explorer ne fait plus rien (le choix multiple est la carte suivante).
+- web.py n’a pas eu à changer.
 
 ## Vérifications
-- Fichiers de tests touchés et voisins, sous `unshare` : verts. La suite complète est laissée à la CI.
-- En navigateur : 360, 390 et 1280 px sans débordement, clair et sombre, avec et sans JavaScript.
+- Sous `unshare` : test_explorer_page, test_static_hooks, test_radio_page, test_i18n, test_i18n_reglages, test_vocabulary, test_file_on_add, test_playlist_explorer, test_discovery_source : 158 verts. La suite complète est laissée à la CI.
+- Chromium : 360, 390 et 1280 px sans débordement, clair et sombre ; 10 vignettes visibles à 390×844 ; suite chargée en descendant ; Retour rend la même position.
+- Captures avec des images d’essai ; pas essayé sur un vrai téléphone.
 - Commits locaux sur la branche ; rien n’est poussé.
