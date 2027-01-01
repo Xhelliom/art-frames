@@ -197,6 +197,7 @@ class SearchFilters:
             "types": {"types": (), "era": None},
             "period": {"date_begin": None, "date_end": None},
             "orientation": {"orientation": None},
+            "era": {"era": None},
             "uhd": {"uhd": False},
             "artist": {"artist": False},
             "content": {"content": household},  # never "show everything": back to the household's choice

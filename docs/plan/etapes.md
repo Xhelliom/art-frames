@@ -99,3 +99,80 @@ Voir ses œuvres en grille, en choisir plusieurs, et régler chacune dans sa fic
   - [x] Ajouter une image et importer plusieurs images marchent depuis « + »
   - [x] La barre du bas ne se voit que si une œuvre est cochée
   - [x] Aucun débordement de côté à 360 px, captures claires et sombres publiées
+
+### Lot — AM. Explorer et Trouver : grille, choix multiple et fiche (launched, one at a time)
+
+- **Trouver des œuvres sur téléphone : la même grille, la même barre et les filtres repliés** — done
+  - after: Explorer : choisir plusieurs œuvres avec la petite barre
+
+  Maquette VALIDÉE par l’opérateur le 01/01/2027 : livrable maquette-choisir.png (curl -s http://127.0.0.1:8788/api/cards/e3c3371d-0986-43ac-9ca5-6d5037619ed2/deliverables/maquette-choisir.png -o /tmp/maquette-choisir.png, puis la regarder). Elle fait foi pour la disposition ; ses nombres sont des exemples. « Vos œuvres » (lot AL, PR #73) a déjà la grille, « Choisir », la barre et les panneaux : RÉUTILISER ce code (gallery.html, artwork.html, _playlists.html, app.js, style.css), sans en faire une copie.
+  
+  Écran 6. Fichiers : art_frames/templates/discover.html, art_frames/templates/_filters.html, art_frames/templates/_works.html, art_frames/static/app.js, art_frames/static/style.css, art_frames/web.py.
+  
+  - Grille à deux colonnes, « À vous », fiche au toucher, « Choisir », barre et avancement : ceux d’Explorer, dans le même code. Après cette carte, l’ancienne barre et son code ne servent plus à personne : les retirer.
+  - Sur téléphone, les filtres passent derrière un bouton à côté de la recherche, avec le nombre de filtres actifs. Ouvert, tous les filtres d’aujourd’hui y sont, et chacun se retire.
+  - Haut réduit comme dans Explorer. Les réponses des musées tiennent sur une ligne repliée ; un musée en panne ou lent reste visible sans déplier.
+  - Les affichages grille, mosaïque et liste restent sur grand écran ; sur téléphone, la grille seule.
+  - Tout ce qui existe reste : recherches enregistrées, suggestions, badges de contenu signalé (les dire sur la vignette), œuvres masquées, recherche exacte, pages.
+  - Une vignette qui ne se charge pas est retirée, comme aujourd’hui (data-no-image). Les images viennent parfois du site du musée : garder referrerpolicy.
+  
+  Mettre à jour docs/using.md, docs/recherche.md si elle décrit l’écran, tests/test_find_art_gallery.py et les tests touchés.
+  
+  Règles : libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair et sombre, sans débordement à 360 px, plus de colonnes sur ordinateur. Tout reste faisable sans JavaScript, comme aujourd’hui. Commiter dès que les critères tiennent ; lancer seulement les tests des fichiers touchés, sous unshare (AGENTS.md). Publier sur la carte des captures à 390 px, en clair et en sombre.
+
+  - [x] À 390 px, au moins six vignettes se voient sans défiler après une recherche
+  - [x] Les filtres s’ouvrent d’un bouton qui dit combien sont actifs, et aucun n’a disparu
+  - [x] Choisir, Ajouter, Playlist, Ranger, Afficher et la fiche marchent comme dans Explorer
+  - [x] Un musée en panne se voit sans rien déplier
+  - [x] Recherches enregistrées, badges de contenu et pages marchent encore
+  - [x] L’ancienne barre et son code sont retirés
+- **Explorer : choisir plusieurs œuvres avec la petite barre** — done
+  - after: Explorer sur téléphone : la grille et la fiche d’une œuvre
+
+  Maquette VALIDÉE par l’opérateur le 01/01/2027 : livrable maquette-choisir.png (curl -s http://127.0.0.1:8788/api/cards/e3c3371d-0986-43ac-9ca5-6d5037619ed2/deliverables/maquette-choisir.png -o /tmp/maquette-choisir.png, puis la regarder). Elle fait foi pour la disposition ; ses nombres sont des exemples. « Vos œuvres » (lot AL, PR #73) a déjà la grille, « Choisir », la barre et les panneaux : RÉUTILISER ce code (gallery.html, artwork.html, _playlists.html, app.js, style.css), sans en faire une copie.
+  
+  Écrans 2, 3 et 4. Fichiers : art_frames/templates/explorer.html, art_frames/templates/_explorer_works.html, art_frames/templates/_works.html, art_frames/templates/_playlists.html, art_frames/static/app.js, art_frames/static/style.css, art_frames/web.py (import_image, add_to_playlist, show_artwork).
+  
+  - « Choisir » ou appui long, comme dans Vos œuvres : hors de ce mode, ni case ni barre. « N choisies » et la croix en haut ; pas de « Tout choisir » (un thème a des milliers d’œuvres). Les œuvres choisies le restent quand la suite se charge.
+  - Barre sur une ligne : Ajouter, Playlist, Ranger, Afficher. Afficher n’est actif que pour une seule œuvre ; avec plusieurs télés, il demande laquelle. Ajouter est inactif si toutes sont déjà à vous.
+  - Playlist et Ranger ouvrent le panneau de Vos œuvres, avec « Elles rejoignent aussi Ma sélection ». Ranger ajoute l’œuvre puis la range (collection_into) ; une œuvre déjà à vous est seulement rangée.
+  - Après une action : on sort du choix, on reste au même endroit de la grille, et l’avancement se lit en bas (« Ajout de 3 œuvres… 2 sur 3 ») d’après la tâche en file. « À vous » apparaît à la fin. Une œuvre en échec est dite, et reste à ajouter. File pleine : le dire, et garder le choix.
+  - Le choix de collection gardé d’une page à l’autre (into) disparaît de la barre ; le lien « Trouver des œuvres pour cette collection », s’il existe, doit encore marcher.
+  - Retour du téléphone ferme le panneau, puis le mode.
+  
+  Trouver des œuvres garde sa barre actuelle jusqu’à la carte suivante : vérifier qu’elle marche encore.
+  
+  Règles : libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair et sombre, sans débordement à 360 px, plus de colonnes sur ordinateur. Tout reste faisable sans JavaScript, comme aujourd’hui. Commiter dès que les critères tiennent ; lancer seulement les tests des fichiers touchés, sous unshare (AGENTS.md). Publier sur la carte des captures à 390 px, en clair et en sombre.
+
+  - [x] Sans « Choisir », ni case ni barre
+  - [x] Ajouter trois œuvres les met dans Ma sélection, sans quitter l’endroit de la grille, avec l’avancement en bas
+  - [x] Playlist et Ranger marchent pour plusieurs œuvres, existante ou nouvelle
+  - [x] Afficher n’est actif que pour une seule œuvre
+  - [x] Un échec de téléchargement est dit et n’arrête pas les autres
+  - [x] La barre tient sur une ligne à 360 px
+  - [x] Trouver des œuvres garde son choix multiple
+- **Explorer sur téléphone : la grille et la fiche d’une œuvre** — done
+
+  Maquette VALIDÉE par l’opérateur le 01/01/2027 : livrable maquette-choisir.png (curl -s http://127.0.0.1:8788/api/cards/e3c3371d-0986-43ac-9ca5-6d5037619ed2/deliverables/maquette-choisir.png -o /tmp/maquette-choisir.png, puis la regarder). Elle fait foi pour la disposition ; ses nombres sont des exemples. « Vos œuvres » (lot AL, PR #73) a déjà la grille, « Choisir », la barre et les panneaux : RÉUTILISER ce code (gallery.html, artwork.html, _playlists.html, app.js, style.css), sans en faire une copie.
+  
+  Écrans 1 et 5. Fichiers : art_frames/templates/explorer.html, art_frames/templates/_explorer_works.html, art_frames/static/app.js, art_frames/static/style.css, art_frames/web.py.
+  
+  Grille d’un thème, d’une catégorie ou d’un musée :
+  - vignettes à deux colonnes sur téléphone, sans texte ni boutons dessous ; titre et artiste lisibles par un lecteur d’écran ; « À vous » sur une œuvre déjà dans Vos œuvres ;
+  - haut réduit : flèche retour, nom et nombre d’œuvres sur une ligne ; période et département sur une ligne, qui défile au besoin. La première page d’Explorer (les tuiles de thèmes) garde ses tuiles ; son haut se réduit comme dans Vos œuvres ;
+  - la suite se charge en descendant, comme aujourd’hui.
+  
+  Fiche : toucher une vignette l’ouvre, au lieu de la cocher. Elle peut rester la boîte de dialogue actuelle (data-preview-work), en plein écran sur téléphone ; Retour du téléphone la ferme et rend la grille au même endroit. Elle a tout ce que portent la carte et la boîte d’aujourd’hui : Ajouter à Ma sélection (ou « À vous »), Afficher sur la TV avec le choix de la télé, Plus comme celle-ci, ajouter à une playlist, ranger dans une collection, dimensions, droits, fiche du musée, note des œuvres que le musée ne décrit pas. Sans JavaScript, ces actions restent accessibles pour chaque œuvre.
+  
+  Le choix multiple est la carte suivante : ici, garder une case sur chaque vignette et la barre actuelle, montrée seulement si une œuvre est cochée. Ne pas changer Trouver des œuvres, qui partage _works.html et [data-selection].
+  
+  Mettre à jour docs/using.md et tests/test_explorer_page.py.
+  
+  Règles : libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair et sombre, sans débordement à 360 px, plus de colonnes sur ordinateur. Tout reste faisable sans JavaScript, comme aujourd’hui. Commiter dès que les critères tiennent ; lancer seulement les tests des fichiers touchés, sous unshare (AGENTS.md). Publier sur la carte des captures à 390 px, en clair et en sombre.
+
+  - [x] À 390 px, au moins huit vignettes d’un thème se voient sans défiler
+  - [x] Toucher une vignette ouvre sa fiche, avec toutes les actions de la carte actuelle
+  - [x] Retour du téléphone ferme la fiche et rend la grille au même endroit
+  - [x] « À vous » se lit sur les œuvres déjà dans Vos œuvres
+  - [x] La suite se charge encore en descendant
+  - [x] Trouver des œuvres n’a pas changé

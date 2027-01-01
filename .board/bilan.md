@@ -1,25 +1,30 @@
 Issue : codé
 
-# Œuvres : « En pause » au lieu de « Tourne sur la télé »
+# Trouver des œuvres sur téléphone : la même grille, la même barre, les filtres repliés
 
 ## Fait
-- Fiche : interrupteur « En pause », « Ne passe plus toute seule, même en playlist ».
-- Grille : vignette grisée, pictogramme pause, nom accessible. Filtre « En pause N », seulement s’il y en a.
-- Barre du choix : « Mettre en pause », ou « Remettre » quand toutes les choisies sont en pause ; une seule écriture, sans refaire les images.
-- La donnée reste `artwork.selected` : les œuvres déjà éteintes sont en pause sans migration.
-- Enregistrer un cadrage ne touche plus à la pause : elle a ses propres routes.
-- La phrase « Chaque œuvre ajoutée a « Tourne sur la télé » coché par défaut » est retirée.
-- Français (.po, .mo), docs, `tests/test_pause.py` ; captures 390 px claires et sombres sur la carte ; recette écrite, 2 étapes d’autres cartes réécrites.
-- Page Playlists : une œuvre en pause dit « En pause » (et non plus « Ne tourne pas sur la télé ») ; rien à changer dans Planning.
-- docs/using.md ne demande plus d’activer « Plays on the TV » sur la fiche.
+- Vignettes, « À vous », « Choisir » ou appui long, barre Ajouter / Playlist / Ranger / Afficher, panneaux, fiche, avancement : ceux d’Explorer, dans le même code (`_works.html`, appelé par les deux pages ; `app.js`).
+- Ancienne barre, ses cases, son aperçu, leur JS, CSS et traductions : retirés.
+- Téléphone : filtres derrière le bouton à côté de la recherche, avec leur nombre ; tous y sont, chacun se retire (la croix manquait à « Époque des photos »). Le bouton marche sans JavaScript.
+- Réponses des musées sur une ligne repliée ; un musée en panne ou lent s’y voit sans déplier.
+- Badges de contenu signalé sur la vignette et dans la fiche. Grille, mosaïque, liste sur grand écran ; grille seule sur téléphone.
+- Après une action réussie le choix se ferme, comme dans Explorer ; il n’est gardé que si le serveur refuse.
+- docs/using.md, tests, français (.po, .mo). docs/recherche.md ne décrit pas l’écran : inchangé.
 
-## À savoir
-- Sans JavaScript, la barre montre « Mettre en pause » et « Remettre » ensemble quand la grille mêle les deux, et la fiche a un bouton « Enregistrer » pour la pause.
-- Dans les captures de la carte, les images sont des images d’essai ; pas essayé sur un vrai téléphone.
-- La liste de l’API (`kind=selection`) laisse déjà de côté les œuvres en pause ; seule sa doc a changé.
-- Les études datées (docs/collections.md, docs/audit-interface.md) citent encore « Tourne sur la télé » : laissées telles quelles.
+## Différences avec la maquette ou avec avant
+- « Enregistrer cette recherche » (et « Recherches enregistrées ») reste sur sa propre ligne sous la recherche.
+- Le nombre du bouton compte « 4K » (actif d’origine) et ne compte le contenu que s’il diffère du réglage du foyer, bien que sa puce soit colorée.
+- Pas de « Plus comme celle-ci » dans la fiche d’un résultat : il n’existait pas.
+- La liste « Dans » n’est plus dans la barre : on range avec « Ranger » (ou la fiche).
+- L’onglet garde son nom « Trouver des œuvres ».
+- Changer de page ou de filtre pendant un choix le perd, comme dans Explorer.
+
+## Recettes
+- Écrite sur la carte. Huit étapes d’autres cartes réécrites (« cocher » n’existe plus).
+- Les étapes d’autres cartes qui nomment une puce de filtre n’ont pas été réécrites : sur téléphone, ouvrir d’abord le bouton.
 
 ## Vérifications
-- Fichiers de tests touchés et voisins, sous `unshare` : verts. La suite complète est laissée à la CI.
-- En navigateur : 360, 390 et 1280 px sans débordement, clair et sombre, avec et sans JavaScript.
+- Sous `unshare` : 372 tests verts sur les fichiers touchés et voisins, dont les deux parcours Chromium ; avant les derniers réglages, 897 tests sur un lot plus large, 5 échecs de libellés corrigés ensuite. La suite complète est laissée à la CI.
+- Captures 390 px claires et sombres sur la carte ; 8 vignettes sans défiler ; pas de débordement à 360 px. Images d’essai dessinées.
+- Pas essayé sur un vrai téléphone, ni « Afficher » sur une vraie télé.
 - Commits locaux sur la branche ; rien n’est poussé.

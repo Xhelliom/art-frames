@@ -1,15 +1,95 @@
-{# What Find art and Explorer share: the bar of the checked works (app.js [data-selection]). #}
+{# Works that are not in Your artwork yet, shown by Explore and by Find art: their tiles, the bar of the chosen
+   ones with its panels (app.js [data-choose]) and one work's sheet (app.js [data-explorer-form]). #}
 {% from '_ui.html' import icon, tv_select with context %}
-{% from '_playlists.html' import collection_into, playlist_choice with context %}
+{% from '_playlists.html' import choose_new, choose_row, choose_sheet, collection_into with context %}
+{% from '_content.html' import flag_badges %}
 
-{% macro selection_bar(playlists, show_url, playlist_url, collections, into) %}
-{# Without JavaScript the bar always shows; with it, once a work is checked or a collection is chosen: that choice
-   also counts for the button of each card. #}
-<div class="card selection-bar" data-selection-bar role="region" aria-label="{{ _('Checked works') }}">
-  {{ collection_into(collections, into) }}
-  <button class="button sm" type="submit" data-selection-add data-one="{{ _('Add 1 work to your artwork') }}" data-many="{{ _('Add {count} works to your artwork') }}" data-file-one="{{ _('File 1 work') }}" data-file-many="{{ _('File {count} works') }}">{{ icon('plus') }}<span data-selection-label>{{ _('Add the checked works to your artwork') }}</span></button>
-  <span class="show-on-tv-target" data-selection-show>{{ tv_select() }}<button class="button outline sm" type="submit" formaction="{{ show_url }}">{{ icon('play') }}{{ _('Show on TV') }}</button></span>
-  {{ playlist_choice(playlists, playlist_url) }}
-  <button class="button ghost sm" type="button" data-selection-clear hidden>{{ _('Uncheck all') }}</button>
+{# One work: its tile, and under it its facts (the caller's text) and actions. Touching the picture opens its sheet,
+   the box in its corner checks it. `playlist_href`: this page with the work chosen, for use without JavaScript. #}
+{% macro work_card(art, museum, picture, mine, checked, playlist_href, show_url, similar_href=none, undescribed=false, flags=(), words={}) %}
+{% set key = art.source ~ ':' ~ art.source_id %}
+<article class="card art-card"{% if undescribed %} data-undescribed{% endif %}>
+  <div class="work-picture art-tile">
+    <a class="tile-link" href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-preview draggable="false"><img src="{{ picture }}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false"><span class="sr-only">{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}</span></a>
+    <label class="tile-check"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}{% if checked %} checked{% endif %}></label>
+    {% if flags %}<div class="work-flags">{{ flag_badges(flags, words) }}</div>{% endif %}
+    <span class="work-mine" data-work-owned{% if not mine %} hidden{% endif %}>{{ icon('check') }}{{ pgettext('artwork', 'Yours') }}</span>
+  </div>
+  {# The facts and actions of the sheet. Without JavaScript they show under the tile; "Add to a
+     playlist" then leads to the same page with this work chosen, whose bar has the playlists. #}
+  <div class="art-info"><p class="eyebrow">{{ museum }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p data-work-artist>{{ art.artist }}</p>
+    <div class="explorer-actions">
+      <button class="button sm" type="submit" name="only" value="{{ key }}" data-work-add{% if mine %} hidden{% endif %}>{{ icon('plus') }}{{ _('Add to My selection') }}<span class="sr-only"> {{ art.title }}</span></button>
+      <a class="button outline sm" href="{{ playlist_href }}">{{ _('Add to a playlist') }}<span class="sr-only"> {{ art.title }}</span></a>
+      <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ show_url }}">{{ icon('play') }}{{ _('Show now') }}<span class="sr-only"> {{ art.title }}</span></button>
+      {% if similar_href %}<a class="button outline sm" data-work-similar href="{{ similar_href }}" data-radio-open>{{ _('More like this') }}<span class="sr-only"> {{ art.title }}</span></a>{% endif %}
+    </div>
+    <p class="rights"><span data-work-facts>{{ caller() }}</span> · <a href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-record>{{ _('Museum record ↗') }}</a></p>
+  </div>
+</article>
+{% endmacro %}
+
+{# The top bar's place while choosing. #}
+{% macro choose_head(exit_url, kept) %}
+<div class="choose-head">
+  <a class="button ghost icon sm" href="{{ exit_url }}" data-choose-exit>{{ icon('close') }}<span class="sr-only">{{ _('Stop choosing') }}</span></a>
+  <h2 role="status" data-count-text data-none="{{ _('Choose artworks') }}" data-one="{{ _('1 chosen') }}" data-many="{{ _('{count} chosen') }}">{% if kept | length == 1 %}{{ _('1 chosen') }}{% elif kept %}{{ _('{count} chosen').replace('{count}', kept | length | string) }}{% else %}{{ _('Choose artworks') }}{% endif %}</h2>
 </div>
+{% endmacro %}
+
+{% macro choose_start(url) %}<a class="button outline choose-start" href="{{ url }}" data-choose-start>{{ icon('choose') }}<span>{{ pgettext('button', 'Choose') }}</span></a>{% endmacro %}
+
+{# The grid (the caller's cards) and the bar of the chosen works with its panels, in one form. #}
+{% macro works_form(back, playlists, collections, import_url, playlist_url, show_url, grid_attributes='') %}
+{% set joins = _('They also join My selection.') %}
+<form id="found" method="post" action="{{ import_url }}" data-explorer-form data-choose-form>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ back }}">
+  <button type="submit" disabled hidden></button>{# Enter on a box must not add anything. #}
+  <div class="explorer-grid" data-explorer-works{{ grid_attributes }}>{{ caller() }}</div>
+  <div class="choose-actions" role="group" aria-label="{{ _('Checked works') }}">
+    <button class="choose-action primary" type="submit" data-choose-act data-choose-add>{{ icon('plus') }}<span>{{ pgettext('button', 'Add') }}</span></button>
+    {% call choose_sheet('playlist', 'playlist', _('Playlist'), _('Add to a playlist'), _('Add 1 artwork to a playlist'), _('Add {count} artworks to a playlist'), joins) %}
+      {% for item in playlists %}{{ choose_row('playlist', item.name, item.works | length, 'playlist', item.id, playlist_url) }}{% endfor %}
+      {{ choose_new(_('New playlist…'), _('Name of the new playlist'), _('New playlist: its name'), 'playlist_name', _('Create playlist'), playlist_url) }}
+    {% endcall %}
+    {% call choose_sheet('file', 'folder', pgettext('button', 'File'), _('File in a collection'), _('File 1 artwork'), _('File {count} artworks'), joins) %}
+      {% for item in collections %}{{ choose_row('folder', item.name, item.count, 'into', item.id, import_url) }}{% endfor %}
+      {{ choose_new(_('New collection…'), _('Name of the new collection'), _('New collection: its name'), 'into_name', _('Create and file'), import_url) }}
+    {% endcall %}
+    {% if screens | length > 1 %}{% call choose_sheet('show', 'tv', pgettext('button', 'Show'), _('Show on which TV?'), _('Show on which TV?'), _('Show on which TV?')) %}
+      {% for item in screens %}<button class="choose-row" type="submit" name="tv" value="{{ item.id }}" formaction="{{ show_url }}"><span class="art-row-tile">{{ icon('tv') }}</span><span class="art-row-text"><strong>{{ item.name }}</strong></span></button>{% endfor %}
+    {% endcall %}{% else %}<button class="choose-action" type="submit" formaction="{{ show_url }}" data-choose-act data-choose-show>{{ icon('tv') }}<span>{{ pgettext('button', 'Show') }}</span></button>{% endif %}
+  </div>
+</form>
+{% endmacro %}
+
+{# One work's sheet: its picture, its facts and every action. app.js fills it from the work's tile. Then the
+   place where app.js says how an action goes. #}
+{% macro work_sheet(back, title, playlists, collections, into, import_url, playlist_url, show_url, similar=false) %}
+<dialog class="work-dialog explorer-dialog" data-preview-work aria-labelledby="work-dialog-title">
+  <div class="sheet-bar"><button class="button ghost icon sm" type="button" data-preview-close>{{ icon('back') }}<span class="sr-only">{{ _('Close') }}</span></button>
+    <span>{{ title }}</span><a class="button ghost icon sm" href="{{ url_for('activity') }}">{{ icon('activity') }}<span class="sr-only">{{ _('Activity') }}</span></a></div>
+  <img alt="" referrerpolicy="no-referrer">
+  <form class="art-sheet-body" method="post" action="{{ import_url }}" data-explorer-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="only" data-preview-only>
+    <div class="art-sheet-title"><h2 id="work-dialog-title"></h2><p data-preview-byline></p></div>
+    <div data-preview-flags></div>
+    <p class="small" data-preview-undescribed hidden>{{ _('The museum does not describe what this picture shows.') }}</p>
+    <button class="button sheet-add" type="submit" data-preview-add>{{ icon('plus') }}{{ _('Add to My selection') }}</button>
+    <p class="sheet-mine" data-preview-mine hidden>{{ icon('check') }}{{ pgettext('artwork', 'Yours') }}</p>
+    <div class="art-sheet-actions">
+      <span class="show-on-tv">{{ tv_select() }}<button class="button outline" type="submit" formaction="{{ show_url }}">{{ icon('tv') }}{{ _('Show on TV') }}</button></span>
+      {% if similar %}<a class="button outline" data-radio-open data-preview-similar>{{ icon('sensor') }}{{ _('More like this') }}</a>{% endif %}
+    </div>
+    <details class="art-fold" data-preview-fold="playlist"><summary><span class="art-row-tile">{{ icon('playlist') }}</span><span class="art-row-text"><strong>{{ _('Add to a playlist') }}</strong><span class="small">{% if playlists %}{{ _('%(names)s or a new one', names=playlists[:3] | map(attribute='name') | join(', ')) }}{% else %}{{ _('A new one') }}{% endif %}</span></span></summary>
+      <div class="art-fold-body choose-rows">
+        {% for item in playlists %}{{ choose_row('playlist', item.name, item.works | length, 'playlist', item.id, playlist_url) }}{% endfor %}
+        {{ choose_new(_('New playlist…'), _('Name of the new playlist'), _('New playlist: its name'), 'playlist_name', _('Create playlist'), playlist_url) }}
+      </div></details>
+    <details class="art-fold" data-preview-fold="collection"><summary><span class="art-row-tile">{{ icon('folder') }}</span><span class="art-row-text"><strong>{{ _('File in a collection') }}</strong><span class="small">{% if collections %}{{ _('%(names)s or a new one', names=collections[:3] | map(attribute='name') | join(', ')) }}{% else %}{{ _('A new one') }}{% endif %}</span></span></summary>
+      <div class="art-fold-body">{{ collection_into(collections, into) }}<button class="button outline sm" type="submit" data-preview-file>{{ pgettext('button', 'File') }}</button></div></details>
+    <a class="art-row sheet-record" target="_blank" rel="noopener noreferrer" data-preview-record><span class="art-row-tile">{{ icon('info') }}</span><span class="art-row-text"><strong>{{ _('Museum record ↗') }}</strong><span class="small" data-preview-facts></span></span></a>
+  </form>
+</dialog>
+<div class="explorer-status" role="status" aria-live="polite" data-explorer-status data-working="{{ _('Adding… the picture is being downloaded.') }}" data-failed="{{ _('That did not work. Try again.') }}" hidden></div>
 {% endmacro %}
