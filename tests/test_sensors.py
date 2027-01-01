@@ -626,7 +626,7 @@ def test_health_check_rows():
     row = sensor_control.health_check(link, sensor, clock.now)
     assert (row["tone"], row["dot"], row["title"], row["when"]) == ("problem", "failed", "Sensor not seen",
                                                                   "10 minutes ago")
-    assert row["fixes"] == ["sensor"] and row["detail"].startswith(sensors.NO_ANSWER)
+    assert row["fixes"] == ["sensor"] and row["detail"].startswith(str(sensors.NO_ANSWER))
     # Without control, a missing sensor is information, not a problem.
     assert sensor_control.health_check(link, Sensor(host="192.168.1.148"), clock.now)["tone"] == "info"
 
@@ -690,7 +690,7 @@ def test_a_sensor_seen_before_without_an_error_code_says_it_does_not_answer():
     link.readings.connected = False  # gone without a code
     clock.now += 600
     row = sensor_control.health_check(link, Sensor(host="192.168.1.148", enabled=True), clock.now)
-    assert row["detail"].startswith(sensors.NO_ANSWER) and "Not connected yet" not in row["detail"]
+    assert row["detail"].startswith(str(sensors.NO_ANSWER)) and "Not connected yet" not in row["detail"]
 
 
 def test_health_page_shows_the_sensor_row_with_its_fix(client):

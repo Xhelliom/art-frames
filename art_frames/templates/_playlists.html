@@ -1,0 +1,58 @@
+{% from '_ui.html' import icon with context %}
+{# What deleting artworks changes, named before the button that deletes them. `places`: web.py deletion_places. #}
+{% macro deletion_effects(places) %}
+{%- if places.playlists %} {{ ngettext('Playlist affected: %(names)s.', 'Playlists affected: %(names)s.', places.playlists, names=places.playlist_names) }}{% endif %}
+{%- if places.collections %} {{ ngettext('Collection affected: %(names)s.', 'Collections affected: %(names)s.', places.collections, names=places.collection_names) }}{% endif %}
+{%- endmacro %}
+
+{# The controls that put the checked works in a playlist, new or not. Their form holds the boxes
+   ("work" or "artwork"); `action` sends them elsewhere than the form does. #}
+{% macro playlist_choice(playlists, action=none) %}
+<span class="playlist-choice" data-playlist-choice>
+  <label><span class="sr-only">{{ _('Name of the new playlist') }}</span><input name="playlist_name" maxlength="80" placeholder="{{ _('New playlist: its name') }}" data-playlist-name></label>
+  <button class="button outline sm" type="submit" name="do" value="create"{% if action %} formaction="{{ action }}"{% endif %}>{{ _('Create playlist') }}</button>
+  {% if playlists %}<label><span class="sr-only">{{ _('Playlist') }}</span><select name="playlist">{% for item in playlists %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></label>
+  <button class="button outline sm" type="submit" name="do" value="add"{% if action %} formaction="{{ action }}"{% endif %}>{{ _('Add to playlist') }}</button>{% endif %}
+</span>
+{% endmacro %}
+
+{# Your artwork, choosing several works: the bar at the bottom and its two panels (app.js [data-choose]). Each is a
+   <details>, so it opens without JavaScript. Their form holds the boxes ("artwork"). #}
+{% macro choose_sheet(key, picture, word, title, one, many) %}
+<details class="choose-action" name="choose-sheet" data-sheet="{{ key }}">
+  <summary>{{ icon(picture) }}<span>{{ word }}</span></summary>
+  <div class="choose-sheet" role="dialog" aria-labelledby="sheet-{{ key }}" data-sheet-panel>
+    <div class="choose-sheet-head"><h2 id="sheet-{{ key }}" data-count-text data-none="{{ title }}" data-one="{{ one }}" data-many="{{ many }}">{{ title }}</h2>
+      <button type="button" class="button ghost icon sm" data-sheet-close hidden>{{ icon('close') }}<span class="sr-only">{{ _('Close') }}</span></button></div>
+    <div class="choose-rows">{{ caller() }}</div>
+  </div></details>
+{% endmacro %}
+
+{% macro choose_row(picture, name, count, field, value, action=none) %}
+<button class="choose-row" type="submit" name="{{ field }}" value="{{ value }}"{% if action %} formaction="{{ action }}"{% endif %}><span class="art-row-tile">{{ icon(picture) }}</span><span class="art-row-text"><strong>{{ name }}</strong><span class="small">{{ ngettext('%(num)s artwork', '%(num)s artworks', count) }}</span></span>{{ icon('plus') }}</button>
+{% endmacro %}
+
+{% macro choose_new(word, label, placeholder, field, button, action=none) %}
+<details class="choose-new"><summary class="choose-row"><span class="art-row-tile">{{ icon('plus') }}</span><span class="art-row-text"><strong>{{ word }}</strong></span></summary>
+  <span class="playlist-choice" data-playlist-choice><label><span class="sr-only">{{ label }}</span><input name="{{ field }}" maxlength="80" placeholder="{{ placeholder }}" data-playlist-name></label>
+  <button class="button sm" type="submit" name="do" value="create"{% if action %} formaction="{{ action }}"{% endif %}>{{ button }}</button></span></details>
+{% endmacro %}
+
+{# Where the works being added are filed: no collection, one that exists, or a new one (web.py collection_into).
+   app.js shows the name only for a new one; without JavaScript, a name typed there is enough. #}
+{% macro collection_into(collections, into='') %}
+<fieldset class="collection-into" data-collection-into>
+  <label><span>{{ _('File in') }}</span><select name="into"><option value="">{{ _('No collection') }}</option>{% for item in collections %}<option value="{{ item.id }}"{% if item.id == into %} selected{% endif %}>{{ item.name }}</option>{% endfor %}<option value="new">{{ _('New collection…') }}</option></select></label>
+  <label data-collection-into-name><span class="sr-only">{{ _('Name of the new collection') }}</span><input name="into_name" maxlength="80" placeholder="{{ _('New collection: its name') }}"></label>
+</fieldset>
+{% endmacro %}
+
+{# A yearly period: the first and last day. All four left empty: no period. #}
+{% macro period_fields(months, starts=none, ends=none) %}
+{% for prefix, legend, value in [('start', _('First day'), starts), ('end', _('Last day'), ends)] %}
+<fieldset class="playlist-period"><legend>{{ legend }}</legend>
+  <label><span class="sr-only">{{ _('Day') }}</span><select name="{{ prefix }}_day"><option value="">—</option>{% for number in range(1, 32) %}<option value="{{ number }}"{% if value and value[1] == number %} selected{% endif %}>{{ number }}</option>{% endfor %}</select></label>
+  <label><span class="sr-only">{{ _('Month') }}</span><select name="{{ prefix }}_month"><option value="">—</option>{% for number, name in months %}<option value="{{ number }}"{% if value and value[0] == number %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+</fieldset>
+{% endfor %}
+{% endmacro %}

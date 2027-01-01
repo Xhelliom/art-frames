@@ -152,7 +152,7 @@ def test_undo_stops_once_the_schedule_changes(catalog, tmp_path):
     app.extensions["configs"].mutate(lambda raw: raw["app_schedule"]["week"]["default"].update(wake="08:00"))
     assert ">Undo</button>" not in client.get("/tv/main/schedule", headers=auth()).text
     response = client.post("/tv/main/plans/undo", headers=auth(), data={"csrf": csrf(client)}, follow_redirects=True)
-    assert "The schedule changed since, or the plan is more than a day old, so Art Frames can&#39;t undo it." in response.text
+    assert "The schedule changed since, or the template is more than a day old, so Art Frames can&#39;t undo it." in response.text
     assert app.extensions["configs"].load().app_schedule.week.default.blocks[0].app == "news"
 
 
@@ -201,8 +201,7 @@ def test_plans_hide_when_their_app_is_missing(catalog, tmp_path, monkeypatch):
 def test_an_empty_schedule_offers_plans(catalog, tmp_path):
     _, client = make(tmp_path)
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Or start from a plan:" in page and 'href="/tv/main/plans?day=every&amp;plan=art"' in page
-    assert 'href="/tv/main/plans?day=every"' in page
+    assert 'class="more-row" href="/tv/main/plans?day=every"><span>Start from a template</span>' in page
 
 
 # Review fixes: Undo restores only what the plan wrote and still holds, for a day; apply is atomic.
@@ -213,7 +212,7 @@ def test_undo_keeps_values_changed_since_and_says_which(catalog, tmp_path):
     shared.mutate(lambda raw: raw["site"].update(refresh_minutes=60))
     apply(client, "photo-frame")
     page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Undo also puts back the layout and household values the plan changed." in page
+    assert "Undo also puts back the layout and household values the template changed." in page
     # After the plan: the refresh and the photo pace change by hand.
     shared.mutate(lambda raw: raw["site"].update(refresh_minutes=30))
     store = apps.find("photos").store(tmp_path / "data")
@@ -309,13 +308,11 @@ def test_a_plan_never_sets_a_secret_or_a_list():
     assert settings == {"photos": {"fit": "contain"}}
 
 
-def test_the_schedule_keeps_a_change_plan_link(catalog, tmp_path):
+def test_the_schedule_always_offers_the_templates_in_one_row(catalog, tmp_path):
     app, client = make(tmp_path)
     apply(client, "news")
     app.extensions["displays"].get("main").library.delete_state("starter_undo")
-    page = client.get("/tv/main/schedule", headers=auth()).text
-    assert 'class="small plan-change"><a href="/tv/main/plans?day=every">Change plan</a>' in page
-    # An empty day lists the plans, so it needs no separate Change plan link.
-    app.extensions["configs"].mutate(lambda raw: raw["app_schedule"]["week"].update(default={"blocks": []}))
-    page = client.get("/tv/main/schedule", headers=auth()).text
-    assert "Or start from a plan:" in page and 'class="small plan-change"' not in page
+    for _ in range(2):
+        page = client.get("/tv/main/schedule", headers=auth()).text
+        assert page.count('<span>Start from a template</span>') == 1
+        app.extensions["configs"].mutate(lambda raw: raw["app_schedule"]["week"].update(default={"blocks": []}))

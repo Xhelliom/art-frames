@@ -1,0 +1,461 @@
+# French translations for art-frames.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the art-frames project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: art-frames VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-27 00:04+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: fr\n"
+"Language-Team: fr <LL@li.org>\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: art_frames/api_web.py art_frames/templates/_ui.html art_frames/web.py
+msgid "Discovery"
+msgstr "Découverte"
+
+#: art_frames/api_web.py art_frames/radio.py art_frames/web.py
+msgid "A museum did not answer. Try again in a few minutes."
+msgstr "Un musée n’a pas répondu. Réessayez dans quelques minutes."
+
+#: art_frames/api_web.py
+msgid "The museum gives no image of this work that Art Frames can use."
+msgstr "Le musée ne donne pas d’image de cette œuvre qu’Art Frames puisse utiliser."
+
+#: art_frames/api_web.py art_frames/web.py
+#, python-format
+msgid "“%(title)s” is in My selection."
+msgstr "« %(title)s » est dans Ma sélection."
+
+#: art_frames/api_web.py
+#, python-format
+msgid "Keep “%(title)s”"
+msgstr "Garder « %(title)s »"
+
+#: art_frames/api_web.py
+msgid "Downloading the work"
+msgstr "Téléchargement de l’œuvre"
+
+#: art_frames/api_web.py art_frames/radio.py
+#, python-format
+msgid "More like “%(title)s”"
+msgstr "Plus comme « %(title)s »"
+
+#: art_frames/radio.py art_frames/web.py
+msgid "Explore has no work to offer yet."
+msgstr "Explorer n’a pas encore d’œuvre à proposer."
+
+#: art_frames/radio.py art_frames/web.py
+msgid "Nothing new is close to this work for now."
+msgstr "Rien de nouveau n’est proche de cette œuvre pour le moment."
+
+#: art_frames/radio.py art_frames/templates/radio.html
+msgid "Too little is known about this work to find others like it."
+msgstr "On en sait trop peu sur cette œuvre pour en trouver d’autres qui lui ressemblent."
+
+#: art_frames/radio.py art_frames/templates/radio.html
+msgid "Keep at least one label."
+msgstr "Gardez au moins une étiquette."
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Flowers"
+msgstr "Fleurs"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Fruit"
+msgstr "Fruits"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Set tables"
+msgstr "Tables servies"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "The sea"
+msgstr "La mer"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Boats"
+msgstr "Bateaux"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Storms"
+msgstr "Tempêtes"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Mountains"
+msgstr "Montagnes"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Rivers and lakes"
+msgstr "Rivières et lacs"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Trees and forests"
+msgstr "Arbres et forêts"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Gardens"
+msgstr "Jardins"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Snow and winter"
+msgstr "Neige et hiver"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Christmas"
+msgstr "Noël"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Night and twilight"
+msgstr "Nuit et crépuscule"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Venice"
+msgstr "Venise"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Towns and streets"
+msgstr "Villes et rues"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Churches and temples"
+msgstr "Églises et temples"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Castles and ruins"
+msgstr "Châteaux et ruines"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Bridges"
+msgstr "Ponts"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Trains"
+msgstr "Trains"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Horses"
+msgstr "Chevaux"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Cows and sheep"
+msgstr "Vaches et moutons"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Dogs"
+msgstr "Chiens"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Cats"
+msgstr "Chats"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Birds"
+msgstr "Oiseaux"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Wild animals"
+msgstr "Animaux sauvages"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Portraits"
+msgstr "Portraits"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Women"
+msgstr "Femmes"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Children"
+msgstr "Enfants"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Life in the fields"
+msgstr "Vie des champs"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Music and dance"
+msgstr "Musique et danse"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Sacred scenes"
+msgstr "Scènes sacrées"
+
+#: art_frames/similar.py
+msgctxt "subject of works"
+msgid "Mythology"
+msgstr "Mythologie"
+
+#: art_frames/similar.py
+msgid "Same artist"
+msgstr "Même artiste"
+
+#: art_frames/similar.py
+msgid "A museum masterpiece"
+msgstr "Un chef-d’œuvre de musée"
+
+#: art_frames/similar.py
+msgid "Same period"
+msgstr "Même époque"
+
+#: art_frames/similar.py
+msgid "A similar photograph"
+msgstr "Une photo proche"
+
+#: art_frames/similar.py
+#, python-format
+msgid "A step aside: same subject, %(years)s"
+msgstr "Un pas de côté : même sujet, %(years)s"
+
+#: art_frames/similar.py
+#, python-format
+msgid "A step aside: same period, %(genre)s"
+msgstr "Un pas de côté : même époque, %(genre)s"
+
+#: art_frames/web.py
+#, python-format
+msgid "Discovery: close to the works by %(artist)s that you kept"
+msgstr "Découverte : proche des œuvres de %(artist)s que vous avez gardées"
+
+#: art_frames/web.py
+#, python-format
+msgid "Discovery: close to “%(title)s”, which you kept"
+msgstr "Découverte : proche de « %(title)s », que vous avez gardée"
+
+#: art_frames/web.py
+msgid "My selection is empty, so Discovery brings museum masterpieces."
+msgstr "Ma sélection est vide : Découverte apporte des chefs-d’œuvre de musées."
+
+#: art_frames/web.py
+msgid "My selection is empty, and Explore has no masterpiece to offer yet."
+msgstr "Ma sélection est vide, et Explorer n’a pas encore de chef-d’œuvre à proposer."
+
+#: art_frames/web.py
+msgid "Explore has no work to offer yet, so My selection shows instead."
+msgstr "Explorer n’a pas encore d’œuvre à proposer : Ma sélection passe à la place."
+
+#: art_frames/web.py
+msgid "Nothing new is close to your works for now, so My selection shows instead."
+msgstr "Rien de nouveau n’est proche de vos œuvres pour le moment : Ma sélection passe à la place."
+
+#: art_frames/web.py
+msgid "A museum did not answer, so My selection shows instead. Art Frames will try again."
+msgstr "Un musée n’a pas répondu : Ma sélection passe à la place. Art Frames réessaiera."
+
+#: art_frames/web.py
+#, python-format
+msgid "Radio playing: %(what)s, %(until)s, then %(next)s."
+msgstr "Radio en cours : %(what)s, %(until)s, puis %(next)s."
+
+#: art_frames/web.py
+msgid "until you stop it"
+msgstr "jusqu’à ce que vous l’arrêtiez"
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s has stopped: nothing else is close to it. Back to automatic."
+msgstr "%(name)s s’est arrêtée : plus rien d’autre n’en est proche. Retour à l’automatique."
+
+#: art_frames/web.py
+#, python-format
+msgid "Close to “%(title)s”"
+msgstr "Proche de « %(title)s »"
+
+#: art_frames/web.py
+msgid "This work changed or was removed meanwhile. Nothing was done."
+msgstr "Cette œuvre a changé ou a été retirée entre-temps. Rien n’a été fait."
+
+#: art_frames/web.py
+msgid "It will never show again."
+msgstr "Cette œuvre ne sera plus montrée."
+
+#: art_frames/web.py
+#, python-format
+msgid "The picture on %(name)s has changed."
+msgstr "L’image de %(name)s a changé."
+
+#: art_frames/web.py
+#, python-format
+msgid "%(name)s is left as it is. It changes when it is back in Art Mode."
+msgstr "%(name)s reste comme elle est : l’image changera à son retour en mode Art."
+
+#: art_frames/web.py
+#, python-format
+msgid "The picture on %(name)s changes in a few minutes."
+msgstr "L’image de %(name)s changera dans quelques minutes."
+
+#: art_frames/web.py
+msgid "Show another artwork"
+msgstr "Montrer une autre œuvre"
+
+#: art_frames/templates/_ui.html art_frames/web.py
+msgid "New works, close to those you keep"
+msgstr "De nouvelles œuvres, proches de celles que vous gardez"
+
+#: art_frames/web.py
+msgid "Discovery switched on."
+msgstr "Découverte allumée."
+
+#: art_frames/web.py
+msgid "Discovery switched off."
+msgstr "Découverte éteinte."
+
+#: art_frames/web.py
+msgid "Looking for a first work…"
+msgstr "Recherche d’une première œuvre…"
+
+#: art_frames/web.py
+msgid "No other work is ready yet. Try again in a few minutes."
+msgstr "Aucune autre œuvre n’est encore prête. Réessayez dans quelques minutes."
+
+#: art_frames/web.py
+msgid "Next work of the radio"
+msgstr "Œuvre suivante de la radio"
+
+#: art_frames/web.py
+#, python-format
+msgid "Playlist ready: %(name)s. It holds the works you kept and goes on filling in the same spirit."
+msgstr ""
+"Playlist prête : %(name)s. Elle contient les œuvres que vous avez gardées et continue de se remplir dans le"
+" même esprit."
+
+#: art_frames/web.py
+msgid "The radio is already over. Nothing was done."
+msgstr "La radio est déjà terminée. Rien n’a été fait."
+
+#: art_frames/web.py
+msgid "Discovery found no work, and My selection is empty. Add artwork first."
+msgstr "Découverte n’a rien trouvé, et Ma sélection est vide. Ajoutez d’abord une œuvre."
+
+#: art_frames/templates/_explorer_works.html art_frames/templates/gallery.html art_frames/templates/radio.html
+#: art_frames/templates/screen.html
+msgid "More like this"
+msgstr "Plus comme celle-ci"
+
+#: art_frames/templates/_ui.html
+msgid "Discovery is still looking for a new work, so My selection shows."
+msgstr "Découverte cherche encore une nouvelle œuvre : Ma sélection passe en attendant."
+
+#: art_frames/templates/radio.html
+msgid "In the same spirit"
+msgstr "Dans le même esprit"
+
+#: art_frames/templates/radio.html
+msgid "A new work"
+msgstr "Une nouvelle œuvre"
+
+#: art_frames/templates/radio.html
+msgid "Every 15 min"
+msgstr "Toutes les 15 min"
+
+#: art_frames/templates/radio.html
+msgctxt "radio"
+msgid "Until"
+msgstr "Jusqu’à"
+
+#: art_frames/templates/radio.html
+msgid "In 2 hours"
+msgstr "Dans 2 h"
+
+#: art_frames/templates/radio.html
+msgid "Midnight"
+msgstr "Minuit"
+
+#: art_frames/templates/radio.html
+msgid "I stop it"
+msgstr "J’arrête"
+
+#: art_frames/templates/radio.html
+msgid "On which TV"
+msgstr "Sur quelle télé"
+
+#: art_frames/templates/radio.html
+#, python-brace-format
+msgid "Start on {tv}"
+msgstr "Lancer sur {tv}"
+
+#: art_frames/templates/radio.html
+#, python-format
+msgid "Start on %(name)s"
+msgstr "Lancer sur %(name)s"
+
+#: art_frames/templates/radio.html
+msgctxt "radio"
+msgid "Start"
+msgstr "Lancer"
+
+#: art_frames/templates/screen.html
+msgctxt "work"
+msgid "Kept"
+msgstr "Gardée"
+
+#: art_frames/templates/screen.html
+msgid "Another work is on its way."
+msgstr "Une autre œuvre arrive."
+
+#: art_frames/templates/screen.html
+msgctxt "radio"
+msgid "Next"
+msgstr "Suivante"
+
+#: art_frames/templates/screen.html
+msgctxt "radio"
+msgid "Stop"
+msgstr "Arrêter"
+
+#: art_frames/templates/screen.html
+#, python-format
+msgid "In your playlists: %(name)s"
+msgstr "Dans vos playlists : %(name)s"
+
+#: art_frames/templates/screen.html
+msgid "See it"
+msgstr "La voir"
+
+#: art_frames/templates/screen.html
+msgid "Add the works kept since"
+msgstr "Y ajouter les œuvres gardées depuis"
+
+#: art_frames/templates/screen.html
+msgid "Turn it into a playlist"
+msgstr "En faire une playlist"
+

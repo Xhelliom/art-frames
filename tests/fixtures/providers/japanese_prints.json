@@ -1,0 +1,262 @@
+{
+ "met": {
+  "objectID": 36491,
+  "isPublicDomain": true,
+  "primaryImage": "https://images.metmuseum.org/CRDImages/as/original/DP141063.jpg",
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP141063.jpg",
+  "title": "Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+  "artistDisplayName": "Katsushika Hokusai",
+  "objectDate": "ca. 1830–32",
+  "objectBeginDate": 1820,
+  "objectEndDate": 1842,
+  "classification": "Prints",
+  "objectName": "Woodblock print",
+  "department": "Asian Art",
+  "culture": "Japan",
+  "medium": "Woodblock print; ink and color on paper",
+  "tags": [
+   {
+    "term": "Waves",
+    "AAT_URL": "http://vocab.getty.edu/page/aat/300343616",
+    "Wikidata_URL": "https://www.wikidata.org/wiki/Q165848"
+   }
+  ]
+ },
+ "artic": {
+  "data": {
+   "id": 24645,
+   "title": "Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series \"Thirty-Six Views of Mount Fuji (Fugaku sanjūrokkei)\"",
+   "artist_title": "Katsushika Hokusai",
+   "date_display": "1830/33",
+   "date_start": 1826,
+   "date_end": 1836,
+   "is_public_domain": true,
+   "image_id": "b3974542-b9b4-7568-fc4b-966738f61d78",
+   "thumbnail": {
+    "width": 6679,
+    "height": 4577,
+    "alt_text": "A crashing wave looms over two small ships, Mount Fuji in the background."
+   },
+   "artwork_type_id": 18,
+   "artwork_type_title": "Print",
+   "place_of_origin": "Japan",
+   "subject_titles": [
+    "waves",
+    "Mount Fuji",
+    "water",
+    "storms",
+    "mountains",
+    "sailing",
+    "ships"
+   ],
+   "term_titles": [
+    "woodblock print",
+    "waves",
+    "wood blocks (printing blocks)",
+    "printing",
+    "Japanese (culture or style)",
+    "print",
+    "asian art",
+    "Mount Fuji",
+    "water",
+    "storms",
+    "mountains",
+    "sailing",
+    "ships",
+    "19th century",
+    "wood engraving (process)"
+   ],
+   "classification_titles": [
+    "woodblock print",
+    "print",
+    "asian art"
+   ]
+  },
+  "config": {
+   "iiif_url": "https://www.artic.edu/iiif/2"
+  }
+ },
+ "cleveland": {
+  "id": 126086,
+  "accession_number": "1948.306",
+  "title": "Driving Rain at Shōno, from Fifty-Three Stations of the Tokaidō",
+  "type": "Print",
+  "creators": [
+   {
+    "id": 50381,
+    "description": "Utagawa Hiroshige (Japanese, 1797–1858)",
+    "extent": null,
+    "qualifier": null,
+    "role": "artist",
+    "biography": null,
+    "name_in_original_language": "歌川 広重",
+    "birth_year": "1797",
+    "death_year": "1858",
+    "use_in_caption": true,
+    "include_extent": false,
+    "weight": 1
+   }
+  ],
+  "creation_date": "1833",
+  "creation_date_earliest": 1833,
+  "creation_date_latest": 1833,
+  "share_license_status": "CC0",
+  "images": {
+   "web": {
+    "url": "https://openaccess-cdn.clevelandart.org/1948.306/1948.306_web.jpg",
+    "width": "900",
+    "height": "601",
+    "filesize": "268702",
+    "filename": "1948.306_web.jpg"
+   },
+   "print": {
+    "url": "https://openaccess-cdn.clevelandart.org/1948.306/1948.306_print.jpg",
+    "width": "3400",
+    "height": "2270",
+    "filesize": "3611531",
+    "filename": "1948.306_print.jpg"
+   }
+  },
+  "culture": [
+   "Japan, Edo period (1615–1868)"
+  ],
+  "department": "Japanese Art",
+  "technique": "color woodblock print"
+ },
+ "commons": {
+  "batchcomplete": true,
+  "continue": {
+   "gsroffset": 1,
+   "continue": "gsroffset||"
+  },
+  "query": {
+   "pages": [
+    {
+     "pageid": 153158531,
+     "ns": 6,
+     "title": "File:Hiroshige III - 東京繁榮流行の往来 (The Comings and Goings of Prosperity and Fashions in Tokyo) (1870).jpg",
+     "index": 1,
+     "imagerepository": "local",
+     "imageinfo": [
+      {
+       "size": 15320280,
+       "width": 8554,
+       "height": 4167,
+       "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Hiroshige_III_-_%E6%9D%B1%E4%BA%AC%E7%B9%81%E6%A6%AE%E6%B5%81%E8%A1%8C%E3%81%AE%E5%BE%80%E6%9D%A5_%28The_Comings_and_Goings_of_Prosperity_and_Fashions_in_Tokyo%29_%281870%29.jpg/3840px-Hiroshige_III_-_%E6%9D%B1%E4%BA%AC%E7%B9%81%E6%A6%AE%E6%B5%81%E8%A1%8C%E3%81%AE%E5%BE%80%E6%9D%A5_%28The_Comings_and_Goings_of_Prosperity_and_Fashions_in_Tokyo%29_%281870%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+       "thumbwidth": 3840,
+       "thumbheight": 1871,
+       "thumbattribs": {
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Hiroshige_III_-_%E6%9D%B1%E4%BA%AC%E7%B9%81%E6%A6%AE%E6%B5%81%E8%A1%8C%E3%81%AE%E5%BE%80%E6%9D%A5_%28The_Comings_and_Goings_of_Prosperity_and_Fashions_in_Tokyo%29_%281870%29.jpg/3840px-Hiroshige_III_-_%E6%9D%B1%E4%BA%AC%E7%B9%81%E6%A6%AE%E6%B5%81%E8%A1%8C%E3%81%AE%E5%BE%80%E6%9D%A5_%28The_Comings_and_Goings_of_Prosperity_and_Fashions_in_Tokyo%29_%281870%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "decoding": "async",
+        "loading": "lazy",
+        "width": 3840,
+        "height": 1871
+       },
+       "url": "https://upload.wikimedia.org/wikipedia/commons/a/ad/Hiroshige_III_-_%E6%9D%B1%E4%BA%AC%E7%B9%81%E6%A6%AE%E6%B5%81%E8%A1%8C%E3%81%AE%E5%BE%80%E6%9D%A5_%28The_Comings_and_Goings_of_Prosperity_and_Fashions_in_Tokyo%29_%281870%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+       "descriptionurl": "https://commons.wikimedia.org/wiki/File:Hiroshige_III_-_%E6%9D%B1%E4%BA%AC%E7%B9%81%E6%A6%AE%E6%B5%81%E8%A1%8C%E3%81%AE%E5%BE%80%E6%9D%A5_(The_Comings_and_Goings_of_Prosperity_and_Fashions_in_Tokyo)_(1870).jpg",
+       "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/153158531",
+       "extmetadata": {
+        "DateTime": {
+         "value": "2024-09-25 23:16:05",
+         "source": "mediawiki-metadata",
+         "hidden": ""
+        },
+        "ObjectName": {
+         "value": "Hiroshige III - 東京繁榮流行の往来 (The Comings and Goings of Prosperity and Fashions in Tokyo) (1870)",
+         "source": "mediawiki-metadata"
+        },
+        "CommonsMetadataExtension": {
+         "value": 1.2,
+         "source": "extension",
+         "hidden": ""
+        },
+        "Categories": {
+         "value": "Ukiyo-e|Utagawa Hiroshige III|PD-old-100-expired|PD-Art (PD-old-auto-expired)|CC-PD-Mark|Paintings uploaded by Chris Woodrich",
+         "source": "commons-categories",
+         "hidden": ""
+        },
+        "Assessments": {
+         "value": "",
+         "source": "commons-categories",
+         "hidden": ""
+        },
+        "ImageDescription": {
+         "value": "東京繁榮流行の往来 / [The Comings and Goings of Prosperity and Fashions in Tokyo].\n  1870 (undated)     14 x 28.5 in (35.56 x 72.39 cm)",
+         "source": "commons-desc-page"
+        },
+        "DateTimeOriginal": {
+         "value": "1870",
+         "source": "commons-desc-page"
+        },
+        "Credit": {
+         "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.geographicus.com/P/AntiqueMap/tokyotsukiji-hiroshigeiii-1870\">Geographicus</a>, accessed on 25 September 2024",
+         "source": "commons-desc-page"
+        },
+        "Artist": {
+         "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Hiroshige_III\" class=\"extiw\" title=\"w:en:Hiroshige III\"><span title=\"Japanese ukiyo-e artist (1842-1894)\">Hiroshige III</span></a></bdi>",
+         "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+         "value": "Public domain",
+         "source": "commons-desc-page",
+         "hidden": ""
+        },
+        "UsageTerms": {
+         "value": "Public domain",
+         "source": "commons-desc-page"
+        },
+        "AttributionRequired": {
+         "value": "false",
+         "source": "commons-desc-page",
+         "hidden": ""
+        },
+        "Copyrighted": {
+         "value": "False",
+         "source": "commons-desc-page",
+         "hidden": ""
+        },
+        "Restrictions": {
+         "value": "",
+         "source": "commons-desc-page",
+         "hidden": ""
+        },
+        "License": {
+         "value": "pd",
+         "source": "commons-templates",
+         "hidden": ""
+        }
+       },
+       "mime": "image/jpeg"
+      }
+     ],
+     "categories": [
+      {
+       "ns": 14,
+       "title": "Category:CC-PD-Mark"
+      },
+      {
+       "ns": 14,
+       "title": "Category:PD-Art (PD-old-auto-expired)"
+      },
+      {
+       "ns": 14,
+       "title": "Category:PD-old-100-expired"
+      },
+      {
+       "ns": 14,
+       "title": "Category:Paintings uploaded by Chris Woodrich"
+      },
+      {
+       "ns": 14,
+       "title": "Category:Ukiyo-e"
+      },
+      {
+       "ns": 14,
+       "title": "Category:Utagawa Hiroshige III"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

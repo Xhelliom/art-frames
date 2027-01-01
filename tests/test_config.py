@@ -49,3 +49,24 @@ def test_settings_roundtrip_is_atomic_and_private(configs):
     assert configs.load() == cfg
     assert configs.overrides.stat().st_mode & 0o777 == 0o600
     assert not list(configs.root.glob(".writing-*"))
+
+
+def test_new_default_museums_apply_to_a_household_that_never_chose(configs):
+    from art_frames.config import Art
+
+    wanted = ["met", "cleveland", "artic", "nga", "commons", "rijks"]
+    assert Art().sources == wanted
+    assert "sources" not in Art().model_dump()  # saved only when someone picks something else
+    configs.save(Config())
+    assert configs.load().art.sources == wanted
+
+
+def test_the_former_default_saved_in_settings_is_a_default_never_touched(configs):
+    configs.overrides.write_text('{"art": {"sources": ["cleveland", "met", "artic"]}}')
+    assert configs.load().art.sources == ["met", "cleveland", "artic", "nga", "commons", "rijks"]
+
+
+def test_an_already_saved_choice_of_museums_is_not_changed(configs):
+    for chosen in (["met"], ["met", "cleveland", "artic"], ["cleveland", "met"], ["cleveland", "met", "artic", "nga"]):
+        configs.save(Config(art={"sources": chosen}))
+        assert configs.load().art.sources == chosen

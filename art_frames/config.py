@@ -11,10 +11,13 @@ import tempfile
 import threading
 import tomllib
 from collections import Counter
+from itertools import combinations
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from flask_babel import gettext as _
+from flask_babel import lazy_gettext, lazy_pgettext
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -23,8 +26,11 @@ from pydantic import (
     SecretStr,
     field_serializer,
     field_validator,
+    model_serializer,
     model_validator,
 )
+
+from .i18n import hour24
 
 
 class Model(BaseModel):
@@ -53,7 +59,11 @@ class Wake(Model):
 LEGACY_WAKE = ("enabled", "at", "days")
 
 
-DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")  # English: stored plan keys use them
+# The same days for a page, in its language.
+DAY_LABELS = (lazy_pgettext("weekday", "Mon"), lazy_pgettext("weekday", "Tue"), lazy_pgettext("weekday", "Wed"),
+              lazy_pgettext("weekday", "Thu"), lazy_pgettext("weekday", "Fri"), lazy_pgettext("weekday", "Sat"),
+              lazy_pgettext("weekday", "Sun"))
 WEEK_MINUTES = 7 * 1440
 # An installed layout's ID, and its settings scope: the key for its saved values.
 APP_ID = r"[a-z][a-z0-9-]{0,63}"
@@ -122,11 +132,16 @@ def window_label(start, end, days):
 
 
 def _twelve_hour(value):
-    """ "07:00" as ("7:00", "AM"). A value that is not HH:MM comes back as is, with no AM or PM."""
+    """ "07:00" as ("7:00", "AM"), or ("07:00", "") on a 24-hour clock.
+
+    A value that is not HH:MM comes back as is, with no AM or PM.
+    """
     if value == "24:00":  # the end of a block at midnight
-        return "12:00", "AM"
+        return ("24:00", "") if hour24() else ("12:00", "AM")
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value or ""):
         return (value or "?"), ""
+    if hour24():
+        return value, ""
     hour, minute = minutes(value) // 60, minutes(value) % 60
     return f"{hour % 12 or 12}:{minute:02d}", "AM" if hour < 12 else "PM"
 
@@ -141,31 +156,35 @@ def day_names(days):
     """Days in plain words: "Every day", "Mon to Fri", "Sat and Sun" or "Mon, Wed, Fri"."""
     days = sorted(day for day in set(days) if day in range(7))
     if len(days) == 7:
-        return "Every day"
+        return _("Every day")
     if not days:
-        return "No days"
+        return _("No days")
     if len(days) >= 3 and days == list(range(days[0], days[-1] + 1)):
-        return f"{DAY_NAMES[days[0]]} to {DAY_NAMES[days[-1]]}"
-    names = [DAY_NAMES[day] for day in days]
-    return " and ".join(names) if len(names) == 2 else ", ".join(names)
+        return _("%(first)s to %(last)s", first=DAY_LABELS[days[0]], last=DAY_LABELS[days[-1]])
+    names = [str(DAY_LABELS[day]) for day in days]
+    return _("%(first)s and %(last)s", first=names[0], last=names[1]) if len(names) == 2 else ", ".join(names)
 
 
-ALL_DAY = "all day"  # a block from 12:00 AM to midnight, in the middle of a sentence
+def days_in_sentence(days):
+    """day_names() in the middle of a sentence: "every day" and "no days" start with a small letter."""
+    text = day_names(days)
+    return text.lower() if len(set(days) & set(range(7))) in {0, 7} else text
 
 
 def span_label(start, end):
     """A stretch of the day in plain words, such as "7:00 to 10:00 AM", "10:00 PM to 12:00 AM" or "all day"."""
     if (start, end) == ("00:00", "24:00"):
-        return ALL_DAY
+        return _("all day")  # a block from 12:00 AM to midnight, in the middle of a sentence
     (one, half), (two, other) = _twelve_hour(start), _twelve_hour(end)
-    times = f"{one} to {two} {half}" if half == other else f"{one} {half} to {two} {other}"
+    first = one if half == other else f"{one} {half}"
+    last = f"{two} {half if half == other else other}"
+    times = _("%(start)s to %(end)s", start=first, end=last)
     return " ".join(times.split())
 
 
 def rule_label(start, end, days):
     """A time rule in plain words, such as "7:00 to 10:00 AM, Mon to Fri"."""
-    days = day_names(days)
-    return f"{span_label(start, end)}, {days.lower() if days in {'Every day', 'No days'} else days}"
+    return f"{span_label(start, end)}, {days_in_sentence(days)}"
 
 
 class AppWindow(AppSlot):
@@ -221,6 +240,9 @@ class LegacySchedule(Model):
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DAY_FULL_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+DAY_FULL_LABELS = (lazy_gettext("Monday"), lazy_gettext("Tuesday"), lazy_gettext("Wednesday"),
+                   lazy_gettext("Thursday"), lazy_gettext("Friday"), lazy_gettext("Saturday"),
+                   lazy_gettext("Sunday"))
 # The most blocks the Schedule page adds to one day.
 MAX_BLOCKS = 24
 # The most blocks a saved day can have. Older time rules can give more than MAX_BLOCKS: 12 rules of 6 layouts,
@@ -239,19 +261,42 @@ def wake_clock(value):
     return None if value is None else clock(value)
 
 
+# A source of the daily artwork: "selection" (My selection), "discovery" (Discovery: new works close to those kept)
+# or the ID of a saved search or playlist.
+SourceId = Annotated[str, Field(pattern=r"^(selection|discovery|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$")]
+
+# The built-in Artwork's ID in a block, a hold and the TV's records (see apps.ARTWORK).
+ARTWORK_ID = "artwork"
+
+
 class Block(Model):
-    """One layout on a day's timeline. Blocks never cross midnight. Where blocks overlap, their layouts take turns."""
+    """One layout on a day's timeline. Blocks never cross midnight. Where blocks overlap, their layouts take turns.
+
+    A block of the built-in Artwork may name what it shows: "selection" (My selection), "discovery" (Discovery) or a
+    playlist's ID. Without a `source` it shows everything that plays, as outside the blocks.
+    """
 
     app: str = Field(pattern=f"^{APP_ID}$")
     start: str
     end: str
+    source: SourceId | None = None
     _times = field_validator("start", "end")(block_time)
 
     @model_validator(mode="after")
     def order(self):
         if minutes(self.end) <= minutes(self.start):
             raise ValueError("Pick an end time after the start time")
+        if self.source and self.app != ARTWORK_ID:
+            raise ValueError("Only an Artwork block has a source")
         return self
+
+    @model_serializer(mode="wrap")
+    def without_unset_source(self, handler):
+        # Saved only when chosen, so an older Art Frames can still read the settings.
+        data = handler(self)
+        if data.get("source") is None:
+            data.pop("source", None)
+        return data
 
     def covers(self, minute):
         return minutes(self.start) <= minute < minutes(self.end)
@@ -263,6 +308,19 @@ class Day(Model):
     blocks: list[Block] = Field(default_factory=list, max_length=MAX_STORED_BLOCKS)
     wake: str | None = None
     _wake = field_validator("wake")(wake_clock)
+
+    @model_validator(mode="after")
+    def artwork_blocks_apart(self):
+        # Blocks without a source may overlap, as older saves can: they show the same thing.
+        works = [block for block in self.blocks if block.app == ARTWORK_ID]
+        if any((one.source or other.source) and minutes(one.start) < minutes(other.end)
+               and minutes(other.start) < minutes(one.end) for one, other in combinations(works, 2)):
+            raise ValueError(_("Two Artwork blocks cannot share a time."))
+        return self
+
+    def source_at(self, minute):
+        """The named source of the Artwork block at `minute` of the day, or None."""
+        return next((block.source for block in self.blocks if block.source and block.covers(minute)), None)
 
     def apps_at(self, minute):
         """The layout IDs of the blocks that cover `minute` of the day, each once, in block order."""
@@ -437,7 +495,7 @@ def parse_schedule(raw):
     elif loc[-1:] == ["blocks"]:
         raise ScheduleError(f"Use at most {MAX_STORED_BLOCKS} blocks on a day.")
     elif loc[-1:] == ["swap_seconds"]:
-        raise ScheduleError(f"Take turns: {SCHEDULE_FIELDS['swap_seconds']}")
+        raise ScheduleError(_("Take turns: switch every 30 seconds to 1 hour."))
     else:  # a block, or the whole schedule, such as two older rules that overlap
         raise ScheduleError(text)
     field = next((part for part in loc[1:] if part in SCHEDULE_FIELDS), None)
@@ -465,10 +523,50 @@ class Art(Model):
     enabled: bool = True
     order: Literal["shuffle", "sequential"] = "shuffle"
     change_at: str = "00:00"
-    sources: list[Literal["met", "artic", "cleveland"]] = Field(
-        default_factory=lambda: ["cleveland", "met", "artic"]
+    # How often the artwork changes. The shorter periods are counted from change_at.
+    change_every: Literal["1h", "3h", "6h", "day"] = "day"
+    sources: list[Literal["met", "artic", "cleveland", "nga", "rijks", "commons", "nasa", "getty", "unsplash", "pexels", "smk", "bhl", "europeana"]] = Field(
+        default_factory=lambda: ["met", "cleveland", "artic", "nga", "commons", "rijks"]
     )
+    # What the daily artwork takes turns from: "selection" (My selection), "discovery" (Discovery) and the IDs of
+    # saved searches and playlists.
+    daily_sources: list[SourceId] = Field(default_factory=lambda: ["selection"], min_length=1, max_length=50)
+    # Categories of sensitive content left out of searches, for paintings, photographs, illustrations and prints.
+    exclude_painting: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
+    exclude_photograph: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity", "violence"])
+    exclude_illustration: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
+    exclude_print: list[Literal["nudity", "violence"]] = Field(default_factory=lambda: ["nudity"])
     _time = field_validator("change_at")(clock)
+
+    @field_validator("daily_sources")
+    @classmethod
+    def each_source_once(cls, value):
+        if len(set(value)) != len(value):
+            raise ValueError("Check each source of the daily artwork once")
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def old_default_museums(cls, data):
+        # Until now every save wrote the whole model, so nearly every household has the former default
+        # stored. That exact list, in that order, is a default never touched, not a choice: ignore it so the new
+        # default applies. Compromise: a household that really picked exactly these three, in this order, moves too.
+        # Any other content (another order, a subset, an addition) is left alone.
+        if isinstance(data, dict) and data.get("sources") == ["cleveland", "met", "artic"]:
+            data = {key: value for key, value in data.items() if key != "sources"}
+        return data
+
+    @model_serializer(mode="wrap")
+    def without_new_defaults(self, handler):
+        # Saved only when someone picks something else, so an older Art Frames can still read the settings.
+        data = handler(self)
+        if data.get("change_every") == "day":
+            del data["change_every"]
+        if data.get("daily_sources") == ["selection"]:
+            del data["daily_sources"]
+        if data.get("sources") == ["met", "cleveland", "artic", "nga", "commons", "rijks"]:
+            del data["sources"]  # a household that never chose follows the default as it changes
+        return data
 
 
 class Television(Model):
@@ -725,7 +823,14 @@ class TVOptions(Model):
     app_schedule: AppSchedule = Field(default_factory=AppSchedule)
     app_settings: dict[str, dict[str, bool | int | str]] = Field(default_factory=dict, max_length=8)
     sensor: Sensor = Field(default_factory=Sensor)
+    # What this TV's daily artwork takes turns from instead of art.daily_sources; None follows the household.
+    daily_sources: list[SourceId] | None = Field(None, max_length=50)
     _apps = field_validator("app_settings")(app_values)
+
+    @field_validator("daily_sources")
+    @classmethod
+    def own_sources(cls, value):
+        return list(dict.fromkeys(value)) if value else None
 
     @model_validator(mode="before")
     @classmethod
@@ -740,6 +845,15 @@ class TVOptions(Model):
         schedule = AppSchedule.model_validate(value.get("app_schedule") or {})
         return {**value, "wake": {key: item for key, item in wake.items() if key not in LEGACY_WAKE},
                 "app_schedule": {**schedule.model_dump(), "week": with_wake(schedule.week, at, days)}}
+
+
+    @model_serializer(mode="wrap")
+    def without_unset_sources(self, handler):
+        # Saved only when a TV has its own, so an older Art Frames can still read the settings.
+        data = handler(self)
+        if data.get("daily_sources") is None:
+            data.pop("daily_sources", None)
+        return data
 
 
 class Display(TVOptions):
@@ -759,6 +873,8 @@ class Display(TVOptions):
 class Config(TVOptions):
     # Top-level tv, wake, tv_name, mats and app_settings belong to the main TV.
     timezone: str = "UTC"
+    # The language of the web pages. "auto" follows the browser.
+    language: Literal["auto", "en", "fr"] = "auto"
     site: Site = Field(default_factory=Site)
     wake: Wake = Field(default_factory=Wake)
     art: Art = Field(default_factory=Art)
@@ -776,6 +892,16 @@ class Config(TVOptions):
         if len(ids) != len(set(ids)) or len(addresses) != len(set(addresses)) or len(names) != len(set(names)):
             raise ValueError("Each TV needs its own name, identity, and address")
         return self
+
+    @model_serializer(mode="wrap")
+    def without_default_language(self, handler):
+        # Saved only when someone picks a language, so an older Art Frames can still read the settings.
+        data = handler(self)
+        if data.get("language") == "auto":
+            del data["language"]
+        if data.get("daily_sources") is None:  # as TVOptions, whose serializer this one replaces
+            data.pop("daily_sources", None)
+        return data
 
     @field_validator("timezone")
     @classmethod

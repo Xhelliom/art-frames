@@ -1,0 +1,173 @@
+{
+ "items": [
+  {
+   "id": "1170283380_object",
+   "object_number": "KMS9113",
+   "titles": [
+    {
+     "title": "Landscape",
+     "language": "engelsk"
+    }
+   ],
+   "artist": [
+    "Marie Henriques"
+   ],
+   "production": [
+    {
+     "creator": "Henriques, Marie"
+    }
+   ],
+   "production_date": [
+    {
+     "start": "1891-01-01T00:00:00.000Z",
+     "end": "1891-01-01T00:00:00.000Z",
+     "period": "1891"
+    }
+   ],
+   "object_names": [
+    {
+     "name": "Painting"
+    }
+   ],
+   "public_domain": true,
+   "rights": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "has_image": true,
+   "image_iiif_id": "https://iip.smk.dk/iiif/jp2/h415pg40w_kms9113.tif.jp2",
+   "image_width": 7302,
+   "image_height": 5259,
+   "image_thumbnail": "https://iip-thumb.smk.dk/iiif/jp2/h415pg40w_kms9113.tif.jp2/full/!1024,/0/default.jpg",
+   "frontend_url": "https://open.smk.dk/artwork/image/KMS9113",
+   "image_native": "https://api.smk.dk/api/v1/download/W3siaW1nX3VybCI6Imh0dHBzOi8vaWlwLnNtay5kay9paWlmL2pwMi9oNDE1cGc0MHdfa21zOTExMy50aWYuanAyL2Z1bGwvZnVsbC8wL25hdGl2ZS5qcGciLCJwdWJsaWNfZG9tYWluIjp0cnVlLCJvYmplY3RfbnVtYmVyIjoiS01TOTExMyIsIm51bSI6IiJ9XQ==/KMS9113.jpg"
+  },
+  {
+   "id": "1170091920_object",
+   "object_number": "KMSsp430",
+   "titles": [
+    {
+     "title": "Italian Landscape",
+     "language": "engelsk"
+    },
+    {
+     "title": "Southern Landscape",
+     "type": "museum title",
+     "language": "engelsk"
+    }
+   ],
+   "artist": [
+    "Jan Both"
+   ],
+   "production": [
+    {
+     "creator": "Both, Jan"
+    }
+   ],
+   "production_date": [
+    {
+     "start": "1633-01-01T00:00:00.000Z",
+     "end": "1652-12-31T00:00:00.000Z",
+     "period": "1633-1652"
+    }
+   ],
+   "object_names": [
+    {
+     "name": "Painting"
+    }
+   ],
+   "public_domain": true,
+   "rights": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "has_image": true,
+   "image_iiif_id": "https://iip.smk.dk/iiif/jp2/qb98mm41h_kmssp430.tif.jp2",
+   "image_width": 8752,
+   "image_height": 6262,
+   "image_thumbnail": "https://iip-thumb.smk.dk/iiif/jp2/qb98mm41h_kmssp430.tif.jp2/full/!1024,/0/default.jpg",
+   "frontend_url": "https://open.smk.dk/artwork/image/KMSsp430",
+   "image_native": "https://api.smk.dk/api/v1/download/W3siaW1nX3VybCI6Imh0dHBzOi8vaWlwLnNtay5kay9paWlmL2pwMi9xYjk4bW00MWhfa21zc3A0MzAudGlmLmpwMi9mdWxsL2Z1bGwvMC9uYXRpdmUuanBnIiwicHVibGljX2RvbWFpbiI6dHJ1ZSwib2JqZWN0X251bWJlciI6IktNU3NwNDMwIiwibnVtIjoiIn1d/KMSsp430.jpg"
+  },
+  {
+   "id": "1170027607_object",
+   "object_number": "KMS8575",
+   "titles": [
+    {
+     "title": "Evening Landscape",
+     "language": "engelsk"
+    },
+    {
+     "title": "Evening Landscape",
+     "type": "museum title",
+     "language": "engelsk"
+    }
+   ],
+   "artist": [
+    "Julius Paulsen"
+   ],
+   "production": [
+    {
+     "creator": "Paulsen, Julius"
+    }
+   ],
+   "production_date": [
+    {
+     "start": "1886-01-01T00:00:00.000Z",
+     "end": "1886-12-31T00:00:00.000Z",
+     "period": "1886"
+    }
+   ],
+   "object_names": [
+    {
+     "name": "Painting"
+    }
+   ],
+   "public_domain": true,
+   "rights": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "has_image": true,
+   "image_width": 1600,
+   "image_height": 1042,
+   "image_thumbnail": "https://api.smk.dk/api/v1/thumbnail/a1c414f9-7658-4984-8452-22f9a106cb24.jpg",
+   "frontend_url": "https://open.smk.dk/artwork/image/KMS8575",
+   "image_native": "https://api.smk.dk/api/v1/thumbnail/a1c414f9-7658-4984-8452-22f9a106cb24.jpg"
+  },
+  {
+   "id": "1170071295_object",
+   "object_number": "KKS2004-91",
+   "titles": [
+    {
+     "title": "Herbert Seligmann at Lake George",
+     "type": "samlertitel"
+    }
+   ],
+   "artist": [
+    "Alfred Stieglitz"
+   ],
+   "production": [
+    {
+     "creator": "Stieglitz, Alfred"
+    }
+   ],
+   "production_date": [
+    {
+     "start": "1864-01-01T00:00:00.000Z",
+     "end": "1946-12-31T00:00:00.000Z",
+     "period": "1864-1946"
+    }
+   ],
+   "object_names": [
+    {
+     "name": "Photograph"
+    },
+    {
+     "name": "Print"
+    }
+   ],
+   "public_domain": true,
+   "rights": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "has_image": true,
+   "image_iiif_id": "https://iip.smk.dk/iiif/jp2/mc87pt50s_kks2004-91.tif.reconstructed.tif.jp2",
+   "image_width": 1776,
+   "image_height": 2311,
+   "image_thumbnail": "https://iip-thumb.smk.dk/iiif/jp2/mc87pt50s_kks2004-91.tif.reconstructed.tif.jp2/full/!1024,/0/default.jpg",
+   "frontend_url": "https://open.smk.dk/artwork/image/KKS2004-91",
+   "image_native": "https://api.smk.dk/api/v1/download/W3siaW1nX3VybCI6Imh0dHBzOi8vaWlwLnNtay5kay9paWlmL2pwMi9tYzg3cHQ1MHNfa2tzMjAwNC05MS50aWYucmVjb25zdHJ1Y3RlZC50aWYuanAyL2Z1bGwvZnVsbC8wL25hdGl2ZS5qcGciLCJwdWJsaWNfZG9tYWluIjp0cnVlLCJvYmplY3RfbnVtYmVyIjoiS0tTMjAwNC05MSIsIm51bSI6IiJ9XQ==/KKS2004-91.jpg"
+  }
+ ],
+ "found": 14102
+}

@@ -9,804 +9,93 @@
 - **Météo et infos en France** — validated 2026-12-05, 5 steps
 - **Interface en français** — validated 2026-12-05, 8 steps
 - **Œuvres automatiques** — validated 2026-12-26, 66 steps
+- **Pilotage depuis la TV** — validated 2026-12-27, 37 steps
 - **Explorer les collections** — validated 2026-12-12, 3 steps
 - **Collections** — validated 2026-12-12, 2 steps
 - **Ranger en collections** — validated 2026-12-13, 9 steps
 - **Ramener le lot J (écran de la télé) sur homelab** — validated 2026-12-13, 1 step
+- **Découvrir** — validated 2026-12-27, 9 steps
+- **Parcourir depuis la TV** — validated 2026-12-27, 3 steps
+- **Réparer · test · intermittent** — validated 2026-12-27, 6 steps
 
-## Phase 4 — Pilotage depuis la TV
+## Phase 12 — Œuvres sur téléphone
 
-Choisir une œuvre ou un écran à la télécommande, depuis Cimaise.
+Voir ses œuvres en grille, en choisir plusieurs, et régler chacune dans sa fiche.
 
-### Lot — I. Étude : choisir quoi afficher sur la télé (launched, one at a time)
+### Lot — AL. Vos œuvres : grille, choix multiple et pause (launched, one at a time)
 
-- **Repenser l’écran de la télé : choisir en un geste l’œuvre ou la playlist à afficher** — done
+- **Œuvres : « En pause » au lieu de « Tourne sur la télé »** — done
+  - after: Œuvres : choisir plusieurs œuvres, avec une petite barre et des panneaux
 
-  Retour de l’opérateur : sur la page d’une télé (route /tv/<tv>, art_frames/templates/screen.html, vue tv_overview dans art_frames/web.py ; menu de navigation), en mode Art on lance facilement un écran Météo ou une disposition, mais on ne voit pas comment dire « maintenant, mets CETTE playlist » ou « CETTE œuvre ». Ce n’est pas clair non plus de ce qu’on peut mettre en mode Art. Étude : (1) décrire ce que l’habitant voit et peut faire aujourd’hui sur cette page et dans le menu (captures via le navigateur si possible, sinon lecture des gabarits) ; (2) lister les parcours voulus : afficher une œuvre précise, afficher une playlist maintenant, revenir à l’automatique, voir ce qui joue et jusqu’à quand ; (3) maquetter 2-3 pistes (par ex. un bloc « Afficher maintenant » en tête de la page télé avec onglets Œuvre / Playlist / Météo ; ou un sélecteur dans le menu) et publier les maquettes en livrable ; (4) recommander une piste, dire ce qui existe déjà à réutiliser (« Afficher sur la TV » de Trouver des œuvres, playlist_now, le mode Art de l’API) ; (5) déposer les cartes d’implémentation, sans les démarrer. Une décision de goût va dans les questions de la conclusion, pas tranchée.
-
-  - [x] Un document de conclusion dit ce qui est confus aujourd’hui, avec la recommandation et ses raisons
-  - [x] 2 ou 3 maquettes publiées en livrable sur la carte
-  - [x] Les cartes d’implémentation de la piste recommandée sont créées, non démarrées
-
-### Lot — J. Écran de la télé : afficher maintenant (launched, one at a time)
-
-- **Ranger le reste de la page de la télé sous le bloc, et aligner le menu de l’accueil** — done
-  - after: Page Playlists : bouton « Jouer sur la télé » sur chaque playlist
-
-  Une fois le bandeau d’état et le bloc « Afficher maintenant » en place, finir le rangement.
-  
-  À faire :
-  - art_frames/templates/screen.html : Pièce (capteur), Santé, Suivant et Heure d’allumage passent sous l’image, en lignes courtes ; rien d’utile au choix n’est plus bas que le bloc sur téléphone.
-  - art_frames/templates/_ui.html, macro `show_now` (encore utilisée par art_frames/templates/home.html) : même ordre que le bloc (quoi d’abord, durée ensuite), playlists ajoutées, nom d’Artwork traduit ; retirer de la macro ce que la page de la télé n’utilise plus.
-  - art_frames/static : retirer les styles devenus inutiles.
-  - docs/using.md : mettre à jour le passage sur « Show now ».
-  - Vérifier sur un téléphone (ou à 360 px) que le menu de l’accueil ne dépasse pas de l’écran (constat 9 de l’étude, non confirmé).
-  
-  Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
-
-  - [x] Sur téléphone, la page de la télé montre dans l’ordre : état, image, bloc de choix, puis Pièce, Santé, Allumage
-  - [x] Le menu « Afficher maintenant » des tuiles de l’accueil propose œuvre, playlist et écran dans le même ordre que le bloc
-  - [x] Le menu de l’accueil ne dépasse pas d’un écran de 360 px de large
-  - [x] docs/using.md décrit la page telle qu’elle est
-- **Page Playlists : bouton « Jouer sur la télé » sur chaque playlist** — done
-  - after: Page de la télé : bloc « Afficher maintenant » à onglets Œuvre / Playlist / Écran
-
-  La page Playlists dit de cocher une playlist dans « Œuvre du jour » pour la jouer. Mettre le geste à côté de la chose, comme « Afficher sur la TV » sous chaque œuvre.
-  
-  À faire :
-  - art_frames/templates/playlists.html : sur chaque playlist qui a au moins une œuvre, un formulaire « Jouer sur la télé » avec `tv_select()` (plusieurs télés) qui poste sur `show_playlist` (carte « Jouer une playlist maintenant »), `back=playlists`.
-  - art_frames/web.py : `back_page` connaît `playlists` ; `playlists_page` fournit `screens`/`screen_id` à `tv_select` et montre le bandeau de la télé qui tient une playlist (comme `artwork_holds` pour les œuvres).
-  - Le texte d’en-tête de la page explique les deux façons : jouer maintenant sur une télé, ou cocher sous « Œuvre du jour » pour le quotidien.
-  - Traductions françaises (art_frames/translations/playlists) ; tests dans tests/test_playlists.py.
-  
-  Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png. Maquette du bouton : docs/images/ecran-tele/piste-c-menu-complete-et-boutons.png.
-
-  - [x] Chaque playlist non vide a un bouton qui la lance sur une télé ; avec plusieurs télés, on choisit laquelle
-  - [x] Après le geste, la page dit sur quelle télé la playlist joue et jusqu’à quand, avec le retour à l’automatique
-  - [x] Une playlist vide n’a pas de bouton
-  - [x] Le texte de la page ne renvoie plus seulement à la case des réglages du foyer
-- **Page de la télé : bloc « Afficher maintenant » à onglets Œuvre / Playlist / Écran** — done
-  - after: Page de la télé : dire en une ligne ce qui joue et jusqu’à quand, avec « Revenir à l’automatique »
-
-  Remplacer, sur la page « En ce moment », le menu déroulant « Afficher maintenant » par un bloc visible à trois onglets, pour choisir en un geste ce que la télé affiche et montrer ce qu’on peut mettre en mode Art.
-  
-  À faire :
-  - art_frames/templates/screen.html et art_frames/templates/_ui.html : le bloc, à côté de l’image (sous elle sur téléphone).
-    - Onglet Œuvre : vignettes (`artwork_image`, variante `thumb`), un filtre par titre ou artiste, un lien « tout voir » vers « Œuvres ». Toucher une vignette poste sur `show_artwork` (existant).
-    - Onglet Playlist : nom, nombre d’œuvres, période, « joue en ce moment ». Toucher poste sur `show_playlist` (carte précédente). Lien « Gérer les playlists ».
-    - Onglet Écran : les vues installées ; une vue à configurer renvoie à son réglage, comme aujourd’hui. Toucher poste sur `show_app` (existant).
-    - Durée : trois choix sous le bloc, « jusqu’au prochain créneau » déjà coché (`api_web.HOLDS`).
-  - Les onglets marchent sans JavaScript (par exemple `?pick=playlist` dans l’adresse) ; le script peut les rendre instantanés.
-  - art_frames/web.py : `show_menu` fournit œuvres, playlists et vues ; il ne renvoie plus None quand aucune vue n’est installée (les onglets Œuvre et Playlist restent). `tv_overview` lit l’onglet demandé.
-  - Le nom de la source Artwork passe par `source_name()` : plus de « Artwork » en anglais (aujourd’hui `_ui.html` l. 152-153 et `screen.html` l. 34 lisent `app.name`).
-  - « Aperçu d’abord… » reste dans le menu « ⋯ ».
-  - art_frames/templates/home.html garde le menu déroulant (carte « Ranger le reste… »).
-  - Traductions françaises ; tests de la page dans tests/test_web.py.
-  - Questions ouvertes à l’opérateur (étude, §6) : mot « Écran » / « Vue », place du bloc, œuvres listées (« Ma sélection » seule ou avec les découvertes). Sauf réponse sur la carte : « Écran », bloc à droite de l’image, « Ma sélection » seule.
-  
-  Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
-
-  - [x] Sur la page de la télé, toucher une vignette d’œuvre l’affiche sur la télé sans ouvrir de menu
-  - [x] L’onglet Playlist lance une playlist sur cette télé ; l’onglet Écran lance Météo ou une autre vue installée
-  - [x] La durée a une valeur par défaut : on peut afficher sans la choisir
-  - [x] Sans vue installée, les onglets Œuvre et Playlist restent utilisables
-  - [x] Les onglets fonctionnent sans JavaScript et sur un téléphone de 360 px de large, sans débordement
-  - [x] Aucun mot anglais dans le bloc en français (« Artwork » compris)
-- **Page de la télé : dire en une ligne ce qui joue et jusqu’à quand, avec « Revenir à l’automatique »** — done
-  - after: Jouer une playlist maintenant sur une télé
-
-  Sur la page « En ce moment », ce qui joue et jusqu’à quand se lit en cinq endroits (phrase d’en-tête, légende de l’image, bandeau de pause, lignes « Pourquoi » et « Playlist »), et le retour à l’automatique n’existe que dans le bandeau de pause, sous le nom « Reprendre le planning ».
-  
-  À faire :
-  - art_frames/web.py, `now_summary` : une entrée unique (par exemple `now.playing`) qui dit quoi (titre de l’œuvre, nom de la playlist ou de l’écran), pourquoi (choisi à la main ou automatique : planning, playlist, période) et jusqu’à quand, puis ce qui suit. Réutiliser `hold_view`, `playlist_now`, `now.switch`, `schedule.next` ; ne rien demander à la télé.
-  - art_frames/templates/_ui.html : une macro de bandeau d’état qui remplace `hold_banner` sur cette page. Le bouton de retour n’apparaît que s’il y a une pause ; il poste sur `resume_schedule` (existant).
-  - art_frames/templates/screen.html : le bandeau en tête de page ; retirer les lignes « Pourquoi » et « Playlist » de la colonne et la phrase sous l’image, devenues des doublons.
-  - art_frames/static (feuille de style du site) : le style du bandeau, lisible sur téléphone.
-  - Traductions françaises (art_frames/translations/tv, commun).
-  - Le libellé du bouton (« Revenir à l’automatique » ou « Reprendre le planning ») est une question ouverte à l’opérateur : prendre « Revenir à l’automatique » sauf réponse contraire sur la carte.
-  - Les autres pages qui montrent `hold_banner` (Œuvres, Trouver des œuvres, Planning, Accueil) gardent leur bandeau.
-  
-  Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
-
-  - [x] En mode automatique, la page dit en une ligne ce qui joue, d’où cela vient (planning, playlist) et quand vient le prochain changement
-  - [x] Après un choix à la main (œuvre, playlist ou écran), la même ligne dit « choisi à la main », jusqu’à quand, et montre le bouton de retour à l’automatique
-  - [x] Le bouton de retour n’apparaît pas quand rien n’est en pause
-  - [x] Aucune information d’état n’est écrite deux fois sur la page
-  - [x] Les textes sont en français, et les tests de la page passent
-- **Jouer une playlist maintenant sur une télé** — done
-
-  Aujourd’hui une playlist ne joue que si elle est cochée dans « Œuvre du jour » (cfg.art.daily_sources, tout le foyer) ou pendant sa période ; rien ne permet de dire « mets CETTE playlist maintenant sur CETTE télé ». Créer cette commande, sans écran nouveau.
-  
-  À faire :
-  - art_frames/rotation.py : `Hold` (et `Record`) gagnent `playlist_id`, à côté de `art_id`. La vue tenue est Artwork, comme pour une œuvre choisie.
-  - art_frames/controller.py : `show_playlist(playlist_id, until, now=None, art_mode=None)` sur le modèle de `show_artwork` ; une œuvre de la playlist s’affiche tout de suite, sans attendre le prochain changement d’œuvre.
-  - art_frames/playlists.py et art_frames/artwork.py : tant que la pause dure, l’œuvre de cette télé vient de cette playlist seulement (comme une période, `season`), les autres télés et `daily_sources` ne changent pas. À la fin de la pause ou à la reprise, le choix automatique reprend comme avant.
-  - Rythme : celui réglé pour l’œuvre du jour (`cfg.art.change_every`). Question ouverte à l’opérateur dans l’étude : ne pas inventer un autre rythme.
-  - art_frames/api_web.py : `queue_playlist` sur le modèle de `queue_artwork` ; `POST /api/v1/show` accepte `"playlist": "<id>"` (un seul de artwork / layout / playlist) ; `GET /api/v1/state` dit la playlist tenue. docs/api.md à jour.
-  - art_frames/web.py : `POST /screen/show-playlist` (formulaire : playlist, tv, hold, back) sur le modèle de `show_artwork`, avec bascule en mode Art comme « Afficher sur la TV » ; `hold_view` nomme la playlist ; `playlist_now` renvoie la playlist tenue et sa fin au lieu de None pendant une pause de playlist.
-  - Playlist vide ou sans œuvre prête : refus clair, rien n’est mis en pause.
-  - Tests : tests/test_playlists.py, tests/test_api_show.py.
-  
-  Ne pas toucher aux gabarits de la page de la télé (cartes suivantes). Étude : docs/ecran-tele-choisir.md (piste A recommandée) ; maquette : docs/images/ecran-tele/piste-a-bloc-sur-la-page.png.
-
-  - [x] POST /api/v1/show avec "playlist" affiche tout de suite une œuvre de cette playlist sur la télé nommée et la tient pour la durée demandée
-  - [x] Pendant la pause, chaque changement d’œuvre de cette télé prend une œuvre de cette playlist ; les autres télés et les cases « Œuvre du jour » ne changent pas
-  - [x] « Reprendre » (POST /screen/resume ou /api/v1/resume) ou la fin de la durée rend la main au choix automatique
-  - [x] Une playlist inconnue ou vide est refusée avec un message, sans pause créée
-  - [x] Les tests existants passent, et de nouveaux tests couvrent la tenue, la fin et le refus
-
-### Lot — K. Étude : planning, œuvre du jour et playlists (launched, one at a time)
-
-- **Clarifier qui décide quoi et quand : planning, œuvre du jour et playlists** — done
-
-  Retour de l’opérateur : le planning, la définition d’une playlist et « qui contrôle quoi et quand » restent confus. Étude d’ergonomie ET de modèle. État des lieux relu dans le code (à vérifier) : (1) forcer à la main (Afficher sur la TV, mode Art API, Jouer une playlist maintenant) jusqu’au prochain créneau ; (2) planning de la télé (art_frames/web.py tv_schedule, app_schedule) : quel écran à quelle heure ; (3) œuvre du jour : une œuvre par période tirée des sources cochées cfg.art.daily_sources (Ma sélection, découvertes, playlists cochées), art_frames/library.py choose(), art_frames/artwork.py todays ; (4) une playlist avec période (art_frames/playlists.py of_day, in_season) passe devant tout pendant ses dates ; (5) capteur de présence. Confusions repérées : une playlist se pilote à trois endroits (page Playlists, Œuvre du jour, planning) sans règle visible ; « toute l’année » vaut pour tout le foyer, pas pour une télé ; une playlist sans période non cochée ne joue jamais ; une playlist qui se remplit seule ne joue qu’après que ses découvertes ont été montrées ; le mot « Écran » est pris dans deux sens. À faire : (a) décrire le modèle actuel en un schéma simple avec l’ordre de priorité ; (b) proposer un modèle plus simple (par exemple : une seule page « Quand joue quoi » par télé, où une playlist se place sur un créneau ou une période ; ou « Œuvre du jour » réduite à un choix de source) en réutilisant le bandeau « ce qui joue et pourquoi » du lot J ; (c) maquetter 2-3 pistes publiées en livrable ; (d) recommander, dire ce qu’on migre sans casser les réglages existants ; (e) déposer les cartes d’implémentation sans les démarrer. Les décisions de goût vont dans les questions de la conclusion. Ne pas toucher aux cartes du lot J en cours : s’y adosser. Réponds en français.
-  
-  CIBLE DE L’OPÉRATEUR (à prendre comme point de départ, avec ses mots) : « Globalement ce n’est pas compliqué. Je veux définir mes œuvres qui tournent sur la télé. Je veux définir des playlists sur des mots-clés et que ça tourne tout seul. Et puis il y a le mode Art qui fait défiler aléatoirement les œuvres cochées en œuvre du jour, et c’est tout, sans trop choisir quoi ni comment. » Donc : (1) un seul endroit pour « mes œuvres qui tournent » ; (2) une playlist = des mots-clés (déjà faits), qui se remplit et tourne seule ; (3) le mode Art tire au hasard parmi ce qui est coché, sans autre réglage obligatoire. Mesure chaque piste à cette cible : combien de choix l’habitant doit faire pour avoir une télé qui tourne ? Dis ce qui, dans le modèle actuel, va au-delà (période de saison, sources multiples, priorités cachées) et propose de le garder en option avancée repliée ou de le retirer. Pose aussi la question franche : le modèle actuel est-il trop riche pour l’usage réel ?
-  
-  ANGLE À TRANCHER AUSSI (l’opérateur ne sait pas) : le vrai nœud est peut-être le pilotage du mode Art, global au foyer ou par télé ? Aujourd’hui « Œuvre du jour » et les playlists cochées valent pour tout le foyer, alors que le planning et « Afficher maintenant » sont par télé. Étudie : (a) tout global (une télé = les mêmes œuvres), (b) global par défaut avec une surcharge par télé (« cette télé joue plutôt la playlist X »), (c) tout par télé. Pour chaque option, dis ce que ça change pour quelqu’un qui a une seule télé (le cas le plus courant) et pour deux télés. Recommande, avec la migration.
-
-  - [x] Un document de conclusion décrit le modèle actuel et son ordre de priorité, avec un schéma
-  - [x] 2 ou 3 maquettes publiées en livrable
-  - [x] Une recommandation avec la migration des réglages existants
-  - [x] Les cartes d’implémentation sont créées, non démarrées
-
-### Lot — M. « Ce qui tourne » : un seul endroit (launched, one at a time)
-
-- **Garder les œuvres cochées après « Ajouter à Ma sélection », pour enchaîner sur une playlist** — done
-
-  Aujourd’hui, quand on coche des œuvres (recherche « Trouver des œuvres », galerie) puis qu’on clique « Ajouter à Ma sélection », la sélection est vidée : impossible d’ajouter ensuite les mêmes œuvres à une playlist. Garder les cases cochées après chaque action groupée (Ma sélection, playlist), afficher une confirmation (« 6 œuvres ajoutées à Ma sélection »), et offrir un bouton explicite « Tout décocher ». Les œuvres en cours d’import (résultats Internet) doivent rester cochées elles aussi. Fichiers probables : art_frames/web.py (checked_works, add_to_playlist, ajout à la sélection), art_frames/templates/discover.html, art_frames/templates/ de la galerie, art_frames/static/app.js. Tests ciblés seulement ; la suite complète, c’est la CI.
-
-  - [x] après « Ajouter à Ma sélection », les mêmes œuvres restent cochées et on peut les ajouter à une playlist sans les recocher
-  - [x] une confirmation dit combien d’œuvres ont été ajoutées
-  - [x] un bouton « Tout décocher » vide la sélection
-- **Écrire la même règle partout : bandeau, Planning, documentation** — done
-  - after: Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer
-
-  La règle « qui décide » n’est écrite nulle part en entier, et les mots changent d’une page à l’autre (« œuvre du jour », « programme », « planning », « période »). Une fois « Ce qui tourne » en place, aligner les textes.
-  
-  À faire :
-  - art_frames/web.py, `now_summary` et `playlist_now` : le pourquoi du bandeau du lot J prend ses mots dans `playlists.playing()` : « choisi à la main », « au planning », « Ma sélection », « playlist X », « playlist X, seule jusqu’au … », « réglage de cette télé ».
-  - art_frames/templates/schedule.html : la phrase « Hors des vues programmées, la télé affiche l’œuvre du jour » renvoie à « Ce qui tourne » ; une ligne dit l’ordre : choix à la main, puis planning, puis ce qui tourne.
-  - art_frames/templates/gallery.html : libellé de l’interrupteur par œuvre (étude, § 8, n° 8 ; sauf réponse sur la carte : « Tourne sur la télé »).
-  - art_frames/templates/household.html : titre et description de la carte « Œuvre du jour » (rythme et filtres seulement).
-  - Le mot pour Météo, Matin… : « Vue » partout, y compris dans le bloc du lot J, si l’opérateur le confirme (étude, § 8, n° 7). Sans réponse, ne rien renommer.
-  - docs/using.md : une section « Qui décide ce que la télé affiche » avec les trois niveaux ; docs/configuration.md pour `daily_sources` par télé et la colonne arrêtée.
-  - Traductions françaises (toutes les familles touchées) ; tests de page existants à jour.
-  
-  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
-
-  - [x] La page de la télé, le Planning et « Ce qui tourne » nomment la même chose avec les mêmes mots
-  - [x] Le Planning dit en une ligne l’ordre : choix à la main, planning, ce qui tourne
-  - [x] Le bandeau donne la raison exacte de l’œuvre à l’écran, playlist et dates comprises
-  - [x] docs/using.md décrit les trois niveaux tels qu’ils fonctionnent
-  - [x] Aucun texte ne parle plus de cocher une source dans les réglages du foyer
-- **Par télé : « cette télé joue plutôt… », une exception à ce qui tourne dans le foyer** — done
-  - after: Une playlist qui se remplit seule a des œuvres dès sa création
-
-  Ce qui tourne vaut pour tout le foyer (cfg.art.daily_sources), alors que le planning et « Afficher maintenant » sont par télé. Avec deux télés, on ne peut pas dire durablement « la chambre joue Marines ». Ajouter une exception facultative par télé, invisible quand il n’y a qu’une télé.
-  
-  À faire :
-  - art_frames/config.py : champ facultatif `daily_sources` sur `TVOptions` ou `Display` (même forme que `Art.daily_sources`, None par défaut). Écrit seulement quand il est réglé (voir `Art.without_new_defaults`), pour qu’une version plus ancienne relise les réglages.
-  - art_frames/displays.py, `DisplayConfig.load` : quand la télé a sa liste, elle remplace `cfg.art.daily_sources` pour cette télé. La télé principale (réglages au niveau du foyer) suit la même règle.
-  - art_frames/playlists.py : `sources()` lit déjà `cfg.art.daily_sources`. Une playlist dans ses dates passe seule sur toutes les télés, sauf sur une télé qui a son exception (question ouverte : prendre « l’exception gagne » sauf réponse sur la carte). `playing()` dit « réglage de cette télé ».
-  - art_frames/web.py et art_frames/templates/playing.html : bloc replié « Une télé joue autre chose », montré seulement avec deux télés ou plus ; pour chaque télé, « comme tout le foyer » ou un choix de sources. `POST /tv/<tv>/playing`.
-  - Bandeau du lot J (art_frames/templates/_ui.html, `now_summary` dans web.py) : quand l’exception s’applique, le pourquoi dit « réglage de cette télé » avec un lien.
-  - Une source supprimée sort de l’exception ; une exception vide revient à « comme tout le foyer ».
-  - Traductions françaises ; tests dans tests/test_playlists.py, tests/test_tv_model.py.
-  
-  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
-
-  - [x] Avec une seule télé, rien de nouveau n’apparaît et l’affichage ne change pas
-  - [x] Avec deux télés, on peut régler qu’une télé joue une playlist donnée pendant que l’autre suit le foyer
-  - [x] Le planning de la télé continue de montrer ses vues à leurs heures : l’exception n’est pas une pause
-  - [x] La page de la télé dit que l’œuvre vient du réglage de cette télé
-  - [x] Remettre « comme tout le foyer » rend à la télé ce qui tourne dans le foyer
-  - [x] Des réglages écrits avant la mise à jour se relisent sans erreur
-- **Une playlist qui se remplit seule a des œuvres dès sa création** — done
-  - after: Page Playlists : nom, mots-clés, interrupteur ; les dates en option repliée
-
-  Une playlist à mots-clés démarre vide : elle reçoit une œuvre nouvelle par tour (artwork.prepare), soit une tous les deux ou trois jours quand plusieurs sources alternent, et ses découvertes ne rejouent qu’une fois montrées (`Library._playlist_rows`). En attendant, Ma sélection joue à sa place. Ses découvertes non gardées s’effacent 30 jours après leur dernier passage (`Library.purge`, KEEP_DISCOVERY) : à vérifier d’abord par un test, c’est lu dans le code et pas observé.
-  
-  À faire :
-  - art_frames/web.py, `create_playlist` : quand la playlist se remplit seule, lancer un travail (art_frames/jobs.py, comme `import_job`) qui importe tout de suite quelques œuvres par ses mots-clés (5 au total, réparties entre les mots-clés), avec les mêmes garde-fous que `artwork._discover` : 4K, filtre de contenu du foyer, fournisseurs activés. Un échec n’empêche pas la création ; la page dit combien d’œuvres sont arrivées.
-  - art_frames/library.py, `_playlist_rows` : les œuvres importées à la création peuvent jouer sans avoir été montrées. Ne pas changer la règle pour les découvertes préparées tour par tour.
-  - art_frames/library.py, `purge` : selon la réponse de l’opérateur (étude, § 8, n° 6). Sauf réponse sur la carte : une découverte qui appartient à une playlist n’est pas effacée tant que la playlist existe.
-  - art_frames/templates/playlists.html : pendant l’import, « Recherche des premières œuvres… » (suivi de travail existant, `job`).
-  - Tests sans réseau : tests/test_playlists.py, tests/test_saved_searches.py.
-  
-  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
-
-  - [x] Une playlist créée avec des mots-clés contient des œuvres dans la minute, si les musées répondent
-  - [x] Allumée, elle montre une de ses œuvres dès son premier tour, sans passer par Ma sélection
-  - [x] Si aucun musée ne répond, la playlist est créée quand même et la page le dit
-  - [x] Une œuvre refusée par le filtre de contenu ou trop petite n’entre pas dans la playlist
-  - [x] Les œuvres d’une playlist ne disparaissent pas toutes seules tant que la playlist existe
-- **Page Playlists : nom, mots-clés, interrupteur ; les dates en option repliée** — done
-  - after: Page « Ce qui tourne » dans Œuvres : un seul endroit pour ce qui passe en mode Art
-
-  La création d’une playlist pose cinq questions (nom, se remplir seule, mots-clés, dates, « La jouer aussi hors de sa période ») et une playlist faite d’œuvres cochées ne joue jamais sans que rien le dise. Ramener la page à ce que l’opérateur demande : des mots-clés, et ça tourne.
-  
-  À faire :
-  - art_frames/templates/playlists.html, formulaire de création : nom et mots-clés visibles, bouton « Créer et faire tourner ». « Se remplir seule » et les dates passent dans un `<details>` « Options ». La case « La jouer aussi hors de sa période » et la phrase « Sans période… » disparaissent.
-  - Sur chaque playlist : l’interrupteur « Tourne en mode Art » (routes `plays` de la carte moteur) et son état en clair, à côté de « Jouer sur la télé » du lot J. Dans « Modifier », les dates sous un `<details>` « Dates (option) » avec trois choix : toute l’année avec le reste ; seulement pendant ses dates ; toute l’année et seule pendant ses dates. Ces trois choix écrivent les dates et l’interrupteur, rien d’autre.
-  - art_frames/web.py : `create_playlist` allume toute playlist créée (avec ou sans dates, se remplissant seule ou non) ; `add_to_playlist` avec `do=create` (œuvres cochées dans Vos œuvres ou Trouver des œuvres) l’allume aussi. `save_playlist` lit le choix des dates.
-  - art_frames/templates/_playlists.html : `period_fields` inchangé.
-  - Le texte d’en-tête de la page dit la règle en une phrase et renvoie à « Ce qui tourne ».
-  - Traductions françaises (art_frames/translations/playlists) ; tests dans tests/test_playlists.py.
-  - Les playlists existantes ne changent pas d’état à la mise à jour.
-  
-  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
-
-  - [x] Créer une playlist demande un nom ou des mots-clés et un bouton ; elle tourne sans autre geste
-  - [x] Une playlist créée à partir d’œuvres cochées tourne dès sa création
-  - [x] Chaque playlist montre un interrupteur et dit en clair si elle tourne, quand, ou si elle est arrêtée
-  - [x] Les dates se règlent dans une option repliée, avec trois choix écrits en toutes lettres
-  - [x] La case « La jouer aussi hors de sa période » n’existe plus
-  - [x] Une playlist qui existait avant la mise à jour joue aux mêmes moments qu’avant
-- **Page « Ce qui tourne » dans Œuvres : un seul endroit pour ce qui passe en mode Art** — done
-  - after: Moteur : un interrupteur « tourne » par playlist, et une seule fonction qui dit ce qui tourne
-
-  Ce qui passe en mode Art se règle aujourd’hui dans Réglages du foyer › Œuvre du jour (cases « L’œuvre vient de »), loin des œuvres et des playlists. Le mettre dans « Œuvres », en premier onglet.
-  
-  À faire :
-  - art_frames/web.py : route `GET /playing` (`playing_page`) qui lit `playlists.playing()` (carte précédente) ; le menu « Œuvres » de art_frames/templates/_sidebar.html reste actif sur cette page.
-  - art_frames/templates/playing.html (nouveau) : la phrase « En mode Art, vos télés tirent au hasard parmi ce qui est allumé ici. », le rythme en une ligne avec un lien vers Réglages du foyer › Œuvre du jour, puis une ligne par source : interrupteur (formulaire qui poste sur les routes `plays`), nom, état en clair, nombre d’œuvres, mots-clés, trois vignettes (`artwork_image`, variante `thumb`). Une ligne « Nouvelle playlist » (mots-clés, bouton) qui poste sur `create_playlist`.
-  - En tête, le bandeau « ce qui joue et pourquoi » du lot J (macro de art_frames/templates/_ui.html), pour la télé courante.
-  - art_frames/templates/gallery.html, discover.html, playlists.html : l’onglet « Ce qui tourne » en premier dans la barre d’onglets.
-  - art_frames/templates/household.html : la carte « Œuvre du jour » perd le bloc `#daily-sources` et gagne un lien « Choisir ce qui tourne ». `save_artwork` dans web.py garde les sources enregistrées quand le formulaire ne les poste plus (c’est déjà le cas sans `daily_shown`).
-  - L’interrupteur marche sans JavaScript ; le script peut l’enregistrer sans recharger (comme `data-fit-form`).
-  - art_frames/static/style.css : la liste, lisible à 360 px de large.
-  - Traductions françaises (art_frames/translations/playlists, reglages) ; tests dans tests/test_playlists.py et tests/test_web.py.
-  - Questions ouvertes à l’opérateur (étude, § 8, n° 1 et 8) : sauf réponse sur la carte, l’onglet s’appelle « Ce qui tourne ».
-  
-  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
-
-  - [x] La page « Œuvres » s’ouvre sur une liste : Ma sélection et chaque playlist, avec un interrupteur et un état écrit en clair
-  - [x] Basculer un interrupteur change ce qui tourne sur les télés au prochain changement d’œuvre, sans passer par les réglages du foyer
-  - [x] Une playlist avec des dates affiche ses dates dans son état ; une playlist éteinte affiche « arrêtée »
-  - [x] Les réglages du foyer ne montrent plus les cases « L’œuvre vient de » et renvoient à la nouvelle page
-  - [x] La page tient sur un téléphone de 360 px de large, sans débordement, et les interrupteurs marchent sans JavaScript
-  - [x] Les textes sont en français
-- **Moteur : un interrupteur « tourne » par playlist, et une seule fonction qui dit ce qui tourne** — done
-  - after: Ranger le reste de la page de la télé sous le bloc, et aligner le menu de l’accueil
-
-  Aujourd’hui, savoir si une playlist joue demande de croiser deux choses rangées à deux endroits : la liste cochée du foyer (cfg.art.daily_sources) et ses dates (in_season). Aucun moyen d’arrêter une playlist qui a des dates, et une recherche enregistrée cochée fait doublon avec une playlist à mots-clés. Poser le socle, sans écran nouveau.
-  
-  À faire :
-  - art_frames/library.py : colonne `stopped` (0 par défaut) sur la table des playlists, renvoyée par `playlists()` et `get_playlist()` ; `set_playlist_stopped(playlist_id, stopped)`. Migration du schéma comme les colonnes déjà ajoutées.
-  - art_frames/playlists.py : `sources()` ignore une playlist arrêtée, dans ses dates comme hors de ses dates. Nouvelle fonction `playing(cfg, library, day)` : pour Ma sélection et chaque playlist, un état parmi « tourne », « seulement pendant ses dates », « toute l’année et seule pendant ses dates », « seule en ce moment », « arrêtée ». C’est elle que liront la page « Ce qui tourne », la page Playlists et le bandeau.
-  - art_frames/playlists.py : `switch(configs, library, source, on)`. Allumer une playlist sans dates l’ajoute à daily_sources ; avec dates, lève `stopped`. Éteindre la retire de daily_sources et, si elle a des dates, pose `stopped`. Ma sélection : ajout ou retrait de "selection". La liste ne reste jamais vide (règle actuelle de `checked_sources` : Ma sélection revient).
-  - Conversion, une fois, au démarrage (art_frames/__main__.py ou l’ouverture de la bibliothèque) : chaque recherche enregistrée présente dans daily_sources et qui ne nourrit aucune playlist devient une playlist du même nom, nourrie par cette recherche ; son identifiant dans daily_sources est remplacé par celui de la playlist. Rejouable sans effet. Une recherche non cochée n’est pas touchée.
-  - art_frames/web.py : `POST /playlists/<playlist_id>/plays` et `POST /playlists/selection/plays` (formulaire : on, back), sur le modèle de `change_playlists`. `daily_choices()` ne propose plus les recherches enregistrées.
-  - art_frames/api_web.py : `GET /api/v1/state` n’est pas changé.
-  - Tests : tests/test_playlists.py (états, interrupteur, playlist arrêtée dans ses dates, conversion rejouée deux fois), tests/test_config.py si la liste change de forme.
-  
-  Ne pas toucher aux gabarits (cartes suivantes), sauf household.html si la liste des recherches casse le rendu.
-  
-  Étude : docs/qui-decide-quoi.md (piste 1 recommandée, § 6 migration, § 8 questions ouvertes). Maquette : livrable « piste-1-ce-qui-tourne.html » de la carte d’étude « Clarifier qui décide quoi et quand ». Base : `homelab`. PR uniquement sur `Xhelliom/art-frames`. Avant de coder, relire les fichiers cités sur `homelab` : le lot J les aura changés.
-
-  - [x] Éteindre une playlist qui a des dates l’empêche de jouer, même pendant ses dates ; la rallumer la fait rejouer
-  - [x] Allumer une playlist sans dates la fait entrer dans le tirage au prochain changement d’œuvre, pour tout le foyer
-  - [x] Après la mise à jour, une recherche enregistrée cochée est devenue une playlist du même nom, allumée, et la télé montre les mêmes œuvres qu’avant
-  - [x] Les réglages existants (cases cochées, dates, rythme) donnent le même affichage qu’avant la mise à jour
-  - [x] Les tests existants passent, et de nouveaux tests couvrent les états, l’interrupteur et la conversion
-
-### Lot — Z. Audit de l’interface (launched, one at a time)
-
-- **Audit : comprendre ce qui s’affiche, et quand** — done
-
-  Audit de clarté de l’interface, à la demande de l’opérateur (dicté le 22/12). Aucun code de l’application n’est modifié : le rendu est une étude, `docs/audit-interface.md`, commitée.
-  
-  Ce que dit l’opérateur :
-  - La partie « en ce moment » / « Afficher maintenant » (œuvre, playlist, vue météo…) est claire. La garder comme référence.
-  - Le Planning ne l’est pas : on voit des créneaux pour des vues (Morning Dashboard…) et un bloc « mode art », mais on ne sait pas ce qui passe dedans, ni si on peut y mettre une playlist ou une sélection.
-  - Pour le savoir il faut aller dans Œuvres › « Ce qui tourne », un autre sous-menu.
-  - Il s’attendrait à choisir, dans le planning, ce qui tourne : mes œuvres, tout, ou une playlist prédéfinie.
-  
-  À faire :
-  1. Parcourir toute la navigation (En ce moment, Planning, Œuvres et ses onglets, Playlists, Trouver, Réglages du foyer, pages d’une télé) dans le code (`art_frames/templates/`, `art_frames/web.py`, `rotation.py`, `playlists.py`, `apps.py`) et, si possible, dans l’appli lancée en local en mode démo avec des données à part, avec captures publiées sur la carte. N’arrêter que les processus qu’on a lancés.
-  2. Relever chaque endroit où l’on ne sait pas quoi s’affiche, quand, ou où le régler : mots qui désignent la même chose, réglage d’une page dont l’effet se voit sur une autre, liens manquants.
-  3. Étudier la proposition « chaque bloc mode art du planning choisit : tout ce qui tourne (défaut) / mes œuvres / une playlist, nom écrit sur le bloc » : ce que le moteur sait déjà faire (pause avec playlist, bloc Artwork), ce qui manque, les règles de priorité (dates, playlist éteinte, choix à la main).
-  4. Relire `docs/qui-decide-quoi.md` (piste 2) et dire ce qui a changé depuis.
-  5. Finir par une liste courte et ordonnée de cartes proposées (titre, fichiers, critères). Ne créer aucune carte.
-
-  - [x] docs/audit-interface.md commité, avec les points confus vérifiés dans le code
-  - [x] La proposition du choix de playlist dans le planning est étudiée, avec ce qui manque au moteur
-  - [x] Liste ordonnée de cartes proposées
-
-### Lot — AA. Planning : une seule place pour ce qui s’affiche (launched, one at a time)
-
-- **Un seul mot par chose : Vue, noms des vues, interrupteur par œuvre** — done
-
-  « Vue » partout (plus d’« Écran » pour une vue) ; chaque vue porte le même nom sur toutes les pages (« News & weather » / « Actualités et météo ») ; l’interrupteur par œuvre dit qu’il la retire aussi des playlists ; le titre du bandeau ne nomme pas une playlist qui n’a rien montré. Fichiers : `art_frames/web.py` (`source_name`), `templates/_ui.html`, `gallery.html`, `translations/`.
-  
-  Lire `docs/audit-interface.md` (§ 1) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
-
-  - [x] Plus d’« Écran » pour désigner une vue
-  - [x] Une vue a le même nom sur toutes les pages
-  - [x] L’interrupteur par œuvre dit son effet sur les playlists
-- **Planning : placer un bloc Œuvres et lire le nom de sa playlist** — done
-  - after: Moteur : un bloc Œuvres du planning avec sa playlist
-
-  On ajoute, déplace et modifie dans la frise un bloc « Œuvres » avec ses trois choix (tout ce qui tourne, mes œuvres, une playlist). Le nom est écrit sur le bloc et sur la ligne « Sur la télé ». `add_block` n’accepte que les vues et `save_block` perdrait la source ; un bloc enregistré s’affiche « (non installé) ». La frise existe aussi sans vue installée. Fichiers : `art_frames/web.py` (`day_timeline`, routes des blocs), `templates/schedule.html`, `art_frames/static/`, `starters.py`, `docs/using.md`.
-  
-  Lire `docs/audit-interface.md` (§ 2) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
-
-  - [x] On ajoute, déplace et modifie un bloc Œuvres avec ses trois choix
-  - [x] Le nom choisi se lit sur le bloc et sur la ligne « Sur la télé »
-  - [x] La frise existe sans vue installée
-- **Moteur : un bloc Œuvres du planning avec sa playlist** — done
-
-  Un bloc `artwork` du planning porte une source facultative : tout ce qui tourne (défaut, rien écrit), mes œuvres, ou une playlist. Priorités, la plus haute d’abord : choix à la main ; vue du planning ; bloc Œuvres avec source nommée (passe devant les dates, l’interrupteur et le réglage de la télé : une playlist éteinte ou hors saison y joue) ; reste du temps. L’image change au début et à la fin du créneau. Playlist vide : mes œuvres, et le bandeau le dit. Playlist supprimée : le bloc redevient « tout ce qui tourne ». Deux blocs Œuvres ne se chevauchent pas ; un bloc Œuvres et une vue alternent. `artwork.prepare` doit aussi alimenter une playlist citée par un seul bloc. Attention : `extra="forbid"`, le champ n’est écrit que s’il est choisi. Fichiers : `art_frames/config.py`, `apps.py`, `controller.py`, `artwork.py`, `site.py`, `playlists.py`, `api_web.py`.
-  
-  Lire `docs/audit-interface.md` (§ 2) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
-
-  - [x] Les priorités ci-dessus sont testées
-  - [x] Une playlist citée par un seul bloc reçoit de nouvelles œuvres
-  - [x] Une playlist supprimée est retirée des blocs
-  - [x] Sans source, rien ne change et les réglages enregistrés restent identiques
-- **Planning : « Le reste du temps », et retrait de l’onglet « Ce qui tourne »** — done
-
-  On règle dans le Planning ce qui passe hors des vues : un panneau « Le reste du temps » sous la frise (Ma sélection et playlists à cocher, avec leur état, ex. « Noël joue seule jusqu’au 6 janvier »). Avec deux télés, la liste est marquée « Toutes les télés » et dessous « Cette télé joue autre chose ». Mêmes réglages qu’aujourd’hui (`playlists.switch`, `set_exception`), aucune migration. L’onglet disparaît, `/playing` redirige vers le Planning, l’entrée « Œuvres » ouvre « Vos œuvres », les interrupteurs de la page Playlists deviennent une ligne d’état avec « Régler dans le Planning ». Fichiers : `art_frames/web.py`, `templates/schedule.html`, `playing.html`, `playlists.html`, `_ui.html`, `_sidebar.html`, `household.html`, `docs/using.md`. Le panneau doit exister aussi sans vue installée.
-  
-  Lire `docs/audit-interface.md` (§ 3) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
-
-  - [x] On coche dans le Planning ce qui passe hors des vues
-  - [x] La playlist en période est nommée, les autres sont dites en attente
-  - [x] Avec deux télés, chacune peut jouer autre chose
-  - [x] Aucun réglage perdu, plus aucun lien vers l’onglet
-- **Menu : Œuvres puis Vues, à part des réglages** — done
-
-  Dans `art_frames/templates/_sidebar.html`, remplacer le groupe « Foyer » par deux groupes : « Contenu » (Œuvres, puis Vues et chaque vue) et « Réglages » (Réglages du foyer, Serveur). Le bloc de la télé ne change pas. Aucune adresse ne change ; les conditions d’affichage (`uses_artwork`, site personnalisé) restent.
-  
-  Lire `docs/audit-interface.md` (§ 4) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
-
-  - [x] « Œuvres » précède « Vues », sur ordinateur et téléphone
-  - [x] Contenu et réglages sont dans deux groupes distincts
-  - [x] Aucun lien perdu
-- **Page Playlists : ne plus afficher « True œuvre » / « False œuvre »** — done
-
-  Une playlist à une seule œuvre affiche « True œuvre » / « False œuvre ». Cause : `made_of` dans `art_frames/web.py`, le premier `Counter.update` recopie des booléens.
-  
-  Lire `docs/audit-interface.md` (§ 1) ; s’il n’est pas encore sur `homelab`, il est publié sur la carte « Audit : comprendre ce qui s’affiche, et quand ». Base `homelab`, PR sur `Xhelliom/art-frames`. Libellés anglais et français, tests des fichiers touchés seulement.
-
-  - [x] Avec 0, 1 ou 2 œuvres, chaque partie affiche un nombre
-- **« En ce moment » dit toujours si c’est automatique ou à la main** — done
-
-  Retour opérateur du 22/12, précisé par `docs/audit-interface.md` (points 1 à 3, carte 3). À la main, le bandeau écrit « choisi à la main » en bout de titre ; en automatique, il ne dit rien. « puis le planning reprend (…) » nomme un créneau qui n’a pas commencé, et le bouton de retour a deux noms. Fichiers : `art_frames/web.py` (`playing_view`, `hold_view`), `art_frames/templates/_ui.html`, `schedule.html`, `translations/`.
-
-  - [x] Le bandeau commence par « Automatique » ou « Choisi à la main »
-  - [x] Il dit ce qui vient vraiment ensuite
-  - [x] Un seul libellé pour le bouton de retour, sur toutes les pages
-  - [x] Le choix en cours est marqué dans « Afficher maintenant »
-
-### Lot — AD. Planning refait et version 0.1.2 (launched, one at a time)
-
-- **Les mots du nouveau Planning partout** — done
-  - after: Planning : « Ajouter un moment » choisit directement la playlist ou la vue
-
-  Aligner le reste de l’interface et la doc sur « Œuvres en continu » et « À heures fixes » : art_frames/templates/playlists.html, household.html, _ui.html, le bandeau « En ce moment » (art_frames/web.py), les modèles de journée (starters), docs/using.md, docs/configuration.md. Plus aucun « Le reste du temps », « Tout ce qui tourne » ni « ce qui tourne » pour ce réglage à l’écran. Ne pas utiliser le mot « fond » : l’opérateur l’a écarté. Relire toute la page Planning, en français et en anglais, en comparant à la maquette, et corriger les écarts restants.
-  Dans « Œuvres en continu » (art_frames/templates/schedule.html, art_frames/web.py), dire en une courte ligne sous chaque nom d’où viennent ses œuvres, car l’opérateur ne sait pas ce qui est automatique : Ma sélection → « Seulement les œuvres que vous avez gardées » ; playlist qui a des mots-clés, un musée ou un thème → « Se remplit seule » ; playlist sans source automatique → « Œuvres choisies à la main ». L’état existant (dates, en attente) reste lisible à côté.
-  
-  Maquette validée par l’opérateur : lis-la avant de commencer, livrable maquette-planning.html (et .png) de la carte 2a76aa36-a257-4aa0-928b-57eb338e0632 (GET http://127.0.0.1:8788/api/cards/2a76aa36-a257-4aa0-928b-57eb338e0632/deliverables/maquette-planning.png, ou read_deliverable). Suis sa structure et ses mots. Garde les composants et jetons de couleur existants, en clair comme en sombre. Libellés anglais dans les gabarits, français dans art_frames/translations/planning (.po et .mo). Le moteur (apps.py, config.py) et le format enregistré ne changent pas. Tout doit rester utilisable sans JavaScript. Publie sur ta carte des captures à 390 px et sur ordinateur.
-
-  - [x] Plus aucun « Le reste du temps » ni « Tout ce qui tourne » à l’écran, en français comme en anglais
-  - [x] Le bandeau, les pages Playlists et Réglages du foyer emploient les mêmes mots que le Planning
-  - [x] docs/using.md décrit le nouveau Planning
-  - [x] La page finale correspond à la maquette, captures publiées sur la carte
-  - [x] Sous chaque ligne d’« Œuvres en continu », on lit si la source se remplit seule ou non
-- **Planning : « Ajouter un moment » choisit directement la playlist ou la vue** — done
-  - after: Planning : une seule frise et la liste « À heures fixes »
-
-  Remplacer les pastilles et leurs formulaires séparés par un bouton « Ajouter un moment » et un seul formulaire : groupe Œuvres (Ma sélection, chaque playlist), groupe Vues (chaque vue installée), puis De / À, puis une phrase qui résume (« De 20:00 à 23:00, la télé montre fleurs. Ensuite, retour à Ma sélection. »), mise à jour par app.js. La phrase tient compte de ce qui suit vraiment (un autre moment, ou les œuvres en continu). Fichiers : art_frames/templates/schedule.html, art_frames/web.py (`add_block`, `save_block`), static/app.js, static/style.css.
-  L’éditeur d’un moment existant utilise la même liste de choix, avec Retirer. « Tout ce qui tourne » n’est plus proposé ; un ancien bloc Œuvres sans source garde sa valeur tant qu’on ne la change pas. Une playlist vide est marquée comme telle. Le refus de deux blocs d’œuvres au même moment est expliqué dans le formulaire.
-  
-  Maquette validée par l’opérateur : lis-la avant de commencer, livrable maquette-planning.html (et .png) de la carte 2a76aa36-a257-4aa0-928b-57eb338e0632 (GET http://127.0.0.1:8788/api/cards/2a76aa36-a257-4aa0-928b-57eb338e0632/deliverables/maquette-planning.png, ou read_deliverable). Suis sa structure et ses mots. Garde les composants et jetons de couleur existants, en clair comme en sombre. Libellés anglais dans les gabarits, français dans art_frames/translations/planning (.po et .mo). Le moteur (apps.py, config.py) et le format enregistré ne changent pas. Tout doit rester utilisable sans JavaScript. Publie sur ta carte des captures à 390 px et sur ordinateur.
-
-  - [x] Un seul bouton ajoute un moment ; playlists et vues sont dans la même liste
-  - [x] « Tout ce qui tourne » et la pastille « Œuvres » n’apparaissent plus
-  - [x] Une phrase dit ce que la télé montrera et ce qui suit
-  - [x] On peut changer un moment existant de playlist ou de vue
-  - [x] Un ancien bloc Œuvres sans source continue de marcher
-- **Planning : une seule frise et la liste « À heures fixes »** — done
-  - after: Planning : « Œuvres en continu », en haut et réglable
-
-  Remplacer dans art_frames/templates/schedule.html les lignes par vue et la ligne « Sur le téléviseur » par UNE frise : une bande continue couleur œuvres sur toute la journée, nommée « En continu : Ma sélection » (les noms de ce qui est allumé, ou le réglage de cette télé), et les blocs posés par-dessus. Sous la frise, la liste des moments, dans l’ordre des heures : couleur, nom, horaires, « en ce moment » s’il y a lieu ; un appui ouvre l’éditeur. Fichiers : art_frames/web.py (`day_timeline`), schedule.html, static/style.css, static/app.js.
-  Cas à traiter : deux blocs qui se chevauchent restent visibles et la liste dit qu’ils alternent ; un ancien bloc Œuvres sans source se lit « Œuvres en continu » ; vue non installée ; aucune vue ; site personnalisé ; noms longs ; jour avec son propre plan.
-  Sur ordinateur, on peut toujours déplacer un bloc et changer ses bords. L’heure d’allumage n’apparaît qu’une fois, en ligne « Allumer la télé » sous la carte (avec les heures du capteur s’il est actif), et les modèles en ligne « Partir d’un modèle ». Le trait qui dépassait près du bouton d’heure d’allumage disparaît.
-  
-  Maquette validée par l’opérateur : lis-la avant de commencer, livrable maquette-planning.html (et .png) de la carte 2a76aa36-a257-4aa0-928b-57eb338e0632 (GET http://127.0.0.1:8788/api/cards/2a76aa36-a257-4aa0-928b-57eb338e0632/deliverables/maquette-planning.png, ou read_deliverable). Suis sa structure et ses mots. Garde les composants et jetons de couleur existants, en clair comme en sombre. Libellés anglais dans les gabarits, français dans art_frames/translations/planning (.po et .mo). Le moteur (apps.py, config.py) et le format enregistré ne changent pas. Tout doit rester utilisable sans JavaScript. Publie sur ta carte des captures à 390 px et sur ordinateur.
-
-  - [x] Une seule frise ; les œuvres en continu y couvrent toute la journée et sont nommées
-  - [x] Chaque moment est dans la liste sous la frise et s’ouvre d’un appui
-  - [x] Deux moments qui se chevauchent sont lisibles et dits en alternance
-  - [x] Déplacer un bloc et ses bords marche toujours sur ordinateur
-  - [x] L’heure d’allumage n’apparaît qu’une fois et reste modifiable
-  - [x] Rien ne déborde à 360 px
-- **Planning : « Œuvres en continu », en haut et réglable** — done
-  - after: Reprendre la version 0.1.2 d’upstream
-
-  Dans art_frames/templates/schedule.html (et art_frames/web.py, static/style.css, static/app.js), remonter le panneau « Le reste du temps » en haut du Planning, juste après « En ce moment », avant les jours et la frise. Il devient la carte « Œuvres en continu » : une ligne par source (Ma sélection, chaque playlist) avec son interrupteur et, si utile, son état (dates, « joue seule jusqu’au… », en attente), puis la ligne « Nouvelle œuvre : toutes les 3 h » qui mène au réglage du rythme.
-  La carte « Ce qui change, et quand » disparaît entièrement, ainsi que la phrase « D’abord le choix à la main, puis le planning, puis ce qui tourne. » : l’opérateur ne les comprend pas. Le rythme des œuvres va dans « Œuvres en continu ». Le délai de redessin des vues (15 min) quitte le Planning : il reste dans les Réglages du foyer, où il se règle déjà. L’alternance des vues ne se dit que lorsque deux moments se chevauchent vraiment. Les alertes (œuvres désactivées, aucune œuvre) vont dans « Œuvres en continu », seulement quand elles s’appliquent.
-  Quand un choix à la main est en cours, le bandeau du haut dit ce qui est affiché (nom de l’œuvre, de la playlist ou de la vue), jusqu’à quand, et ce qui suit par son nom (« puis Ma sélection »), au lieu de « Œuvres, au retour à l’automatique ». Garder le lien vers les playlists.
-  À plusieurs télés : dire que la liste vaut pour toutes, et garder « Cette télé joue autre chose ». Garder l’ancre #rest-of-time, utilisée par d’autres pages.
-  
-  Maquette validée par l’opérateur : lis-la avant de commencer, livrable maquette-planning.html (et .png) de la carte 2a76aa36-a257-4aa0-928b-57eb338e0632 (GET http://127.0.0.1:8788/api/cards/2a76aa36-a257-4aa0-928b-57eb338e0632/deliverables/maquette-planning.png, ou read_deliverable). Suis sa structure et ses mots. Garde les composants et jetons de couleur existants, en clair comme en sombre. Libellés anglais dans les gabarits, français dans art_frames/translations/planning (.po et .mo). Le moteur (apps.py, config.py) et le format enregistré ne changent pas. Tout doit rester utilisable sans JavaScript. Publie sur ta carte des captures à 390 px et sur ordinateur.
-
-  - [x] « Œuvres en continu » est la première carte réglable du Planning
-  - [x] Un interrupteur s’enregistre sur place, et marche aussi sans JavaScript
-  - [x] Le rythme des œuvres se lit dans cette carte, avec un lien pour le changer
-  - [x] À deux télés, le réglage propre à une télé existe toujours
-  - [x] La carte « Ce qui change, et quand » et la phrase « D’abord le choix à la main… » ont disparu du Planning
-  - [x] Pendant un choix à la main, le bandeau nomme ce qui est affiché et ce qui suit
-- **Reprendre la version 0.1.2 d’upstream** — done
-
-  Fusionner le tag v0.1.2 de https://github.com/brianmuse/art-frames (remote `upstream`) dans la branche de la carte, par une vraie fusion (git merge), pas une recopie. Homelab part du commit 5edc5b0, avant 0.1.1.
-  Apports : art_frames/static/app.js (`crypto.randomUUID` ne marche pas en http:// simple, les boutons Ajouter des réglages de vue ne font rien), tests/test_static_hooks.py, tests/test_app_install.py, dépendances (pyproject.toml, uv.lock, requirements.lock, renderer/requirements*.lock), libatomic1 dans renderer/Dockerfile, .github/workflows/release.yml.
-  Conflits vus en simulation : art_frames/web.py, pyproject.toml, tests/test_app_install.py. Garder les ajouts de homelab (traductions, dépendances propres au fork) et y porter le changement d’upstream. Dans test_app_install.py, un kill ne doit jamais viser un autre processus que celui lancé par le test ; ne le lancer que sous `unshare`, comme le demande AGENTS.md.
-
-  - [x] art_frames/static/app.js n’appelle plus crypto.randomUUID
-  - [x] La version du projet est 0.1.2 et les dépendances d’upstream 0.1.2 sont reprises, sans perdre celles du fork
-  - [x] renderer/Dockerfile installe libatomic1
-  - [x] Aucun ajout de homelab n’est perdu dans les trois fichiers en conflit
-  - [x] Les tests des fichiers touchés passent sous unshare
-
-### Lot — AF. Playlists à la télécommande (launched, one at a time)
-
-- **API : la liste des playlists pour la télécommande** — done
-
-  Dans art_frames/api_web.py et docs/api.md, ajouter GET /api/v1/playlists pour l’écran Art Frames de Cimaise. POST /api/v1/show accepte déjà une playlist, mais rien n’en donne la liste : la télécommande ne peut donc pas en proposer.
-  
-  Chaque entrée donne ce qu’il faut pour une rangée : id (celui qu’accepte /show), nom, si elle est prête à être affichée (cohérent avec le refus empty-playlist de /show), si elle est allumée dans « Œuvres en continu », et l’image d’une de ses œuvres (même tile_url que /artworks, null sans œuvre). La source réservée Découverte (playlists.DISCOVERY, id discovery) y est aussi, avec son nom dans la langue du foyer ; ses œuvres se cherchent à la demande. Ma sélection a déjà sa liste (/artworks) : la documentation dit si elle figure ici ou non, /show ne la prend pas comme playlist aujourd’hui.
-  
-  Lecture seule : aucun appel à la télé ni à un musée. Mêmes jetons d’appareil que le reste de l’API. Réutiliser les fonctions existantes de library.py (playlists, playlist_ready) plutôt que recopier leurs règles. Aucun appel existant ne change. Tests dans un fichier dédié tests/test_api_playlists.py, sans importer un autre module de tests.
-
-  - [x] GET /api/v1/playlists rend chaque playlist avec id, nom, prête, allumée et image
-  - [x] Découverte est dans la liste, et son id fonctionne avec /show
-  - [x] Une playlist annoncée prête n’est pas refusée par /show comme vide ; une vide est annoncée non prête
-  - [x] Sans jeton, l’appel est refusé comme les autres
-  - [x] docs/api.md décrit l’appel avec un exemple
-
-### Lot — AK. Le bandeau « En ce moment » (launched, one at a time)
-
-- **« En ce moment » : un bandeau plus clair, avec des pictogrammes** — done
-
-  Demande de l’opérateur (27/12) : le bandeau de « En ce moment » est une longue phrase, à refaire plus claire, avec des pictogrammes. Maquette VALIDÉE par l’opérateur le 27/12, à suivre et à regarder avant de commencer : livrable maquette-bandeau.png de cette carte (GET http://127.0.0.1:8788/api/cards/9ffb3674-aca7-43f6-88a5-f868b83fe14d/deliverables/maquette-bandeau.png, ou read_deliverable).
-  
-  Dans art_frames/templates/_ui.html (now_banner), art_frames/web.py (playing_view), art_frames/static/style.css :
-  - en tête, le mode avec son pictogramme (Automatique, Choisi à la main, Plus comme celle-ci) et le lien Planning ;
-  - une ligne : ce qui passe (Ma sélection, playlist, Découverte ou vue) et pourquoi (Œuvres en continu, À heures fixes) ;
-  - deux cases : la prochaine œuvre ou la fin, et ce qui suit ;
-  - le titre et l’artiste ne sont plus répétés : ils sont sous l’image. Pour une vue, son nom reste dans le bandeau.
-  
-  playing_view() doit rendre des champs séparés, au lieu d’une phrase assemblée. Garder tous les cas actuels : prévu mais pas encore à l’écran, télé en pause, vues qui alternent avec compte à rebours, aucun changement prévu, réglage propre à cette télé, playlist sans œuvre prête, note de Découverte, radio terminée, fallback. Une case sans information n’apparaît pas. Pictogrammes : icon() de _ui.html, toujours avec un mot à côté. Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair, sombre, sans débordement à 360 px. Publier des captures à 390 px.
-
-  - [x] Le bandeau suit la maquette validée dans ses quatre cas
-  - [x] Mode, contenu, prochain changement et suite se lisent séparément, chacun avec son pictogramme
-  - [x] Le titre de l’œuvre n’est plus répété dans le bandeau
-  - [x] Tous les cas actuels du bandeau restent dits
-  - [x] Lisible en clair et en sombre, sans débordement à 360 px
-
-### Lot — Étudier le pilotage TV (launched, one at a time)
-
-- **Étudier le pilotage d'Art Frames depuis Cimaise** — done
-
-  Étudier comment piloter Art Frames depuis la TV, sans écrire de code. Résultat : une recommandation publiée sur la carte (livrable `pilotage-tv.md`).
-  
-  Piste de l'opérateur : un écran Art Frames dans **Cimaise** (`/home/swetterwald/git/cimaise`, app Tizen 5.0 installée sur sa Frame 2019 LS03R ; lire `HANDOFF.md`, `docs/decisions.md`, `docs/tv-status.md`, les modules `packages/`). Cimaise impose la légèreté (ES5, budget JS, pas de framework) et a déjà des widgets servis depuis le homelab (Home Assistant, Overseerr).
-  
-  À établir :
-  1. Ce que l'opérateur veut faire à la télécommande : choisir une œuvre de « Ma sélection » ou une découverte, « Garder » / « Ne plus montrer » une découverte, afficher un écran (Matin, Météo…) tout de suite, revenir à l'œuvre du jour. Proposer une liste courte pour une première version.
-  2. L'API à ajouter à Art Frames : aujourd'hui il n'y a que des formulaires HTML avec session (`art_frames/web.py`, `art_frames/auth.py`). Routes JSON, authentification d'un appareil (jeton), CORS ou proxy, vignettes à la bonne taille pour la TV. Écrite pour rester acceptable par l'amont brianmuse/art-frames.
-  3. Le passage d'une app au mode Art : ouvrir Cimaise fait-il quitter le mode Art, et comment y revenir après le choix (Art Frames sait déjà réveiller et basculer la TV en mode Art) ? Chercher ce que `docs/tv-status.md` et `docs/home-button.md` de Cimaise ont déjà observé.
-  4. Le découpage en cartes : celles d'art-frames (API) et celles de cimaise (module), avec leurs fichiers.
-  
-  Ne modifier aucun dépôt. Ne pas lancer les tests Python d'Art Frames.
-
-  - [x] Liste courte des gestes à la télécommande pour une première version
-  - [x] API proposée côté Art Frames, avec son authentification
-  - [x] Ce qu'on sait du retour au mode Art, observations de Cimaise citées
-  - [x] Découpage en cartes art-frames et cimaise avec leurs fichiers
-  - [x] Livrable pilotage-tv.md publié sur la carte
-
-### Lot — Jetons d’appareil et API v1 (launched, one at a time)
-
-- **Ajouter des jetons d'appareil et le socle de l'API /api/v1** — done
-
-  Ajouter des jetons d'appareil pour une API JSON, sans toucher aux pages. Nouveau blueprint art_frames/api_web.py (sur le modèle de sensor_web.py / server_web.py) monté sous /api/v1 ; contrôle Authorization: Bearer valable sur /api/v1 seulement (ni pages, ni réglages, ni Basic) ; pas de cookie donc exemption du CSRF pour /api/v1 dans before_request access() de art_frames/web.py ; échecs limités par le Throttle existant ; filtre lan_hosts conservé. Jetons gérés dans art_frames/auth.py : nom, empreinte SHA-256 seulement, créé le, dernière utilisation, révocation. Section « Appareils » dans la page Serveur (art_frames/server_web.py, templates/server.html) : créer (jeton montré une fois), révoquer. Pas de CORS. Écrit pour rester proposable à l'amont brianmuse/art-frames. Seule route de cette carte : GET /api/v1/ping (200 avec jeton valide). Tests : tests/test_device_tokens.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-  
-  ## Git
-  Base : `homelab` (pas `main`). PR uniquement sur `Xhelliom/art-frames`.
-  
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] Un jeton créé dans « Appareils » n'est montré qu'une fois et seul son SHA-256 est stocké
-  - [x] Avec le jeton, GET /api/v1/ping répond 200 ; sans jeton ou révoqué : 401
-  - [x] Le jeton n'ouvre aucune page HTML ni route hors /api/v1
-  - [x] Un POST /api/v1 avec jeton passe sans CSRF ; les formulaires gardent leur CSRF
-  - [x] Les échecs répétés sont limités (429)
-
-### Lot — API de pilotage : état, affichage, mode Art (launched, one at a time)
-
-- **Basculer en mode Art sur une demande d'affichage explicite de l'API** — done
-  - after: Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme
-
-  Quand Cimaise est ouverte, Television.status() lit « allumée + mode Art éteint » = playing et publish()/select() ne font rien : un « Afficher » depuis la TV resterait sans effet. Ajouter artMode: true à POST /api/v1/show : envoyer l'image et la sélectionner sans l'afficher si la TV l'accepte en mode TV, puis un seul set_artmode(True) après relecture de l'état sur la même connexion (garde-fous de _art_mode_after_wake : jamais de touche, jamais depuis la veille ou un état inconnu), puis attendre la confirmation et sélectionner. Exception explicite à « on ne quitte pas un programme », seulement sur demande API (défaut false). Fichiers : art_frames/television.py (switch_to_art), art_frames/controller.py, art_frames/api_web.py, tests/test_api_art_mode.py. ATTEND l'observation sur la Frame de la carte cimaise « Observer sur la Frame le passage en mode Art avec cimaise ouverte » (docs/tv-status.md de cimaise) : si set_artmode n'y bascule pas, réduire la carte au repli « afficher au prochain passage en mode Art ». Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-  
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] Avec artMode: true et la TV en mode TV, un seul set_artmode est envoyé, jamais de touche
-  - [x] Sans artMode, le comportement actuel (TV en mode TV = rien) est inchangé
-  - [x] Une TV en veille ou à l'état inconnu ne reçoit aucune demande
-  - [x] Le résultat de la tâche dit basculé, déjà en mode Art ou resté en mode TV
-  - [x] Le comportement observé sur la Frame (carte cimaise) est cité dans la PR
-- **Afficher maintenant une œuvre ou un écran choisi, puis reprendre le programme** — done
-  - after: Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API
-
-  Aujourd'hui rien n'affiche une œuvre précise : artwork.todays prend toujours l'œuvre du jour (Library.choose). Ajouter une pause sur une œuvre : art_frames/rotation.py (Hold et Record portent un art_id), art_frames/artwork.py (compose avec l'œuvre imposée), art_frames/controller.py (show_artwork(art_id, until), comme show_app). Routes dans art_frames/api_web.py : POST /api/v1/show {tv, artwork|layout, hold: next-change|hour|resumed} → 202 {job} via la file existante (display_operation / Jobs) ; POST /api/v1/resume {tv} ; GET /api/v1/jobs/<id> (en file, en cours, affiché, refusé + motif). Comme show_app, ne réveille pas la TV et ne quitte pas un programme (la bascule en mode Art est la carte suivante). Tests : tests/test_api_show.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-  
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] POST /api/v1/show avec une œuvre l'affiche sur une TV en mode Art et pose la pause demandée
-  - [x] POST /api/v1/show avec un écran fait comme « Show now »
-  - [x] POST /api/v1/resume rend la main au programme (œuvre du jour)
-  - [x] GET /api/v1/jobs/<id> dit si c'est affiché ou refusé, avec le motif (ex. quelqu'un regarde)
-  - [x] La page web garde son comportement
-- **Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API** — done
-  - after: Ajouter des jetons d'appareil et le socle de l'API /api/v1
-
-  Routes de lecture dans art_frames/api_web.py : GET /api/v1/state?tv= (alimentation, mode Art, écran et œuvre affichés, pause en cours, œuvre du jour — à partir de Controller.rotation_status et du dernier statut, sans contacter la TV), GET /api/v1/artworks?cursor= (pages de 24 : id, titre, artiste, URL de vignette ; œuvres sélectionnées), GET /api/v1/artworks/<id>/tile.jpg (nouvelle variante 480×270 générée à la demande dans art_frames/library.py, Cache-Control immutable — choix de légèreté NON MESURÉ : cimaise pose que « la TV de 2019 est le goulot » (HANDOFF.md §2, docs/decisions.md) ; poids et décodage de 480×270 face à thumb 800×450 non mesurés, relever le poids des deux variantes sur quelques œuvres dans la PR), GET /api/v1/layouts (écrans installés, prêts = needs_setup faux). Documenter dans docs/api.md (nouveau). Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
+  Maquette VALIDÉE par l’opérateur le 01/01/2027 : livrable maquette-oeuvres.png de la carte « Œuvres sur téléphone » (curl -s http://127.0.0.1:8788/api/cards/8b89471e-33f2-4203-93c6-b82097724844/deliverables/maquette-oeuvres.png -o /tmp/maquette.png, puis la regarder). Elle fait foi pour la disposition ; ses nombres sont des exemples.
   
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] GET /api/v1/state ne contacte jamais la TV et donne mode Art, affichage, pause et œuvre du jour
-  - [x] GET /api/v1/artworks pagine par 24 avec URL de vignette
-  - [x] tile.jpg fait 480×270 et est mis en cache immuable
-  - [x] GET /api/v1/layouts liste les écrans installés et dit s'ils sont prêts
-  - [x] docs/api.md décrit les routes et l'authentification
-
-### Not in a lot
-
-- **Maquette : le Planning avec les œuvres en fond** — done
-
-  Maquette faite par l’orchestrateur, à valider par l’opérateur avant tout code. Principe : les œuvres sont le fond, toujours là et réglable en haut du Planning (interrupteurs, rythme) ; les vues et les playlists à heures fixes se posent par-dessus. Livrable : maquette-planning.html.
-
-  - [x] L’opérateur valide la maquette ou dit quoi changer
-- **Garder / Ne plus montrer une découverte par l'API** — done
-  - after: Séparer « Ma sélection » et « Découvertes » dans la bibliothèque
-
-  V1.1. Une fois « Ma sélection » et « Découvertes » séparées dans la bibliothèque (carte dont dépend celle-ci), exposer dans art_frames/api_web.py : GET /api/v1/artworks?kind=selection|discovery, POST /api/v1/artworks/<id>/keep (la découverte passe dans Ma sélection), POST /api/v1/artworks/<id>/hide (Ne plus montrer : effacée + liste noire), avec les mêmes méthodes que la galerie web. Dépend aussi de « Exposer l'état, les œuvres, les écrans et une vignette 480×270 dans l'API ». Tests : tests/test_api_read.py. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »).
-  
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-  - [x] kind=discovery liste les découvertes
-  - [x] keep fait passer l'œuvre dans Ma sélection
-  - [x] hide l'efface et l'empêche de revenir
-  - [x] Mêmes effets que les boutons de la galerie web
-- **Pilotage depuis la TV — API d'Art Frames (5 cartes)** — done
-
-  Cartes art-frames issues de l'étude du pilotage depuis la TV. Conclusion : docs/pilotage-tv.md (carte « Étudier le pilotage d'Art Frames depuis Cimaise »). Ordre : AF1 → AF2 → AF3 → AF4 (AF4 attend l'observation C0 côté cimaise) ; AF5 en V1.1.
+  Écrans 1, 2, 4 et 5 de la maquette. Fichiers : art_frames/templates/gallery.html, la fiche créée par la première carte, art_frames/web.py, art_frames/library.py, art_frames/static/app.js, art_frames/static/style.css, docs/using.md, docs/qui-decide-quoi.md.
   
-  ## Choix de l'opérateur (05/12)
-  - Un affichage choisi dure jusqu'au prochain changement, 4 h au plus.
-  - Un seul geste : l'affichage bascule toujours la TV en mode Art.
-  - Le jeton d'appareil est stocké en clair dans le paquet Cimaise, comme celui de Home Assistant.
-  - Garder / Ne plus montrer : V1.1.
-
-
-## Phase 9 — Découvrir
-
-Trouver de nouvelles œuvres à partir de celles qu'on aime : Découverte, radio « Plus comme celle-ci », Garder à l'écran.
-
-### Lot — AG. Découverte : des photos plus justes (launched, one at a time)
-
-- **Découverte : des propositions justes à partir des photos gardées** — done
-
-  Dans art_frames/similar.py. Essai fait le 27/12 sur une copie de la vraie collection : à lire d’abord, livrable essai-reel.md de cette carte. Les tableaux donnent de bons résultats, à ne pas dégrader. Les photos, non.
+  La donnée ne change pas : artwork.selected (1 = passe, 0 = en pause). Seuls les mots et le sens de l’interrupteur changent. PIÈGE : aujourd’hui artwork_settings lit « selected » in request.form ; avec un interrupteur inversé, enregistrer un cadrage ne doit jamais mettre une œuvre en pause ni l’en sortir.
   
-  Trois défauts constatés :
-  1. Noël est perdu. « a christmas tree with ornaments and lights » n’est vu que comme un arbre : from_unsplash() chercherait « tree », et le catalogue propose les Cèdres du Liban. Il faut un sujet Noël, avec son libellé (français dans art_frames/translations, .po et .mo), que « tree » ne remplace pas.
-  2. La recherche Unsplash ne garde que les mots connus : « pink petaled flower » devient « flower ». Garder aussi ce qui décrit l’image (couleur, espèce, saison) et laisser tomber les mots de prise de vue (closeup, photo of, selective focus, low angle…).
-  3. Une époque commune suffit seule à proposer une œuvre : un exercice de pompiers pour des fleurs, une cathédrale de Constable pour un Hokusai. L’époque seule ne doit plus suffire ; elle départage des œuvres déjà proches par le sujet, le genre, le thème ou l’artiste. Regarder aussi les pas de côté depuis une photo (une côte espagnole pour une boule de Noël). S’il n’y a rien de juste, ne rien proposer : Ma sélection passe, comme aujourd’hui.
+  - Fiche : « En pause », avec « Ne passe plus toute seule, même en playlist ».
+  - Grille : une œuvre en pause est grisée, avec un pictogramme pause et un nom accessible.
+  - Filtre « En pause N » dans la ligne des collections, seulement s’il y en a. Attention : ce n’est pas une collection, il ne se renomme ni ne se supprime.
+  - Barre du choix multiple : « Mettre en pause », ou « Remettre » quand toutes les œuvres choisies sont en pause. Une seule écriture en base pour le lot, sans refaire les images (library.update les refait).
+  - La pause est réversible : les playlists et collections de l’œuvre ne sont pas modifiées. « Afficher sur la TV » et la radio lancée depuis elle gardent leur comportement actuel.
+  - Pages Playlists et Planning : si un texte dit « Tourne sur la télé » pour une œuvre, le remplacer. Le même mot pour une PLAYLIST ou une collection est un autre réglage : ne pas y toucher. Vérifier tests/test_vocabulary.py.
   
-  La radio (art_frames/radio.py) utilise le même moteur : elle doit continuer de marcher, étiquettes comprises. Filtres de contenu, 4K, paysage, musées activés, « seen » et liste noire inchangés. Aucune clé ni recherche réelle dans les tests : un faux Unsplash. Publier sur la carte un essai avant / après pour les titres du livrable.
-
-  - [x] Une photo de sapin de Noël est reconnue comme Noël, et sa recherche Unsplash contient « christmas »
-  - [x] La recherche issue de « pink petaled flower » garde la couleur et le sujet, sans mots de prise de vue
-  - [x] Aucune proposition n’a l’époque pour seule raison
-  - [x] Les propositions depuis un tableau restent du même artiste, sujet, genre ou thème
-  - [x] La radio marche toujours, étiquette Noël comprise
-  - [x] Un essai avant / après est publié sur la carte
-
-### Lot — AI. Montrer les œuvres sans description (launched, one at a time)
+  Règles : libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair et sombre, sans débordement à 360 px, grille à plus de colonnes sur ordinateur. Tout reste faisable sans JavaScript, comme aujourd’hui. Commiter dès que les critères tiennent ; lancer seulement les tests des fichiers touchés, sous unshare (AGENTS.md). Publier sur la carte des captures à 390 px, en clair et en sombre.
 
-- **Explorer : montrer les œuvres dont le musée ne donne pas le sujet** — done
+  - [x] Mettre une œuvre en pause l’empêche d’être tirée, dans Ma sélection comme dans une playlist, et la remettre la rend, avec ses playlists et collections intactes
+  - [x] Mettre en pause et remettre plusieurs œuvres en un geste
+  - [x] Le filtre « En pause » les montre toutes, et disparaît s’il n’y en a pas
+  - [x] Enregistrer un cadrage ne change pas l’état de pause
+  - [x] Les œuvres éteintes avant la mise à jour sont en pause, sans rien faire
+  - [x] « Tourne sur la télé » n’est plus écrit pour une œuvre
+- **Œuvres : choisir plusieurs œuvres, avec une petite barre et des panneaux** — done
+  - after: Œuvres sur téléphone : la grille et la fiche d’une œuvre
 
-  Demande de l'opérateur (27/12) : « beaucoup trop sont cachées parce qu'on n'a pas d'infos, faut mieux les afficher ». Elle remplace, pour Explorer, sa décision du 2026-12-06 citée dans screen() (art_frames/providers/content.py) : corriger ce commentaire.
+  Maquette VALIDÉE par l’opérateur le 01/01/2027 : livrable maquette-oeuvres.png de la carte « Œuvres sur téléphone » (curl -s http://127.0.0.1:8788/api/cards/8b89471e-33f2-4203-93c6-b82097724844/deliverables/maquette-oeuvres.png -o /tmp/maquette.png, puis la regarder). Elle fait foi pour la disposition ; ses nombres sont des exemples.
   
-  Mesuré sur le site : 11 112 œuvres ont pour seul doute « content » (aucun sujet), dont 10 363 de Commons, presque toutes des peintures 4K avec titre et auteur. Dans art_frames/explorer/catalogue.py, Explorer doit les montrer : browse(), count(), facets(), narrowing(), covers(), et le téléchargement de leurs vignettes (environ 200 Mo, 3,9 Go libres), au rythme habituel envers les musées. Le catalogue déjà rempli doit en profiter sans être relu en entier.
-  
-  Ne changent pas :
-  - les œuvres que le titre signale (nudité, violence) suivent toujours le filtre de contenu du foyer ;
-  - les doutes « 4k », « size », « type » et « license » restent cachés, seuls ou avec « content » ;
-  - ce que l'app choisit SEULE reste prudent : pick(), suggestible(), Découverte, la radio, les playlists nourries par un thème ou un musée, et le nombre d'œuvres annoncé pour ces choix (artwork.py) ignorent toujours une œuvre sans sujet ;
-  - la recherche à la main (search.py) et les autres fournisseurs.
-  
-  Une œuvre sans sujet ouverte depuis Explorer peut être ajoutée à Ma sélection et affichée. Sur sa fiche, dire en une ligne que le musée ne décrit pas l'image (français dans art_frames/translations, .po et .mo).
-  
-  Au passage, dans content.py, le commentaire « "Gypsy" is not here (operator, 2026-12-27) » est faux : c'est un choix de l'orchestrateur, pas de l'opérateur. Le corriger.
-
-  - [x] Une œuvre 4K sans sujet apparaît dans Explorer, ses filtres et ses nombres, avec sa vignette
-  - [x] Une œuvre sans sujet au titre signalé (nudité, violence) reste cachée selon le réglage du foyer
-  - [x] Une image trop petite, de taille ou de licence inconnue reste cachée
-  - [x] Découverte, la radio et les playlists automatiques ne choisissent jamais une œuvre sans sujet
-  - [x] Un catalogue déjà rempli montre ces œuvres après la mise à jour, sans tout relire
-  - [x] La fiche dit que le musée ne décrit pas l'image
-
-### Lot — AE. Découvrir (launched, one at a time)
-
-- **API : découverte et radio pour la télécommande** — done
-  - after: Écrans de la radio « Plus comme celle-ci »
-
-  Dans art_frames/api_web.py et docs/api.md, pour l’écran Art Frames de Cimaise : `/state` donne pour l’œuvre à l’écran si elle est une découverte ou gardée, sa raison, et la radio en cours (nom, fin) ; lancer une radio depuis une œuvre avec les choix par défaut, passer à la suivante, l’arrêter (`/resume`). `keep` et `hide` existent : `hide` sur l’œuvre à l’écran la remplace aussitôt, comme sur la page. Rien ne change pour les appels existants : les champs sont ajoutés, jamais retirés. Mêmes règles de jetons d’appareil et de tâches (`/jobs`).
+  Écrans 2 et 3 de la maquette, sur la grille de la carte précédente. Fichiers : art_frames/templates/gallery.html, art_frames/templates/_playlists.html, art_frames/static/app.js, art_frames/static/style.css, art_frames/web.py (add_to_playlist, file_artworks, delete_artworks : mêmes routes).
   
-  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
-
-  - [x] /state dit si l’œuvre à l’écran est une découverte, pourquoi, et si une radio tourne
-  - [x] On peut lancer une radio, passer à la suivante et l’arrêter par l’API
-  - [x] Les appels existants répondent comme avant
-  - [x] docs/api.md est à jour avec un exemple
-- **Écrans de la radio « Plus comme celle-ci »** — done
-  - after: Moteur : la radio « Plus comme celle-ci »
-
-  Bouton « Plus comme celle-ci » sur « En ce moment » (art_frames/templates/screen.html), sur chaque œuvre de Vos œuvres (gallery.html) et d’Explorer (_explorer_works.html). Il ouvre le formulaire de la maquette (art_frames/web.py, static/app.js, static/style.css) : image, étiquettes à garder ou retirer (au moins une), rythme, durée, télé s’il y en a plusieurs, « Lancer ».
-  Pendant la radio, « En ce moment » dit « Plus comme « Roses » », jusqu’à quand et ce qui suit, avec Garder, Ne plus montrer, Suivante, Arrêter et « En faire une playlist ». Le Planning dit aussi qu’une radio est en cours. Mettre à jour docs/using.md, avec les mots « Découverte », « Garder », « Plus comme celle-ci ». Utilisable sans JavaScript, en clair et en sombre, sans débordement à 360 px. Publie sur ta carte des captures à 390 px.
+  - « Choisir » à côté de « + », ou un appui long sur une vignette, ouvre le mode. Hors de ce mode : ni cases ni barre.
+  - En mode choix, toucher une vignette la coche ou la décoche, sans ouvrir la fiche. Le haut devient « 3 choisies », avec une croix pour sortir et « Tout choisir » (les œuvres affichées).
+  - Barre du bas sur UNE ligne, pictogramme et mot : Playlist, Ranger, Supprimer. La carte suivante y ajoutera « Mettre en pause » : prévoir quatre places. Inactive quand rien n’est choisi ; elle ne cache pas la dernière rangée.
+  - Playlist et Ranger ouvrent un panneau en bas : celles qui existent avec leur nombre d’œuvres, puis « Nouvelle… » avec son nom. Supprimer garde la confirmation et la liste des effets.
+  - Après ranger ou ajouter à une playlist, les œuvres restent choisies, comme aujourd’hui (checked=), pour enchaîner. Changer de collection vide le choix.
+  - Le geste Retour du téléphone ferme d’abord le panneau, puis le mode. Clavier et lecteur d’écran : vraies cases, focus tenu dans le panneau. L’appui long ne déclenche ni menu du navigateur ni glisser d’image, et ne gêne pas le défilement.
+  - Sans JavaScript : « Choisir » est un lien qui rend la page avec les cases et la barre.
   
-  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
-
-  - [x] On lance la radio depuis « En ce moment », Vos œuvres et Explorer
-  - [x] Les étiquettes proposées se retirent avant de lancer
-  - [x] Pendant la radio, on peut garder, écarter, passer, arrêter, ou en faire une playlist
-  - [x] docs/using.md décrit Découverte et la radio
-  - [x] Les écrans correspondent à la maquette
-- **Moteur : la radio « Plus comme celle-ci »** — done
-  - after: « En ce moment » : Garder et Ne plus montrer l’œuvre à l’écran
-
-  Une radio est un choix à la main qui avance seul : une œuvre de départ, des étiquettes retenues, un rythme (15 min ou 1 h), une fin (2 h, minuit, ou jusqu’à l’arrêt). S’appuyer sur le mécanisme de maintien d’une playlist (art_frames/rotation.py `Hold`, art_frames/controller.py `show_playlist`, art_frames/artwork.py) et sur art_frames/similar.py.
-  Le rythme général des œuvres va de 1 h à 1 jour (art_frames/config.py `change_every`) : la radio a le sien, sans le changer. Préparer l’œuvre suivante à l’avance. Actions : lancer, suivante, arrêter, en faire une playlist (les œuvres gardées pendant la radio, plus une recherche ou un thème qui continue de la remplir). La radio résiste à un redémarrage, est propre à une télé, n’en réveille aucune et n’interrompt pas un programme. Ses œuvres sont des découvertes : pas plus de quelques-unes d’avance. L’ancienne image est supprimée de la télé à chaque changement, comme aujourd’hui.
-  Quand il n’y a plus rien de proche : élargir les étiquettes, puis revenir à l’automatique en le disant.
+  Ne pas changer la barre d’Explorer et de Trouver (_works.html), qui partage selection-bar et playlist_choice : vérifier qu’elle marche encore.
   
-  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
+  Règles : libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair et sombre, sans débordement à 360 px, grille à plus de colonnes sur ordinateur. Tout reste faisable sans JavaScript, comme aujourd’hui. Commiter dès que les critères tiennent ; lancer seulement les tests des fichiers touchés, sous unshare (AGENTS.md). Publier sur la carte des captures à 390 px, en clair et en sombre.
 
-  - [x] Une radio lancée change d’œuvre à son rythme et s’arrête à l’heure dite
-  - [x] Suivante montre une autre œuvre tout de suite
-  - [x] À la fin ou à l’arrêt, la télé revient à l’automatique
-  - [x] Elle reprend après un redémarrage
-  - [x] Transformée en playlist, elle garde ses œuvres et continue de se remplir
-  - [x] Le rythme général des œuvres ne change pas
-- **« En ce moment » : Garder et Ne plus montrer l’œuvre à l’écran** — done
-  - after: Source « Découverte » dans « Œuvres en continu »
+  - [x] Sans « Choisir », ni case ni barre à l’écran
+  - [x] Choisir trois œuvres puis une playlist, existante ou nouvelle, les y ajoute
+  - [x] Ranger et Supprimer marchent pour plusieurs œuvres, avec la même confirmation qu’avant
+  - [x] La barre tient sur une ligne à 360 px et ne cache pas la dernière rangée
+  - [x] Retour ferme le panneau, puis le mode
+  - [x] Explorer et Trouver des œuvres gardent leur choix multiple
+- **Œuvres sur téléphone : la grille et la fiche d’une œuvre** — done
 
-  Sur la page de la télé (art_frames/templates/screen.html, _ui.html, art_frames/web.py `playing_view`, `keep_artwork`) : l’image, le titre, l’artiste, l’année, la raison d’une découverte (« proche des Van Gogh que vous avez gardés »), puis « Garder » et « Ne plus montrer ».
-  Garder : elle entre dans Ma sélection et la page dit « Gardée », avec un retour en arrière. Ne plus montrer : elle est écartée et la télé passe tout de suite à une autre œuvre de la même source ; aucune télé ne garde une image supprimée, même si elle est à l’écran d’une autre télé (art_frames/library.py, art_frames/controller.py). Ces boutons ne concernent que les découvertes ; une œuvre de Ma sélection se lit « Dans Ma sélection ». Rien si une vue est à l’écran. Utilisable sans JavaScript, en clair et en sombre, sans débordement à 360 px. Publie sur ta carte des captures à 390 px.
+  Maquette VALIDÉE par l’opérateur le 01/01/2027 : livrable maquette-oeuvres.png de la carte « Œuvres sur téléphone » (curl -s http://127.0.0.1:8788/api/cards/8b89471e-33f2-4203-93c6-b82097724844/deliverables/maquette-oeuvres.png -o /tmp/maquette.png, puis la regarder). Elle fait foi pour la disposition ; ses nombres sont des exemples.
   
-  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
-
-  - [x] Une découverte à l’écran se garde ou s’écarte sans quitter la page
-  - [x] Écarter remplace l’œuvre sur la télé sans attendre le prochain changement
-  - [x] La raison de la découverte est lisible
-  - [x] Une télé éteinte ou en mode TV n’est ni allumée ni interrompue
-  - [x] Garder peut s’annuler
-- **Source « Découverte » dans « Œuvres en continu »** — done
-  - after: Moteur : trouver des œuvres proches d’une œuvre ou de Ma sélection
-
-  Ajouter une source réservée `discovery`, à côté de `selection`, dans art_frames/config.py (SourceId, daily_sources), art_frames/playlists.py, art_frames/artwork.py (`prepare`, `todays`), art_frames/library.py : à son tour, elle prend une œuvre proche de Ma sélection (art_frames/similar.py), préparée à l’avance comme les découvertes des playlists, rangée dans Découvertes, effacée après 30 jours si elle n’est pas gardée. Sa raison est enregistrée avec elle.
-  Écran : ligne « Découverte » avec son interrupteur dans « Œuvres en continu » (art_frames/templates/schedule.html, art_frames/web.py), sous-titre « De nouvelles œuvres, proches de celles que vous gardez » ; choix aussi dans « Ajouter un moment », le réglage propre à une télé et « Afficher maintenant ». Éteinte par défaut.
-  Ma sélection vide : elle prend des chefs-d’œuvre du catalogue et le dit. Catalogue vide ou rien de proche : Ma sélection passe, et l’écran le dit. Le réglage n’est écrit que s’il est choisi, et docs/configuration.md dit quoi faire avant de revenir à une version plus ancienne. Utilisable sans JavaScript, en clair et en sombre, sans débordement à 360 px. Publie sur ta carte des captures à 390 px.
+  Écrans 1 et 4 de la maquette. Fichiers : art_frames/templates/gallery.html, un nouveau gabarit pour la fiche, art_frames/templates/_ui.html, art_frames/web.py (gallery, artwork_settings et les retours après action), art_frames/static/style.css, art_frames/static/app.js.
   
-  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
-
-  - [x] Allumée avec Ma sélection, elle alterne avec elle et apporte une œuvre nouvelle à chaque tour
-  - [x] Elle se pose aussi à heures fixes et se choisit par télé
-  - [x] L’œuvre arrive dans Découvertes avec sa raison
-  - [x] Sans rien à proposer, Ma sélection passe et l’écran le dit
-  - [x] Éteinte par défaut ; les réglages existants ne changent pas
-- **Moteur : trouver des œuvres proches d’une œuvre ou de Ma sélection** — done
-
-  Nouveau module art_frames/similar.py, sans écran ni réglage.
-  1. `labels(art)` : les étiquettes d’une œuvre (artiste, sujets, catégorie, époque, thèmes d’Explorer), depuis art_frames/explorer/catalogue.py quand elle y est, sinon depuis son titre, son artiste et son année (règles d’explorer/rules.py et de query_terms.py).
-  2. `near(...)` : depuis une œuvre, ou depuis toutes les œuvres gardées, choisir des œuvres nouvelles, avec la raison (« même artiste », « fleurs », « même époque »).
-  La mesure dit : 10 des 41 œuvres gardées sont dans le catalogue, l’artiste ne suffit que pour 9. Donc sujets, genre et époque d’abord, artiste en plus quand il est connu. Rapprocher les noms (« Winslow Homer (American, 1836–1910) » = « Winslow Homer ») ; ignorer Unknown, Anonymous et équivalents. Peinture vers peinture, photo vers photo, et ne pas laisser les photos de Commons noyer le reste. Une photo Unsplash (art_frames/providers/unsplash.py) se prolonge par une recherche Unsplash si la clé est là, sinon par le catalogue.
-  Varier : pas deux fois de suite la même œuvre de départ ni le même artiste ; environ une œuvre sur cinq est un pas de côté (époque ou genre voisin), et sa raison le dit. Une œuvre écartée éloigne ses étiquettes ; pour cela, retenir les étiquettes au moment d’écarter (art_frames/library.py, `reject`). Tout se calcule en local et vite (28 000 œuvres).
+  Grille (Ma sélection et Découvertes) :
+  - deux colonnes de vignettes (variante tile) sur téléphone ; toucher une vignette ouvre la fiche ; le titre reste lisible par un lecteur d’écran ;
+  - haut de page réduit : le nom est déjà dans la barre du haut, donc ni grand titre ni phrase d’aide sur téléphone ; onglets, puis Ma sélection / Découvertes et « + » sur une ligne, puis les collections sur UNE ligne qui défile de côté ;
+  - « + » ouvre « Ajouter une image » et « Importer des images », avec tout ce qu’ils font aujourd’hui ;
+  - sur téléphone, « Activité » de la barre du haut se réduit à son pictogramme, avec un nom accessible, sur toutes les pages.
   
-  Maquette validée par l’opérateur et mesure du catalogue réel : à lire avant de commencer, livrables maquette-decouvrir.png, maquette-decouvrir.html et mesure.md de la carte 622bdbcc-707c-4b24-9128-ddd6b1a29011 (GET http://127.0.0.1:8788/api/cards/622bdbcc-707c-4b24-9128-ddd6b1a29011/deliverables/<nom>, ou read_deliverable). Libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Les filtres de contenu, la 4K, le paysage, les musées activés, « seen » et la liste noire s’appliquent toujours : jamais d’œuvre douteuse.
-
-  - [x] Depuis une œuvre du catalogue, on obtient des œuvres nouvelles et proches, chacune avec sa raison
-  - [x] Une œuvre absente du catalogue (Cleveland, API, Unsplash) donne aussi des résultats
-  - [x] Les noms d’artistes avec nationalité et dates sont rapprochés ; Unknown et Anonymous ne comptent pas
-  - [x] Une œuvre vue, écartée ou refusée par les filtres ne sort jamais
-  - [x] Un essai publié sur la carte montre 10 propositions pour 5 œuvres variées (peinture, photo, sans artiste)
-
-### Not in a lot
-
-- **Maquette et mesure : Découvrir à partir de ce qu’on aime** — done
-
-  Faite par l’orchestrateur. Maquette (maquette-decouvrir.html, .png) : Découverte dans « Œuvres en continu », Garder / Ne plus montrer pendant l’affichage, radio « Plus comme celle-ci ». Mesure du catalogue réel : mesure.md. À valider par l’opérateur avant tout code.
-
-  - [x] L’opérateur valide la maquette ou dit quoi changer
-
-## Phase 10 — Parcourir depuis la TV
-
-À la télécommande, choisir une œuvre par playlist, thème, genre, musée ou époque : l’API, pour les écrans de Cimaise.
-
-### Lot — AJ. L’API pour parcourir depuis la TV (launched, one at a time)
-
-- **API : afficher, garder et prolonger une œuvre d’Explorer** — done
-  - after: API : parcourir Explorer par thème, genre, musée et époque
-
-  Pour les boutons de la fiche de Cimaise, sur une œuvre d’Explorer qui n’est pas encore dans la bibliothèque. Dans art_frames/api_web.py, art_frames/providers/__init__.py, docs/api.md, tests/test_api_show.py et tests/test_api_radio.py :
-  1. POST /api/v1/show accepte « work » (« musée:numéro »), en plus d’artwork, layout et playlist, un seul à la fois. Le téléchargement se fait dans la tâche, pas pendant la requête : Cimaise abandonne après 10 s. L’œuvre devient une découverte, PAS une œuvre de Ma sélection : Afficher et Garder sont deux boutons. Déjà dans la bibliothèque : elle est reprise telle quelle, sans doublon.
-  2. POST /api/v1/explorer/keep avec « work » : l’ajoute à Ma sélection, ou garde la découverte existante. Le téléchargement est aussi une tâche, suivie par /jobs, qui donne à la fin l’identifiant de l’œuvre.
-  3. POST /api/v1/radio accepte « work », comme le formulaire du site le fait déjà (radio_start() de web.py).
-  4. GET /jobs/<id> donne l’identifiant de l’œuvre obtenue, pour que la fiche puisse ensuite la garder ou l’écarter.
-  Attention : import_discovery() refuse les œuvres dont le musée ne donne pas le sujet, et celles que hurtful() écarte, car personne ne les a choisies. Ici une personne a vu et choisi l’œuvre : appliquer les mêmes contrôles que import_artwork(), qui sert déjà à « Afficher maintenant » dans Explorer. Une œuvre « Ne plus montrer » reste choisissable à la main, comme sur le site. Une œuvre seulement affichée suit la règle des découvertes : retirée 30 jours après.
+  Fiche : une page avec sa propre adresse ; Retour ramène à la grille, même collection et même endroit. Tout ce que porte la carte d’aujourd’hui s’y trouve : grande image, titre, artiste, année, musée ; « Afficher sur la TV » (choix de la télé s’il y en a plusieurs) ; « Plus comme celle-ci » ; l’interrupteur actuel « Tourne sur la télé » (renommé par la carte « En pause ») ; playlists ; collections, avec retirer ; cadrage et passe-partout avec enregistrement automatique et aperçu ; provenance et droits ; supprimer avec sa confirmation et ses effets. Pour une découverte : raison, Garder, Ne plus montrer. Une œuvre supprimée entre-temps : retour à la grille avec un message. Les bandeaux « à l’écran » et l’en-tête d’une collection ouverte (en faire une playlist, renommer, supprimer) restent.
   
-  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
-
-  - [x] Afficher une œuvre d’Explorer la montre sans l’ajouter à Ma sélection
-  - [x] Une œuvre sans description peut être affichée et gardée
-  - [x] La requête répond tout de suite, le téléchargement est dans la tâche, et un échec du musée donne un motif clair
-  - [x] Afficher deux fois la même œuvre ne crée pas de doublon
-  - [x] Garder et Plus comme celle-ci marchent depuis une œuvre d’Explorer
-  - [x] docs/api.md à jour
-- **API : parcourir Explorer par thème, genre, musée et époque** — done
-  - after: API : les œuvres d’une playlist et la fiche d’une œuvre
-
-  Pour l’onglet Explorer de Cimaise. Dans art_frames/api_web.py, art_frames/explorer/catalogue.py, docs/api.md, et un nouveau tests/test_api_explorer.py :
-  1. GET /api/v1/explorer : les rangées Thèmes, Genres, Musées, Époques ; pour chaque entrée sa clé, son nom, son nombre d’œuvres et une vignette (tile_url). Les noms viennent d’explorer/labels.py et des musées, dans la langue du foyer. Même choix de vignettes distinctes que explorer_tiles() de web.py : partager ce code plutôt que le copier.
-  2. GET /api/v1/explorer/works?theme=&genre=&museum=&epoch=&cursor= : les œuvres, 24 par page, les quatre filtres cumulables, avec le total. Chaque œuvre : « work » (« musée:numéro »), title, artist, year, museum, tile_url, picture_url, et l’identifiant et le genre (selection ou discovery) de l’œuvre déjà présente dans la bibliothèque, sinon null.
-  3. GET /api/v1/explorer/filters avec les mêmes paramètres : pour chaque filtre, ses valeurs et leur nombre. Chaque liste suit les autres filtres mais pas le sien, comme narrowing().
-  4. La vignette du catalogue (WebP, 400 px de grand côté), servie sous /api/v1 avec le jeton. Aucun appel à un musée : une vignette absente répond 404.
-  Le filtre de contenu du foyer et les musées activés s’appliquent comme sur la page Explorer. Catalogue illisible : 503 avec un status. Le vrai catalogue montre près de 40 000 œuvres, bientôt 48 000 : mesurer chaque route sur un catalogue de cette taille, écrire les temps dans le bilan, et ajouter un index ou un cache si l’une dépasse 500 ms.
+  Ne pas casser le choix de plusieurs œuvres : la carte suivante refait les cases et la barre du bas. Ici, garder une case sur chaque vignette et la barre, mais ne montrer la barre que si une œuvre est cochée.
   
-  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
-
-  - [x] Les quatre rangées sortent avec noms français, nombres et vignettes
-  - [x] Les quatre filtres se cumulent, et les nombres annoncés sont ceux des listes obtenues
-  - [x] Filtre de contenu et musées désactivés respectés, comme sur la page Explorer
-  - [x] Temps mesurés sur environ 48 000 œuvres et notés dans le bilan, 500 ms au plus par route
-  - [x] docs/api.md à jour
-- **API : les œuvres d’une playlist et la fiche d’une œuvre** — done
-
-  Pour les écrans « playlist » et « fiche » de Cimaise. Dans art_frames/api_web.py (et library.py si besoin), docs/api.md, tests/test_api_playlists.py et tests/test_api_read.py :
-  1. GET /api/v1/playlists/<id>/artworks?cursor= : les œuvres d’une playlist, dans son ordre, même forme et même pagination que GET /artworks. Pour l’identifiant « discovery » : les œuvres trouvées par Découverte, encore là, les plus récentes d’abord. Playlist inconnue : 404 unknown-playlist.
-  2. Chaque œuvre rendue par l’API (_piece) gagne « year », « museum » (nom affiché du musée ou de la source, null pour une image ajoutée à la main) et « picture_url ».
-  3. GET /api/v1/artworks/<id>/picture.jpg : l’image entière, sans recadrage ni passe-partout, 1040 × 780 au plus, avec le même cache immuable que tile.jpg. La vignette 480 × 270 est recadrée : elle ne convient pas à la fiche. Réutiliser une variante existante si elle convient.
-  Les champs actuels ne changent pas : la version de Cimaise installée doit continuer à marcher. Lecture seule, aucun appel à la télé ni à un musée.
+  Mettre à jour docs/using.md et les tests touchés (test_artwork, test_collections_page, test_delete_artworks, test_bulk_import, test_web, test_app_shell).
   
-  Maquette validée par l’opérateur le 27/12, à regarder avant de commencer : livrables 1-chez-moi.png, 2-explorer.png, 3-filtre.png, 4-grille.png et 5-fiche.png de la carte 6898ebfd-041a-40f3-baa1-03d8b2eeb553 (GET http://127.0.0.1:8788/api/cards/6898ebfd-041a-40f3-baa1-03d8b2eeb553/deliverables/<nom>, ou read_deliverable).
+  Règles : libellés anglais dans le code, français dans art_frames/translations (.po et .mo). Clair et sombre, sans débordement à 360 px, grille à plus de colonnes sur ordinateur. Tout reste faisable sans JavaScript, comme aujourd’hui. Commiter dès que les critères tiennent ; lancer seulement les tests des fichiers touchés, sous unshare (AGENTS.md). Publier sur la carte des captures à 390 px, en clair et en sombre.
 
-  - [x] GET /playlists/<id>/artworks rend toutes les œuvres de la playlist, page par page, y compris pour discovery
-  - [x] Chaque œuvre porte year, museum et picture_url
-  - [x] picture.jpg rend l’image entière, sans recadrage, 1040 × 780 au plus
-  - [x] Les réponses existantes gardent leurs champs ; docs/api.md décrit les ajouts
+  - [x] À 390 px, au moins huit vignettes se voient sans défiler, sur la page sans œuvre à l’écran ni collection ouverte
+  - [x] Toucher une vignette ouvre une fiche qui a toutes les actions de la carte actuelle, pour une œuvre gardée et pour une découverte
+  - [x] Retour ramène à la même collection
+  - [x] Ajouter une image et importer plusieurs images marchent depuis « + »
+  - [x] La barre du bas ne se voit que si une œuvre est cochée
+  - [x] Aucun débordement de côté à 360 px, captures claires et sombres publiées

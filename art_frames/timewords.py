@@ -4,6 +4,17 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from flask_babel import gettext as _
+from flask_babel import ngettext
+
+# The units of ago(), largest first, each with its plural-aware text.
+AGO = (
+    (86400, lambda count: ngettext("%(num)s day ago", "%(num)s days ago", count)),
+    (3600, lambda count: ngettext("%(num)s hour ago", "%(num)s hours ago", count)),
+    (60, lambda count: ngettext("%(num)s minute ago", "%(num)s minutes ago", count)),
+    (1, lambda count: ngettext("%(num)s second ago", "%(num)s seconds ago", count)),
+)
+
 
 def seconds_of(value):
     """A time as epoch seconds: an aware or naive (UTC) datetime, an ISO string or a number. None when unreadable."""
@@ -31,12 +42,11 @@ def ago(stamp, now):
         return ""
     seconds = current - moment
     if seconds < 10:
-        return "just now"
-    for size, unit in ((86400, "day"), (3600, "hour"), (60, "minute"), (1, "second")):
+        return _("just now")
+    for size, words in AGO:
         if seconds >= size:
-            count = int(seconds // size)
-            return f"{count} {unit}{'' if count == 1 else 's'} ago"
-    return "just now"
+            return words(int(seconds // size))
+    return _("just now")
 
 
 def how_long(seconds):
@@ -49,9 +59,9 @@ def how_long(seconds):
         return ""
     minutes = int(seconds // 60)
     if minutes < 60:
-        return f"{minutes} min"
+        return _("%(num)s min", num=minutes)
     hours, rest = divmod(minutes, 60)
     rest -= rest % 5
     if not rest:
-        return f"{hours} hour{'' if hours == 1 else 's'}"
-    return f"{hours} h {rest} min"
+        return ngettext("%(num)s hour", "%(num)s hours", hours)
+    return _("%(hours)s h %(minutes)s min", hours=hours, minutes=rest)

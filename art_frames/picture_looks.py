@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from flask_babel import lazy_gettext
+
 from .room_presets import SAFE_RANGE, level
 
 
@@ -29,12 +31,14 @@ class Look:
 
 
 LOOKS = (
-    Look("warm", "Warm gallery", "Warm color, soft brightness, with mats.", -2, 40, False, "show",
-         "Warm color, with mats."),
-    Look("neutral", "Neutral", "True color, medium brightness, with mats.", 0, 60, False, "show",
-         "True color, with mats."),
-    Look("bright", "Bright room", "True color, bright, no mats.", 0, 90, False, "never", "True color, no mats."),
-    Look("tv", "Let the TV decide", "The TV's own light sensor sets the brightness.", None, None, True, None),
+    Look("warm", lazy_gettext("Warm gallery"), lazy_gettext("Warm color, soft brightness, with mats."), -2, 40,
+         False, "show", lazy_gettext("Warm color, with mats.")),
+    Look("neutral", lazy_gettext("Neutral"), lazy_gettext("True color, medium brightness, with mats."), 0, 60,
+         False, "show", lazy_gettext("True color, with mats.")),
+    Look("bright", lazy_gettext("Bright room"), lazy_gettext("True color, bright, no mats."), 0, 90, False,
+         "never", lazy_gettext("True color, no mats.")),
+    Look("tv", lazy_gettext("Let the TV decide"), lazy_gettext("The TV's own light sensor sets the brightness."),
+         None, None, True, None),
 )
 BY_KEY = {look.key: look for look in LOOKS}
 
@@ -87,7 +91,9 @@ def current(display, mats, sensor_on):
 
 
 def shown(field, value):
-    """A read-back value in words: "light sensor off", "brightness 4", "color temperature -2"."""
+    """A read-back value in words, translated when drawn: "light sensor off", "brightness 4"."""
     if field == "light_sensor":
-        return f"light sensor {'on' if value in (True, 'on') else 'off'}"
-    return f"{field.replace('_', ' ')} {value}"
+        return lazy_gettext("light sensor on") if value in (True, "on") else lazy_gettext("light sensor off")
+    if field == "brightness":
+        return lazy_gettext("brightness %(value)s", value=value)
+    return lazy_gettext("color temperature %(value)s", value=value)

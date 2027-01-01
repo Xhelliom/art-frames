@@ -167,24 +167,25 @@ def page(three_apps, tmp_path):  # noqa: F811
 def test_the_schedule_says_artwork_is_the_base_layer_and_how_to_fix_a_placeholder(page, image_bytes):
     app, schedule = page
     text = schedule()
-    assert "Artwork shows when no layout is scheduled. No artwork is included yet." in text
-    assert '<a href="/gallery?tv=main">Add artwork</a>' in text
+    assert "No artwork is included yet." in text
+    assert re.search(r'Add artwork from <a href="/discover[^"]*">Find art</a>', text)
     app.extensions["library"].add(image_bytes, title="Piece")
     text = schedule()
-    assert "Artwork shows when no layout is scheduled.</p>" in text and "Add artwork</a>" not in text
+    assert "No artwork is included yet." not in text and "Add artwork from" not in text
     app.extensions["configs"].mutate(lambda raw: raw["art"].update(enabled=False))
     text = schedule()
-    assert "Daily artwork is off" in text and re.search(r'<a href="/household[^"]*#artwork">Turn it on</a>', text)
+    assert "Artwork is off" in text and re.search(r'<a href="/household[^"]*#artwork">Turn it on</a>', text)
 
 
-def test_the_strip_merges_artwork_and_every_day_needs_no_note(page):
+def test_the_one_strip_and_every_day_needs_no_note(page):
     app, schedule = page
     app.extensions["configs"].mutate(lambda raw: raw.update(app_schedule={"week": {"default": {"blocks": [
         {"app": "news", "start": "07:00", "end": "09:00"}]}}}))
     text = schedule()
-    assert text.count('class="segment artwork"') == 2 and "Over the day" not in text
+    assert text.count('class="band-label"') == 1 and "Over the day" not in text
     assert "Used on every day." not in text and 'id="usually-shows"' not in text
-    assert 'data-app="artwork"' not in text and '<option value="artwork"' not in text
+    # Artwork is picked by what it shows, never as one of the layouts.
+    assert 'value="artwork:selection"' in text and 'name="show" value="artwork"' not in text
     # A day's tab still says whose plan it uses.
     assert "Monday uses every day's plan." in schedule("mon")
 
@@ -226,7 +227,7 @@ def test_the_show_now_menu_and_route_offer_artwork(page, monkeypatch):
 
 @pytest.mark.parametrize("enabled,title,link", [
     (True, "No artwork is included yet", '<a class="button outline sm" href="/gallery'),
-    (False, "Daily artwork is off", '<a class="button outline sm" href="/household')])
+    (False, "Artwork is off", '<a class="button outline sm" href="/household')])
 def test_health_and_now_say_why_artwork_is_a_plain_frame(page, image_bytes, enabled, title, link):
     app, _ = page
     if not enabled:
@@ -248,8 +249,9 @@ def test_health_and_now_say_why_artwork_is_a_plain_frame(page, image_bytes, enab
 def test_a_household_switch_names_what_it_turns_off(page):
     app, _ = page
     text = app.test_client().get("/household", headers=auth()).text
-    assert "Show daily artwork on your TVs" in text and "Pick a new artwork each day" not in text
-    assert "Artwork shows on every TV when no layout is scheduled. When it is off, the TVs show a plain frame instead." in text
+    assert "Show artwork on your TVs" in text and "Change the artwork on your TVs" not in text
+    assert "How often the artwork on your TVs changes" in text
+    assert "When it is off, the TVs show a plain frame instead." in text
 
 
 def test_a_full_day_block_reads_all_day(page):
