@@ -175,7 +175,7 @@ def read(client, path):
 
 def test_the_page_says_what_was_searched_and_offers_the_exact_words(client):
     text = read(client, "/discover?q=fleurs&orientation=landscape")
-    assert "Searched: flowers, flower · 2 museums" in text
+    assert "Searched: flowers, flower · <a" in text and "2 museums · page 1" in text
     link = re.search(r'href="([^"]*)"[^>]*>search exactly “fleurs”', text)
     assert link and "exact=1" in link.group(1) and "q=fleurs" in link.group(1)
 
@@ -185,7 +185,7 @@ def test_the_page_in_french(client):
     assert "Recherché" not in text  # the default language is English
     response = client.get("/discover?q=fleurs&orientation=landscape", headers={**AUTH, "Accept-Language": "fr"})
     text = html.unescape(response.text)
-    assert "Recherché : flowers, flower · 2 musées" in text
+    assert "Recherché : flowers, flower · <a" in text and "2 musées · page 1" in text
     assert "chercher exactement « fleurs »" in text
 
 

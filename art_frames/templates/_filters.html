@@ -89,7 +89,7 @@
     </span>
 
     {% if 'photograph' in filters.types %}
-      {% call choice_chip('era', era_names[filters.era] if filters.era else _('Photograph period'), _('Photograph period'), filters.era is not none) %}
+      {% call choice_chip('era', era_names[filters.era] if filters.era else _('Photograph period'), _('Photograph period'), filters.era is not none, remove) %}
         <div class="chip-choices">{% for era, label in era_names.items() %}{% call toggle_button('era:' ~ era, filters.era == era, focus) %}{{ label }}{% endcall %}{% endfor %}</div>
         <p class="small">{{ _('Photographs with an uncertain date are left out.') }}</p>
       {% endcall %}

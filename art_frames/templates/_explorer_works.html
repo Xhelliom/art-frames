@@ -1,25 +1,12 @@
 {# One page of Explorer's works, then the link to the next one. explorer.html holds the first page in its grid;
    app.js [data-explorer-next] asks for the others with ?part=works and puts them in the link's place. #}
-{% from '_ui.html' import icon %}
-{% for art in works %}{% set key = art.source ~ ':' ~ art.source_id %}{% set mine = (art.source, art.source_id) in owned %}
-<article class="card art-card"{% if not art.subjects %} data-undescribed{% endif %}>
-  {# The tile: touching the picture opens its sheet (app.js), the box in its corner checks it. #}
-  <div class="work-picture art-tile">
-    <a class="tile-link" href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-preview draggable="false"><img src="{{ url_for('explorer_thumb', source=art.source, source_id=art.source_id) }}" alt="" loading="lazy" draggable="false"><span class="sr-only">{{ art.title }}{% if art.artist %} · {{ art.artist }}{% endif %}</span></a>
-    <label class="tile-check"><input type="checkbox" name="work" value="{{ key }}" aria-label="{{ _('Check %(title)s', title=art.title) }}"{% if mine %} data-owned{% endif %}{% if key in kept %} checked{% endif %}></label>
-    <span class="work-mine" data-work-owned{% if not mine %} hidden{% endif %}>{{ icon('check') }}{{ pgettext('artwork', 'Yours') }}</span>
-  </div>
-  {# The facts and actions of the sheet. Without JavaScript they show under the tile; "Add to a
-     playlist" then leads to the same page with this work chosen, whose bar has the playlists. #}
-  <div class="art-info"><p class="eyebrow">{{ providers[art.source] }}{% if art.year %} · {{ art.year }}{% endif %}</p><h2>{{ art.title }}</h2><p data-work-artist>{{ art.artist }}</p>
-    <div class="explorer-actions">
-      <button class="button sm" type="submit" name="only" value="{{ key }}" data-work-add{% if mine %} hidden{% endif %}>{{ icon('plus') }}{{ _('Add to My selection') }}<span class="sr-only"> {{ art.title }}</span></button>
-      <a class="button outline sm" href="{{ url_for('explorer', page=page if page > 1 else none, work=key, **values) }}">{{ _('Add to a playlist') }}<span class="sr-only"> {{ art.title }}</span></a>
-      <button class="button outline sm" type="submit" name="only" value="{{ key }}" formaction="{{ url_for('show_artwork', page=page, **values) }}">{{ icon('play') }}{{ _('Show now') }}<span class="sr-only"> {{ art.title }}</span></button>
-      <a class="button outline sm" data-work-similar href="{{ url_for('radio_form', work=key) }}" data-radio-open>{{ _('More like this') }}<span class="sr-only"> {{ art.title }}</span></a>
-    </div>
-    <p class="rights"><span data-work-facts>{{ art.width }} × {{ art.height }} · {{ art.rights }}</span> · <a href="{{ art.source_url }}" target="_blank" rel="noopener noreferrer" data-work-record>{{ _('Museum record ↗') }}</a></p>
-  </div>
-</article>
+{% from '_works.html' import work_card with context %}
+{% for art in works %}
+{% call work_card(art, providers[art.source], url_for('explorer_thumb', source=art.source, source_id=art.source_id),
+                  (art.source, art.source_id) in owned, art.source ~ ':' ~ art.source_id in kept,
+                  url_for('explorer', page=page if page > 1 else none, work=art.source ~ ':' ~ art.source_id, **values),
+                  url_for('show_artwork', page=page, **values),
+                  similar_href=url_for('radio_form', work=art.source ~ ':' ~ art.source_id),
+                  undescribed=not art.subjects) %}{{ art.width }} × {{ art.height }} · {{ art.rights }}{% endcall %}
 {% endfor %}
 {% if has_more or page > 1 %}<p class="explorer-next"{% if has_more %} data-explorer-next{% endif %}>{% if page > 1 %}<a class="button outline" href="{{ url_for('explorer', page=page - 1, **values) }}" data-explorer-previous>{{ _('← Previous') }}</a>{% endif %}{% if has_more %}<a class="button outline" href="{{ url_for('explorer', page=page + 1, **values) }}" data-explorer-more>{{ _('More works') }}</a>{% endif %}</p>{% endif %}

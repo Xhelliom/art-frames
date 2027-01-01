@@ -500,7 +500,7 @@ document.querySelectorAll('[data-pause-form]').forEach((form) => {
   if (!page) return;
   const form = page.querySelector('[data-choose-form]');
   const boxes = () => [...page.querySelectorAll('.tile-check input')];  // Explorer adds some while one scrolls
-  // Explorer sends its actions without leaving the page, and keeps the grid where it is.
+  // Explorer and Find art send their actions without leaving the page, and keeps the grid where it is.
   const inPlace = form.hasAttribute('data-explorer-form');
   const start = page.querySelector('[data-choose-start]');
   const sheets = [...form.querySelectorAll('[data-sheet]')];
@@ -703,7 +703,7 @@ document.querySelectorAll('.delete-artworks a.button').forEach((link) => link.ad
   location.replace(link.href);
 }));
 
-// Explorer's forms stay on their page for the next action, and hold their own button.
+// The forms of Explorer and Find art stay on their page for the next action, and hold their own button.
 document.querySelectorAll('form[method="post"]:not([data-explorer-form])').forEach((form) => {
   form.addEventListener("submit", (event) => {
     // Keep submit values intact while preventing accidental duplicate network operations. A disabled
@@ -1693,12 +1693,13 @@ document.querySelectorAll("[data-browser-zone]").forEach((button) => {
 document.querySelectorAll("[data-discovery-results]").forEach((grid) => {
   const drop = (image) => {
     image.closest("article")?.remove();
-    grid.dispatchEvent(new Event("change", {bubbles: true}));  // a checked work may have left
+    grid.dispatchEvent(new Event("art-frames:works", {bubbles: true}));  // a chosen work may have left
     if (grid.querySelector("article")) return;
     grid.closest("form").hidden = true;
+    document.querySelector(".find-page [data-choose-start]").hidden = true;
     document.querySelector("[data-no-image]").hidden = false;
   };
-  grid.querySelectorAll(".discovery-image img").forEach((image) => {
+  grid.querySelectorAll(".tile-link img").forEach((image) => {
     if (image.complete && !image.naturalWidth) drop(image); // it failed before this script ran
     else image.addEventListener("error", () => drop(image));
   });
@@ -1803,113 +1804,8 @@ document.addEventListener("change", (event) => {
 window.addEventListener("pageshow", fileIntoAll);  // the browser may restore the choice on "back"
 fileIntoAll();
 
-// Find art: a tap on a picture checks its work (a <label>, so it works without this). Here the bar at the
-// bottom shows once a work is checked and says what it will do, and the icon or a long press on a picture
-// opens it larger with its facts (discover.html [data-selection] and [data-preview-work]).
-document.querySelectorAll("[data-selection]").forEach((form) => {
-  const bar = form.querySelector("[data-selection-bar]");
-  const add = bar.querySelector("[data-selection-add]");
-  const show = bar.querySelector("[data-selection-show]");
-  const clear = bar.querySelector("[data-selection-clear]");
-  const playlist = bar.querySelector("[data-playlist-choice]");
-  const boxes = () => [...form.querySelectorAll('input[name="work"]')];
-  const update = () => {
-    const checked = boxes().filter((box) => box.checked);
-    const fresh = checked.filter((box) => !box.hasAttribute("data-owned")).length;
-    // A chosen collection also counts for the button of each card: it stays in sight.
-    const into = bar.querySelector('select[name="into"]').value;
-    bar.hidden = !checked.length && !into;
-    add.hidden = !fresh && !(into && checked.length);
-    // Works that are all in Your artwork already are only filed.
-    const [one, many, count] = fresh ? [add.dataset.one, add.dataset.many, fresh]
-      : [add.dataset.fileOne, add.dataset.fileMany, checked.length];
-    add.querySelector("[data-selection-label]").textContent = (count === 1 ? one : many).replace("{count}", count);
-    show.hidden = checked.length !== 1;
-    playlist.hidden = clear.hidden = !checked.length;
-    boxes().forEach((box) => box.closest("article").classList.toggle("checked", box.checked));
-  };
-  form.addEventListener("change", update);
-  clear.addEventListener("click", () => {
-    boxes().forEach((box) => { box.checked = false; });
-    // The address keeps the checked works through a bulk action: drop them so a reload checks nothing.
-    const url = new URL(window.location.href);
-    if (url.searchParams.has("work")) { url.searchParams.delete("work"); history.replaceState(null, "", url); }
-    update();
-  });
-  window.addEventListener("pageshow", update);  // the browser may restore the boxes on "back"
-  update();
-
-  const dialog = document.querySelector("[data-preview-work]");
-  if (typeof dialog.showModal !== "function") return;  // the icon then opens the museum record
-  const part = {
-    add: dialog.querySelector("[data-preview-add]"), check: dialog.querySelector("[data-preview-check]"),
-    museum: dialog.querySelector("[data-preview-museum]"), artist: dialog.querySelector("[data-preview-artist]"),
-    facts: dialog.querySelector("[data-preview-facts]"), record: dialog.querySelector("[data-preview-record]"),
-    close: dialog.querySelector("[data-preview-close]"),
-    only: dialog.querySelector("[data-preview-only]"),
-  };
-  let shown = null;
-  const label = () => {
-    const button = part.check;
-    button.textContent = shown.checked ? button.dataset.uncheck : button.dataset.check;
-  };
-  const open = (card) => {
-    shown = card.querySelector('input[name="work"]');
-    const image = card.querySelector(".discovery-image img");
-    dialog.querySelector("img").src = image.currentSrc || image.src;
-    dialog.querySelector("img").alt = card.querySelector("h2").textContent;
-    dialog.querySelector("h2").textContent = card.querySelector("h2").textContent;
-    part.museum.textContent = card.querySelector(".eyebrow").textContent;
-    part.artist.textContent = card.querySelector(".art-info h2 + p").textContent;
-    part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
-    part.record.href = card.querySelector("[data-work-record]").href;
-    part.only.value = shown.value;
-    // A work already in Your artwork is filed from the bar.
-    const into = dialog.querySelector("[data-collection-into]");
-    part.add.hidden = into.hidden = into.disabled = shown.hasAttribute("data-owned");
-    label();
-    dialog.showModal();
-  };
-  part.check.addEventListener("click", () => { shown.checked = !shown.checked; label(); update(); });
-  part.close.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });  // the backdrop
-
-  let timer = null, held = false, start = null;
-  const cancel = () => clearTimeout(timer);
-  form.addEventListener("pointerdown", (event) => {
-    const picture = event.target.closest(".discovery-image");
-    held = false;
-    if (!picture || event.button) return;
-    start = [event.clientX, event.clientY];
-    timer = setTimeout(() => { held = true; open(picture.closest("article")); }, 500);
-  });
-  form.addEventListener("pointermove", (event) => {
-    if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10) cancel();  // a scroll
-  });
-  ["pointerup", "pointercancel", "pointerleave"].forEach((type) => form.addEventListener(type, cancel));
-  // A long press on a touch screen would otherwise open the browser's image menu.
-  form.addEventListener("contextmenu", (event) => { if (event.target.closest(".discovery-image")) event.preventDefault(); });
-  // The click that ends a long press must not check the work, wherever it lands. A touch screen may send
-  // none: the next gesture must then work, so the mark never outlives the press.
-  const release = () => setTimeout(() => { held = false; });  // after the click, if one comes
-  document.addEventListener("pointerup", release, true);
-  document.addEventListener("pointercancel", release, true);
-  document.addEventListener("click", (event) => {
-    if (!held) return;
-    held = false;
-    event.preventDefault();
-    event.stopPropagation();
-  }, true);
-  form.addEventListener("click", (event) => {
-    const icon = event.target.closest("[data-work-preview]");
-    if (!icon) return;
-    event.preventDefault();
-    open(icon.closest("article"));
-  });
-});
-
-// Explorer: touching a picture opens the work's sheet, which has every action; the tiles then show no text
-// (explorer.html and _explorer_works.html). The sheet is an entry of the history, so the phone's Back closes it and
+// Explorer and Find art: touching a picture opens the work's sheet, which has every action; the tiles then show no
+// text (_works.html). The sheet is an entry of the history, so the phone's Back closes it and
 // the grid is where it was. Without this, each tile keeps its facts and buttons under it.
 document.querySelectorAll('#found[data-explorer-form]').forEach((form) => {
   const dialog = document.querySelector('[data-preview-work]');
@@ -1920,6 +1816,7 @@ document.querySelectorAll('#found[data-explorer-form]').forEach((form) => {
     record: dialog.querySelector("[data-preview-record]"), similar: dialog.querySelector("[data-preview-similar]"),
     only: dialog.querySelector("[data-preview-only]"), undescribed: dialog.querySelector("[data-preview-undescribed]"),
     add: dialog.querySelector("[data-preview-add]"), mine: dialog.querySelector("[data-preview-mine]"),
+    flags: dialog.querySelector("[data-preview-flags]"),
     close: dialog.querySelector("[data-preview-close]"),
     file: dialog.querySelector("[data-preview-file]"),
     playlist: dialog.querySelector('[data-preview-fold="playlist"]'),
@@ -1940,7 +1837,8 @@ document.querySelectorAll('#found[data-explorer-form]').forEach((form) => {
     part.byline.textContent = [card.querySelector("[data-work-artist]").textContent, year, museum].filter(Boolean).join(" · ");
     part.facts.textContent = card.querySelector("[data-work-facts]").textContent;
     part.record.href = card.querySelector("[data-work-record]").href;
-    part.similar.href = card.querySelector("[data-work-similar]").href;
+    if (part.similar) part.similar.href = card.querySelector("[data-work-similar]").href;  // Explorer only
+    part.flags.replaceChildren(...[...card.querySelectorAll(".work-flags .badge")].map((badge) => badge.cloneNode(true)));
     part.only.value = shown.value;
     part.undescribed.hidden = !card.hasAttribute("data-undescribed");
     part.add.hidden = shown.hasAttribute("data-owned");
@@ -2149,7 +2047,7 @@ if (document.querySelector("[data-explorer-fill][data-running]")) {
   setTimeout(follow, 5000);
 }
 
-// Explorer: an action keeps the page where it is. The form is sent as usual, and the messages of the page that
+// Explorer and Find art: an action keeps the page where it is. The form is sent as usual, and the messages of the page that
 // comes back show at the bottom of the window, then how far the job is and its result. Chosen works stay chosen
 // when the server refuses (a full queue), and the choice ends otherwise. Without JavaScript, it is a plain form.
 (() => {

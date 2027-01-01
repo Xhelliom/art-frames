@@ -48,7 +48,7 @@ def test_the_library_has_one_name():
     old = re.compile(r"\blibrary\b|your (own )?collection|add to collection", re.I)
     assert [text for text, _ in marked() if old.search(text)] == []
     assert [done for _, _, done in french() if re.search(r"bibliothèque|(votre|la) collection\b", done, re.I)] == []
-    assert ("Add to your artwork", "", "Ajouter à vos œuvres") in french()
+    assert ("Add to My selection", "", "Ajouter à Ma sélection") in french()
 
 
 def test_a_museum_has_works_and_explore_has_themes():
@@ -139,11 +139,8 @@ def test_picture_activity_and_devices_are_renamed(site, headers, menu, sends, to
     assert f">{tokens}</h2>" in read(client, "/server", headers)
 
 
-@pytest.mark.parametrize(("headers", "button", "label"), [
-    (ENGLISH, "Add", "Add to your artwork: Lilies"),
-    (FRENCH, "Ajouter", "Ajouter à vos œuvres : Lilies"),
-])
-def test_find_art_adds_from_a_button_and_checks_from_the_picture(site, monkeypatch, headers, button, label):
+@pytest.mark.parametrize(("headers", "button"), [(ENGLISH, "Add to My selection"), (FRENCH, "Ajouter à Ma sélection")])
+def test_find_art_adds_from_a_button_and_checks_from_the_tile(site, monkeypatch, headers, button):
     _, _, client = site
     from art_frames.providers import met
     art = {"source": "met", "source_id": "1", "title": "Lilies", "artist": "Monet", "year": "1906",
@@ -152,9 +149,9 @@ def test_find_art_adds_from_a_button_and_checks_from_the_picture(site, monkeypat
     monkeypatch.setattr(met, "search", lambda criteria, cursor: ([art], None))
     page = read(client, "/discover?q=monet&source=met", headers)
     card = re.search(r'<article class="card art-card">.*?</article>', page, re.S).group(0)
-    assert re.search(r'<label class="discovery-image"><input type="checkbox" name="work" value="met:1"', card)
-    assert re.search(rf'<button class="button sm" type="submit" name="only" value="met:1" aria-label="{label}">'
-                     rf'<svg.*?</svg>{button}</button>', card, re.S)
+    assert re.search(r'<label class="tile-check"><input type="checkbox" name="work" value="met:1"', card)
+    assert re.search(rf'<button class="button sm" type="submit" name="only" value="met:1" data-work-add><svg.*?</svg>{button}'
+                     r'<span class="sr-only"> Lilies</span></button>', card, re.S)
     assert "<form" not in card  # one form holds every card
 
 

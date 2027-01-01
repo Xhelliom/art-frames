@@ -1,4 +1,4 @@
-"""Find art as a gallery: several providers, display modes, checked works and the bulk import. No network."""
+"""Find art as a gallery: several providers, display modes, chosen works and the bulk import. No network."""
 
 import base64
 import html
@@ -11,6 +11,7 @@ import pytest
 from PIL import Image
 
 from art_frames import providers, thumbnails
+from art_frames.jobs import QueueFull
 from art_frames.providers import ADAPTERS
 from art_frames.web import create_app
 
@@ -99,7 +100,7 @@ def post(client, path, data):
 
 
 def titles(text):
-    return sorted(re.findall(r"<h2>([^<]+)</h2>", text.split("data-discovery-results")[1].split("</form>")[0]))
+    return sorted(re.findall(r"<h2>([^<]+)</h2>", text.split("data-discovery-results")[1].split('class="choose-actions"')[0]))
 
 
 def card(text, title):
@@ -154,28 +155,34 @@ def test_the_view_stays_in_the_address(client, museums):
     assert response.status_code == 302 and "view=list" in response.location
 
 
-# Checking works
+# The tiles, their sheet and the bar of the chosen works: those of Explorer
 
 
-def test_a_tap_on_the_picture_checks_the_work(client, museums):
-    meadow = card(page(client, "/discover?q=a"), "Meadow")
-    assert re.search(r'<label class="discovery-image"[^>]*>\s*<input type="checkbox" name="work" value="met:1"', meadow)
-    assert 'data-work-preview' in meadow  # the larger picture and its facts, apart from the tap
-
-
-def test_the_action_bar_adds_the_checked_works_and_shows_one_on_the_tv(client, museums):
+def test_a_tile_is_a_picture_with_its_box_and_opens_a_sheet(client, museums):
     text = page(client, "/discover?q=a")
-    bar = text.split("data-selection-bar")[1].split("</form>")[0]
-    assert "Add the checked works to your artwork" in bar
-    assert re.search(r'formaction="/screen/show-artwork\?[^"]+"[^>]*>.*?Show on TV', bar, re.S)
+    meadow = card(text, "Meadow")
+    assert re.search(r'<a class="tile-link"[^>]*data-work-preview[^>]*><img src="[^"]+"[^>]*referrerpolicy="no-referrer"', meadow)
+    assert re.search(r'<label class="tile-check"><input type="checkbox" name="work" value="met:1"', meadow)
+    sheet = re.search(r"<dialog[^>]+data-preview-work.*?</dialog>", text, re.S).group(0)
+    assert 'referrerpolicy="no-referrer"' in sheet and "Add to My selection" in sheet and "Show on TV" in sheet
+    assert "data-preview-similar" not in sheet  # a radio starts from a work Art Frames knows
 
 
-def test_each_card_has_a_real_add_button(client, museums):
-    meadow = card(page(client, "/discover?q=a"), "Meadow")
-    button = re.search(r'<button class="button sm[^"]*" type="submit" name="only" value="met:1"[^>]*>(.*?)</button>',
-                       meadow, re.S)
-    assert button and "<svg" in button.group(1) and button.group(1).endswith("Add")
-    assert "Ajouter</button>" in card(page(client, "/discover?q=a", FRENCH), "Meadow")
+def test_the_bar_offers_the_actions_of_explorer(client, museums):
+    text = page(client, "/discover?q=a")
+    assert "data-choose-start" in text and "selection-bar" not in text
+    bar = text.split('class="choose-actions"')[1].split("</form>")[0]
+    assert "data-choose-add" in bar and 'data-sheet="playlist"' in bar and 'data-sheet="file"' in bar
+    assert re.search(r'formaction="/screen/show-artwork\?[^"]+"[^>]*data-choose-show', bar)
+
+
+def test_without_a_script_choose_and_add_to_a_playlist_are_links(client, museums):
+    text = page(client, "/discover?q=a")
+    assert re.search(r'href="/discover\?[^"]*choose=1[^"]*" data-choose-start', text)
+    assert "find-page choosing" not in text
+    assert re.search(r'href="/discover\?[^"]*work=met:1[^"]*">Add to a playlist', card(text, "Meadow").replace("%3A", ":"))
+    for path in ("/discover?q=a&choose=1", "/discover?q=a&work=met:1"):
+        assert "find-page choosing" in page(client, path), path
 
 
 def test_a_work_already_in_your_artwork_says_so(app, client, museums):
@@ -183,9 +190,34 @@ def test_a_work_already_in_your_artwork_says_so(app, client, museums):
     library.add(jpeg(), title="Meadow", source="met", source_id="1")
     library.add(jpeg(), title="River", source="nga", source_id="4", kind="discovery")
     text = page(client, "/discover?q=a")
-    assert "Already in your artwork" in card(text, "Meadow") and 'name="only"' not in card(text, "Meadow")
-    assert 'name="only" value="nga:4"' in card(text, "River")  # adding a discovery keeps it
-    assert "Déjà dans vos œuvres" in card(page(client, "/discover?q=a", FRENCH), "Meadow")
+    assert "data-work-owned>" in card(text, "Meadow") and "data-work-add hidden" in card(text, "Meadow")
+    assert "data-work-owned hidden>" in card(text, "River")  # adding a discovery keeps it
+    assert "À vous" in card(page(client, "/discover?q=a", FRENCH), "Meadow")
+
+
+def test_a_flagged_work_says_why_on_its_tile(client, museums):
+    museums["met"][0]["subjects"] = ["Female Nudes"]
+    text = page(client, "/discover?q=a&reveal=1")
+    assert re.search(r'<div class="work-flags"><p><span class="badge secondary"[^>]*>Nudes<', card(text, "Meadow"))
+
+
+def test_the_filters_button_says_how_many_are_active(client, museums):
+    text = page(client, "/discover?q=a&uhd=0")
+    assert 'class="filters-count"' not in text
+    text = page(client, "/discover?q=a&orientation=landscape&from=1800&museum=met")
+    assert '<span class="filters-count" aria-hidden="true">4</span>' in text
+    assert "4 actifs" in page(client, "/discover?q=a&orientation=landscape&from=1800&museum=met", FRENCH)
+    era = page(client, "/discover?q=a&type=photograph&era=old")  # each filter can be taken off, the period too
+    assert "Remove filter: Photograph period" in era
+
+
+def test_a_museum_that_fails_shows_in_the_folded_line(client, museums, monkeypatch):
+    def down(criteria, cursor=None):
+        raise OSError("down")
+
+    monkeypatch.setattr(ADAPTERS["rijks"], "search", down)
+    summary = re.search(r'<details class="find-answers"><summary>(.*?)</summary>', page(client, "/discover?q=b"), re.S).group(1)
+    assert 'id="provider-rijks"' in summary and "unavailable" in summary and "provider-met" not in summary
 
 
 # The bulk import
@@ -276,7 +308,7 @@ def test_one_checked_work_shows_on_the_tv_and_several_do_not(app, client, import
 
 
 @pytest.mark.skipif(os.environ.get("DAYFRAME_TEST_RENDER") != "1", reason="Opt-in browser UI check")
-def test_tapping_pictures_fills_the_action_bar_on_a_phone(tmp_path, museums, imports, monkeypatch):
+def test_choosing_and_adding_on_a_phone(tmp_path, museums, imports, monkeypatch):
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import WSGIRequestHandler, make_server
 
@@ -308,59 +340,37 @@ def test_tapping_pictures_fills_the_action_bar_on_a_phone(tmp_path, museums, imp
             errors = []
             tab.on("pageerror", lambda error: errors.append(str(error)))
             tab.goto(f"http://127.0.0.1:{server.server_port}/discover?q=a")
-            bar = tab.locator("[data-selection-bar]")
-            boxes = tab.locator("input[name=work]")
-            assert not bar.is_visible()
-            tab.locator(".discovery-image img").nth(0).tap()
-            assert boxes.nth(0).is_checked() and bar.is_visible()
-            assert "Ajouter 1 œuvre à vos œuvres" in bar.inner_text()
-            assert tab.locator("[data-selection-show]").is_visible()
-            if shots:
-                tab.wait_for_timeout(300)
-                tab.screenshot(path=f"{shots}/une-cochee-telephone.png")
-            tab.locator(".discovery-image img").nth(1).tap()
-            assert "Ajouter 2 œuvres à vos œuvres" in bar.inner_text()
-            assert not tab.locator("[data-selection-show]").is_visible()
+            tiles = tab.locator(".explorer-grid .art-tile")
+            bar = tab.locator(".choose-actions")
+            assert tiles.count() == 4 and not bar.is_visible()  # "Small" is not 4K
+            first, second = tiles.nth(0).bounding_box(), tiles.nth(1).bounding_box()
+            assert first["y"] == second["y"] and first["y"] < 400  # two across, under a short head
+            # The filters are behind their button, and all there once open.
+            assert not tab.locator(".filters").is_visible()
+            tab.locator(".filters-open label").tap()
+            assert tab.locator(".filter-bar").is_visible()
             assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if shots:
-                tab.screenshot(path=f"{shots}/selection-telephone.png")
-            # The icon opens the larger picture and its facts, without checking the work.
-            tab.locator("[data-work-preview]").nth(2).tap()
+                tab.screenshot(path=f"{shots}/filtres.png")
+            tab.locator(".filters-open label").tap()
+            # Touching a picture opens its sheet; "Back" returns to the grid.
+            tiles.nth(0).tap()
             dialog = tab.locator("[data-preview-work]")
-            assert dialog.is_visible() and "5000 × 3000" in dialog.inner_text() and not boxes.nth(2).is_checked()
+            assert dialog.is_visible() and "5000 × 3000" in dialog.inner_text()
             if shots:
-                tab.screenshot(path=f"{shots}/apercu-telephone.png")
-            tab.keyboard.press("Escape")
-            # A long press on the picture opens it too, and does not check the work.
-            image = tab.locator(".discovery-image").nth(2)
-            image.scroll_into_view_if_needed()
-            image.hover()
-            tab.mouse.down()
-            tab.wait_for_timeout(700)
-            tab.mouse.up()
-            assert dialog.is_visible() and not boxes.nth(2).is_checked()
-            tab.locator("[data-preview-close]").tap()  # the very next tap works
-            assert not dialog.is_visible()
+                tab.screenshot(path=f"{shots}/fiche.png")
+            tab.go_back()
+            dialog.wait_for(state="hidden")
+            tab.locator("[data-choose-start]").tap()
+            tiles.nth(0).tap()
+            tiles.nth(1).tap()
+            assert bar.is_visible() and "2 choisies" in tab.locator(".choose-head").inner_text()
             if shots:
-                for view in ("grid", "mosaic", "list"):
-                    tab.set_viewport_size({"width": 1280, "height": 900})
-                    tab.goto(f"http://127.0.0.1:{server.server_port}/discover?q=a&view={view}")
-                    tab.locator(".discovery-image img").nth(0).tap()
-                    tab.screenshot(path=f"{shots}/vue-{view}.png")
-                tab.set_viewport_size({"width": 390, "height": 844})
-                tab.goto(f"http://127.0.0.1:{server.server_port}/discover?q=a")
-                tab.locator(".discovery-image img").nth(0).tap()
-                tab.locator(".discovery-image img").nth(1).tap()
-            else:
-                tab.locator(".discovery-image img").nth(0).tap()
-                tab.locator(".discovery-image img").nth(0).tap()  # twice: unchecked, then checked
-                tab.locator(".discovery-image img").nth(0).tap()
-                tab.locator(".discovery-image img").nth(0).tap()
-            tab.locator("[data-selection-add]").tap()
+                tab.screenshot(path=f"{shots}/choisir.png")
+            tab.locator("[data-choose-add]").tap()
             tab.get_by_text("2 œuvres ajoutées à vos œuvres.").first.wait_for()
-            assert tab.get_by_text("Déjà dans vos œuvres").count() >= 2
-            if shots:
-                tab.screenshot(path=f"{shots}/apres-ajout.png")
+            tab.wait_for_function("document.querySelectorAll('[data-work-owned]:not([hidden])').length === 2")
+            assert not bar.is_visible()
             assert not errors
             browser.close()
     finally:
@@ -368,24 +378,26 @@ def test_tapping_pictures_fills_the_action_bar_on_a_phone(tmp_path, museums, imp
         thread.join(timeout=2)
 
 
-# The checked works stay checked after a bulk action
+# An action that went through ends the choice; one that failed keeps it
 
 
-def test_checked_works_stay_checked_after_adding_them_to_my_selection(app, client, museums, imports):
+def test_adding_ends_the_choice(app, client, museums, imports):
     response = post(client, "/import?q=a", {"work": ["met:1", "nga:4"], "back": "discover"})
+    assert "work=" not in response.location
     body = page(client, response.location)
-    for key in ("met:1", "nga:4"):
-        assert re.search(rf'<input type="checkbox" name="work" value="{key}"[^>]* checked', body)
-    assert "2 works added to your artwork." in body
-    assert 'data-selection-clear' in body
+    assert "2 works added to your artwork." in body and "find-page choosing" not in body
 
 
-def test_checked_works_stay_checked_after_adding_them_to_a_playlist(app, client, museums, imports):
-    response = post(client, "/playlists/works?q=a",
-                    {"work": ["met:1", "nga:4"], "back": "discover", "do": "create", "playlist_name": "Mine"})
-    body = page(client, response.location)
-    assert len(re.findall(r'name="work" value="[a-z]+:\d+"[^>]* checked', body)) == 2
+def test_a_full_queue_keeps_the_works_chosen(app, client, museums, imports, monkeypatch):
+    def full(job):
+        raise QueueFull("Full")
+
+    monkeypatch.setattr(app.extensions["jobs"], "submit", full)
+    for path, data in (("/import?q=a", {}), ("/playlists/works?q=a", {"do": "create", "playlist_name": "Mine"})):
+        response = post(client, path, {"work": ["met:1", "nga:4"], "back": "discover", **data})
+        body = page(client, response.location)
+        assert len(re.findall(r'name="work" value="[a-z]+:\d+"[^>]* checked', body)) == 2
 
 
-def test_the_page_checks_nothing_without_a_kept_selection(client, museums):
-    assert " checked" not in re.sub(r"<script.*?</script>", "", page(client, "/discover?q=a"), flags=re.S).split('name="work"', 1)[-1].split(">", 1)[0]
+def test_the_page_checks_nothing_by_itself(client, museums):
+    assert not re.search(r'name="work" value="[^"]+"[^>]* checked', page(client, "/discover?q=a"))
