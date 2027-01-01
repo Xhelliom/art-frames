@@ -129,7 +129,7 @@ def home(tmp_path, monkeypatch):
 
 
 def links(page):
-    return [url for url in re.findall(r'href="([^"]+)" data-radio-open>Plus comme celle-ci', page)]
+    return [url for url in re.findall(r'href="([^"]+)" data-radio-open>(?:<svg.*?</svg>)?Plus comme celle-ci', page, re.S)]
 
 
 def checked(page, name):
@@ -141,7 +141,7 @@ def checked(page, name):
 
 def test_it_opens_from_the_tv_your_artwork_and_explorer(home):
     assert home.displays.get("main").controller.tick() == "published"
-    for path in ("/tv/main", "/gallery"):
+    for path in ("/tv/main", f"/artwork/{home.roses}"):
         (url,) = links(home.page(path))
         form = home.page(url)
         assert "Roses, Someone Else, 1885" in form and f"/artwork/{home.roses}/thumb.jpg" in form

@@ -339,11 +339,12 @@ def tv_choice(page):
 
 
 def test_each_artwork_has_a_show_on_tv_button(house):
-    app = house[0]
+    app, ids = house[0], house[3]
     browser = app.test_client()
-    page = read(browser, "/gallery")
-    assert page.count(">Show on TV</button>") == 2 and 'name="tv"' not in page  # one TV: nothing to choose
-    assert read(browser, "/gallery", FRENCH).count(">Afficher sur la TV</button>") == 2
+    for art_id in ids.values():
+        page = read(browser, f"/artwork/{art_id}")
+        assert page.count(">Show on TV</button>") == 1 and 'name="tv"' not in page  # one TV: nothing to choose
+        assert read(browser, f"/artwork/{art_id}", FRENCH).count(">Afficher sur la TV</button>") == 1
 
 
 def test_show_on_tv_sends_the_piece_holds_it_and_says_until_when(house):
@@ -373,8 +374,8 @@ def test_the_current_tv_is_the_default_and_another_can_be_chosen(house):
     app, _, screen, ids = house
     other, kitchen = add_kitchen(app)
     browser = app.test_client()
-    assert tv_choice(read(browser, "/gallery")) == [("main", True), (other, False)]
-    assert tv_choice(read(browser, f"/gallery?tv={other}")) == [("main", False), (other, True)]
+    assert tv_choice(read(browser, f"/artwork/{ids['blue']}")) == [("main", True), (other, False)]
+    assert tv_choice(read(browser, f"/artwork/{ids['blue']}?tv={other}")) == [("main", False), (other, True)]
     response = post(browser, WEB_SHOW, {"artwork": ids["blue"], "tv": other, "back": "gallery"})
     assert [color_of(image) for image in kitchen.publications] == ["blue"] and screen.publications == []
     assert hold_of(app) is None

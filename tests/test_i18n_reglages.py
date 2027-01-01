@@ -216,20 +216,22 @@ def test_a_plan_preview_names_layout_settings_in_french(site):
 
 def test_the_artwork_page_in_french_and_english(site):
     app, client, _ = site
-    has(main(read(client, "/gallery")), "<h1>Œuvres</h1>", "0 œuvre", "Les changements s’enregistrent automatiquement.",
-        "Vos œuvres", "Ajouter une image", "Aucune œuvre pour l’instant")
+    has(main(read(client, "/gallery")), "<h1>Œuvres</h1>", "0 œuvre", "Vos œuvres", "Ajouter une image",
+        "Aucune œuvre pour l’instant")
     picture = io.BytesIO()
     Image.new("RGB", (160, 90), "navy").save(picture, "PNG")
     art_id = app.extensions["library"].add(picture.getvalue(), title="Blue")
-    french = read(client, "/gallery")
-    has(main(french), "1 œuvre", "Vos œuvres", "Tourne sur la télé", "Cadrage",
+    has(main(read(client, "/gallery")), "1 œuvre", "Vos œuvres", "Ajouter des images", "<h2>Blue</h2>")
+    french = read(client, f"/artwork/{art_id}")
+    has(main(french), "Les changements s’enregistrent automatiquement.", "Tourne sur la télé", "Cadrage",
         "Montrer l’œuvre entière", "Largeur du passe-partout", ">Aucun</output>",
         "Enregistrer la sélection et le cadrage →", "Fournie par vous", 'alt="Blue"')
     assert injected(french)["messages"]["Off"] == "Aucun"
     assert app.extensions["library"].get(art_id)["rights"] == "User supplied"  # stored text stays English
-    english = main(read(client, "/gallery", ENGLISH))
-    has(english, "1 artwork", "Changes save automatically.", "Your artwork", "Plays on the TV",
-        "Show the entire artwork", ">Off</output>", "Save selection & framing →".replace("&", "&"), "User supplied")
+    has(main(read(client, "/gallery", ENGLISH)), "1 artwork", "Your artwork", "Add images")
+    english = main(read(client, f"/artwork/{art_id}", ENGLISH))
+    has(english, "Changes save automatically.", "Plays on the TV", "Show the entire artwork", ">Off</output>",
+        "Save selection & framing →", "User supplied")
 
 
 def test_every_text_of_every_layout_json_is_in_the_catalog():
