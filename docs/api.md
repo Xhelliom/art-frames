@@ -90,7 +90,7 @@ What one TV shows. `tv` is the TV's ID, `main` (the first TV) by default. An unk
 
 ### `GET /api/v1/artworks?kind=&cursor=`
 
-`kind=selection` (default) lists the selected artworks of **My selection**. `kind=discovery` lists the **Discoveries**. Both come newest first, 24 per page. Another `kind` gets 400 `{"status": "bad-kind"}`.
+`kind=selection` (default) lists the artworks of **My selection** that are not paused. `kind=discovery` lists the **Discoveries**. Both come newest first, 24 per page. Another `kind` gets 400 `{"status": "bad-kind"}`.
 
 ```json
 {

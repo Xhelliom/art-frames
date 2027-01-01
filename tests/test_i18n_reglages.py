@@ -223,15 +223,15 @@ def test_the_artwork_page_in_french_and_english(site):
     art_id = app.extensions["library"].add(picture.getvalue(), title="Blue")
     has(main(read(client, "/gallery")), "1 œuvre", "Vos œuvres", "Ajouter des images", "<h2>Blue</h2>")
     french = read(client, f"/artwork/{art_id}")
-    has(main(french), "Les changements s’enregistrent automatiquement.", "Tourne sur la télé", "Cadrage",
+    has(main(french), "Les changements s’enregistrent automatiquement.", "En pause", "Ne passe plus toute seule, même en playlist", "Cadrage",
         "Montrer l’œuvre entière", "Largeur du passe-partout", ">Aucun</output>",
-        "Enregistrer la sélection et le cadrage →", "Fournie par vous", 'alt="Blue"')
+        "Enregistrer le cadrage →", "Fournie par vous", 'alt="Blue"')
     assert injected(french)["messages"]["Off"] == "Aucun"
     assert app.extensions["library"].get(art_id)["rights"] == "User supplied"  # stored text stays English
     has(main(read(client, "/gallery", ENGLISH)), "1 artwork", "Your artwork", "Add images")
     english = main(read(client, f"/artwork/{art_id}", ENGLISH))
-    has(english, "Changes save automatically.", "Plays on the TV", "Show the entire artwork", ">Off</output>",
-        "Save selection & framing →", "User supplied")
+    has(english, "Changes save automatically.", "Paused", "Show the entire artwork", ">Off</output>",
+        "Save framing →", "User supplied")
 
 
 def test_every_text_of_every_layout_json_is_in_the_catalog():

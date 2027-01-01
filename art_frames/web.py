@@ -186,6 +186,7 @@ FOUND_PAGES = ("discover", "explorer")  # their forms name works that are not in
 MAX_DEPARTMENTS = 30  # of one museum, in Explorer's filter: the largest
 RESULT_VIEWS = ("grid", "mosaic", "list")  # how Find art shows its results; the first is the default
 UNFILED = "none"  # /gallery?collection=none: the artworks in no collection (a collection's ID is a UUID)
+PAUSED_FILTER = "paused"  # /gallery?collection=paused: the paused artworks, a filter and not a collection
 CHECKED_LENGTH = 8  # characters of an artwork's ID that /gallery?checked= keeps
 NEW_COLLECTION = "new"  # the choice "into" of the forms that add works: the collection named in "into_name"
 MAX_IMPORT = 250  # works checked at once: more than one page of results can hold
@@ -227,6 +228,7 @@ PAGE_OF = {
                     "server.server_page"),
     "delete_artworks": "gallery", "radio_form": "gallery", "launch_radio": "gallery",
     "artwork_page": "gallery", "artwork_settings": "gallery",
+    "pause_artwork": "gallery", "pause_artworks": "gallery", "resume_artworks": "gallery",
 }
 
 
@@ -2975,21 +2977,29 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
 
     @app.get("/gallery")
     def gallery():
-        """Your artwork. "collection" narrows My selection to one collection, or to the artworks in none (UNFILED);
+        """Your artwork. "collection" narrows My selection to one collection, to the artworks in none (UNFILED) or to
+        the paused ones (PAUSED_FILTER);
         "checked" keeps artworks checked after they were filed (checked_values); it or "choose" shows the boxes
         and the bar that act on several artworks."""
         view = "discovery" if request.args.get("view") == "discoveries" else "selection"
         everything = library.all()
         listed, filed, chosen = [], {}, None  # filed: {artwork ID: its collections}
         artworks = [art for art in everything if art["kind"] == view]
-        checked = set()
+        checked, unfiled, paused = set(), [], 0
         if view == "selection":
             listed, asked = library.collections(), request.args.get("collection", "")
             filed = filed_in(listed)
             short = set(request.args.get("checked", "").split(","))
             checked = {art["id"] for art in artworks if art["id"][:CHECKED_LENGTH] in short}
             unfiled = [art for art in artworks if art["id"] not in filed]
-            if asked == UNFILED:
+            paused = sum(not art["selected"] for art in artworks)
+            if asked == PAUSED_FILTER:
+                chosen = {"id": PAUSED_FILTER}
+                # Those just put back from here stay in sight, still checked, until the next visit.
+                artworks = [art for art in artworks if not art["selected"] or art["id"] in checked]
+                if not artworks:  # the filter goes with its last artwork
+                    return redirect(url_for("gallery"))
+            elif asked == UNFILED:
                 chosen = {"id": UNFILED}
                 # The artworks just filed from here stay in sight, still checked, until the next visit.
                 artworks = [art for art in artworks if art["id"] not in filed or art["id"] in checked]
@@ -3002,8 +3012,9 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         followers = [item["name"] for item in lists if chosen and chosen["id"] in item["collections"]]
         return render_template("gallery.html", view=view, holds=artwork_holds(), playlists=lists,
                                followers=len(followers), follower_names=names_text(followers), collections=listed, filed=filed, chosen=chosen,
-                               opened=chosen if chosen and chosen["id"] != UNFILED else None, unfiled_key=UNFILED,
-                               unfiled=len(unfiled) if view == "selection" else 0, checked=checked,
+                               opened=chosen if chosen and chosen["id"] not in (UNFILED, PAUSED_FILTER) else None,
+                               unfiled_key=UNFILED, unfiled=len(unfiled), paused_key=PAUSED_FILTER, paused=paused,
+                               checked=checked,
                                artworks=artworks, counts=Counter(art["kind"] for art in everything),
                                choosing=bool(checked) or "choose" in request.args,
                                all_checked=checked_values([art["id"] for art in artworks]).get("checked"))
@@ -3104,6 +3115,30 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         if sheet and failed:
             return redirect(url_for("artwork_page", art_id=sheet, **values))
         return redirect(url_for("gallery", **values, **checked_values(failed)))
+
+    def change_pause(paused):
+        """Pause the artworks checked in My selection ("artwork"), or put them back. They stay checked."""
+        works = request.form.getlist("artwork")
+        _endpoint, values = back_page()
+        values.update(checked_values(works) or {"choose": "1"})
+        count = library.set_paused(works, paused) if works else 0
+        if not works:
+            flash(_("Check at least one work."), "error")
+        elif not count:
+            flash(_("Artwork was not found"), "error")
+        elif paused:
+            flash(ngettext("%(num)s work paused.", "%(num)s works paused.", count), "success")
+        else:
+            flash(ngettext("%(num)s work resumed.", "%(num)s works resumed.", count), "success")
+        return redirect(url_for("gallery", **values))
+
+    @app.post("/gallery/pause")
+    def pause_artworks():
+        return change_pause(True)
+
+    @app.post("/gallery/resume")
+    def resume_artworks():
+        return change_pause(False)
 
     def checked_values(art_ids):
         """The address value that keeps these artworks checked in My selection. Only the start of each ID, so that
@@ -3291,7 +3326,6 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
         def save():
             library.update(
                 art_id,
-                selected="selected" in request.form,
                 fit=request.form.get("fit", "contain"),
                 x=float(request.form.get("x", ".5")),
                 y=float(request.form.get("y", ".5")),
@@ -3314,6 +3348,23 @@ def create_app(root: Path, *, config_path=None, password=None, demo=False, testi
             flash(str(text), category)
             return sheet_page()
         return operation(save)
+
+    @app.post("/artwork/<art_id>/pause")
+    def pause_artwork(art_id):
+        """The switch of an artwork's page: on ("paused" sent) or off. Its framing form never changes it."""
+        def save():
+            if not library.set_paused([art_id], "paused" in request.form):
+                raise ValueError(_("Artwork was not found"))
+        if request.accept_mimetypes.best == "application/json":
+            try:
+                save()
+            except Exception as error:
+                app.logger.warning("An artwork could not be paused: %s", failure(error))
+                return {"status": "failed"}, 400
+            return {"status": "saved"}
+        text, category = saved(save, request.endpoint)
+        flash(str(text), category)
+        return sheet_page() or redirect(url_for("artwork_page", art_id=art_id, **grid_place()))
 
     def discovery_action(fn, stays=False):
         """Run an action on a discovery and return to Discoveries; with ``stays``, to the artwork's page."""

@@ -66,7 +66,7 @@
   {% if item.artworks %}<ul class="playlist-works">{% for art in item.artworks %}<li>
     <img src="{{ url_for('artwork_image', art_id=art.id, variant='thumb') }}" alt="" loading="lazy"><p>{{ art.title }}</p>
     {% if art.kind == 'discovery' %}<p><a href="{{ url_for('gallery', view='discoveries') }}">{{ _('Discovery: keep it or never show it again') }}</a></p>{% endif %}
-    {% if not art.selected %}<p>{{ _('Does not play on the TV') }}</p>{% endif %}
+    {% if not art.selected %}<p>{{ pgettext('artworks', 'Paused') }}</p>{% endif %}
     {% set origin = item.origins[art.id] %}{% if origin.collections %}<p class="small">{{ _('Comes from') }} {% for shelf in origin.collections %}<a href="{{ url_for('gallery', collection=shelf.id) }}">{{ shelf.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     {% if origin.search %}<p class="small">{{ _('Found for “%(name)s”', name=origin.search.name) }}</p>{% elif origin.feed %}<p class="small">{{ _('Taken from “%(name)s”', name=origin.feed.name) }}</p>{% elif origin.lost_feed %}<p class="small">{{ _('Brought by a museum or a theme you removed') }}</p>{% elif origin.lost %}<p class="small">{{ _('Found by a search you removed') }}</p>{% elif origin.chosen %}<p class="small">{{ _('Chosen by hand') }}</p>{% endif %}
     {# A work of a followed collection is taken out there: removed here, it would still play. #}

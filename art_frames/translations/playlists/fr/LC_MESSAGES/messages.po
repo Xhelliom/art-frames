@@ -365,10 +365,6 @@ msgid "Discovery: keep it or never show it again"
 msgstr "Découverte : la garder ou ne plus la montrer"
 
 #: art_frames/templates/playlists.html
-msgid "Does not play on the TV"
-msgstr "Ne tourne pas sur la télé"
-
-#: art_frames/templates/playlists.html
 msgid "Comes from"
 msgstr "Vient de"
 

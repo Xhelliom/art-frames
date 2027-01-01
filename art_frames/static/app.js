@@ -448,6 +448,26 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
     preview();
   });
 });
+// An artwork's "Paused" switch saves at once. Without this, its "Save" button sends the form.
+document.querySelectorAll('[data-pause-form]').forEach((form) => {
+  const box = form.elements.paused;
+  const status = form.querySelector('[data-pause-status]');
+  form.querySelector('button').hidden = true;
+  box.addEventListener('change', async () => {
+    const body = new FormData(form);  // before the switch is disabled: a disabled box is not sent
+    box.disabled = true;
+    status.textContent = '';
+    try {
+      const response = await fetch(form.action, {method: 'POST', body, headers: {'Accept': 'application/json'}});
+      if (!response.ok || (await response.json()).status !== 'saved') throw new Error('Save failed');
+    } catch {
+      box.checked = !box.checked;
+      status.textContent = t('Couldn’t save your changes. Please retry.');
+    } finally {
+      box.disabled = false;
+    }
+  });
+});
 // Your artwork: Back from an artwork's page finds the grid where it was left. Without this, the address
 // (#art-<id>) brings that artwork into view.
 (() => {
@@ -505,6 +525,12 @@ document.querySelectorAll("[data-fit-form]").forEach((form) => {
       text.textContent = words.replace('{count}', count);
     });
     actions.forEach((action) => action.setAttribute('aria-disabled', String(!count)));
+    // One of the two: "Resume" when every checked work is paused.
+    const pause = form.querySelector('[data-choose-pause]'), resume = form.querySelector('[data-choose-resume]');
+    if (pause && resume) {
+      resume.hidden = !count || !boxes.every((box) => !box.checked || 'paused' in box.dataset);
+      pause.hidden = !resume.hidden;
+    }
   };
   const choosing = () => page.classList.contains('choosing');
   const mode = (on) => {
